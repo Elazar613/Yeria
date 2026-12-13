@@ -78,6 +78,17 @@
     </message>
 </context>
 <context>
+    <name>QCoreApplication</name>
+    <message>
+        <source>No headings were tagged. If the document has headings, tag them so people can jump between them.</source>
+        <translation>Заголовки не помечены. Если в документе есть заголовки, пометьте их, чтобы между ними можно было переходить.</translation>
+    </message>
+    <message>
+        <source>Check that lists in the text are tagged as lists.</source>
+        <translation>Проверьте, что списки в тексте помечены как списки.</translation>
+    </message>
+</context>
+<context>
     <name>QDialog</name>
     <message>
         <source>Cancel</source>
@@ -329,6 +340,121 @@ Enter the password to open it:</source>
     <message>
         <source>Text recognition failed.</source>
         <translation>Ошибка распознавания текста.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AccessibilityDialog</name>
+    <message>
+        <source>Passed</source>
+        <translation>Пройдено</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Не пройдено</translation>
+    </message>
+    <message>
+        <source>Check by eye</source>
+        <translation>Проверить вручную</translation>
+    </message>
+    <message>
+        <source>Does not apply</source>
+        <translation>Не применимо</translation>
+    </message>
+    <message>
+        <source>Set a title...</source>
+        <translation>Задать заголовок...</translation>
+    </message>
+    <message>
+        <source>Set the language...</source>
+        <translation>Задать язык...</translation>
+    </message>
+    <message>
+        <source>Fix</source>
+        <translation>Исправить</translation>
+    </message>
+    <message>
+        <source>Describe the fields</source>
+        <translation>Описать поля</translation>
+    </message>
+    <message>
+        <source>Describe the links</source>
+        <translation>Описать ссылки</translation>
+    </message>
+    <message>
+        <source>Add bookmarks</source>
+        <translation>Добавить закладки</translation>
+    </message>
+    <message>
+        <source>Add tags</source>
+        <translation>Добавить теги</translation>
+    </message>
+    <message>
+        <source>Recognize text...</source>
+        <translation>Распознать текст...</translation>
+    </message>
+    <message>
+        <source>Remove the protection...</source>
+        <translation>Снять защиту...</translation>
+    </message>
+    <message>
+        <source>Accessibility check</source>
+        <translation>Проверка доступности</translation>
+    </message>
+    <message>
+        <source>Checks whether people who use a screen reader, a magnifier or only the keyboard can use this document.</source>
+        <translation>Проверяет, смогут ли пользоваться документом люди с программой чтения с экрана, экранной лупой или только клавиатурой.</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation>Результаты</translation>
+    </message>
+    <message>
+        <source>&amp;Fix everything that can be fixed automatically</source>
+        <translation>&amp;Исправить всё, что можно автоматически</translation>
+    </message>
+    <message>
+        <source>Check &amp;again</source>
+        <translation>Проверить &amp;снова</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>No problems were found.</source>
+        <translation>Проблем не найдено.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to check by eye.</source>
+        <translation>
+            <numerusform>Проверить вручную: %n.</numerusform>
+            <numerusform>Проверить вручную: %n.</numerusform>
+            <numerusform>Проверить вручную: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n problem(s) found</source>
+        <translation>
+            <numerusform>Найдено проблем: %n</numerusform>
+            <numerusform>Найдено проблем: %n</numerusform>
+            <numerusform>Найдено проблем: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n passed</source>
+        <translation>
+            <numerusform>пройдено: %n</numerusform>
+            <numerusform>пройдено: %n</numerusform>
+            <numerusform>пройдено: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n to check by eye</source>
+        <translation>
+            <numerusform>проверить вручную: %n</numerusform>
+            <numerusform>проверить вручную: %n</numerusform>
+            <numerusform>проверить вручную: %n</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -1606,6 +1732,54 @@ Continue?</source>
     <message>
         <source>Text box formatting...</source>
         <translation>Оформление текстового блока...</translation>
+    </message>
+    <message>
+        <source>This document is signed. Changing it will invalidate the existing signatures.
+
+Continue?</source>
+        <translation>Документ подписан. Изменение сделает существующие подписи недействительными.
+
+Продолжить?</translation>
+    </message>
+    <message>
+        <source>Screen readers are blocked by the protection of this document. Remove the protection (you need its password), then protect it again if needed, with "accessibility" allowed.</source>
+        <translation>Защита документа блокирует программы чтения с экрана. Снимите защиту (нужен пароль), а затем при необходимости защитите снова, разрешив «доступность».</translation>
+    </message>
+    <message>
+        <source>Document title</source>
+        <translation>Заголовок документа</translation>
+    </message>
+    <message>
+        <source>The title screen readers read out and the window shows:</source>
+        <translation>Заголовок, который читают программы чтения с экрана и показывает окно:</translation>
+    </message>
+    <message>
+        <source>Hebrew</source>
+        <translation>Иврит</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>Английский</translation>
+    </message>
+    <message>
+        <source>Russian</source>
+        <translation>Русский</translation>
+    </message>
+    <message>
+        <source>Arabic</source>
+        <translation>Арабский</translation>
+    </message>
+    <message>
+        <source>Document language</source>
+        <translation>Язык документа</translation>
+    </message>
+    <message>
+        <source>The language of the text:</source>
+        <translation>Язык текста:</translation>
+    </message>
+    <message>
+        <source>Accessibility fixes</source>
+        <translation>Исправления доступности</translation>
     </message>
 </context>
 <context>
@@ -3071,6 +3245,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Find a word in all the documents of a folder</source>
         <translation>Найти слово во всех документах папки</translation>
     </message>
+    <message>
+        <source>&amp;Accessibility check...</source>
+        <translation>Проверка &amp;доступности...</translation>
+    </message>
+    <message>
+        <source>Check whether people with screen readers can use this document, and fix it</source>
+        <translation>Проверить, доступен ли документ для программ чтения с экрана, и исправить</translation>
+    </message>
+    <message>
+        <source>Accessibility check</source>
+        <translation>Проверка доступности</translation>
+    </message>
+    <message>
+        <source>Make the document readable with a screen reader</source>
+        <translation>Сделать документ доступным для чтения с экрана</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4319,6 +4509,253 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>Добавить водяной знак</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::access</name>
+    <message>
+        <source>Document</source>
+        <translation>Документ</translation>
+    </message>
+    <message>
+        <source>Page content</source>
+        <translation>Содержимое страницы</translation>
+    </message>
+    <message>
+        <source>Forms</source>
+        <translation>Формы</translation>
+    </message>
+    <message>
+        <source>Alternate text</source>
+        <translation>Альтернативный текст</translation>
+    </message>
+    <message>
+        <source>Tables</source>
+        <translation>Таблицы</translation>
+    </message>
+    <message>
+        <source>Lists</source>
+        <translation>Списки</translation>
+    </message>
+    <message>
+        <source>Headings</source>
+        <translation>Заголовки</translation>
+    </message>
+    <message>
+        <source>The document can be read</source>
+        <translation>Документ читается</translation>
+    </message>
+    <message>
+        <source>Screen readers are allowed to read the text</source>
+        <translation>Программам чтения с экрана разрешено читать текст</translation>
+    </message>
+    <message>
+        <source>The security settings of this document stop screen readers. Remove the protection, or protect it again with "accessibility" allowed.</source>
+        <translation>Настройки защиты документа блокируют программы чтения с экрана. Снимите защиту или защитите снова, разрешив «доступность».</translation>
+    </message>
+    <message>
+        <source>The text is real text, not a picture</source>
+        <translation>Текст — настоящий текст, а не картинка</translation>
+    </message>
+    <message>
+        <source>Pages that are only a picture (a scan): %1. A screen reader cannot read them. Recognize the text (OCR).</source>
+        <translation>Страницы, которые являются только картинкой (скан): %1. Программа чтения с экрана их не прочтёт. Распознайте текст (OCR).</translation>
+    </message>
+    <message>
+        <source>The document has tags (structure for screen readers)</source>
+        <translation>В документе есть теги (структура для чтения с экрана)</translation>
+    </message>
+    <message>
+        <source>Without tags a screen reader does not know what is a heading, a paragraph, a list or a table, or in what order to read.</source>
+        <translation>Без тегов программа чтения с экрана не знает, где заголовок, абзац, список или таблица и в каком порядке читать.</translation>
+    </message>
+    <message>
+        <source>The document has a title, shown in the window title</source>
+        <translation>У документа есть заголовок, и он показан в окне</translation>
+    </message>
+    <message>
+        <source>There is no title; the file name is read out instead.</source>
+        <translation>Заголовка нет; вместо него читается имя файла.</translation>
+    </message>
+    <message>
+        <source>Title: %1</source>
+        <translation>Заголовок: %1</translation>
+    </message>
+    <message>
+        <source>The title "%1" is not shown in the window title.</source>
+        <translation>Заголовок «%1» не показан в окне.</translation>
+    </message>
+    <message>
+        <source>The language of the text is set</source>
+        <translation>Язык текста задан</translation>
+    </message>
+    <message>
+        <source>Without it, a screen reader may read Hebrew with an English voice.</source>
+        <translation>Без этого программа чтения с экрана может читать текст не тем голосом.</translation>
+    </message>
+    <message>
+        <source>Language: %1</source>
+        <translation>Язык: %1</translation>
+    </message>
+    <message>
+        <source>A long document has bookmarks</source>
+        <translation>В длинном документе есть закладки</translation>
+    </message>
+    <message>
+        <source>Bookmarks let people go straight to a chapter instead of paging through %1 pages.</source>
+        <translation>Закладки позволяют сразу перейти к разделу, а не листать %1 стр.</translation>
+    </message>
+    <message>
+        <source>The Tab key moves through links and fields in reading order</source>
+        <translation>Клавиша Tab переходит по ссылкам и полям в порядке чтения</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>Страницы: %1</translation>
+    </message>
+    <message>
+        <source>Links have a description</source>
+        <translation>У ссылок есть описание</translation>
+    </message>
+    <message>
+        <source>There are no links.</source>
+        <translation>Ссылок нет.</translation>
+    </message>
+    <message>
+        <source>Form fields have a description</source>
+        <translation>У полей формы есть описание</translation>
+    </message>
+    <message>
+        <source>There are no form fields.</source>
+        <translation>Полей формы нет.</translation>
+    </message>
+    <message>
+        <source>Pictures have alternate text</source>
+        <translation>У изображений есть альтернативный текст</translation>
+    </message>
+    <message>
+        <source>There are no tagged pictures.</source>
+        <translation>Нет помеченных изображений.</translation>
+    </message>
+    <message>
+        <source>Tables have header cells</source>
+        <translation>У таблиц есть ячейки заголовков</translation>
+    </message>
+    <message>
+        <source>There are no tagged tables.</source>
+        <translation>Нет помеченных таблиц.</translation>
+    </message>
+    <message>
+        <source>Headings are tagged</source>
+        <translation>Заголовки помечены</translation>
+    </message>
+    <message>
+        <source>Lists are tagged as lists</source>
+        <translation>Списки помечены как списки</translation>
+    </message>
+    <message>
+        <source>Needs tags first.</source>
+        <translation>Сначала нужны теги.</translation>
+    </message>
+    <message>
+        <source>Reading order</source>
+        <translation>Порядок чтения</translation>
+    </message>
+    <message>
+        <source>Check that the text is read in the right order (for example with the reading view).</source>
+        <translation>Проверьте, что текст читается в правильном порядке (например, в режиме чтения).</translation>
+    </message>
+    <message>
+        <source>Colour contrast</source>
+        <translation>Контрастность цветов</translation>
+    </message>
+    <message>
+        <source>Check that text stands out clearly from its background, and that colour is not the only way something is shown.</source>
+        <translation>Проверьте, что текст хорошо виден на фоне и что цвет — не единственный способ что-то показать.</translation>
+    </message>
+    <message>
+        <source>Email %1</source>
+        <translation>Письмо на %1</translation>
+    </message>
+    <message>
+        <source>Link to %1</source>
+        <translation>Ссылка на %1</translation>
+    </message>
+    <message>
+        <source>Go to page %1</source>
+        <translation>Перейти на страницу %1</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>The document could not be read.</source>
+        <translation>Не удалось прочитать документ.</translation>
+    </message>
+    <message>
+        <source>No headings were found to make bookmarks from.</source>
+        <translation>Не найдено заголовков для закладок.</translation>
+    </message>
+    <message>
+        <source>This cannot be fixed automatically.</source>
+        <translation>Это нельзя исправить автоматически.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not needed for %n page(s).</source>
+        <translation>
+            <numerusform>Не требуется для %n стр.</numerusform>
+            <numerusform>Не требуется для %n стр.</numerusform>
+            <numerusform>Не требуется для %n стр.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n link(s) without a description.</source>
+        <translation>
+            <numerusform>Ссылок без описания: %n.</numerusform>
+            <numerusform>Ссылок без описания: %n.</numerusform>
+            <numerusform>Ссылок без описания: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) without a description: a screen reader says only "edit box".</source>
+        <translation>
+            <numerusform>Полей без описания: %n; программа чтения с экрана скажет только «поле ввода».</numerusform>
+            <numerusform>Полей без описания: %n; программа чтения с экрана скажет только «поле ввода».</numerusform>
+            <numerusform>Полей без описания: %n; программа чтения с экрана скажет только «поле ввода».</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n picture(s) without a description of what they show.</source>
+        <translation>
+            <numerusform>Изображений без описания: %n.</numerusform>
+            <numerusform>Изображений без описания: %n.</numerusform>
+            <numerusform>Изображений без описания: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n table(s) without header cells.</source>
+        <translation>
+            <numerusform>Таблиц без ячеек заголовков: %n.</numerusform>
+            <numerusform>Таблиц без ячеек заголовков: %n.</numerusform>
+            <numerusform>Таблиц без ячеек заголовков: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n heading(s).</source>
+        <translation>
+            <numerusform>Заголовков: %n.</numerusform>
+            <numerusform>Заголовков: %n.</numerusform>
+            <numerusform>Заголовков: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n list(s).</source>
+        <translation>
+            <numerusform>Списков: %n.</numerusform>
+            <numerusform>Списков: %n.</numerusform>
+            <numerusform>Списков: %n.</numerusform>
+        </translation>
     </message>
 </context>
 <context>

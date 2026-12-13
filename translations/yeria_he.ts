@@ -77,6 +77,17 @@
     </message>
 </context>
 <context>
+    <name>QCoreApplication</name>
+    <message>
+        <source>No headings were tagged. If the document has headings, tag them so people can jump between them.</source>
+        <translation>לא תויגו כותרות. אם יש במסמך כותרות, כדאי לתייג אותן כדי שאפשר יהיה לקפוץ ביניהן.</translation>
+    </message>
+    <message>
+        <source>Check that lists in the text are tagged as lists.</source>
+        <translation>לבדוק שהרשימות בטקסט מתויגות כרשימות.</translation>
+    </message>
+</context>
+<context>
     <name>QDialog</name>
     <message>
         <source>Cancel</source>
@@ -328,6 +339,117 @@ Enter the password to open it:</source>
     <message>
         <source>Text recognition failed.</source>
         <translation>זיהוי הטקסט נכשל.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AccessibilityDialog</name>
+    <message>
+        <source>Passed</source>
+        <translation>תקין</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>נכשל</translation>
+    </message>
+    <message>
+        <source>Check by eye</source>
+        <translation>לבדוק בעין</translation>
+    </message>
+    <message>
+        <source>Does not apply</source>
+        <translation>לא רלוונטי</translation>
+    </message>
+    <message>
+        <source>Set a title...</source>
+        <translation>קביעת כותרת...</translation>
+    </message>
+    <message>
+        <source>Set the language...</source>
+        <translation>קביעת השפה...</translation>
+    </message>
+    <message>
+        <source>Fix</source>
+        <translation>תיקון</translation>
+    </message>
+    <message>
+        <source>Describe the fields</source>
+        <translation>תיאור השדות</translation>
+    </message>
+    <message>
+        <source>Describe the links</source>
+        <translation>תיאור הקישורים</translation>
+    </message>
+    <message>
+        <source>Add bookmarks</source>
+        <translation>הוספת סימניות</translation>
+    </message>
+    <message>
+        <source>Add tags</source>
+        <translation>הוספת תגים</translation>
+    </message>
+    <message>
+        <source>Recognize text...</source>
+        <translation>זיהוי טקסט...</translation>
+    </message>
+    <message>
+        <source>Remove the protection...</source>
+        <translation>הסרת ההגנה...</translation>
+    </message>
+    <message>
+        <source>Accessibility check</source>
+        <translation>בדיקת נגישות</translation>
+    </message>
+    <message>
+        <source>Checks whether people who use a screen reader, a magnifier or only the keyboard can use this document.</source>
+        <translation>בודק אם אנשים שמשתמשים בקורא מסך, בהגדלה או רק במקלדת יכולים להשתמש במסמך הזה.</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation>תוצאות</translation>
+    </message>
+    <message>
+        <source>&amp;Fix everything that can be fixed automatically</source>
+        <translation>&amp;תיקון אוטומטי של כל מה שאפשר</translation>
+    </message>
+    <message>
+        <source>Check &amp;again</source>
+        <translation>בדיקה &amp;חוזרת</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>No problems were found.</source>
+        <translation>לא נמצאו בעיות.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to check by eye.</source>
+        <translation>
+            <numerusform>%n דברים לבדוק בעין.</numerusform>
+            <numerusform>%n דברים לבדוק בעין.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n problem(s) found</source>
+        <translation>
+            <numerusform>נמצאו %n בעיות</numerusform>
+            <numerusform>נמצאו %n בעיות</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n passed</source>
+        <translation>
+            <numerusform>%n תקינים</numerusform>
+            <numerusform>%n תקינים</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n to check by eye</source>
+        <translation>
+            <numerusform>%n לבדוק בעין</numerusform>
+            <numerusform>%n לבדוק בעין</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -1590,6 +1712,54 @@ Continue?</source>
     <message>
         <source>Text box formatting...</source>
         <translation>עיצוב תיבת הטקסט...</translation>
+    </message>
+    <message>
+        <source>This document is signed. Changing it will invalidate the existing signatures.
+
+Continue?</source>
+        <translation>המסמך חתום. שינוי שלו יבטל את החתימות הקיימות.
+
+להמשיך?</translation>
+    </message>
+    <message>
+        <source>Screen readers are blocked by the protection of this document. Remove the protection (you need its password), then protect it again if needed, with "accessibility" allowed.</source>
+        <translation>ההגנה של המסמך חוסמת קוראי מסך. צריך להסיר את ההגנה (בעזרת הסיסמה שלו), ואם צריך להגן עליו שוב, עם האפשרות "נגישות" מסומנת.</translation>
+    </message>
+    <message>
+        <source>Document title</source>
+        <translation>כותרת המסמך</translation>
+    </message>
+    <message>
+        <source>The title screen readers read out and the window shows:</source>
+        <translation>הכותרת שקורא המסך מקריא ושמופיעה בחלון:</translation>
+    </message>
+    <message>
+        <source>Hebrew</source>
+        <translation>עברית</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>אנגלית</translation>
+    </message>
+    <message>
+        <source>Russian</source>
+        <translation>רוסית</translation>
+    </message>
+    <message>
+        <source>Arabic</source>
+        <translation>ערבית</translation>
+    </message>
+    <message>
+        <source>Document language</source>
+        <translation>שפת המסמך</translation>
+    </message>
+    <message>
+        <source>The language of the text:</source>
+        <translation>שפת הטקסט:</translation>
+    </message>
+    <message>
+        <source>Accessibility fixes</source>
+        <translation>תיקוני נגישות</translation>
     </message>
 </context>
 <context>
@@ -3050,6 +3220,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Find a word in all the documents of a folder</source>
         <translation>מציאת מילה בכל המסמכים שבתיקייה</translation>
     </message>
+    <message>
+        <source>&amp;Accessibility check...</source>
+        <translation>בדיקת &amp;נגישות...</translation>
+    </message>
+    <message>
+        <source>Check whether people with screen readers can use this document, and fix it</source>
+        <translation>בדיקה אם אנשים עם קורא מסך יכולים להשתמש במסמך, ותיקון</translation>
+    </message>
+    <message>
+        <source>Accessibility check</source>
+        <translation>בדיקת נגישות</translation>
+    </message>
+    <message>
+        <source>Make the document readable with a screen reader</source>
+        <translation>שהמסמך יהיה קריא בקורא מסך</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4297,6 +4483,246 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>הוספת סימן מים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::access</name>
+    <message>
+        <source>Document</source>
+        <translation>מסמך</translation>
+    </message>
+    <message>
+        <source>Page content</source>
+        <translation>תוכן הדף</translation>
+    </message>
+    <message>
+        <source>Forms</source>
+        <translation>טפסים</translation>
+    </message>
+    <message>
+        <source>Alternate text</source>
+        <translation>טקסט חלופי</translation>
+    </message>
+    <message>
+        <source>Tables</source>
+        <translation>טבלאות</translation>
+    </message>
+    <message>
+        <source>Lists</source>
+        <translation>רשימות</translation>
+    </message>
+    <message>
+        <source>Headings</source>
+        <translation>כותרות</translation>
+    </message>
+    <message>
+        <source>The document can be read</source>
+        <translation>אפשר לקרוא את המסמך</translation>
+    </message>
+    <message>
+        <source>Screen readers are allowed to read the text</source>
+        <translation>קוראי מסך רשאים לקרוא את הטקסט</translation>
+    </message>
+    <message>
+        <source>The security settings of this document stop screen readers. Remove the protection, or protect it again with "accessibility" allowed.</source>
+        <translation>הגדרות האבטחה של המסמך חוסמות קוראי מסך. צריך להסיר את ההגנה, או להגן שוב עם האפשרות "נגישות" מסומנת.</translation>
+    </message>
+    <message>
+        <source>The text is real text, not a picture</source>
+        <translation>הטקסט הוא טקסט אמיתי, לא תמונה</translation>
+    </message>
+    <message>
+        <source>Pages that are only a picture (a scan): %1. A screen reader cannot read them. Recognize the text (OCR).</source>
+        <translation>דפים שהם רק תמונה (סריקה): %1. קורא מסך לא יכול לקרוא אותם. צריך להפעיל זיהוי טקסט.</translation>
+    </message>
+    <message>
+        <source>The document has tags (structure for screen readers)</source>
+        <translation>במסמך יש תגים (מבנה לקוראי מסך)</translation>
+    </message>
+    <message>
+        <source>Without tags a screen reader does not know what is a heading, a paragraph, a list or a table, or in what order to read.</source>
+        <translation>בלי תגים קורא המסך לא יודע מה כותרת, מה פסקה, מה רשימה ומה טבלה, ובאיזה סדר לקרוא.</translation>
+    </message>
+    <message>
+        <source>The document has a title, shown in the window title</source>
+        <translation>למסמך יש כותרת, והיא מופיעה בראש החלון</translation>
+    </message>
+    <message>
+        <source>There is no title; the file name is read out instead.</source>
+        <translation>אין כותרת, ולכן מוקרא שם הקובץ.</translation>
+    </message>
+    <message>
+        <source>Title: %1</source>
+        <translation>כותרת: %1</translation>
+    </message>
+    <message>
+        <source>The title "%1" is not shown in the window title.</source>
+        <translation>הכותרת "%1" לא מופיעה בראש החלון.</translation>
+    </message>
+    <message>
+        <source>The language of the text is set</source>
+        <translation>שפת הטקסט מוגדרת</translation>
+    </message>
+    <message>
+        <source>Without it, a screen reader may read Hebrew with an English voice.</source>
+        <translation>בלי זה, קורא המסך עלול לקרוא עברית בקול אנגלי.</translation>
+    </message>
+    <message>
+        <source>Language: %1</source>
+        <translation>שפה: %1</translation>
+    </message>
+    <message>
+        <source>A long document has bookmarks</source>
+        <translation>במסמך ארוך יש סימניות</translation>
+    </message>
+    <message>
+        <source>Bookmarks let people go straight to a chapter instead of paging through %1 pages.</source>
+        <translation>סימניות מאפשרות לקפוץ ישר לפרק במקום לדפדף בין %1 דפים.</translation>
+    </message>
+    <message>
+        <source>The Tab key moves through links and fields in reading order</source>
+        <translation>מקש Tab עובר בין קישורים ושדות לפי סדר הקריאה</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>דפים: %1</translation>
+    </message>
+    <message>
+        <source>Links have a description</source>
+        <translation>לקישורים יש תיאור</translation>
+    </message>
+    <message>
+        <source>There are no links.</source>
+        <translation>אין קישורים.</translation>
+    </message>
+    <message>
+        <source>Form fields have a description</source>
+        <translation>לשדות הטופס יש תיאור</translation>
+    </message>
+    <message>
+        <source>There are no form fields.</source>
+        <translation>אין שדות טופס.</translation>
+    </message>
+    <message>
+        <source>Pictures have alternate text</source>
+        <translation>לתמונות יש טקסט חלופי</translation>
+    </message>
+    <message>
+        <source>There are no tagged pictures.</source>
+        <translation>אין תמונות מתויגות.</translation>
+    </message>
+    <message>
+        <source>Tables have header cells</source>
+        <translation>לטבלאות יש תאי כותרת</translation>
+    </message>
+    <message>
+        <source>There are no tagged tables.</source>
+        <translation>אין טבלאות מתויגות.</translation>
+    </message>
+    <message>
+        <source>Headings are tagged</source>
+        <translation>הכותרות מתויגות</translation>
+    </message>
+    <message>
+        <source>Lists are tagged as lists</source>
+        <translation>הרשימות מתויגות כרשימות</translation>
+    </message>
+    <message>
+        <source>Needs tags first.</source>
+        <translation>צריך קודם תגים.</translation>
+    </message>
+    <message>
+        <source>Reading order</source>
+        <translation>סדר הקריאה</translation>
+    </message>
+    <message>
+        <source>Check that the text is read in the right order (for example with the reading view).</source>
+        <translation>לבדוק שהטקסט נקרא בסדר הנכון (למשל בתצוגת הקריאה).</translation>
+    </message>
+    <message>
+        <source>Colour contrast</source>
+        <translation>ניגודיות צבעים</translation>
+    </message>
+    <message>
+        <source>Check that text stands out clearly from its background, and that colour is not the only way something is shown.</source>
+        <translation>לבדוק שהטקסט בולט היטב על הרקע, ושצבע הוא לא הדרך היחידה להראות משהו.</translation>
+    </message>
+    <message>
+        <source>Email %1</source>
+        <translation>דוא"ל אל %1</translation>
+    </message>
+    <message>
+        <source>Link to %1</source>
+        <translation>קישור אל %1</translation>
+    </message>
+    <message>
+        <source>Go to page %1</source>
+        <translation>מעבר לעמוד %1</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>קישור</translation>
+    </message>
+    <message>
+        <source>The document could not be read.</source>
+        <translation>לא הצלחתי לקרוא את המסמך.</translation>
+    </message>
+    <message>
+        <source>No headings were found to make bookmarks from.</source>
+        <translation>לא נמצאו כותרות שאפשר ליצור מהן סימניות.</translation>
+    </message>
+    <message>
+        <source>This cannot be fixed automatically.</source>
+        <translation>אי אפשר לתקן את זה אוטומטית.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not needed for %n page(s).</source>
+        <translation>
+            <numerusform>לא נדרש במסמך של %n דפים.</numerusform>
+            <numerusform>לא נדרש במסמך של %n דפים.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n link(s) without a description.</source>
+        <translation>
+            <numerusform>%n קישורים בלי תיאור.</numerusform>
+            <numerusform>%n קישורים בלי תיאור.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) without a description: a screen reader says only "edit box".</source>
+        <translation>
+            <numerusform>%n שדות בלי תיאור: קורא המסך אומר רק "תיבת עריכה".</numerusform>
+            <numerusform>%n שדות בלי תיאור: קורא המסך אומר רק "תיבת עריכה".</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n picture(s) without a description of what they show.</source>
+        <translation>
+            <numerusform>%n תמונות בלי תיאור של מה שהן מראות.</numerusform>
+            <numerusform>%n תמונות בלי תיאור של מה שהן מראות.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n table(s) without header cells.</source>
+        <translation>
+            <numerusform>%n טבלאות בלי תאי כותרת.</numerusform>
+            <numerusform>%n טבלאות בלי תאי כותרת.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n heading(s).</source>
+        <translation>
+            <numerusform>%n כותרות.</numerusform>
+            <numerusform>%n כותרות.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n list(s).</source>
+        <translation>
+            <numerusform>%n רשימות.</numerusform>
+            <numerusform>%n רשימות.</numerusform>
+        </translation>
     </message>
 </context>
 <context>

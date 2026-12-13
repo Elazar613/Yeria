@@ -9,6 +9,8 @@
 #include "core/Signer.h"
 #include "core/Tools.h"
 #include "ui/AiAssistant.h"
+#include "core/Accessibility.h"
+#include "ui/AccessibilityDialog.h"
 #include "ui/Dialogs.h"
 #include "ui/ReaderView.h"
 #include "ui/Panels.h"
@@ -1064,6 +1066,64 @@ void DocumentTab::sign(int page, const QRectF& rect) {
     m_signatures->verify();
     showSidebarPage(4);
     m_view->setTool(PdfView::Tool::Hand);
+}
+
+void DocumentTab::accessibilityCheck() {
+    auto runFix = [this](const QString& label, const std::function<qpdftools::Result()>& fn) {
+        if (!checkPermission(kPermModify, tr("edit the document"))) return false;
+        if (m_doc->signatureCount() > 0 &&
+            QMessageBox::warning(this, label, tr("This document is signed. Changing it will invalidate the existing signatures.\n\nContinue?"),
+                                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return false;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const qpdftools::Result r = fn();
+        QApplication::restoreOverrideCursor();
+        if (!r.ok()) {
+            QMessageBox::warning(this, label, r.error);
+            return false;
+        }
+        const bool ok = applyBytes(r.data, label);
+        if (ok && !r.warnings.isEmpty()) QMessageBox::information(this, label, r.warnings.join('\n'));
+        return ok;
+    };
+    auto check = [this] { return access::check(*m_doc); };
+    auto fix = [this, runFix](const access::Item& item) -> bool {
+        QString value;
+        switch (item.fix) {
+        case access::Fix::Security:
+            QMessageBox::information(this, item.name,
+                                     tr("Screen readers are blocked by the protection of this document. Remove the protection (you need its password), "
+                                        "then protect it again if needed, with \"accessibility\" allowed."));
+            decrypt();
+            return true;
+        case access::Fix::Ocr: ocr(); return true;
+        case access::Fix::Title: {
+            bool ok = false;
+            value = QInputDialog::getText(this, tr("Document title"), tr("The title screen readers read out and the window shows:"), QLineEdit::Normal,
+                                          access::suggestTitle(*m_doc), &ok).trimmed();
+            if (!ok || value.isEmpty()) return false;
+            break;
+        }
+        case access::Fix::Language: {
+            const QStringList codes{QStringLiteral("he-IL"), QStringLiteral("en-US"), QStringLiteral("ru-RU"), QStringLiteral("ar")};
+            const QStringList names{tr("Hebrew"), tr("English"), tr("Russian"), tr("Arabic")};
+            const int guess = std::max(0, int(codes.indexOf(access::guessLanguage(*m_doc))));
+            bool ok = false;
+            const QString name = QInputDialog::getItem(this, tr("Document language"), tr("The language of the text:"), names, guess, false, &ok);
+            if (!ok) return false;
+            value = codes.value(names.indexOf(name));
+            break;
+        }
+        default: break;
+        }
+        return runFix(item.name, [this, item, value] { return access::applyFix(*m_doc, item.fix, value); });
+    };
+    auto fixAll = [this, runFix](const access::Report& report) {
+        return runFix(tr("Accessibility fixes"), [this, report] { return access::fixAll(*m_doc, report); });
+    };
+    auto* d = new AccessibilityDialog(check, fix, fixAll, this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->show();
 }
 
 void DocumentTab::verifySignatures() {

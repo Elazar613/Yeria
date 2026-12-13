@@ -643,6 +643,10 @@ void MainWindow::createMenus() {
 
     // ---- Tools
     QMenu* tools = menuBar()->addMenu(tr("&Tools"));
+    QAction* accessAct = act("accessible", tr("&Accessibility check..."));
+    accessAct->setToolTip(tr("Check whether people with screen readers can use this document, and fix it"));
+    onTab(accessAct, [](DocumentTab* t) { t->accessibilityCheck(); });
+    tools->addAction(accessAct);
     QAction* compareAct = act("git-compare", tr("&Compare two versions..."));
     compareAct->setToolTip(tr("Show what was added, deleted and changed between two versions of a document"));
     connect(compareAct, &QAction::triggered, this, &MainWindow::compareDocuments);
@@ -723,6 +727,8 @@ void MainWindow::createWelcome() {
         {"file-import", convert, tr("Word or Excel to PDF"), tr("Also PowerPoint, through your Office"), [this] { createPdfFromOffice(); }},
         {"photo", convert, tr("Pictures to PDF"), tr("Scans and photos become one PDF"), [this] { createFromImages(); }},
         {"file-description", convert, tr("To Markdown"), tr("Text for AI tools and websites"), [this] { convertFilesToMarkdown(); }},
+        {"accessible", tools, tr("Accessibility check"), tr("Make the document readable with a screen reader"),
+         [this] { runOnPdf(tr("Accessibility check"), [](DocumentTab* t) { t->accessibilityCheck(); }); }},
         {"git-compare", tools, tr("Compare two versions"), tr("What was added, deleted or changed"), [this] { compareDocuments(); }},
         {"folder-search", view, tr("Search in a folder"), tr("Find a word in all the documents of a folder"), [this] { searchInFolder(); }},
         {"files", pages, tr("Combine files"), tr("Several files into one PDF"), [this] { combineFiles(); }},

@@ -56,6 +56,7 @@ add_library(yeria_core STATIC
     src/core/Layout.cpp
     src/core/Convert.cpp
     src/core/Compare.cpp
+    src/core/Accessibility.cpp
     src/core/FolderSearch.cpp
     src/core/WordAddin.cpp
     src/core/QpdfTools.cpp
@@ -88,6 +89,7 @@ qt_add_executable(yeria WIN32
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
     src/ui/TextBoxEditor.cpp
+    src/ui/AccessibilityDialog.cpp
     src/ui/CompareWindow.cpp
     src/ui/FolderSearchDialog.cpp
     src/ui/DocumentTab.cpp

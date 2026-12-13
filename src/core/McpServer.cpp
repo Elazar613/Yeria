@@ -1,5 +1,6 @@
 #include "core/McpServer.h"
 
+#include "core/Accessibility.h"
 #include "core/Compare.h"
 #include "core/Convert.h"
 #include "core/FolderSearch.h"
@@ -136,6 +137,12 @@ QJsonArray McpServer::toolList() const {
                  "A table that continues over several pages stays on one sheet.",
                  {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
                  {"path", "output"}, false);
+    t << toolDef("pdf_accessibility_check", "Accessibility check",
+                 "Check a PDF for accessibility (tags, title, language, scanned pages, tab order, form field and link descriptions, "
+                 "bookmarks, alternate text, table headers), like Acrobat's accessibility check. With 'output', also fixes everything "
+                 "that can be fixed automatically (adds tags from the layout, title, language, descriptions, bookmarks) and saves the result.",
+                 {{"path", path}, {"password", password}, {"output", prop("string", "Optional: where to save the fixed document")}, {"overwrite", overwrite}},
+                 {"path"}, true);
     t << toolDef("pdf_compare", "Compare two versions",
                  "Compare the text of two versions of a PDF word by word (Hebrew and other right-to-left text included). "
                  "Returns every change (added, deleted, changed) with its page. Optionally saves a copy of the newer version "
@@ -363,6 +370,30 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             int tables = 0;
             if (!convert::pdfToXlsx(*d, out, &err, a.contains("pages") ? pageList(*d) : QList<int>(), &tables)) throw ToolError(err);
             return textResult(QStringLiteral("Saved %1 (%2 tables)").arg(out).arg(tables));
+        }
+        if (name == "pdf_accessibility_check") {
+            auto d = openDoc(inPath());
+            auto describe = [](const access::Report& r) {
+                QString out = QStringLiteral("%1 failed, %2 passed, %3 to check by eye\n").arg(r.failed).arg(r.passed).arg(r.manual);
+                for (const auto& it : r.items) {
+                    const char* s = it.status == access::Status::Passed ? "PASS" : it.status == access::Status::Failed ? "FAIL"
+                                    : it.status == access::Status::Manual ? "CHECK" : "N/A";
+                    out += QStringLiteral("- [%1] %2 / %3%4\n").arg(QLatin1String(s), it.category, it.name, it.detail.isEmpty() ? QString() : QStringLiteral(": ") + it.detail);
+                }
+                return out;
+            };
+            const access::Report r = access::check(*d);
+            QString text = describe(r);
+            if (a.contains("output")) {
+                const QString out = outPath();
+                const auto fixed = access::fixAll(*d, r);
+                if (!fixed.ok()) throw ToolError(fixed.error);
+                writeBytes(fixed.data, out);
+                PdfDocument::OpenStatus st;
+                auto fd = PdfDocument::fromData(fixed.data, str(a, "password").toUtf8(), &st);
+                if (fd) text += QStringLiteral("\nAfter fixing (saved to %1):\n").arg(out) + describe(access::check(*fd));
+            }
+            return textResult(text);
         }
         if (name == "pdf_compare") {
             auto older = openDoc(inPath());

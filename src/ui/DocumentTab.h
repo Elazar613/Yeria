@@ -83,6 +83,7 @@ public slots:
     void batesNumbering();
     void compress();
     void ocr();
+    void accessibilityCheck();
     // protect
     void encrypt();
     void decrypt();

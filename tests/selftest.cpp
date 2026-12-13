@@ -1,5 +1,6 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Accessibility.h"
 #include "core/Compare.h"
 #include "core/Convert.h"
 #include "core/FolderSearch.h"
@@ -639,6 +640,99 @@ int main(int argc, char** argv) {
             check(marked && marked->annotations(0).size() == 2, "the marked copy has the comments");
             const QString rep = compare::report(r, "v1.pdf", "v2.pdf");
             check(rep.contains(QStringLiteral("150,000")), "comparison report");
+        }
+    }
+
+    // ---- accessibility: check, fix, tag
+    {
+        auto statusOf = [](const access::Report& r, const QString& id) {
+            for (const auto& it : r.items)
+                if (it.id == id) return it.status;
+            return access::Status::NotApplicable;
+        };
+        {
+            // a document with real headings: a big title, a smaller subheading, running text and a list
+            QPdfWriter w(out.filePath("access-src.pdf"));
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            auto line = [&](double y, double pt, bool bold, const QString& t) {
+                QFont f("Arial");
+                f.setPixelSize(int(pt));
+                f.setBold(bold);
+                p.setFont(f);
+                p.drawText(QRectF(72, y, 451, pt * 1.6), Qt::AlignRight | Qt::AlignTop, t);
+            };
+            line(72, 24, true, QStringLiteral("סיכום ישיבה"));
+            line(120, 12, false, QStringLiteral("בישיבה השתתפו כל חברי הצוות והוחלט על הצעדים הבאים לקראת השנה החדשה."));
+            line(140, 12, false, QStringLiteral("ההחלטות יופצו לכל העובדים בשבוע הבא בדואר האלקטרוני."));
+            line(180, 17, true, QStringLiteral("החלטות"));
+            line(210, 12, false, QStringLiteral("• לאשר את התקציב"));
+            line(228, 12, false, QStringLiteral("• לגייס שני עובדים"));
+            line(260, 12, false, QStringLiteral("הישיבה הבאה תתקיים בעוד חודש באותו המקום."));
+        }
+        auto ad = PdfDocument::open(out.filePath("access-src.pdf"), {}, &st);
+        check(ad != nullptr, "open a document to check");
+        if (ad) {
+            const access::Report before = access::check(*ad);
+            check(statusOf(before, "tagged") == access::Status::Failed && statusOf(before, "language") == access::Status::Failed,
+                  QStringLiteral("untagged document fails the check (%1 failed)").arg(before.failed));
+            check(access::guessLanguage(*ad) == QStringLiteral("he-IL"), "language guessed from the text: " + access::guessLanguage(*ad));
+            const QString title = access::suggestTitle(*ad);
+            check(title == QStringLiteral("סיכום ישיבה"), "title suggested from the first heading: " + title);
+            const QString textBefore = ad->pageText(0);
+            const QImage imgBefore = ad->render(0, 1.0, true);
+            auto tagged = access::autoTag(*ad);
+            check(tagged.ok(), "tag the document " + tagged.error);
+            if (tagged.ok()) {
+                auto td = PdfDocument::fromData(tagged.data, {}, &st);
+                check(td != nullptr, "the tagged document opens");
+                if (td) {
+                    const access::Report after = access::check(*td);
+                    check(statusOf(after, "tagged") == access::Status::Passed && statusOf(after, "language") == access::Status::Passed &&
+                              statusOf(after, "headings") == access::Status::Passed && statusOf(after, "taborder") == access::Status::Passed,
+                          QStringLiteral("tags, language, headings and tab order pass (%1 failed)").arg(after.failed));
+                    check(td->pageText(0) == textBefore, "tagging keeps the text");
+                    const QImage imgAfter = td->render(0, 1.0, true);
+                    int diff = 0;
+                    for (int y = 0; y < imgAfter.height() && y < imgBefore.height(); y += 2)
+                        for (int x = 0; x < imgAfter.width() && x < imgBefore.width(); x += 2)
+                            if (std::abs(qGray(imgAfter.pixel(x, y)) - qGray(imgBefore.pixel(x, y))) > 40) ++diff;
+                    check(diff < 20, QStringLiteral("tagging keeps the look (%1 different points)").arg(diff));
+                    QFile tf(out.filePath("tagged.pdf"));
+                    if (tf.open(QIODevice::WriteOnly)) tf.write(tagged.data);
+                    // the structure: heading, paragraphs, two lists
+                    const QByteArray raw = tagged.data;
+                    check(raw.contains("/StructTreeRoot") && raw.contains("/MarkInfo"), "structure tree written");
+                }
+                auto titled = access::setTitle(tagged.data, {}, title);
+                auto td2 = titled.ok() ? PdfDocument::fromData(titled.data, {}, &st) : nullptr;
+                check(td2 && statusOf(access::check(*td2), "title") == access::Status::Passed, "title fix");
+                if (td2) {
+                    const auto outline = access::headingsOutline(*td2);
+                    auto withBm = access::setOutline(titled.data, {}, outline);
+                    auto td3 = withBm.ok() ? PdfDocument::fromData(withBm.data, {}, &st) : nullptr;
+                    check(!outline.isEmpty() && td3 && !td3->outline().isEmpty() && td3->outline().first().title == QStringLiteral("סיכום ישיבה"),
+                          "bookmarks from the headings");
+                }
+            }
+        }
+        // tables are tagged with header cells
+        auto tt = PdfDocument::open(out.filePath("tables-src.pdf"), {}, &st);
+        if (tt) {
+            auto tagged = access::autoTag(*tt);
+            auto td = tagged.ok() ? PdfDocument::fromData(tagged.data, {}, &st) : nullptr;
+            check(td && statusOf(access::check(*td), "tableheaders") == access::Status::Passed, "tables get header cells");
+        }
+        // form fields are described by their labels
+        auto fd = PdfDocument::open(out.filePath("forms.pdf"), {}, &st);
+        if (fd) {
+            const access::Report fr = access::check(*fd);
+            auto described = access::describeFields(*fd);
+            auto fd2 = described.ok() ? PdfDocument::fromData(described.data, {}, &st) : nullptr;
+            check(fd2 && statusOf(access::check(*fd2), "fields") == access::Status::Passed,
+                  QStringLiteral("form fields described (before: %1)").arg(int(statusOf(fr, "fields"))));
         }
     }
 

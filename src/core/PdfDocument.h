@@ -39,6 +39,7 @@ struct PageGeom {
 struct OutlineNode {
     QString title;
     int page = -1;
+    double top = -1;  // where on the page it points to: PDF user space y, -1 for the whole page
     QVector<OutlineNode> children;
 };
 
