@@ -74,9 +74,19 @@ qt_add_executable(yeria WIN32
 target_link_libraries(yeria PRIVATE yeria_core Qt6::Widgets Qt6::Svg Qt6::PrintSupport Qt6::Network)
 
 # ---------------------------------------------------------------- CLI / MCP server
-qt_add_executable(yeria-cli src/cli/main.cpp)
+qt_add_executable(yeria-cli src/cli/main.cpp resources/yeria-cli.rc)
 target_link_libraries(yeria-cli PRIVATE yeria_core)
 set_target_properties(yeria-cli PROPERTIES WIN32_EXECUTABLE OFF)
+
+# ---------------------------------------------------------------- self test
+qt_add_executable(yeria-selftest tests/selftest.cpp)
+target_link_libraries(yeria-selftest PRIVATE yeria_core)
+set_target_properties(yeria-selftest PROPERTIES WIN32_EXECUTABLE OFF)
+
+# ---------------------------------------------------------------- icon generator (not built by default)
+qt_add_executable(yeria-mkico EXCLUDE_FROM_ALL tools/mkico.cpp)
+target_link_libraries(yeria-mkico PRIVATE Qt6::Gui Qt6::Svg)
+set_target_properties(yeria-mkico PROPERTIES WIN32_EXECUTABLE OFF)
 
 qt_add_translations(TARGETS yeria yeria-cli
     TS_FILE_DIR translations
@@ -85,7 +95,7 @@ qt_add_translations(TARGETS yeria yeria-cli
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 # Copy runtime DLLs next to the executables for development runs
-foreach(t yeria yeria-cli)
+foreach(t yeria yeria-cli yeria-selftest)
     add_custom_command(TARGET ${t} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PDFIUM_DIR}/bin/pdfium.dll" "$<TARGET_FILE_DIR:${t}>"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${QPDF_DIR}/bin/qpdf30.dll" "$<TARGET_FILE_DIR:${t}>")
@@ -95,7 +105,13 @@ endforeach()
 install(TARGETS yeria yeria-cli RUNTIME DESTINATION .)
 install(FILES "${PDFIUM_DIR}/bin/pdfium.dll" "${QPDF_DIR}/bin/qpdf30.dll" DESTINATION .)
 install(FILES LICENSE README.md DESTINATION . OPTIONAL)
+install(FILES "${QT6_INSTALL_PREFIX}/translations/qtbase_he.qm" "${QT6_INSTALL_PREFIX}/translations/qtbase_ru.qm"
+        DESTINATION translations OPTIONAL)
 install(DIRECTORY "${PDFIUM_DIR}/licenses/" DESTINATION licenses/pdfium OPTIONAL)
 qt_generate_deploy_app_script(TARGET yeria OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR
-    DEPLOY_TOOL_OPTIONS --no-translations --no-system-d3d-compiler --no-opengl-sw)
+    DEPLOY_TOOL_OPTIONS --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --no-compiler-runtime)
 install(SCRIPT ${deploy_script})
+# Visual C++ runtime next to the executables (no installer needed)
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ".")
+set(CMAKE_INSTALL_UCRT_LIBRARIES OFF)
+include(InstallRequiredSystemLibraries)

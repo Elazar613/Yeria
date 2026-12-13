@@ -1,0 +1,240 @@
+// Yeria self test: exercises the core library end to end on real PDFs.
+// Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Exporter.h"
+#include "core/McpServer.h"
+#include "core/Ocr.h"
+#include "core/PdfDocument.h"
+#include "core/Pdfium.h"
+#include "core/QpdfTools.h"
+#include "core/Redactor.h"
+#include "core/RenderWorker.h"
+#include "core/Signer.h"
+#include "core/Tools.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QJsonObject>
+
+#include <fpdf_annot.h>
+
+#include <cstdio>
+#include <windows.h>
+
+using namespace yeria;
+
+static int g_fail = 0;
+static void check(bool ok, const QString& what) {
+    QByteArray b = QStringLiteral("[%1] %2\n").arg(ok ? "ok  " : "FAIL", what).toUtf8();
+    fwrite(b.constData(), 1, size_t(b.size()), stdout);
+    fflush(stdout);
+    if (!ok) ++g_fail;
+}
+
+static QByteArray readAll(const QString& p) {
+    QFile f(p);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+int main(int argc, char** argv) {
+    SetConsoleOutputCP(CP_UTF8);
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("Yeria");
+    app.setOrganizationName("Yeria");
+    if (argc < 3) {
+        printf("usage: yeria-selftest <input.pdf> <outdir>\n");
+        return 2;
+    }
+    initPdfium();
+    const QString in = QString::fromLocal8Bit(argv[1]);
+    QDir out(QString::fromLocal8Bit(argv[2]));
+    out.mkpath(".");
+
+    PdfDocument::OpenStatus st;
+    auto doc = PdfDocument::open(in, {}, &st);
+    check(doc != nullptr, "open " + in);
+    if (!doc) return 1;
+    const int pages = doc->pageCount();
+    check(pages > 0, QStringLiteral("page count %1").arg(pages));
+    QImage img = doc->render(0, 1.0);
+    check(!img.isNull(), QStringLiteral("render page 1 (%1x%2)").arg(img.width()).arg(img.height()));
+    QString text = doc->pageText(0);
+    check(!text.isEmpty(), QStringLiteral("extract text (%1 chars)").arg(text.size()));
+
+    // ---- annotations
+    check(doc->addNote(0, {50, 50}, QStringLiteral("הערה בעברית"), Qt::yellow), "add note");
+    check(doc->addShape(0, FPDF_ANNOT_SQUARE, QRectF(60, 100, 120, 60), Qt::red, QColor(), 2), "add rectangle");
+    check(doc->addInk(0, {{{100, 200}, {150, 220}, {200, 210}}}, Qt::blue, 2), "add ink");
+    auto rects = doc->textRects(0, 0, std::min(20, doc->charCount(0)));
+    if (!rects.isEmpty()) check(doc->addMarkup(0, FPDF_ANNOT_HIGHLIGHT, rects, Qt::yellow), "add highlight");
+    int annots = 0;
+    for (const auto& a : doc->annotations(0))
+        if (a.subtype != FPDF_ANNOT_LINK && a.subtype != FPDF_ANNOT_WIDGET && a.subtype != FPDF_ANNOT_POPUP) ++annots;
+    check(annots >= 3, QStringLiteral("annotations on page 1: %1").arg(annots));
+    check(doc->undo() && doc->redo(), "undo/redo");
+
+    // ---- stamping (Hebrew text)
+    tools::TextStyle ts;
+    ts.font.setPointSizeF(14);
+    ts.color = Qt::darkBlue;
+    check(tools::addTextBox(*doc, 0, QRectF(300, 40, 250, 40), QStringLiteral("שלום עולם — Hello"), ts), "add Hebrew text box");
+    tools::WatermarkOptions wm;
+    wm.text = QStringLiteral("טיוטה");
+    check(tools::addWatermark(*doc, wm), "watermark");
+    tools::HeaderFooterOptions hf;
+    hf.footerCenter = QStringLiteral("עמוד {page} מתוך {pages}");
+    check(tools::addHeaderFooter(*doc, hf), "page numbers");
+    QString err;
+    check(doc->saveAs(out.filePath("edited.pdf"), &err), "save edited.pdf " + err);
+
+    // ---- reopen saved file
+    auto re = PdfDocument::open(out.filePath("edited.pdf"), {}, &st);
+    check(re && re->pageCount() == pages, "reopen edited.pdf");
+    if (re) check(re->pageText(0).contains(QStringLiteral("עמוד")) || re->pageText(0).contains(QStringLiteral("דומע")), "footer text is extractable");
+
+    // ---- page operations
+    auto ops = PdfDocument::open(in, {}, &st);
+    ops->rotatePages({0}, 1);
+    ops->insertBlankPage(0, {595, 842});
+    check(ops->pageCount() == pages + 1, "insert blank page");
+    ops->deletePages({0});
+    check(ops->pageCount() == pages, "delete page");
+    if (pages > 1) check(ops->movePages({pages - 1}, 0), "move page");
+    auto ex = ops->extractPages({0});
+    check(ex && ex->pageCount() == 1, "extract page");
+    check(ops->saveAs(out.filePath("ops.pdf"), &err), "save ops.pdf");
+
+    // ---- redaction
+    auto red = PdfDocument::open(in, {}, &st);
+    QString word;
+    for (const QString& w : red->pageText(0).split(QRegularExpression("\\s+"), Qt::SkipEmptyParts))
+        if (w.size() >= 4) {
+            word = w;
+            break;
+        }
+    if (!word.isEmpty()) {
+        auto hits = red->search(word, false, false);
+        QMap<int, QVector<QRectF>> marks;
+        for (const auto& h : hits) marks[h.page] += h.rects;
+        RedactionResult rr;
+        check(applyRedactions(*red, marks, RedactMode::RemoveObjects, Qt::black, &rr), QStringLiteral("redact \"%1\" (%2 hits)").arg(word).arg(hits.size()));
+        check(red->search(word, false, false).isEmpty(), "redacted word is gone from text layer");
+        red->saveAs(out.filePath("redacted.pdf"), &err);
+        QByteArray raw = readAll(out.filePath("redacted.pdf"));
+        check(!raw.isEmpty(), "save redacted.pdf");
+    }
+
+    // ---- encryption
+    qpdftools::EncryptOptions eo;
+    eo.userPassword = "1234";
+    eo.ownerPassword = "owner-secret";
+    auto enc = qpdftools::encrypt(readAll(in), {}, eo);
+    check(enc.ok(), "encrypt AES-256 " + enc.error);
+    auto encDoc = PdfDocument::fromData(enc.data, {}, &st);
+    check(!encDoc && st == PdfDocument::OpenStatus::PasswordRequired, "encrypted file needs password");
+    encDoc = PdfDocument::fromData(enc.data, "1234", &st);
+    check(encDoc != nullptr, "open with user password");
+    auto dec = qpdftools::decrypt(enc.data, "owner-secret");
+    check(dec.ok(), "decrypt with owner password");
+    auto opt = qpdftools::optimize(readAll(in), {}, {});
+    check(opt.ok(), QStringLiteral("optimize %1 -> %2 bytes").arg(readAll(in).size()).arg(opt.data.size()));
+    int removed = 0;
+    auto san = qpdftools::sanitize(readAll(in), {}, {}, &removed);
+    check(san.ok(), QStringLiteral("sanitize (%1 removed)").arg(removed));
+
+    // ---- signatures
+    QString pfx = out.filePath("test-id.pfx");
+    QFile::remove(pfx);
+    check(Certificate::createSelfSigned(QStringLiteral("ישראל ישראלי"), "test@example.com", "Yeria Test", "1234", 2, pfx, &err), "create self-signed ID " + err);
+    Certificate cert = Certificate::fromPfx(pfx, "wrong", &err);
+    check(cert.isNull(), "wrong PIN rejected");
+    err.clear();
+    cert = Certificate::fromPfx(pfx, "1234", &err);
+    check(!cert.isNull(), "open ID with PIN " + err);
+    if (!cert.isNull()) {
+        SignOptions so;
+        so.page = 0;
+        so.viewRect = QRectF(350, 700, 200, 60);
+        so.reason = QStringLiteral("אני מאשר");
+        so.location = QStringLiteral("ירושלים");
+        QByteArray signedBytes = signPdf(readAll(out.filePath("edited.pdf")), cert, so, &err);
+        check(!signedBytes.isEmpty(), "sign (PAdES, visible) " + err);
+        QFile f(out.filePath("signed.pdf"));
+        f.open(QIODevice::WriteOnly);
+        f.write(signedBytes);
+        f.close();
+        auto vs = verifySignatures(signedBytes);
+        check(vs.size() == 1 && vs[0].integrityOk, "verify: integrity " + (vs.isEmpty() ? QString() : vs[0].error));
+        check(!vs.isEmpty() && vs[0].coversWholeDocument, "verify: covers whole document");
+        check(!vs.isEmpty() && !vs[0].certificateTrusted, "verify: self-signed reported as not trusted");
+        // second signature (incremental) keeps the first valid
+        so.viewRect = QRectF(50, 700, 200, 60);
+        so.pades = false;
+        QByteArray twice = signPdf(signedBytes, cert, so, &err);
+        check(!twice.isEmpty(), "second signature " + err);
+        auto vs2 = verifySignatures(twice);
+        check(vs2.size() == 2 && vs2[0].integrityOk && vs2[1].integrityOk, "both signatures valid");
+        check(vs2.size() == 2 && !vs2[0].coversWholeDocument && vs2[1].coversWholeDocument, "first signature reports later changes");
+        QFile f2(out.filePath("signed-twice.pdf"));
+        f2.open(QIODevice::WriteOnly);
+        f2.write(twice);
+        f2.close();
+        auto sd = PdfDocument::fromData(twice, {}, &st);
+        check(sd && sd->signatureCount() == 2, "PDFium sees 2 signatures");
+        // tamper
+        QByteArray tampered = signedBytes;
+        int pos = tampered.indexOf("/Type /Page");
+        if (pos > 0) tampered[pos + 7] = 'X';
+        auto vt = verifySignatures(tampered);
+        check(!vt.isEmpty() && !vt[0].integrityOk, "tampered document detected");
+    }
+
+    // ---- OCR
+    auto langs = ocrLanguages();
+    QStringList tags;
+    for (const auto& l : langs) tags << l.tag;
+    check(!langs.isEmpty(), "OCR languages: " + tags.join(", "));
+    if (!langs.isEmpty()) {
+        QImage page = doc->render(0, 200.0 / 72.0, false);
+        auto lines = ocrImage(page, tags.contains("he") ? "he" : tags.first(), &err);
+        check(!lines.isEmpty(), QStringLiteral("OCR recognized %1 lines %2").arg(lines.size()).arg(err));
+        if (!lines.isEmpty()) {
+            QByteArray b = ("    first line: " + lines.first().text + "\n").toUtf8();
+            fwrite(b.constData(), 1, size_t(b.size()), stdout);
+        }
+        // make a "scan": page image -> PDF, then OCR it
+        QString png = out.filePath("scan.png");
+        page.save(png);
+        auto scan = tools::imagesToPdf({png}, {}, 0, &err);
+        check(scan && scan->charCount(0) == 0, "image-only PDF has no text");
+        int words = 0;
+        if (scan) {
+            bool ocrOk = ocrDocument(*scan, {0}, tags.contains("he") ? "he" : tags.first(), 200, {}, &err, &words);
+            check(ocrOk && words > 0, QStringLiteral("OCR text layer: %1 words").arg(words));
+            check(scan->charCount(0) > 0, QStringLiteral("scan now searchable (%1 chars)").arg(scan->charCount(0)));
+            scan->saveAs(out.filePath("ocr.pdf"), &err);
+        }
+    }
+
+    // ---- MCP
+    McpServer mcp;
+    mcp.setAllowedRoots({out.absolutePath()});
+    QJsonObject init = mcp.handle({{"jsonrpc", "2.0"}, {"id", 1}, {"method", "initialize"}, {"params", QJsonObject{{"protocolVersion", "2025-06-18"}}}});
+    check(init["result"].toObject()["serverInfo"].toObject()["name"].toString() == "yeria", "MCP initialize");
+    QJsonObject list = mcp.handle({{"jsonrpc", "2.0"}, {"id", 2}, {"method", "tools/list"}});
+    check(list["result"].toObject()["tools"].toArray().size() > 15, "MCP tools/list");
+    QJsonObject denied = mcp.callTool("pdf_info", {{"path", in}});
+    check(denied["isError"].toBool(), "MCP blocks paths outside allowed roots");
+    QJsonObject info = mcp.callTool("pdf_info", {{"path", out.filePath("edited.pdf")}});
+    check(!info["isError"].toBool(), "MCP pdf_info inside root");
+    QJsonObject over = mcp.callTool("pdf_rotate", {{"path", out.filePath("edited.pdf")}, {"angle", 90}, {"output", out.filePath("edited.pdf")}});
+    check(over["isError"].toBool(), "MCP refuses to overwrite without permission");
+
+    RenderWorker::shutdown();
+    printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);
+    return g_fail ? 1 : 0;
+}

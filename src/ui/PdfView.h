@@ -99,6 +99,7 @@ protected:
     void contextMenuEvent(QContextMenuEvent* e) override;
     void changeEvent(QEvent* e) override;
     bool viewportEvent(QEvent* e) override;
+    bool focusNextPrevChild(bool next) override;
 
 private slots:
     void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img);

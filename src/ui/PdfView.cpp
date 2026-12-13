@@ -626,6 +626,12 @@ void PdfView::changeEvent(QEvent* e) {
     if (e->type() == QEvent::LayoutDirectionChange || e->type() == QEvent::PaletteChange) relayout(true);
 }
 
+bool PdfView::focusNextPrevChild(bool next) {
+    // While a form field has focus, Tab belongs to the form (next/previous field).
+    if (m_doc && m_doc->formHasFocus()) return false;
+    return QAbstractScrollArea::focusNextPrevChild(next);
+}
+
 bool PdfView::viewportEvent(QEvent* e) {
     if (e->type() == QEvent::Leave) emit statusMessage(QString());
     return QAbstractScrollArea::viewportEvent(e);
@@ -986,11 +992,11 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         bool handled = vk ? m_doc->formKeyDown(page, vk, formModifiers(e->modifiers())) : false;
         const QString text = e->text();
         if (!text.isEmpty() && !(e->modifiers() & Qt::ControlModifier)) {
+            // PDFium edits text (including backspace and Enter) through OnChar;
+            // Tab is handled by OnKeyDown (moves to the next field).
             for (QChar ch : text)
-                if (ch.unicode() >= 32 || ch == '\r' || ch == '\t' || ch == '\b') {
-                    if (ch == '\b') continue;  // backspace handled by key down
+                if (ch.unicode() >= 32 || ch == '\r' || ch == '\b')
                     m_doc->formChar(page, ch.unicode(), formModifiers(e->modifiers()));
-                }
             handled = true;
         }
         if (handled || vk) return;

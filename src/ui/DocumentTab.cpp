@@ -35,6 +35,7 @@
 #include <QSaveFile>
 #include <QShortcut>
 #include <QSplitter>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -192,7 +193,18 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     m_splitter->addWidget(m_sidebar);
     m_splitter->addWidget(m_view);
     m_splitter->setStretchFactor(1, 1);
-    m_splitter->setSizes({200, 900});
+    m_splitter->setCollapsible(1, false);
+    m_sidebar->setMinimumWidth(150);
+    m_sidebar->tabBar()->setUsesScrollButtons(false);
+    m_sidebar->tabBar()->setExpanding(true);
+    m_sidebar->setIconSize(QSize(18, 18));
+    {
+        int w = Settings::instance().raw().value("ui/sidebarWidth", 250).toInt();
+        m_splitter->setSizes({w, 1000});
+        connect(m_splitter, &QSplitter::splitterMoved, this, [this] {
+            if (m_sidebar->isVisible()) Settings::instance().raw().setValue("ui/sidebarWidth", m_splitter->sizes().value(0));
+        });
+    }
     lay->addWidget(m_splitter, 1);
 
     m_view->setDocument(m_doc.get());

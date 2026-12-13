@@ -221,8 +221,10 @@ Certificate Certificate::fromPfx(const QString& path, const QString& password, Q
         return cert;
     }
     std::wstring pw = password.toStdWString();
-    HCERTSTORE store = PFXImportCertStore(&blob, pw.c_str(), PKCS12_NO_PERSIST_KEY | CRYPT_USER_KEYSET);
-    if (!store && password.isEmpty()) store = PFXImportCertStore(&blob, nullptr, PKCS12_NO_PERSIST_KEY | CRYPT_USER_KEYSET);
+    // Keep the key in memory only (never persisted to the user's key store), as a CNG key.
+    const DWORD importFlags = PKCS12_NO_PERSIST_KEY | PKCS12_ALWAYS_CNG_KSP | CRYPT_USER_KEYSET;
+    HCERTSTORE store = PFXImportCertStore(&blob, pw.c_str(), importFlags);
+    if (!store && password.isEmpty()) store = PFXImportCertStore(&blob, nullptr, importFlags);
     SecureZeroMemory(pw.data(), pw.size() * sizeof(wchar_t));
     if (!store) {
         DWORD e = GetLastError();
@@ -416,8 +418,27 @@ QByteArray signingCertificateV2(PCCERT_CONTEXT c) {
 QByteArray createCms(PCCERT_CONTEXT cert, const QByteArray& part1, const QByteArray& part2, bool pades, bool timestamp,
                      const QString& tsaUrl, QString* error) {
     KeyHandle key;
-    if (!CryptAcquireCertificatePrivateKey(cert, CRYPT_ACQUIRE_ALLOW_NCRYPT_KEY_FLAG | CRYPT_ACQUIRE_COMPARE_KEY_FLAG,
-                                           nullptr, &key.h, &key.spec, &key.mustFree)) {
+    bool haveKey = CryptAcquireCertificatePrivateKey(cert, CRYPT_ACQUIRE_ALLOW_NCRYPT_KEY_FLAG, nullptr, &key.h, &key.spec, &key.mustFree);
+    if (!haveKey) {
+        // Keys imported from a PFX without persisting are attached directly to the context.
+        QByteArray h = certProp(cert, CERT_NCRYPT_KEY_HANDLE_PROP_ID);
+        if (h.size() == sizeof(NCRYPT_KEY_HANDLE)) {
+            key.h = *reinterpret_cast<const NCRYPT_KEY_HANDLE*>(h.constData());
+            key.spec = CERT_NCRYPT_KEY_SPEC;
+            key.mustFree = FALSE;
+            haveKey = true;
+        } else {
+            QByteArray kc = certProp(cert, CERT_KEY_CONTEXT_PROP_ID);
+            if (kc.size() >= int(sizeof(CERT_KEY_CONTEXT))) {
+                auto* ctx = reinterpret_cast<const CERT_KEY_CONTEXT*>(kc.constData());
+                key.h = ctx->hCryptProv;
+                key.spec = ctx->dwKeySpec;
+                key.mustFree = FALSE;
+                haveKey = key.h != 0;
+            }
+        }
+    }
+    if (!haveKey) {
         DWORD e = GetLastError();
         if (error) *error = (e == SCARD_W_CANCELLED_BY_USER || e == ERROR_CANCELLED) ? tr("Cancelled by user")
                                                                                        : tr("Cannot access the private key: %1").arg(winError(e));
@@ -798,18 +819,17 @@ QByteArray signPdf(const QByteArray& pdf, const Certificate& certificate, const 
             return s;
         };
         auto replacePlaceholder = [](QByteArray& s, const QByteArray& key, const QByteArray& value) {
-            // qpdf prints an empty array as "[]" and an empty dictionary as "<< >>"
-            qsizetype k = s.indexOf(key + " [");
-            if (k >= 0) {
-                qsizetype close = s.indexOf(']', k);
-                if (close > k && s.mid(k + key.size(), close - (k + key.size()) + 1).trimmed() == "[]") {
-                    s.replace(k, close - k + 1, key + " " + value);
-                    return true;
-                }
-            }
-            k = s.indexOf(key + " << >>");
-            if (k >= 0) {
-                s.replace(k, key.size() + 6, key + " " + value);
+            // qpdf prints an empty array as "[ ]" and an empty dictionary as "<< >>"
+            for (qsizetype k = s.indexOf(key); k >= 0; k = s.indexOf(key, k + 1)) {
+                qsizetype p = k + key.size();
+                while (p < s.size() && s[p] == ' ') ++p;
+                if (p >= s.size()) break;
+                QByteArray open = s.mid(p, 2) == "<<" ? QByteArray("<<") : s.mid(p, 1);
+                QByteArray close = open == "<<" ? QByteArray(">>") : QByteArray("]");
+                if (open != "[" && open != "<<") continue;
+                qsizetype c = s.indexOf(close, p + open.size());
+                if (c < 0 || !s.mid(p + open.size(), c - p - open.size()).trimmed().isEmpty()) continue;
+                s.replace(k, c + close.size() - k, key + " " + value);
                 return true;
             }
             return false;
