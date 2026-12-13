@@ -1,6 +1,8 @@
 #include "ui/MainWindow.h"
 
 #include "core/Convert.h"
+#include "core/WordAddin.h"
+#include "ui/PdfView.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
@@ -567,6 +569,13 @@ void MainWindow::createMenus() {
     onTab(ai, [](DocumentTab* t) { t->showSidebarPage(5); });
     tools->addAction(ai);
     tools->addSeparator();
+    QAction* addin = act("file-text", tr("Install the Word add-in..."));
+    connect(addin, &QAction::triggered, this, &MainWindow::toggleWordAddin);
+    tools->addAction(addin);
+    connect(tools, &QMenu::aboutToShow, addin, [addin] {
+        addin->setText(wordaddin::isInstalled() ? tr("Remove the Word add-in...") : tr("Install the Word add-in..."));
+        addin->setEnabled(wordaddin::wordBitness() != 0);
+    });
     QAction* mcp = act("link", tr("Connect to Claude / AI agents (MCP)..."));
     connect(mcp, &QAction::triggered, this, &MainWindow::mcpSetup);
     tools->addAction(mcp);
@@ -782,6 +791,10 @@ static DocumentTab* openOfficeFile(MainWindow* w, const QString& path) {
 void MainWindow::openFiles(const QStringList& files) {
     QStringList images;
     for (const QString& f : files) {
+        if (f.startsWith(QLatin1String("yeria-import:"))) {
+            importFromAddin(f.mid(13));
+            continue;
+        }
         QString abs = QFileInfo(f).absoluteFilePath();
         QString ext = QFileInfo(f).suffix().toLower();
         if (ext != "pdf" && QStringList{"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"}.contains(ext)) {
@@ -929,6 +942,54 @@ void MainWindow::convertFilesToMarkdown() {
     if (!failed.isEmpty()) QMessageBox::warning(this, tr("Convert to Markdown"), tr("Some files could not be converted:\n\n%1").arg(failed.join('\n')));
     if (written.size() == 1) offerToOpen(this, tr("Convert to Markdown"), written.first());
     else if (!written.isEmpty()) offerToOpen(this, tr("Convert to Markdown"), written.first());
+}
+
+// A PDF the Word add-in made: opened as a new, unsaved document named after the Word file.
+void MainWindow::importFromAddin(const QString& spec) {
+    const QStringList parts = spec.split('\t');
+    const QString path = parts.value(0);
+    const QString name = parts.value(1);
+    const bool sign = parts.value(2) == QLatin1String("sign");
+    // only files in the add-in's own temporary folder are taken (and removed afterwards)
+    const QString allowed = QDir(QDir::tempPath()).filePath(QStringLiteral("Yeria-import"));
+    const QFileInfo fi(path);
+    if (QDir::cleanPath(fi.absolutePath()).compare(QDir::cleanPath(allowed), Qt::CaseInsensitive) != 0 || fi.suffix().toLower() != QLatin1String("pdf")) {
+        openFiles({path});
+        return;
+    }
+    QFile f(path);
+    QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    f.close();
+    QFile::remove(path);
+    PdfDocument::OpenStatus st;
+    auto doc = data.isEmpty() ? nullptr : PdfDocument::fromData(data, {}, &st);
+    if (!doc) {
+        QMessageBox::warning(this, QStringLiteral("Yeria"), tr("The document from Word could not be opened."));
+        return;
+    }
+    doc->setSuggestedName(name.isEmpty() ? fi.completeBaseName() : name);
+    doc->setModified(true);
+    auto* tab = new DocumentTab(std::move(doc), this);
+    addTab(tab);
+    if (sign) tab->view()->setTool(PdfView::Tool::Signature);
+}
+
+void MainWindow::toggleWordAddin() {
+    QString err;
+    if (wordaddin::isInstalled()) {
+        if (QMessageBox::question(this, tr("Word add-in"), tr("Remove the Yeria add-in from Word?")) != QMessageBox::Yes) return;
+        if (!wordaddin::uninstall(&err)) QMessageBox::warning(this, tr("Word add-in"), err);
+        else QMessageBox::information(this, tr("Word add-in"), tr("The add-in was removed. It disappears from Word the next time Word starts."));
+        return;
+    }
+    if (!wordaddin::install(&err)) {
+        QMessageBox::warning(this, tr("Word add-in"), err);
+        return;
+    }
+    QString msg = tr("The add-in is installed.\n\nIn Word you will find a new \"Yeria\" tab with large buttons: open the document as a PDF in Yeria, "
+                     "sign it, or save it as Markdown.");
+    if (wordaddin::wordRunning()) msg += QStringLiteral("\n\n") + tr("Close Word and open it again to see the new tab.");
+    QMessageBox::information(this, tr("Word add-in"), msg);
 }
 
 void MainWindow::newBlank() {

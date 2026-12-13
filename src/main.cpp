@@ -45,6 +45,8 @@ int main(int argc, char* argv[]) {
     QApplication::setWindowIcon(Icons::appIcon());
 
     // yeria [--new-window] [--find "text"] [--zoom percent] [file ...]
+    //       [--import <pdf> [--name <title>] [--sign]]   (a PDF made by the Word add-in: opened as a
+    //                                                    new document, the temporary file is removed)
     QStringList files;
     QString findText;
     double zoomPercent = 0;
@@ -52,6 +54,16 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < args.size(); ++i) {
         const QString& a = args[i];
         if (a == "--find" && i + 1 < args.size()) findText = args[++i];
+        else if (a == "--import" && i + 1 < args.size()) {
+            QString path = QFileInfo(args[++i]).absoluteFilePath(), name;
+            bool sign = false;
+            while (i + 1 < args.size() && (args[i + 1] == "--name" || args[i + 1] == "--sign")) {
+                if (args[++i] == "--sign") sign = true;
+                else if (i + 1 < args.size()) name = args[++i];
+            }
+            // travels to an already running Yeria like a file name
+            files << QStringLiteral("yeria-import:%1\t%2\t%3").arg(path, name, sign ? QStringLiteral("sign") : QString());
+        }
         else if (a == "--zoom" && i + 1 < args.size()) zoomPercent = args[++i].toDouble();
         else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
     }

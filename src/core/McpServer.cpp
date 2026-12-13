@@ -123,7 +123,8 @@ QJsonArray McpServer::toolList() const {
     t << toolDef("convert_to_markdown", "Convert to Markdown",
                  "Convert a document to Markdown text: PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), CSV or text. "
                  "Keeps headings, lists and tables; Hebrew and other right-to-left text come out in reading order.",
-                 {{"path", prop("string", "Document path")}, {"password", password}, {"max_chars", prop("integer", "Truncate output (default 200000)")}},
+                 {{"path", prop("string", "Document path")}, {"password", password}, {"max_chars", prop("integer", "Truncate output (default 200000)")},
+                  {"output", prop("string", "Optional .md file to write (the text is still returned)")}, {"overwrite", overwrite}},
                  {"path"}, true);
     t << toolDef("pdf_to_word", "Convert PDF to Word", "Convert a PDF to an editable Word document (.docx) with headings, lists and pictures.",
                  {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
@@ -319,6 +320,7 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             QString err;
             QString md = convert::toMarkdown(inPath(), &err, str(a, "password").toUtf8());
             if (md.isEmpty() && !err.isEmpty()) throw ToolError(err);
+            if (a.contains("output")) writeBytes(md.toUtf8(), outPath());  // outPath refuses in read-only mode
             const int maxChars = a.value("max_chars").toInt(200000);
             if (md.size() > maxChars) md = md.left(maxChars) + QStringLiteral("\n[truncated]");
             return textResult(md);

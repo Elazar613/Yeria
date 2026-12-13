@@ -42,6 +42,8 @@ private slots:
     void convertPdfToMarkdown();
     void createPdfFromOffice();
     void convertFilesToMarkdown();
+    void toggleWordAddin();
+    void importFromAddin(const QString& spec);
     void newBlank();
     void createFromImages();
     void createFromClipboard();

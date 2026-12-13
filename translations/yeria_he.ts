@@ -2425,6 +2425,42 @@ Continue?</source>
 
 %1</translation>
     </message>
+    <message>
+        <source>Install the Word add-in...</source>
+        <translation>התקנת התוסף לוורד...</translation>
+    </message>
+    <message>
+        <source>Remove the Word add-in...</source>
+        <translation>הסרת התוסף מוורד...</translation>
+    </message>
+    <message>
+        <source>The document from Word could not be opened.</source>
+        <translation>לא ניתן לפתוח את המסמך שהגיע מוורד.</translation>
+    </message>
+    <message>
+        <source>Word add-in</source>
+        <translation>תוסף לוורד</translation>
+    </message>
+    <message>
+        <source>Remove the Yeria add-in from Word?</source>
+        <translation>להסיר את התוסף של יריעה מוורד?</translation>
+    </message>
+    <message>
+        <source>The add-in was removed. It disappears from Word the next time Word starts.</source>
+        <translation>התוסף הוסר. הוא ייעלם מוורד בפעם הבאה שוורד ייפתח.</translation>
+    </message>
+    <message>
+        <source>The add-in is installed.
+
+In Word you will find a new "Yeria" tab with large buttons: open the document as a PDF in Yeria, sign it, or save it as Markdown.</source>
+        <translation>התוסף הותקן.
+
+בוורד תופיע לשונית חדשה בשם "יריעה" עם כפתורים גדולים: פתיחת המסמך כ-PDF ביריעה, חתימה עליו, או שמירה כ-Markdown.</translation>
+    </message>
+    <message>
+        <source>Close Word and open it again to see the new tab.</source>
+        <translation>כדי לראות את הלשונית החדשה צריך לסגור את וורד ולפתוח אותו שוב.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3625,6 +3661,21 @@ Open it in your browser?</source>
     <message>
         <source>Cannot open %1</source>
         <translation>לא ניתן לפתוח את %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::wordaddin</name>
+    <message>
+        <source>Microsoft Word is not installed on this computer.</source>
+        <translation>Microsoft Word לא מותקן במחשב הזה.</translation>
+    </message>
+    <message>
+        <source>The %1-bit Word add-in is missing from Yeria's folder.</source>
+        <translation>התוסף לוורד בגרסת %1 ביט חסר בתיקייה של יריעה.</translation>
+    </message>
+    <message>
+        <source>Cannot write to the registry.</source>
+        <translation>לא ניתן לכתוב לרישום של Windows.</translation>
     </message>
 </context>
 </TS>

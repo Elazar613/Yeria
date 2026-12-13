@@ -55,6 +55,7 @@ add_library(yeria_core STATIC
     src/core/TextEdit.cpp
     src/core/Layout.cpp
     src/core/Convert.cpp
+    src/core/WordAddin.cpp
     src/core/QpdfTools.cpp
     src/core/Signer.cpp
     src/core/Ocr.cpp
@@ -123,7 +124,16 @@ foreach(t yeria yeria-cli yeria-selftest)
 endforeach()
 
 # ---------------------------------------------------------------- install / deploy
+# ---------------------------------------------------------------- Word add-in (plain COM DLL, static runtime)
+add_library(yeria-word-addin SHARED addins/word/YeriaWordAddin.cpp addins/word/YeriaWordAddin.def)
+set_target_properties(yeria-word-addin PROPERTIES OUTPUT_NAME YeriaWordAddin64 MSVC_RUNTIME_LIBRARY MultiThreaded)
+target_link_libraries(yeria-word-addin PRIVATE ole32 oleaut32 shell32 user32 advapi32)
+add_dependencies(yeria yeria-word-addin)
+
 install(TARGETS yeria yeria-cli RUNTIME DESTINATION .)
+install(TARGETS yeria-word-addin RUNTIME DESTINATION .)
+# 32-bit add-in for 32-bit Office, built by build.bat when the x86 compiler is installed
+install(FILES "${CMAKE_BINARY_DIR}/YeriaWordAddin32.dll" DESTINATION . OPTIONAL)
 install(FILES "${PDFIUM_DIR}/bin/pdfium.dll" "${QPDF_DIR}/bin/qpdf30.dll" DESTINATION .)
 install(FILES LICENSE README.md DESTINATION . OPTIONAL)
 if(Tesseract_FOUND)

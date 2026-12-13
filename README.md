@@ -21,6 +21,8 @@
 - **חתימה דיגיטלית**: חתימה גלויה או בלתי נראית בתקן PAdES, עם תעודות ממאגר ווינדוס (כולל כרטיס חכם וטוקן — ווינדוס מבקש את ה-PIN), קובצי PFX/P12 מוגני PIN, או מזהה דיגיטלי אישי שיריעה יוצרת ומצפינה ב-PIN שלכם. חתימה בכתב יד (ציור או תמונה), חותמת זמן מאושרת, אישור מסמך (DocMDP), ואימות חתימות מלא.
 - **זיהוי טקסט (OCR)**: מנוע Tesseract מובנה עם עברית, אנגלית ורוסית (בלי הורדות נוספות), או מנוע ה-OCR של ווינדוס. הופך סריקות למסמכים שאפשר לחפש בהם ולהעתיק מהם.
 - **הקטנת קבצים**: דחיסת תמונות ומבנה.
+- **המרה**: PDF לוורד (עם כותרות, רשימות ותמונות, ועברית מימין לשמאל), PDF ל-Markdown, יצירת PDF מקובצי וורד, אקסל ופאוורפוינט (דרך האופיס המותקן), והמרת קובצי וורד, אקסל ופאוורפוינט ל-Markdown בלי צורך באופיס.
+- **תוסף לוורד**: מותקן מתוך יריעה (כלים > התקנת התוסף לוורד) בלי הרשאות מנהל, ומוסיף לוורד לשונית "יריעה" עם כפתורים גדולים: פתיחה כ-PDF ביריעה, חתימה כ-PDF ושמירה כ-Markdown.
 - **ייצוא**: לתמונות, לטקסט, ל-HTML, חילוץ תמונות וקבצים מצורפים.
 - **עוזר בינה מלאכותית מקומי** (Ollama): סיכום, הסבר ושאלות על המסמך — הכול על המחשב שלכם.
 - **שרת MCP**: עוזרי AI כמו Claude יכולים לעבוד עם קובצי PDF דרך יריעה, באופן מאובטח.
@@ -44,6 +46,8 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 - **Digital signatures**: visible or invisible PAdES / PKCS#7 signatures using the Windows certificate store (smart cards and USB tokens — Windows asks for the PIN), PIN-protected PFX/P12 files, or a personal digital ID created by Yeria and encrypted with your PIN. Handwritten signature (draw or image), RFC 3161 trusted timestamps, certification (DocMDP), and full signature validation. Signing uses incremental updates, so existing signatures stay valid.
 - **OCR** with the bundled Tesseract engine (Hebrew, English, Russian included; works offline) or the Windows OCR engine. It adds an invisible, searchable text layer.
 - **Reduce file size**: image downsampling/recompression, object streams.
+- **Convert**: PDF to Word (headings, lists, pictures, right-to-left text), PDF to Markdown, PDF from Word/Excel/PowerPoint files (through the installed Microsoft Office or LibreOffice), and Word/Excel/PowerPoint to Markdown without Office.
+- **Word add-in**: installed from Yeria (Tools > Install the Word add-in), per user, no administrator rights. Adds a "Yeria" ribbon tab with large buttons: open as PDF in Yeria, sign as PDF, save as Markdown. 64-bit and 32-bit Office.
 - **Export**: images, text, HTML, extract images and attachments.
 - **Local AI assistant** (Ollama): summarize, explain, ask about the document — stays on your PC.
 - **MCP server** (`yeria-cli mcp`): lets AI agents such as Claude Desktop / Claude Code work with PDFs, confined to folders you allow, never modifying originals, and never signing in your name.

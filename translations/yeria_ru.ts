@@ -2437,6 +2437,42 @@ Continue?</source>
 
 %1</translation>
     </message>
+    <message>
+        <source>Install the Word add-in...</source>
+        <translation>Установить надстройку для Word...</translation>
+    </message>
+    <message>
+        <source>Remove the Word add-in...</source>
+        <translation>Удалить надстройку из Word...</translation>
+    </message>
+    <message>
+        <source>The document from Word could not be opened.</source>
+        <translation>Не удалось открыть документ из Word.</translation>
+    </message>
+    <message>
+        <source>Word add-in</source>
+        <translation>Надстройка для Word</translation>
+    </message>
+    <message>
+        <source>Remove the Yeria add-in from Word?</source>
+        <translation>Удалить надстройку Yeria из Word?</translation>
+    </message>
+    <message>
+        <source>The add-in was removed. It disappears from Word the next time Word starts.</source>
+        <translation>Надстройка удалена. Она исчезнет из Word при следующем запуске Word.</translation>
+    </message>
+    <message>
+        <source>The add-in is installed.
+
+In Word you will find a new "Yeria" tab with large buttons: open the document as a PDF in Yeria, sign it, or save it as Markdown.</source>
+        <translation>Надстройка установлена.
+
+В Word появится вкладка «Yeria» с крупными кнопками: открыть документ как PDF в Yeria, подписать его или сохранить как Markdown.</translation>
+    </message>
+    <message>
+        <source>Close Word and open it again to see the new tab.</source>
+        <translation>Закройте Word и откройте его снова, чтобы увидеть новую вкладку.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3638,6 +3674,21 @@ Open it in your browser?</source>
     <message>
         <source>Cannot open %1</source>
         <translation>Не удалось открыть %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::wordaddin</name>
+    <message>
+        <source>Microsoft Word is not installed on this computer.</source>
+        <translation>Microsoft Word не установлен на этом компьютере.</translation>
+    </message>
+    <message>
+        <source>The %1-bit Word add-in is missing from Yeria's folder.</source>
+        <translation>В папке Yeria нет %1-битной надстройки для Word.</translation>
+    </message>
+    <message>
+        <source>Cannot write to the registry.</source>
+        <translation>Не удаётся записать в реестр.</translation>
     </message>
 </context>
 </TS>
