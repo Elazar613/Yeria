@@ -194,10 +194,17 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     m_splitter->addWidget(m_view);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setCollapsible(1, false);
-    m_sidebar->setMinimumWidth(150);
     m_sidebar->tabBar()->setUsesScrollButtons(false);
     m_sidebar->tabBar()->setExpanding(true);
     m_sidebar->setIconSize(QSize(18, 18));
+    // Icon-only tabs: keep them compact so all six fit, and never let the
+    // sidebar shrink below the width of the tab row (tabs would be clipped).
+    m_sidebar->tabBar()->setStyleSheet(QStringLiteral(
+        "QTabBar::tab { min-width: 24px; padding: 5px 4px; margin: 0px; border: none;"
+        " border-bottom: 2px solid transparent; background: transparent; }"
+        "QTabBar::tab:hover { background: palette(midlight); }"
+        "QTabBar::tab:selected { border-bottom: 2px solid palette(highlight); }"));
+    m_sidebar->setMinimumWidth(qMax(150, m_sidebar->tabBar()->minimumSizeHint().width() + 4));
     {
         int w = Settings::instance().raw().value("ui/sidebarWidth", 250).toInt();
         m_splitter->setSizes({w, 1000});

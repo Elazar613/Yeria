@@ -49,6 +49,7 @@ void PdfView::setDocument(PdfDocument* doc) {
     if (m_doc) disconnect(m_doc, nullptr, this, nullptr);
     m_doc = doc;
     m_cache.clear();
+    m_detail.clear();
     m_links.clear();
     m_hits.clear();
     m_redactions.clear();
@@ -327,6 +328,7 @@ void PdfView::setTool(Tool t) {
 
 void PdfView::refresh() {
     m_cache.clear();
+    m_detail.clear();
     m_links.clear();
     relayout(true);
     viewport()->update();
@@ -444,16 +446,29 @@ void PdfView::requestRenders() {
     for (int p : want)
         if (!vis.contains(p)) ordered << p;
     ordered += vis;
+    // Order matters: the worker renders the newest request first. Whole pages go in first,
+    // then the sharp detail of visible pages, so the detail of the centre page comes first.
     for (int p : ordered) {
+        const bool tiled = isTiled(p, scale);
+        const double s = tiled ? baseScale(p) : scale;
         auto it = m_cache.constFind(p);
-        if (it != m_cache.constEnd() && std::abs(it->scale - scale) < 1e-3) continue;
-        double s = scale;
-        // cap huge renders (weak machines): at most ~40 MP per page
-        QSizeF px = m_pageSizes[p] * s;
-        double mp = px.width() * px.height() / 1e6;
-        if (mp > 40) s *= std::sqrt(40 / mp);
         if (it != m_cache.constEnd() && std::abs(it->scale - s) < 1e-3) continue;
         w->request({quintptr(this), m_doc->core(), p, s, true});
+    }
+    for (int p : std::as_const(vis)) {
+        if (!isTiled(p, scale)) {
+            m_detail.remove(p);
+            continue;
+        }
+        auto it = m_detail.constFind(p);
+        if (it != m_detail.constEnd() && !it->stale && std::abs(it->scale - scale) < 1e-3
+            && it->clip.contains(neededClip(p, scale, 0)))
+            continue;
+        w->request({quintptr(this), m_doc->core(), p, scale, true, neededClip(p, scale, 0.5)});
+    }
+    for (auto it = m_detail.begin(); it != m_detail.end();) {  // detail is only kept for visible pages
+        if (!vis.contains(it.key())) it = m_detail.erase(it);
+        else ++it;
     }
     evictCache();
 }
@@ -474,8 +489,43 @@ void PdfView::evictCache() {
     }
 }
 
-void PdfView::onRendered(quintptr client, const void* core, int page, double scale, const QImage& img) {
+// Pages bigger than this on screen are drawn from a fixed low-resolution backdrop plus a
+// sharp render of just the visible part: fast and light on memory at any zoom.
+static constexpr double kTileThresholdPx = 12e6;
+static constexpr double kBasePx = 4e6;
+
+bool PdfView::isTiled(int page, double scale) const {
+    QSizeF px = m_pageSizes.value(page) * scale;
+    return px.width() * px.height() > kTileThresholdPx;
+}
+
+double PdfView::baseScale(int page) const {
+    QSizeF pt = m_pageSizes.value(page);
+    double area = std::max(1.0, pt.width() * pt.height());
+    return std::sqrt(kBasePx / area);
+}
+
+QRect PdfView::neededClip(int page, double scale, double margin) const {
+    QRectF r = pageRectViewport(page);
+    QRectF vp = QRectF(viewport()->rect());
+    vp.adjust(-vp.width() * margin / 2, -vp.height() * margin / 2, vp.width() * margin / 2, vp.height() * margin / 2);
+    QRectF local = r.intersected(vp).translated(-r.topLeft());
+    if (local.isEmpty()) return {};
+    // logical px -> device px at `scale` (the page rect is pxPerPt per point; scale includes the dpr)
+    const double k = scale / pxPerPt();
+    QRect clip = QRectF(local.x() * k, local.y() * k, local.width() * k, local.height() * k).toAlignedRect();
+    QSizeF full = m_pageSizes.value(page) * scale;
+    return clip.intersected(QRect(0, 0, int(std::lround(full.width())), int(std::lround(full.height()))));
+}
+
+void PdfView::onRendered(quintptr client, const void* core, int page, double scale, const QImage& img, const QRect& clip) {
     if (client != quintptr(this) || !m_doc || core != m_doc->core().get() || img.isNull()) return;
+    if (!clip.isEmpty()) {
+        if (std::abs(scale - renderScale()) > 1e-3) return;  // zoom changed meanwhile
+        m_detail[page] = {img, scale, clip};
+        viewport()->update();
+        return;
+    }
     m_cache[page] = {img, scale};
     QRectF r = pageRectViewport(page);
     if (r.intersects(viewport()->rect())) viewport()->update(r.toAlignedRect().adjusted(-2, -2, 2, 2));
@@ -483,6 +533,7 @@ void PdfView::onRendered(quintptr client, const void* core, int page, double sca
 
 void PdfView::onStructureChanged() {
     m_cache.clear();
+    m_detail.clear();
     m_links.clear();
     m_selAnnot = m_selObj = -1;
     clearSelection();
@@ -494,6 +545,7 @@ void PdfView::onStructureChanged() {
 void PdfView::onPageChanged(int page) {
     // keep the stale image visible until the new one arrives (no flicker)
     if (m_cache.contains(page)) m_cache[page].scale = -1;
+    if (m_detail.contains(page)) m_detail[page].stale = true;
     m_links.remove(page);
     if (page < m_pageSizes.size() && m_doc) {
         QSizeF s = m_doc->pageSizeQuick(page);
@@ -521,12 +573,26 @@ void PdfView::paintEvent(QPaintEvent* e) {
         p.fillRect(r.translated(2, 3), QColor(0, 0, 0, 50));
         p.fillRect(r, Qt::white);
         auto it = m_cache.constFind(i);
+        const bool tiled = isTiled(i, scale);
         if (it != m_cache.constEnd()) {
-            p.setRenderHint(QPainter::SmoothPixmapTransform, std::abs(it->scale - scale) > 1e-3);
+            const bool exact = std::abs(it->scale - scale) < 1e-3;
+            p.setRenderHint(QPainter::SmoothPixmapTransform, !exact);
             p.drawImage(r, it->image);
-            if (std::abs(it->scale - scale) > 1e-3) needRender = true;
+            if (!exact && (!tiled || std::abs(it->scale - baseScale(i)) > 1e-3)) needRender = true;
         } else {
             needRender = true;
+        }
+        if (tiled) {
+            auto d = m_detail.constFind(i);
+            if (d != m_detail.constEnd() && std::abs(d->scale - scale) < 1e-3) {
+                const double k = pxPerPt() / scale;  // device px -> logical px
+                QRectF target(r.x() + d->clip.x() * k, r.y() + d->clip.y() * k, d->clip.width() * k, d->clip.height() * k);
+                p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+                p.drawImage(target, d->image);
+                if (d->stale || !d->clip.contains(neededClip(i, scale, 0))) needRender = true;
+            } else {
+                needRender = true;
+            }
         }
         p.setPen(QPen(QColor(0, 0, 0, 60), 1));
         p.setBrush(Qt::NoBrush);

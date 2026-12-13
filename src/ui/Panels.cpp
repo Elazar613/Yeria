@@ -125,7 +125,8 @@ void ThumbnailPanel::requestVisible() {
     }
 }
 
-void ThumbnailPanel::onRendered(quintptr client, const void* core, int page, double, const QImage& img) {
+void ThumbnailPanel::onRendered(quintptr client, const void* core, int page, double, const QImage& img, const QRect& clip) {
+    if (!clip.isEmpty()) return;
     if (client != quintptr(this) || !m_doc || core != m_doc->core().get() || page >= count()) return;
     QPixmap pm(iconSize() * devicePixelRatioF());
     pm.setDevicePixelRatio(devicePixelRatioF());

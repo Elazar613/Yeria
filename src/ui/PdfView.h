@@ -102,7 +102,7 @@ protected:
     bool focusNextPrevChild(bool next) override;
 
 private slots:
-    void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img);
+    void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img, const QRect& clip);
     void onStructureChanged();
     void onPageChanged(int page);
 
@@ -111,6 +111,15 @@ private:
         QImage image;
         double scale = 0;
     };
+    struct DetailEntry {  // sharp render of the visible part of a page at high zoom
+        QImage image;
+        double scale = 0;
+        QRect clip;  // device pixels at `scale`
+        bool stale = false;  // page changed: still drawn until the new render arrives
+    };
+    bool isTiled(int page, double scale) const;
+    double baseScale(int page) const;
+    QRect neededClip(int page, double scale, double margin) const;
     void relayout(bool keepPosition = true);
     double pxPerPt() const;
     double renderScale() const;
@@ -139,6 +148,7 @@ private:
     LayoutMode m_layout = LayoutMode::Continuous;
     int m_currentPage = 0;
     QHash<int, CacheEntry> m_cache;
+    QHash<int, DetailEntry> m_detail;
     QHash<int, QVector<LinkInfo>> m_links;
     QTimer m_renderTimer;
 

@@ -232,13 +232,17 @@ PageGeom PdfCore::geom(int index) {
     return g;
 }
 
-QImage PdfCore::render(int index, double scale, bool annots, bool forms, bool grayscale) {
+QImage PdfCore::render(int index, double scale, bool annots, bool forms, bool grayscale, const QRect& clip) {
     YERIA_PDFIUM_LOCK;
     FPDF_PAGE p = page(index);
     if (!p) return {};
     QSizeF vs = geom(index).viewSize();
-    int w = std::max(1, int(std::lround(vs.width() * scale)));
-    int h = std::max(1, int(std::lround(vs.height() * scale)));
+    const int fullW = std::max(1, int(std::lround(vs.width() * scale)));
+    const int fullH = std::max(1, int(std::lround(vs.height() * scale)));
+    QRect area(0, 0, fullW, fullH);
+    if (!clip.isEmpty()) area = clip.intersected(area);
+    if (area.isEmpty()) return {};
+    const int w = area.width(), h = area.height();
     if (qint64(w) * h > 400LL * 1000 * 1000 / 4) return {};  // refuse absurd allocations
     QImage img(w, h, QImage::Format_ARGB32_Premultiplied);
     if (img.isNull()) return {};
@@ -248,8 +252,9 @@ QImage PdfCore::render(int index, double scale, bool annots, bool forms, bool gr
     int flags = FPDF_LCD_TEXT;
     if (annots) flags |= FPDF_ANNOT;
     if (grayscale) flags |= FPDF_GRAYSCALE;
-    FPDF_RenderPageBitmap(bmp, p, 0, 0, w, h, 0, flags);
-    if (forms && form) FPDF_FFLDraw(form, bmp, p, 0, 0, w, h, 0, flags);
+    // the page is laid out at its full size and shifted so only `area` lands in the bitmap
+    FPDF_RenderPageBitmap(bmp, p, -area.x(), -area.y(), fullW, fullH, 0, flags);
+    if (forms && form) FPDF_FFLDraw(form, bmp, p, -area.x(), -area.y(), fullW, fullH, 0, flags);
     FPDFBitmap_Destroy(bmp);
     return img;
 }

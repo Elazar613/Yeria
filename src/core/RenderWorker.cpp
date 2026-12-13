@@ -29,8 +29,11 @@ void RenderWorker::shutdown() {
 
 void RenderWorker::request(const RenderJob& job) {
     QMutexLocker l(&m_mutex);
+    if (m_currentCore == job.core.get() && m_current.client == job.client && m_current.page == job.page
+        && m_current.scale == job.scale && m_current.clip == job.clip)
+        return;  // already being rendered; the result is on its way
     for (auto it = m_jobs.begin(); it != m_jobs.end(); ++it) {
-        if (it->client == job.client && it->core == job.core && it->page == job.page && it->scale == job.scale) {
+        if (it->client == job.client && it->core == job.core && it->page == job.page && it->scale == job.scale && it->clip == job.clip) {
             m_jobs.erase(it);
             break;
         }
@@ -54,9 +57,15 @@ void RenderWorker::run() {
             if (m_stop) return;
             job = std::move(m_jobs.back());
             m_jobs.pop_back();
+            m_current = {job.client, nullptr, job.page, job.scale, job.annots, job.clip};
+            m_currentCore = job.core.get();
         }
-        QImage img = job.core->render(job.page, job.scale, job.annots, job.annots);
-        emit rendered(job.client, job.core.get(), job.page, job.scale, img);
+        QImage img = job.core->render(job.page, job.scale, job.annots, job.annots, false, job.clip);
+        emit rendered(job.client, job.core.get(), job.page, job.scale, img, job.clip);
+        {
+            QMutexLocker l(&m_mutex);
+            m_currentCore = nullptr;
+        }
         job.core.reset();  // may destroy the core here; PdfCore locks PDFium itself
     }
 }

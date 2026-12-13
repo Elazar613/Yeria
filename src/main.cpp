@@ -5,6 +5,7 @@
 #include "core/RenderWorker.h"
 #include "ui/DocumentTab.h"
 #include "ui/MainWindow.h"
+#include "ui/PdfView.h"
 #include "ui/PreferencesDialog.h"
 
 #include <QApplication>
@@ -15,6 +16,8 @@
 #include <QLocalSocket>
 #include <QStyleFactory>
 #include <QTranslator>
+
+#include <algorithm>
 
 using namespace yeria;
 
@@ -41,13 +44,15 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(YERIA_VERSION));
     QApplication::setWindowIcon(Icons::appIcon());
 
-    // yeria [--new-window] [--find "text"] [file ...]
+    // yeria [--new-window] [--find "text"] [--zoom percent] [file ...]
     QStringList files;
     QString findText;
+    double zoomPercent = 0;
     const QStringList args = app.arguments().mid(1);
     for (int i = 0; i < args.size(); ++i) {
         const QString& a = args[i];
         if (a == "--find" && i + 1 < args.size()) findText = args[++i];
+        else if (a == "--zoom" && i + 1 < args.size()) zoomPercent = args[++i].toDouble();
         else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
     }
     if (!app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
@@ -75,9 +80,12 @@ int main(int argc, char* argv[]) {
     MainWindow* w = new MainWindow;
     w->show();
     if (!files.isEmpty()) w->openFiles(files);
-    if (!findText.isEmpty())
-        QMetaObject::invokeMethod(w, [w, findText] {
-            if (DocumentTab* t = w->currentTab()) t->searchFor(findText);
+    if (!findText.isEmpty() || zoomPercent > 0)
+        QMetaObject::invokeMethod(w, [w, findText, zoomPercent] {
+            DocumentTab* t = w->currentTab();
+            if (!t) return;
+            if (zoomPercent > 0) t->view()->setZoom(std::clamp(zoomPercent / 100.0, 0.1, 8.0));
+            if (!findText.isEmpty()) t->searchFor(findText);
         }, Qt::QueuedConnection);
 
     // ---- single instance server

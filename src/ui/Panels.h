@@ -46,7 +46,7 @@ protected:
 
 private slots:
     void rebuild();
-    void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img);
+    void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img, const QRect& clip);
     void requestVisible();
     void onPageChanged(int page);
 

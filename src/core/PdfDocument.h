@@ -99,7 +99,10 @@ public:
     void closePage(int index);
     void closeAllPages();
     PageGeom geom(int index);
-    QImage render(int index, double scale, bool annots = true, bool forms = true, bool grayscale = false);
+    // clip: a sub-rectangle of the page in device pixels at `scale` (empty = whole page),
+    // used for sharp rendering of just the visible part at high zoom.
+    QImage render(int index, double scale, bool annots = true, bool forms = true, bool grayscale = false,
+                  const QRect& clip = QRect());
     void setupForms();
 };
 

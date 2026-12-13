@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QImage>
+#include <QRect>
 #include <QMutex>
 #include <QObject>
 #include <QThread>
@@ -20,6 +21,7 @@ struct RenderJob {
     int page = 0;
     double scale = 1.0;
     bool annots = true;
+    QRect clip;  // device pixels at `scale`; empty = whole page
 };
 
 class RenderWorker : public QThread {
@@ -32,7 +34,7 @@ public:
     void clear(quintptr client);
 
 signals:
-    void rendered(quintptr client, const void* core, int page, double scale, const QImage& image);
+    void rendered(quintptr client, const void* core, int page, double scale, const QImage& image, const QRect& clip);
 
 protected:
     void run() override;
@@ -42,6 +44,8 @@ private:
     QMutex m_mutex;
     QWaitCondition m_cond;
     std::deque<RenderJob> m_jobs;
+    RenderJob m_current;  // being rendered right now (core not held)
+    const void* m_currentCore = nullptr;
     bool m_stop = false;
 };
 
