@@ -339,6 +339,7 @@ void PdfDocument::setFilePath(const QString& p) { m_path = p; }
 
 QString PdfDocument::displayName() const {
     if (m_path.isEmpty()) {
+        if (!m_suggestedName.isEmpty()) return m_suggestedName;
         QString t = metadata("Title");
         return t.isEmpty() ? QCoreApplication::translate("PdfDocument", "Untitled") : t;
     }

@@ -121,6 +121,8 @@ public:
 
     QString filePath() const { return m_path; }
     void setFilePath(const QString& p);
+    // name shown (and offered when saving) for a document that has no file yet, e.g. a converted one
+    void setSuggestedName(const QString& n) { m_suggestedName = n; }
     QString displayName() const;
     QByteArray password() const { return m_password; }
 
@@ -233,6 +235,7 @@ private:
 
     std::shared_ptr<PdfCore> m_core;
     QString m_path;
+    QString m_suggestedName;
     QByteArray m_password;
     QString m_author;
     bool m_modified = false;

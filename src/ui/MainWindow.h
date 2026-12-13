@@ -37,6 +37,11 @@ protected:
 
 private slots:
     void openDialog();
+    // conversion
+    void convertPdfToWord();
+    void convertPdfToMarkdown();
+    void createPdfFromOffice();
+    void convertFilesToMarkdown();
     void newBlank();
     void createFromImages();
     void createFromClipboard();

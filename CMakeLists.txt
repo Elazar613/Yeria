@@ -53,6 +53,8 @@ add_library(yeria_core STATIC
     src/core/PageOps.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
+    src/core/Layout.cpp
+    src/core/Convert.cpp
     src/core/QpdfTools.cpp
     src/core/Signer.cpp
     src/core/Ocr.cpp
@@ -63,6 +65,7 @@ add_library(yeria_core STATIC
 )
 target_include_directories(yeria_core PUBLIC src)
 target_link_libraries(yeria_core PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent pdfium qpdf
+    Qt6::CorePrivate
     crypt32 ncrypt bcrypt cryptui windowsapp)
 target_compile_definitions(yeria_core PUBLIC YERIA_VERSION="${PROJECT_VERSION}")
 if(Tesseract_FOUND)

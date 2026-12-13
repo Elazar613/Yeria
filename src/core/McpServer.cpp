@@ -1,5 +1,7 @@
 #include "core/McpServer.h"
 
+#include "core/Convert.h"
+
 #include "core/Exporter.h"
 #include "core/Ocr.h"
 #include "core/PdfDocument.h"
@@ -118,6 +120,18 @@ QJsonArray McpServer::toolList() const {
     t << toolDef("pdf_extract_text", "Extract text", "Extract the text of a PDF (any language incl. Hebrew, Arabic, Russian).",
                  {{"path", path}, {"password", password}, {"pages", pages}, {"max_chars", prop("integer", "Truncate output (default 200000)")}},
                  {"path"}, true);
+    t << toolDef("convert_to_markdown", "Convert to Markdown",
+                 "Convert a document to Markdown text: PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), CSV or text. "
+                 "Keeps headings, lists and tables; Hebrew and other right-to-left text come out in reading order.",
+                 {{"path", prop("string", "Document path")}, {"password", password}, {"max_chars", prop("integer", "Truncate output (default 200000)")}},
+                 {"path"}, true);
+    t << toolDef("pdf_to_word", "Convert PDF to Word", "Convert a PDF to an editable Word document (.docx) with headings, lists and pictures.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("office_to_pdf", "Office file to PDF",
+                 "Convert a Word, Excel or PowerPoint file (doc, docx, rtf, odt, xls, xlsx, csv, ppt, pptx ...) to PDF using the "
+                 "installed Microsoft Office (or LibreOffice).",
+                 {{"path", prop("string", "Office file path")}, {"output", output}, {"overwrite", overwrite}}, {"path", "output"}, false);
     t << toolDef("pdf_search", "Search text", "Find text in a PDF; returns page numbers and context.",
                  {{"path", path}, {"password", password}, {"query", prop("string", "Text to find")},
                   {"match_case", prop("boolean", "Case sensitive")}, {"whole_word", prop("boolean", "Whole words only")}},
@@ -300,6 +314,28 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 }
             }
             return textResult(out);
+        }
+        if (name == "convert_to_markdown") {
+            QString err;
+            QString md = convert::toMarkdown(inPath(), &err, str(a, "password").toUtf8());
+            if (md.isEmpty() && !err.isEmpty()) throw ToolError(err);
+            const int maxChars = a.value("max_chars").toInt(200000);
+            if (md.size() > maxChars) md = md.left(maxChars) + QStringLiteral("\n[truncated]");
+            return textResult(md);
+        }
+        if (name == "pdf_to_word") {
+            auto d = openDoc(inPath());
+            const QString out = outPath();
+            QString err;
+            if (!convert::pdfToDocx(*d, out, &err, a.contains("pages") ? pageList(*d) : QList<int>())) throw ToolError(err);
+            return textResult(QStringLiteral("Saved %1").arg(out));
+        }
+        if (name == "office_to_pdf") {
+            const QString in = inPath();
+            const QString out = outPath();
+            QString err;
+            if (!convert::officeToPdf(in, out, &err)) throw ToolError(err);
+            return textResult(QStringLiteral("Saved %1").arg(out));
         }
         if (name == "pdf_search") {
             auto d = openDoc(inPath());

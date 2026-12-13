@@ -2254,10 +2254,6 @@ Continue?</source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <source>PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
-        <translation>Файлы PDF (*.pdf);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
-    </message>
-    <message>
         <source>Choose images</source>
         <translation>Выбор изображений</translation>
     </message>
@@ -2342,6 +2338,104 @@ Continue?</source>
     <message>
         <source>Edit text: click a line of text on the page and type</source>
         <translation>Редактирование текста: щёлкните по строке текста на странице и печатайте</translation>
+    </message>
+    <message>
+        <source>Con&amp;vert</source>
+        <translation>&amp;Преобразование</translation>
+    </message>
+    <message>
+        <source>PDF to Word (.docx)...</source>
+        <translation>PDF в Word (.docx)...</translation>
+    </message>
+    <message>
+        <source>PDF to Markdown (.md)...</source>
+        <translation>PDF в Markdown (.md)...</translation>
+    </message>
+    <message>
+        <source>Create PDF from Word, Excel or PowerPoint...</source>
+        <translation>Создать PDF из файла Word, Excel или PowerPoint...</translation>
+    </message>
+    <message>
+        <source>Convert Word, Excel, PowerPoint or PDF files to Markdown...</source>
+        <translation>Преобразовать файлы Word, Excel, PowerPoint или PDF в Markdown...</translation>
+    </message>
+    <message>
+        <source>Converting "%1" to PDF...</source>
+        <translation>Преобразование «%1» в PDF...</translation>
+    </message>
+    <message>
+        <source>Create PDF</source>
+        <translation>Создание PDF</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Saved to:
+%1</source>
+        <translation>Сохранено в:
+%1</translation>
+    </message>
+    <message>
+        <source>Open the file</source>
+        <translation>Открыть файл</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Показать в папке</translation>
+    </message>
+    <message>
+        <source>Convert to Word</source>
+        <translation>Преобразование в Word</translation>
+    </message>
+    <message>
+        <source>Word documents (*.docx)</source>
+        <translation>Документы Word (*.docx)</translation>
+    </message>
+    <message>
+        <source>Converting to Word...</source>
+        <translation>Преобразование в Word...</translation>
+    </message>
+    <message>
+        <source>Convert to Markdown</source>
+        <translation>Преобразование в Markdown</translation>
+    </message>
+    <message>
+        <source>Markdown files (*.md)</source>
+        <translation>Файлы Markdown (*.md)</translation>
+    </message>
+    <message>
+        <source>Converting to Markdown...</source>
+        <translation>Преобразование в Markdown...</translation>
+    </message>
+    <message>
+        <source>Create PDF from Word, Excel or PowerPoint</source>
+        <translation>Создать PDF из Word, Excel или PowerPoint</translation>
+    </message>
+    <message>
+        <source>Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.txt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;All files (*)</source>
+        <translation>Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.txt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Documents (*.pdf *.docx *.xlsx *.pptx *.csv *.txt);;All files (*)</source>
+        <translation>Документы (*.pdf *.docx *.xlsx *.pptx *.csv *.txt);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Folder for the Markdown files</source>
+        <translation>Папка для файлов Markdown</translation>
+    </message>
+    <message>
+        <source>Converting "%1"...</source>
+        <translation>Преобразование «%1»...</translation>
+    </message>
+    <message>
+        <source>Some files could not be converted:
+
+%1</source>
+        <translation>Некоторые файлы не удалось преобразовать:
+
+%1</translation>
     </message>
 </context>
 <context>
@@ -3443,6 +3537,61 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>Добавить водяной знак</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::convert</name>
+    <message>
+        <source>Cannot write %1</source>
+        <translation>Не удаётся записать %1</translation>
+    </message>
+    <message>
+        <source>This is not a Word document (.docx), or it is damaged.</source>
+        <translation>Это не документ Word (.docx), или файл повреждён.</translation>
+    </message>
+    <message>
+        <source>This is not an Excel workbook (.xlsx), or it is damaged.</source>
+        <translation>Это не книга Excel (.xlsx), или файл повреждён.</translation>
+    </message>
+    <message>
+        <source>This is not a PowerPoint presentation (.pptx), or it is damaged.</source>
+        <translation>Это не презентация PowerPoint (.pptx), или файл повреждён.</translation>
+    </message>
+    <message>
+        <source>The PDF is protected with a password.</source>
+        <translation>PDF защищён паролем.</translation>
+    </message>
+    <message>
+        <source>Cannot open %1</source>
+        <translation>Не удалось открыть %1</translation>
+    </message>
+    <message>
+        <source>This file type cannot be converted to PDF.</source>
+        <translation>Этот тип файлов нельзя преобразовать в PDF.</translation>
+    </message>
+    <message>
+        <source>Microsoft Office did not finish in time.</source>
+        <translation>Microsoft Office не завершил преобразование вовремя.</translation>
+    </message>
+    <message>
+        <source>The file is protected with a password. Open it in Office, remove the password and try again.</source>
+        <translation>Файл защищён паролем. Откройте его в Office, снимите пароль и попробуйте снова.</translation>
+    </message>
+    <message>
+        <source>Microsoft Office could not convert the file.</source>
+        <translation>Microsoft Office не смог преобразовать файл.</translation>
+    </message>
+    <message>
+        <source>To convert Office files, Microsoft Office or the free LibreOffice must be installed.</source>
+        <translation>Для преобразования файлов Office нужен установленный Microsoft Office или бесплатный LibreOffice.</translation>
+    </message>
+    <message>
+        <source>LibreOffice did not finish in time.</source>
+        <translation>LibreOffice не завершил преобразование вовремя.</translation>
+    </message>
+    <message>
+        <source>LibreOffice could not convert the file.</source>
+        <translation>LibreOffice не смог преобразовать файл.</translation>
     </message>
 </context>
 <context>

@@ -1,0 +1,58 @@
+// Yeria - reading-order structure of a page: headings, paragraphs, list items and images.
+// Used by the Word and Markdown converters. Works for right-to-left text (Hebrew, Arabic):
+// all text is returned in logical (reading) order.
+#pragma once
+
+#include <QImage>
+#include <QRectF>
+#include <QString>
+#include <QVector>
+
+namespace yeria {
+
+class PdfDocument;
+
+namespace layout {
+
+struct Line {
+    QString text;  // logical order
+    QRectF rect;   // view coordinates (points, top-left origin)
+    double baseline = 0;
+    double size = 0;  // font size in points
+    bool bold = false;
+    bool italic = false;
+    bool rtl = false;
+};
+
+struct Block {
+    enum class Kind { Paragraph, Heading, ListItem, Image };
+    Kind kind = Kind::Paragraph;
+    int level = 0;         // heading 1..3
+    bool ordered = false;  // numbered list item
+    QString text;          // logical order; lines joined with spaces (list marker removed)
+    QRectF rect;
+    double size = 0;
+    bool bold = false;
+    bool italic = false;
+    bool rtl = false;
+    QImage image;  // Kind::Image
+};
+
+struct Page {
+    QSizeF size;  // points
+    QVector<Block> blocks;
+};
+
+struct Options {
+    bool images = true;          // include pictures (rendered at about 150 dpi)
+    double minImageSize = 24;    // points; smaller pictures are ornaments
+};
+
+// Analyzes the given pages (all when empty).
+QVector<Page> analyze(PdfDocument& doc, const QList<int>& pages = {}, const Options& opt = {});
+
+// The most common font size of running text (for deciding what a heading is).
+double bodySize(const QVector<Page>& pages);
+
+}  // namespace layout
+}  // namespace yeria

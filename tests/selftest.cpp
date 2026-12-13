@@ -1,6 +1,8 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Convert.h"
 #include "core/Exporter.h"
+#include "core/Layout.h"
 #include "core/McpServer.h"
 #include "core/Ocr.h"
 #include "core/PdfDocument.h"
@@ -22,6 +24,7 @@
 #include <QJsonObject>
 
 #include <fpdf_annot.h>
+#include <QtCore/private/qzipwriter_p.h>
 
 #include <cstdio>
 #include <windows.h>
@@ -414,6 +417,68 @@ int main(int argc, char** argv) {
                 }
                 check(pd->saveAs(out.filePath("paragraph.pdf"), &err), "save paragraph.pdf " + err);
             }
+        }
+    }
+
+    // ---- conversion
+    {
+        // a structured document: heading, paragraph, bullet list, numbered list (Hebrew + English)
+        QString body = QStringLiteral("סיכום ישיבה\n\n");
+        for (int i = 0; i < 3; ++i) body += QStringLiteral("זוהי פסקה ראשונה של המסמך, עם מעט English באמצע, והיא ארוכה מספיק כדי להישבר לשתי שורות לפחות. ");
+        body += QStringLiteral("\n\n• פריט ראשון ברשימה\n• פריט שני ברשימה\n\n1. שלב ראשון\n2. שלב שני\n\nסוף המסמך.");
+        auto src = tools::textToPdf(body, QFont("Arial", 12), QSizeF(595, 842), 72);
+        check(src != nullptr, "create a document to convert");
+        if (src) {
+            src->saveAs(out.filePath("convert-src.pdf"));
+            // make the first line a heading: larger text
+            auto laid = layout::analyze(*src);
+            int paras = 0, bullets = 0, numbered = 0;
+            for (const auto& b : laid.value(0).blocks) {
+                if (b.kind == layout::Block::Kind::Paragraph || b.kind == layout::Block::Kind::Heading) ++paras;
+                if (b.kind == layout::Block::Kind::ListItem) (b.ordered ? numbered : bullets)++;
+            }
+            check(paras >= 3 && bullets == 2 && numbered == 2,
+                  QStringLiteral("page structure: %1 paragraphs, %2 bullets, %3 numbered").arg(paras).arg(bullets).arg(numbered));
+            const QString md = convert::pdfToMarkdown(*src);
+            check(md.contains(QStringLiteral("- פריט ראשון ברשימה")) && md.contains(QStringLiteral("1. שלב ראשון")) &&
+                      md.contains(QStringLiteral("English באמצע")),
+                  "PDF to Markdown keeps lists and mixed Hebrew/English");
+            QFile mf(out.filePath("convert.md"));
+            if (mf.open(QIODevice::WriteOnly)) mf.write(md.toUtf8());
+            QString cerr;
+            const QString docx = out.filePath("convert.docx");
+            check(convert::pdfToDocx(*src, docx, &cerr), "PDF to Word " + cerr);
+            const QString back = convert::docxToMarkdown(docx, &cerr);
+            check(back.contains(QStringLiteral("- פריט שני ברשימה")) && back.contains(QStringLiteral("2. שלב שני")) && back.contains(QStringLiteral("סוף המסמך.")),
+                  "Word to Markdown reads the converted file");
+            // Microsoft Word itself: open the .docx and save it as PDF
+            if (convert::officeAvailable(convert::OfficeApp::Word) && qEnvironmentVariableIsEmpty("YERIA_SKIP_OFFICE")) {
+                const QString pdf = out.filePath("convert-roundtrip.pdf");
+                const bool ok = convert::officeToPdf(docx, pdf, &cerr);
+                check(ok, "Word opens the converted file and makes a PDF " + cerr);
+                if (ok) {
+                    auto rt = PdfDocument::open(pdf, {}, &st);
+                    check(rt && rt->pageText(0).contains(QStringLiteral("שלב ראשון")), "the Word PDF has the text");
+                }
+            }
+        }
+        // Excel and PowerPoint to Markdown: build tiny files by hand
+        {
+            QString cerr;
+            const QString xlsx = out.filePath("convert.xlsx");
+            {
+                QZipWriter z(xlsx);
+                z.addFile("[Content_Types].xml", R"(<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>)");
+                z.addFile("_rels/.rels", R"(<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>)");
+                z.addFile("xl/workbook.xml", R"(<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Budget" sheetId="1" r:id="rId1"/></sheets></workbook>)");
+                z.addFile("xl/_rels/workbook.xml.rels", R"(<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>)");
+                z.addFile("xl/sharedStrings.xml", QStringLiteral(R"(<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>פריט</t></si><si><t>סכום</t></si><si><t>נייר</t></si></sst>)").toUtf8());
+                z.addFile("xl/worksheets/sheet1.xml", R"(<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>120.5</v></c></row></sheetData></worksheet>)");
+                z.close();
+            }
+            const QString xmd = convert::xlsxToMarkdown(xlsx, &cerr);
+            check(xmd.contains(QStringLiteral("## Budget")) && xmd.contains(QStringLiteral("| פריט | סכום |")) && xmd.contains(QStringLiteral("| נייר | 120.5 |")),
+                  "Excel to Markdown table " + cerr);
         }
     }
 

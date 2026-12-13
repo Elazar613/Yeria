@@ -1,5 +1,7 @@
 #include "ui/MainWindow.h"
 
+#include "core/Convert.h"
+
 #include "app/Icons.h"
 #include "app/Settings.h"
 #include "core/Pdfium.h"
@@ -13,6 +15,11 @@
 #include <QHash>
 #include <cstdio>
 #include <QApplication>
+#include <QDateTime>
+#include <QtConcurrent>
+#include <QProgressDialog>
+#include <QFutureWatcher>
+#include <QEventLoop>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QColorDialog>
@@ -504,6 +511,20 @@ void MainWindow::createMenus() {
     onTab(flForms, [](DocumentTab* t) { t->flatten(); });
     forms->addAction(flForms);
 
+    // ---- Convert
+    QMenu* conv = menuBar()->addMenu(tr("Con&vert"));
+    QAction* toWord = act("file-text", tr("PDF to Word (.docx)..."));
+    onTab(toWord, [this](DocumentTab*) { convertPdfToWord(); });
+    QAction* toMd = act("file-description", tr("PDF to Markdown (.md)..."));
+    onTab(toMd, [this](DocumentTab*) { convertPdfToMarkdown(); });
+    conv->addActions({toWord, toMd});
+    conv->addSeparator();
+    QAction* fromOffice = act("file-import", tr("Create PDF from Word, Excel or PowerPoint..."));
+    connect(fromOffice, &QAction::triggered, this, &MainWindow::createPdfFromOffice);
+    QAction* filesMd = act("file-export", tr("Convert Word, Excel, PowerPoint or PDF files to Markdown..."));
+    connect(filesMd, &QAction::triggered, this, &MainWindow::convertFilesToMarkdown);
+    conv->addActions({fromOffice, filesMd});
+
     // ---- Protect
     QMenu* protect = menuBar()->addMenu(tr("P&rotect"));
     QAction* enc = act("lock", tr("Protect with password..."));
@@ -715,6 +736,49 @@ void MainWindow::addTab(DocumentTab* tab) {
     updateActions();
 }
 
+// Runs `fn` on a worker thread while a "please wait" window is shown; the window cannot be
+// closed (the work cannot be interrupted safely), but the rest of the screen stays painted.
+template <class F>
+static auto runBusy(QWidget* parent, const QString& text, F fn) -> decltype(fn()) {
+    QProgressDialog dlg(text, QString(), 0, 0, parent);
+    dlg.setWindowTitle(QStringLiteral("Yeria"));
+    dlg.setWindowModality(Qt::WindowModal);
+    dlg.setCancelButton(nullptr);
+    dlg.setMinimumDuration(400);
+    dlg.setWindowFlag(Qt::WindowCloseButtonHint, false);
+    QFutureWatcher<decltype(fn())> watcher;
+    QEventLoop loop;
+    QObject::connect(&watcher, &QFutureWatcherBase::finished, &loop, &QEventLoop::quit);
+    watcher.setFuture(QtConcurrent::run(fn));
+    if (!watcher.isFinished()) loop.exec();
+    return watcher.result();
+}
+
+// Converts an Office file (Word, Excel, PowerPoint ...) to PDF and opens it as a new document.
+static DocumentTab* openOfficeFile(MainWindow* w, const QString& path) {
+    const QString tmpDir = QDir::temp().filePath(QStringLiteral("Yeria-convert"));
+    QDir().mkpath(tmpDir);
+    const QString out = QDir(tmpDir).filePath(QStringLiteral("%1-%2.pdf").arg(QCoreApplication::applicationPid()).arg(QDateTime::currentMSecsSinceEpoch()));
+    QString err;
+    const bool ok = runBusy(w, MainWindow::tr("Converting \"%1\" to PDF...").arg(QFileInfo(path).fileName()),
+                            [&] { return convert::officeToPdf(path, out, &err); });
+    QByteArray data;
+    if (ok) {
+        QFile f(out);
+        if (f.open(QIODevice::ReadOnly)) data = f.readAll();
+    }
+    QFile::remove(out);
+    PdfDocument::OpenStatus st;
+    auto doc = data.isEmpty() ? nullptr : PdfDocument::fromData(data, {}, &st);
+    if (!doc) {
+        QMessageBox::warning(w, MainWindow::tr("Create PDF"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), err));
+        return nullptr;
+    }
+    doc->setSuggestedName(QFileInfo(path).completeBaseName());
+    doc->setModified(true);
+    return new DocumentTab(std::move(doc), w);
+}
+
 void MainWindow::openFiles(const QStringList& files) {
     QStringList images;
     for (const QString& f : files) {
@@ -722,6 +786,11 @@ void MainWindow::openFiles(const QStringList& files) {
         QString ext = QFileInfo(f).suffix().toLower();
         if (ext != "pdf" && QStringList{"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"}.contains(ext)) {
             images << abs;
+            continue;
+        }
+        if (ext != "pdf" && convert::officeSuffixes().contains(ext)) {
+            Settings::instance().setLastDirectory(QFileInfo(abs).absolutePath());
+            if (DocumentTab* t = openOfficeFile(this, abs)) addTab(t);
             continue;
         }
         // already open?
@@ -769,8 +838,97 @@ void MainWindow::openData(const QByteArray& data, const QString& title) {
 
 void MainWindow::openDialog() {
     QStringList files = QFileDialog::getOpenFileNames(this, tr("Open"), Settings::instance().lastDirectory(),
-                                                      tr("PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)"));
+                                                      tr("PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;"
+                                                         "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)"));
     if (!files.isEmpty()) openFiles(files);
+}
+
+// ------------------------------------------------------------------ conversion
+static void offerToOpen(QWidget* parent, const QString& title, const QString& path) {
+    QMessageBox box(QMessageBox::Information, title, MainWindow::tr("Saved to:\n%1").arg(QDir::toNativeSeparators(path)), QMessageBox::NoButton, parent);
+    QPushButton* open = box.addButton(MainWindow::tr("Open the file"), QMessageBox::AcceptRole);
+    QPushButton* folder = box.addButton(MainWindow::tr("Show in folder"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Close);
+    box.exec();
+    if (box.clickedButton() == open) QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    else if (box.clickedButton() == folder) QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+}
+
+static QString saveTarget(QWidget* parent, const QString& title, DocumentTab* t, const QString& suffix, const QString& filter) {
+    const QString base = t->doc()->filePath().isEmpty() ? QDir(Settings::instance().lastDirectory()).filePath(t->doc()->displayName())
+                                                        : QFileInfo(t->doc()->filePath()).absoluteDir().filePath(QFileInfo(t->doc()->filePath()).completeBaseName());
+    QString path = QFileDialog::getSaveFileName(parent, title, base + suffix, filter);
+    if (!path.isEmpty() && !path.endsWith(suffix, Qt::CaseInsensitive)) path += suffix;
+    return path;
+}
+
+void MainWindow::convertPdfToWord() {
+    DocumentTab* t = currentTab();
+    if (!t) return;
+    const QString path = saveTarget(this, tr("Convert to Word"), t, QStringLiteral(".docx"), tr("Word documents (*.docx)"));
+    if (path.isEmpty()) return;
+    QString err;
+    PdfDocument* doc = t->doc();
+    const bool ok = runBusy(this, tr("Converting to Word..."), [&] { return convert::pdfToDocx(*doc, path, &err); });
+    if (!ok) {
+        QMessageBox::warning(this, tr("Convert to Word"), err);
+        return;
+    }
+    offerToOpen(this, tr("Convert to Word"), path);
+}
+
+void MainWindow::convertPdfToMarkdown() {
+    DocumentTab* t = currentTab();
+    if (!t) return;
+    const QString path = saveTarget(this, tr("Convert to Markdown"), t, QStringLiteral(".md"), tr("Markdown files (*.md)"));
+    if (path.isEmpty()) return;
+    PdfDocument* doc = t->doc();
+    const QString md = runBusy(this, tr("Converting to Markdown..."), [&] { return convert::pdfToMarkdown(*doc); });
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(md.toUtf8()) < 0 || !f.commit()) {
+        QMessageBox::warning(this, tr("Convert to Markdown"), f.errorString());
+        return;
+    }
+    offerToOpen(this, tr("Convert to Markdown"), path);
+}
+
+void MainWindow::createPdfFromOffice() {
+    const QStringList files = QFileDialog::getOpenFileNames(
+        this, tr("Create PDF from Word, Excel or PowerPoint"), Settings::instance().lastDirectory(),
+        tr("Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.txt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;All files (*)"));
+    if (!files.isEmpty()) openFiles(files);
+}
+
+void MainWindow::convertFilesToMarkdown() {
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Convert to Markdown"), Settings::instance().lastDirectory(),
+                                                            tr("Documents (*.pdf *.docx *.xlsx *.pptx *.csv *.txt);;All files (*)"));
+    if (files.isEmpty()) return;
+    Settings::instance().setLastDirectory(QFileInfo(files.first()).absolutePath());
+    QString target;
+    if (files.size() == 1) {
+        const QFileInfo fi(files.first());
+        target = QFileDialog::getSaveFileName(this, tr("Convert to Markdown"), fi.absoluteDir().filePath(fi.completeBaseName() + QStringLiteral(".md")),
+                                              tr("Markdown files (*.md)"));
+        if (target.isEmpty()) return;
+    } else {
+        target = QFileDialog::getExistingDirectory(this, tr("Folder for the Markdown files"), QFileInfo(files.first()).absolutePath());
+        if (target.isEmpty()) return;
+    }
+    QStringList failed, written;
+    for (const QString& f : files) {
+        QString err;
+        const QString md = runBusy(this, tr("Converting \"%1\"...").arg(QFileInfo(f).fileName()), [&] { return convert::toMarkdown(f, &err); });
+        const QString out = files.size() == 1 ? target : QDir(target).filePath(QFileInfo(f).completeBaseName() + QStringLiteral(".md"));
+        QSaveFile sf(out);
+        if (md.isEmpty() || !sf.open(QIODevice::WriteOnly) || sf.write(md.toUtf8()) < 0 || !sf.commit()) {
+            failed << QFileInfo(f).fileName() + (err.isEmpty() ? QString() : QStringLiteral(": ") + err);
+            continue;
+        }
+        written << out;
+    }
+    if (!failed.isEmpty()) QMessageBox::warning(this, tr("Convert to Markdown"), tr("Some files could not be converted:\n\n%1").arg(failed.join('\n')));
+    if (written.size() == 1) offerToOpen(this, tr("Convert to Markdown"), written.first());
+    else if (!written.isEmpty()) offerToOpen(this, tr("Convert to Markdown"), written.first());
 }
 
 void MainWindow::newBlank() {

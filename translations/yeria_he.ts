@@ -2242,10 +2242,6 @@ Continue?</source>
         <translation>פתיחה</translation>
     </message>
     <message>
-        <source>PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
-        <translation>קובצי PDF ‏(*.pdf);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
-    </message>
-    <message>
         <source>Choose images</source>
         <translation>בחירת תמונות</translation>
     </message>
@@ -2330,6 +2326,104 @@ Continue?</source>
     <message>
         <source>Edit text: click a line of text on the page and type</source>
         <translation>עריכת טקסט: לוחצים על שורת טקסט בדף ומקלידים</translation>
+    </message>
+    <message>
+        <source>Con&amp;vert</source>
+        <translation>ה&amp;מרה</translation>
+    </message>
+    <message>
+        <source>PDF to Word (.docx)...</source>
+        <translation>המרה לוורד...</translation>
+    </message>
+    <message>
+        <source>PDF to Markdown (.md)...</source>
+        <translation>המרה ל-Markdown...</translation>
+    </message>
+    <message>
+        <source>Create PDF from Word, Excel or PowerPoint...</source>
+        <translation>יצירת PDF מקובץ וורד, אקסל או פאוורפוינט...</translation>
+    </message>
+    <message>
+        <source>Convert Word, Excel, PowerPoint or PDF files to Markdown...</source>
+        <translation>המרת קובצי וורד, אקסל, פאוורפוינט או PDF ל-Markdown...</translation>
+    </message>
+    <message>
+        <source>Converting "%1" to PDF...</source>
+        <translation>ממיר את "%1" ל-PDF...</translation>
+    </message>
+    <message>
+        <source>Create PDF</source>
+        <translation>יצירת PDF</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Saved to:
+%1</source>
+        <translation>נשמר ב:
+%1</translation>
+    </message>
+    <message>
+        <source>Open the file</source>
+        <translation>פתיחת הקובץ</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>הצגה בתיקייה</translation>
+    </message>
+    <message>
+        <source>Convert to Word</source>
+        <translation>המרה לוורד</translation>
+    </message>
+    <message>
+        <source>Word documents (*.docx)</source>
+        <translation>מסמכי וורד (*.docx)</translation>
+    </message>
+    <message>
+        <source>Converting to Word...</source>
+        <translation>ממיר לוורד...</translation>
+    </message>
+    <message>
+        <source>Convert to Markdown</source>
+        <translation>המרה ל-Markdown</translation>
+    </message>
+    <message>
+        <source>Markdown files (*.md)</source>
+        <translation>קובצי Markdown (*.md)</translation>
+    </message>
+    <message>
+        <source>Converting to Markdown...</source>
+        <translation>ממיר ל-Markdown...</translation>
+    </message>
+    <message>
+        <source>Create PDF from Word, Excel or PowerPoint</source>
+        <translation>יצירת PDF מוורד, אקסל או פאוורפוינט</translation>
+    </message>
+    <message>
+        <source>Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.txt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;All files (*)</source>
+        <translation>קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.txt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Documents (*.pdf *.docx *.xlsx *.pptx *.csv *.txt);;All files (*)</source>
+        <translation>מסמכים (*.pdf *.docx *.xlsx *.pptx *.csv *.txt);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Folder for the Markdown files</source>
+        <translation>תיקייה לקובצי ה-Markdown</translation>
+    </message>
+    <message>
+        <source>Converting "%1"...</source>
+        <translation>ממיר את "%1"...</translation>
+    </message>
+    <message>
+        <source>Some files could not be converted:
+
+%1</source>
+        <translation>חלק מהקבצים לא הומרו:
+
+%1</translation>
     </message>
 </context>
 <context>
@@ -3430,6 +3524,61 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>הוספת סימן מים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::convert</name>
+    <message>
+        <source>Cannot write %1</source>
+        <translation>לא ניתן לכתוב את %1</translation>
+    </message>
+    <message>
+        <source>This is not a Word document (.docx), or it is damaged.</source>
+        <translation>זה לא מסמך וורד (‎.docx‏), או שהקובץ פגום.</translation>
+    </message>
+    <message>
+        <source>This is not an Excel workbook (.xlsx), or it is damaged.</source>
+        <translation>זו לא חוברת אקסל (‎.xlsx‏), או שהקובץ פגום.</translation>
+    </message>
+    <message>
+        <source>This is not a PowerPoint presentation (.pptx), or it is damaged.</source>
+        <translation>זו לא מצגת פאוורפוינט (‎.pptx‏), או שהקובץ פגום.</translation>
+    </message>
+    <message>
+        <source>The PDF is protected with a password.</source>
+        <translation>קובץ ה-PDF מוגן בסיסמה.</translation>
+    </message>
+    <message>
+        <source>Cannot open %1</source>
+        <translation>לא ניתן לפתוח את %1</translation>
+    </message>
+    <message>
+        <source>This file type cannot be converted to PDF.</source>
+        <translation>אי אפשר להמיר סוג קובץ כזה ל-PDF.</translation>
+    </message>
+    <message>
+        <source>Microsoft Office did not finish in time.</source>
+        <translation>האופיס לא סיים את ההמרה בזמן.</translation>
+    </message>
+    <message>
+        <source>The file is protected with a password. Open it in Office, remove the password and try again.</source>
+        <translation>הקובץ מוגן בסיסמה. צריך לפתוח אותו באופיס, להסיר את הסיסמה ולנסות שוב.</translation>
+    </message>
+    <message>
+        <source>Microsoft Office could not convert the file.</source>
+        <translation>האופיס לא הצליח להמיר את הקובץ.</translation>
+    </message>
+    <message>
+        <source>To convert Office files, Microsoft Office or the free LibreOffice must be installed.</source>
+        <translation>כדי להמיר קובצי אופיס צריך שיהיה מותקן Microsoft Office או LibreOffice החינמי.</translation>
+    </message>
+    <message>
+        <source>LibreOffice did not finish in time.</source>
+        <translation>LibreOffice לא סיים את ההמרה בזמן.</translation>
+    </message>
+    <message>
+        <source>LibreOffice could not convert the file.</source>
+        <translation>LibreOffice לא הצליח להמיר את הקובץ.</translation>
     </message>
 </context>
 <context>
