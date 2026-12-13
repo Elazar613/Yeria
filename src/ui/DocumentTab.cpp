@@ -436,6 +436,12 @@ void DocumentTab::showSearch() {
     m_searchEdit->selectAll();
 }
 
+void DocumentTab::searchFor(const QString& text) {
+    showSearch();
+    m_searchEdit->setText(text);
+    runSearch();
+}
+
 void DocumentTab::runSearch() {
     QString q = m_searchEdit->text();
     if (q.isEmpty()) return;

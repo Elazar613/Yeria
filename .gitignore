@@ -6,3 +6,4 @@ build.log
 *.user
 .vs/
 __pycache__/
+tr.log

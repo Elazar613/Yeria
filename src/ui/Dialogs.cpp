@@ -617,9 +617,9 @@ OcrDialog::OcrDialog(int pageCount, int current, QWidget* parent) : QDialog(pare
     QApplication::setOverrideCursor(Qt::WaitCursor);
     const auto langs = ocrLanguages();
     QApplication::restoreOverrideCursor();
-    for (const auto& l : langs) m_lang->addItem(QStringLiteral("%1 (%2)").arg(l.displayName, l.tag), l.tag);
-    int he = m_lang->findData("he", Qt::MatchStartsWith);
-    if (he < 0) he = m_lang->findData("he-IL");
+    for (const auto& l : langs) m_lang->addItem(l.displayName, l.tag);
+    int he = m_lang->findData(defaultOcrLanguage());
+    if (he < 0 || defaultOcrLanguage().isEmpty()) he = m_lang->findData("he", Qt::MatchStartsWith);
     if (he >= 0) m_lang->setCurrentIndex(he);
     f->addRow(tr("Language:"), m_lang);
     m_dpi = new QSpinBox(this);

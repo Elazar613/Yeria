@@ -677,4 +677,7 @@ HE = {
 "Compress images": "דחיסת תמונות",
 "Cannot read image: %1": "לא ניתן לקרוא את התמונה: %1",
 "Cannot open %1": "לא ניתן לפתוח את %1",
+"The OCR language files (tessdata) are missing.": "קובצי השפה של זיהוי הטקסט (tessdata) חסרים.",
+"Cannot load OCR language \"%1\".": "לא ניתן לטעון את שפת הזיהוי \"%1\".",
+"Text recognition failed.": "זיהוי הטקסט נכשל.",
 }

@@ -51,6 +51,7 @@ public:
 public slots:
     // search
     void showSearch();
+    void searchFor(const QString& text);  // open the search bar and run the query
     void findNext();
     void findPrev();
     // file

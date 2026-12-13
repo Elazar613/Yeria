@@ -677,4 +677,7 @@ RU = {
 "Compress images": "Сжатие изображений",
 "Cannot read image: %1": "Не удалось прочитать изображение: %1",
 "Cannot open %1": "Не удалось открыть %1",
+"The OCR language files (tessdata) are missing.": "Отсутствуют языковые файлы распознавания (tessdata).",
+"Cannot load OCR language \"%1\".": "Не удалось загрузить язык распознавания «%1».",
+"Text recognition failed.": "Ошибка распознавания текста.",
 }

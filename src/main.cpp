@@ -3,6 +3,7 @@
 #include "app/Settings.h"
 #include "core/Pdfium.h"
 #include "core/RenderWorker.h"
+#include "ui/DocumentTab.h"
 #include "ui/MainWindow.h"
 #include "ui/PreferencesDialog.h"
 
@@ -40,9 +41,15 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(YERIA_VERSION));
     QApplication::setWindowIcon(Icons::appIcon());
 
+    // yeria [--new-window] [--find "text"] [file ...]
     QStringList files;
-    for (const QString& a : app.arguments().mid(1))
-        if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
+    QString findText;
+    const QStringList args = app.arguments().mid(1);
+    for (int i = 0; i < args.size(); ++i) {
+        const QString& a = args[i];
+        if (a == "--find" && i + 1 < args.size()) findText = args[++i];
+        else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
+    }
     if (!app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
 
     auto& settings = Settings::instance();
@@ -68,6 +75,10 @@ int main(int argc, char* argv[]) {
     MainWindow* w = new MainWindow;
     w->show();
     if (!files.isEmpty()) w->openFiles(files);
+    if (!findText.isEmpty())
+        QMetaObject::invokeMethod(w, [w, findText] {
+            if (DocumentTab* t = w->currentTab()) t->searchFor(findText);
+        }, Qt::QueuedConnection);
 
     // ---- single instance server
     QLocalServer server;

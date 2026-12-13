@@ -19,7 +19,7 @@
 - **עריכת תוכן**: סימן מים, כותרות עליונות/תחתונות ומספרי עמודים, מספור בייטס, הזזה ומחיקה של אובייקטים בדף.
 - **אבטחה**: הצפנת AES-256 עם הרשאות, הסרת אבטחה, **השחרה אמיתית** (מחיקת התוכן ולא רק כיסוי בשחור), חיפוש והשחרה, ניקוי מסמך (JavaScript, קבצים מוטמעים, נתונים מוסתרים). קוד JavaScript במסמכים לעולם אינו מופעל, וקישורים נפתחים רק באישור.
 - **חתימה דיגיטלית**: חתימה גלויה או בלתי נראית בתקן PAdES, עם תעודות ממאגר ווינדוס (כולל כרטיס חכם וטוקן — ווינדוס מבקש את ה-PIN), קובצי PFX/P12 מוגני PIN, או מזהה דיגיטלי אישי שיריעה יוצרת ומצפינה ב-PIN שלכם. חתימה בכתב יד (ציור או תמונה), חותמת זמן מאושרת, אישור מסמך (DocMDP), ואימות חתימות מלא.
-- **זיהוי טקסט (OCR)**: בעזרת מנוע ה-OCR המובנה של ווינדוס (כולל עברית, אם חבילת השפה מותקנת) — הופך סריקות למסמכים שניתן לחפש ולהעתיק מהם.
+- **זיהוי טקסט (OCR)**: מנוע Tesseract מובנה עם עברית, אנגלית ורוסית (בלי הורדות נוספות), או מנוע ה-OCR של ווינדוס. הופך סריקות למסמכים שאפשר לחפש בהם ולהעתיק מהם.
 - **הקטנת קבצים**: דחיסת תמונות ומבנה.
 - **ייצוא**: לתמונות, לטקסט, ל-HTML, חילוץ תמונות וקבצים מצורפים.
 - **עוזר בינה מלאכותית מקומי** (Ollama): סיכום, הסבר ושאלות על המסמך — הכול על המחשב שלכם.
@@ -42,7 +42,7 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 - **Content**: watermarks, headers/footers/page numbers, Bates numbering, move/delete page objects.
 - **Security**: AES-256 encryption & permissions, remove security, **true redaction** (content is removed, not just covered), search & redact, sanitize (JavaScript, embedded files, hidden metadata). Document JavaScript is never executed; links open only after confirmation.
 - **Digital signatures**: visible or invisible PAdES / PKCS#7 signatures using the Windows certificate store (smart cards and USB tokens — Windows asks for the PIN), PIN-protected PFX/P12 files, or a personal digital ID created by Yeria and encrypted with your PIN. Handwritten signature (draw or image), RFC 3161 trusted timestamps, certification (DocMDP), and full signature validation. Signing uses incremental updates, so existing signatures stay valid.
-- **OCR** with the built-in Windows OCR engine (no downloads) — adds an invisible searchable text layer.
+- **OCR** with the bundled Tesseract engine (Hebrew, English, Russian included; works offline) or the Windows OCR engine. It adds an invisible, searchable text layer.
 - **Reduce file size**: image downsampling/recompression, object streams.
 - **Export**: images, text, HTML, extract images and attachments.
 - **Local AI assistant** (Ollama): summarize, explain, ask about the document — stays on your PC.

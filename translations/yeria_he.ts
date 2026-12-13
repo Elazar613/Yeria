@@ -296,6 +296,18 @@ Enter the password to open it:</source>
         <source>Cannot load font into the document</source>
         <translation>לא ניתן לטעון את הגופן למסמך</translation>
     </message>
+    <message>
+        <source>The OCR language files (tessdata) are missing.</source>
+        <translation>קובצי השפה של זיהוי הטקסט (tessdata) חסרים.</translation>
+    </message>
+    <message>
+        <source>Cannot load OCR language "%1".</source>
+        <translation>לא ניתן לטעון את שפת הזיהוי "%1".</translation>
+    </message>
+    <message>
+        <source>Text recognition failed.</source>
+        <translation>זיהוי הטקסט נכשל.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AiAssistant</name>

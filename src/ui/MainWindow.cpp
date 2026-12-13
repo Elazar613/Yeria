@@ -10,6 +10,8 @@
 #include "ui/PreferencesDialog.h"
 
 #include <QActionGroup>
+#include <QHash>
+#include <cstdio>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -72,6 +74,20 @@ MainWindow::MainWindow() {
     createActions();
     createToolBar();
     createMenus();
+    if (qEnvironmentVariableIsSet("YERIA_CHECK_SHORTCUTS")) {  // developer check: ambiguous shortcuts never fire
+        QHash<QString, QStringList> seen;
+        for (QAction* a : findChildren<QAction*>())
+            for (const QKeySequence& k : a->shortcuts())
+                seen[k.toString(QKeySequence::PortableText)] << a->text();
+        int dup = 0;
+        for (auto it = seen.cbegin(); it != seen.cend(); ++it)
+            if (it.value().size() > 1) {
+                fprintf(stderr, "ambiguous shortcut %s: %s\n", qPrintable(it.key()), qPrintable(it.value().join(" | ")));
+                ++dup;
+            }
+        fprintf(stderr, "shortcut check: %d ambiguous\n", dup);
+        fflush(stderr);
+    }
 
     m_pageLabel = new QLabel(this);
     m_zoomLabel = new QLabel(this);
@@ -96,6 +112,13 @@ QAction* MainWindow::act(const QString& icon, const QString& text, const QKeySeq
     if (!key.isEmpty()) a->setShortcut(key);
     if (!tip.isEmpty()) a->setStatusTip(tip);
     a->setToolTip(key.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, key.toString(QKeySequence::NativeText)));
+    return a;
+}
+
+// Toolbar twins of menu commands: show the shortcut in the tooltip but do not own it.
+// Two actions with the same shortcut make Qt treat it as ambiguous and fire neither.
+static QAction* hintOnly(QAction* a) {
+    a->setShortcut(QKeySequence());
     return a;
 }
 
@@ -133,7 +156,7 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Line, "line", tr("Line"));
     toolAction(PdfView::Tool::Arrow, "arrow-narrow-right", tr("Arrow"));
     toolAction(PdfView::Tool::Image, "photo", tr("Add image"));
-    toolAction(PdfView::Tool::Signature, "signature", tr("Sign"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_S));
+    toolAction(PdfView::Tool::Signature, "signature", tr("Sign"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
     toolAction(PdfView::Tool::Redact, "eraser", tr("Mark for redaction"));
     toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
     toolAction(PdfView::Tool::Crop, "crop", tr("Crop"));
@@ -148,13 +171,13 @@ void MainWindow::createToolBar() {
     tb->setIconSize(QSize(20, 20));
     tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
-    QAction* open = act("folder-open", tr("Open..."), QKeySequence::Open);
+    QAction* open = hintOnly(act("folder-open", tr("Open..."), QKeySequence::Open));
     connect(open, &QAction::triggered, this, &MainWindow::openDialog);
     tb->addAction(open);
     m_save = act("device-floppy", tr("Save"), QKeySequence::Save);
     onTab(m_save, [](DocumentTab* t) { t->save(); });
     tb->addAction(m_save);
-    QAction* print = act("printer", tr("Print..."), QKeySequence::Print);
+    QAction* print = hintOnly(act("printer", tr("Print..."), QKeySequence::Print));
     onTab(print, [](DocumentTab* t) { t->print(); });
     tb->addAction(print);
     tb->addSeparator();
@@ -169,9 +192,9 @@ void MainWindow::createToolBar() {
     tb->addAction(m_toolActions[int(PdfView::Tool::Select)]);
     tb->addSeparator();
 
-    QAction* zoomOut = act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut);
+    QAction* zoomOut = hintOnly(act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut));
     onTab(zoomOut, [](DocumentTab* t) { t->view()->zoomOut(); });
-    QAction* zoomIn = act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn);
+    QAction* zoomIn = hintOnly(act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn));
     onTab(zoomIn, [](DocumentTab* t) { t->view()->zoomIn(); });
     tb->addAction(zoomOut);
     m_zoomCombo = new QComboBox(this);
@@ -274,7 +297,7 @@ void MainWindow::createToolBar() {
     tb->addSeparator();
     tb->addAction(m_toolActions[int(PdfView::Tool::Signature)]);
     tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
-    QAction* find = act("search", tr("Find"), QKeySequence::Find);
+    QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find));
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
     tb->addAction(find);
 }
@@ -500,7 +523,7 @@ void MainWindow::createMenus() {
 
     // ---- Tools
     QMenu* tools = menuBar()->addMenu(tr("&Tools"));
-    QAction* ocr = act("text-recognition", tr("Recognize text (OCR)..."));
+    QAction* ocr = act("text-recognition", tr("Recognize text (OCR)..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     onTab(ocr, [](DocumentTab* t) { t->ocr(); });
     QAction* comp = act("file-zip", tr("Reduce file size..."));
     onTab(comp, [](DocumentTab* t) { t->compress(); });

@@ -31,6 +31,27 @@ jobs:
           Expand-Archive qpdf.zip -DestinationPath .
           Rename-Item qpdf-12.4.3-msvc64 qpdf
 
+      - name: Cache vcpkg binaries (Tesseract)
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-tesseract-x64-windows-static-md-v1
+
+      - name: Build Tesseract OCR and download language files
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          cd third_party
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
+          .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          .\vcpkg\vcpkg.exe install "tesseract[core]:x64-windows-static-md" --disable-metrics
+          New-Item -ItemType Directory tessdata | Out-Null
+          foreach ($l in 'heb', 'eng') { Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_best/raw/main/$l.traineddata" -OutFile "tessdata\$l.traineddata" }
+          Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata" -OutFile "tessdata\rus.traineddata"
+          Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/LICENSE" -OutFile "tessdata\LICENSE"
+
       - name: Build
         shell: cmd
         run: |

@@ -189,8 +189,8 @@ QJsonArray McpServer::toolList() const {
                   {"match_case", prop("boolean", "")}, {"rasterize", prop("boolean", "Rasterize affected pages (strongest)")},
                   {"output", output}, {"overwrite", overwrite}},
                  {"path", "terms", "output"}, false);
-    t << toolDef("pdf_ocr", "OCR (make searchable)", "Recognize text in scanned pages with the Windows OCR engine and add an invisible text layer.",
-                 {{"path", path}, {"password", password}, {"language", prop("string", "BCP-47 tag, e.g. he, en-US, ru (default: user languages)")},
+    t << toolDef("pdf_ocr", "OCR (make searchable)", "Recognize text in scanned pages (bundled Tesseract engine: Hebrew, English, Russian; or Windows OCR) and add an invisible text layer.",
+                 {{"path", path}, {"password", password}, {"language", prop("string", "tess:heb+eng, tess:rus+eng, tess:heb, tess:eng, tess:rus (bundled), or a Windows OCR tag such as en-US (default: tess:heb+eng)")},
                   {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
                  {"path", "output"}, false);
     t << toolDef("pdf_verify_signatures", "Verify signatures", "Check digital signatures: integrity, signer, trust, timestamp.",

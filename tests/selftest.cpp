@@ -210,15 +210,23 @@ int main(int argc, char** argv) {
     auto langs = ocrLanguages();
     QStringList tags;
     for (const auto& l : langs) tags << l.tag;
-    if (langs.isEmpty()) printf("[skip] no Windows OCR languages installed\n");
+    if (langs.isEmpty()) printf("[skip] no OCR languages available\n");
     else check(true, "OCR languages: " + tags.join(", "));
     if (!langs.isEmpty()) {
         QImage page = doc->render(0, 200.0 / 72.0, false);
-        auto lines = ocrImage(page, tags.contains("he") ? "he" : tags.first(), &err);
+        const QString ocrTag = defaultOcrLanguage().isEmpty() ? (tags.contains("he") ? "he" : tags.first()) : defaultOcrLanguage();
+        auto lines = ocrImage(page, ocrTag, &err);
         check(!lines.isEmpty(), QStringLiteral("OCR recognized %1 lines %2").arg(lines.size()).arg(err));
         if (!lines.isEmpty()) {
             QByteArray b = ("    first line: " + lines.first().text + "\n").toUtf8();
             fwrite(b.constData(), 1, size_t(b.size()), stdout);
+        }
+        for (const QString& t : tags) {  // the other engine too (Windows OCR tags have no "tess:" prefix)
+            if (t.startsWith("tess:") || t == ocrTag) continue;
+            QString e2;
+            auto l2 = ocrImage(page, t, &e2);
+            check(!l2.isEmpty(), QStringLiteral("Windows OCR (%1): %2 lines %3").arg(t).arg(l2.size()).arg(e2));
+            break;
         }
         // make a "scan": page image -> PDF, then OCR it
         QString png = out.filePath("scan.png");
@@ -227,9 +235,13 @@ int main(int argc, char** argv) {
         check(scan && scan->charCount(0) == 0, "image-only PDF has no text");
         int words = 0;
         if (scan) {
-            bool ocrOk = ocrDocument(*scan, {0}, tags.contains("he") ? "he" : tags.first(), 200, {}, &err, &words);
+            bool ocrOk = ocrDocument(*scan, {0}, ocrTag, 200, {}, &err, &words);
             check(ocrOk && words > 0, QStringLiteral("OCR text layer: %1 words").arg(words));
             check(scan->charCount(0) > 0, QStringLiteral("scan now searchable (%1 chars)").arg(scan->charCount(0)));
+            if (ocrTag.contains("heb") || ocrTag.startsWith("he")) {
+                const int heHits = scan->search(QStringLiteral("ישראל"), false, false).size();
+                check(heHits > 0, QStringLiteral("Hebrew search in OCR layer finds \"ישראל\" (%1 hits)").arg(heHits));
+            }
             scan->saveAs(out.filePath("ocr.pdf"), &err);
         }
     }

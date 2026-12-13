@@ -35,6 +35,16 @@ if(MSVC)
     add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 endif()
 
+# ---------------------------------------------------------------- Tesseract OCR (optional, bundled)
+# Built with: third_partycpkgcpkg install tesseract:x64-windows-static-md
+set(YERIA_TESSERACT_PREFIX "${YERIA_THIRD_PARTY}/vcpkg/installed/x64-windows-static-md" CACHE PATH "vcpkg prefix with Tesseract")
+set(YERIA_TESSDATA_DIR "${YERIA_THIRD_PARTY}/tessdata" CACHE PATH "Tesseract language files")
+option(YERIA_WITH_TESSERACT "Bundle the Tesseract OCR engine" ON)
+if(YERIA_WITH_TESSERACT AND EXISTS "${YERIA_TESSERACT_PREFIX}/share/tesseract")
+    list(APPEND CMAKE_PREFIX_PATH "${YERIA_TESSERACT_PREFIX}")
+    find_package(Tesseract CONFIG)
+endif()
+
 # ---------------------------------------------------------------- core library
 add_library(yeria_core STATIC
     src/core/Pdfium.cpp
@@ -54,6 +64,13 @@ target_include_directories(yeria_core PUBLIC src)
 target_link_libraries(yeria_core PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent pdfium qpdf
     crypt32 ncrypt bcrypt cryptui windowsapp)
 target_compile_definitions(yeria_core PUBLIC YERIA_VERSION="${PROJECT_VERSION}")
+if(Tesseract_FOUND)
+    message(STATUS "Tesseract OCR: bundled")
+    target_link_libraries(yeria_core PRIVATE Tesseract::libtesseract)
+    target_compile_definitions(yeria_core PRIVATE YERIA_HAVE_TESSERACT YERIA_DEV_TESSDATA="${YERIA_TESSDATA_DIR}")
+else()
+    message(STATUS "Tesseract OCR: not found, only Windows OCR")
+endif()
 
 # ---------------------------------------------------------------- GUI app
 qt_add_executable(yeria WIN32
@@ -105,6 +122,12 @@ endforeach()
 install(TARGETS yeria yeria-cli RUNTIME DESTINATION .)
 install(FILES "${PDFIUM_DIR}/bin/pdfium.dll" "${QPDF_DIR}/bin/qpdf30.dll" DESTINATION .)
 install(FILES LICENSE README.md DESTINATION . OPTIONAL)
+if(Tesseract_FOUND)
+    install(DIRECTORY "${YERIA_TESSDATA_DIR}/" DESTINATION tessdata FILES_MATCHING PATTERN "*.traineddata")
+    install(FILES "${YERIA_TESSDATA_DIR}/LICENSE" DESTINATION licenses/tessdata OPTIONAL)
+    install(FILES "${YERIA_TESSERACT_PREFIX}/share/tesseract/copyright" DESTINATION licenses/tesseract OPTIONAL)
+    install(FILES "${YERIA_TESSERACT_PREFIX}/share/leptonica/copyright" DESTINATION licenses/leptonica OPTIONAL)
+endif()
 install(FILES "${QT6_INSTALL_PREFIX}/translations/qtbase_he.qm" "${QT6_INSTALL_PREFIX}/translations/qtbase_ru.qm"
         DESTINATION translations OPTIONAL)
 install(DIRECTORY "${PDFIUM_DIR}/licenses/" DESTINATION licenses/pdfium OPTIONAL)

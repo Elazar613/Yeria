@@ -5,10 +5,18 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QTextBoundaryFinder>
 #include <QFuture>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <fpdf_edit.h>
+
+#ifdef YERIA_HAVE_TESSERACT
+#include <QDir>
+#include <QFileInfo>
+#include <tesseract/baseapi.h>
+#include <tesseract/resultiterator.h>
+#endif
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -43,16 +51,127 @@ auto inMta(F&& fn) -> decltype(fn()) {
 QString hs(const winrt::hstring& h) { return QString::fromWCharArray(h.c_str(), int(h.size())); }
 }  // namespace
 
+#ifdef YERIA_HAVE_TESSERACT
+// ---------------------------------------------------------------- Tesseract (bundled)
+static QString tessDataDir() {
+    const QString app = QCoreApplication::applicationDirPath();
+    QStringList candidates{app + "/tessdata", app + "/../tessdata"};
+    // YERIA_TESSDATA lets users point at other models (e.g. tessdata_best or more languages)
+    const QString env = qEnvironmentVariable("YERIA_TESSDATA");
+    if (!env.isEmpty()) candidates.prepend(env);
+#ifdef YERIA_DEV_TESSDATA
+    candidates << QString::fromUtf8(YERIA_DEV_TESSDATA);  // running from the build folder
+#endif
+    for (const QString& c : candidates) {
+        if (QFileInfo(c + "/eng.traineddata").exists()) return QDir(c).absolutePath();
+    }
+    return {};
+}
+
+static QString tessLangName(const QString& code) {
+    if (code == "heb") return QStringLiteral("עברית");  // Hebrew
+    if (code == "eng") return QStringLiteral("English");
+    if (code == "rus") return QStringLiteral("Русский");  // Russian
+    if (code == "ara") return QStringLiteral("العربية");
+    return code;
+}
+
+static QVector<OcrLanguage> tessLanguages() {
+    QVector<OcrLanguage> out;
+    const QString dir = tessDataDir();
+    if (dir.isEmpty()) return out;
+    QStringList codes;
+    for (const QFileInfo& fi : QDir(dir).entryInfoList({"*.traineddata"}, QDir::Files, QDir::Name)) {
+        const QString c = fi.completeBaseName();
+        if (c != "osd" && c != "equ") codes << c;
+    }
+    auto label = [](const QStringList& cs) {
+        QStringList n;
+        for (const QString& c : cs) n << tessLangName(c);
+        return n.join(" + ");
+    };
+    // useful combinations first: mixed Hebrew/English documents are the common case
+    if (codes.contains("heb") && codes.contains("eng")) out.push_back({"tess:heb+eng", label({"heb", "eng"})});
+    if (codes.contains("rus") && codes.contains("eng")) out.push_back({"tess:rus+eng", label({"rus", "eng"})});
+    for (const QString& c : codes) out.push_back({"tess:" + c, tessLangName(c)});
+    return out;
+}
+
+static QVector<OcrLine> ocrImageTesseract(const QImage& src, const QString& langs, QString* error) {
+    QVector<OcrLine> out;
+    const QString dir = tessDataDir();
+    if (dir.isEmpty()) {
+        if (error) *error = tr("The OCR language files (tessdata) are missing.");
+        return out;
+    }
+    tesseract::TessBaseAPI api;
+    // debug_file keeps Tesseract's diagnostics out of stdout (the MCP server speaks JSON there)
+    std::vector<std::string> vars{"debug_file"}, vals{"NUL"};
+    if (api.Init(QDir::toNativeSeparators(dir).toUtf8().constData(), langs.toUtf8().constData(), tesseract::OEM_LSTM_ONLY,
+                 nullptr, 0, &vars, &vals, false) != 0) {
+        if (error) *error = tr("Cannot load OCR language \"%1\".").arg(langs);
+        return out;
+    }
+    api.SetPageSegMode(tesseract::PSM_AUTO);
+    QImage img = src.convertToFormat(QImage::Format_RGB888);
+    api.SetImage(img.constBits(), img.width(), img.height(), 3, int(img.bytesPerLine()));
+    api.SetSourceResolution(300);
+    if (api.Recognize(nullptr) != 0) {
+        if (error) *error = tr("Text recognition failed.");
+        return out;
+    }
+    std::unique_ptr<tesseract::ResultIterator> it(api.GetIterator());
+    if (!it) return out;
+    OcrLine line;
+    auto flush = [&]() {
+        if (line.words.isEmpty()) return;
+        QStringList t;
+        for (const auto& w : line.words) t << w.text;
+        line.text = t.join(' ');
+        out.push_back(std::move(line));
+        line = OcrLine();
+    };
+    do {
+        if (it->Empty(tesseract::RIL_WORD)) continue;
+        if (it->IsAtBeginningOf(tesseract::RIL_TEXTLINE)) flush();
+        std::unique_ptr<char[]> txt(it->GetUTF8Text(tesseract::RIL_WORD));
+        if (!txt) continue;
+        if (it->Confidence(tesseract::RIL_WORD) < 20.0f) continue;  // noise from pictures / lines
+        int x1, y1, x2, y2;
+        if (!it->BoundingBox(tesseract::RIL_WORD, &x1, &y1, &x2, &y2)) continue;
+        const QString w = QString::fromUtf8(txt.get()).trimmed();
+        if (w.isEmpty()) continue;
+        line.words.push_back({w, QRectF(x1, y1, x2 - x1, y2 - y1)});
+    } while (it->Next(tesseract::RIL_WORD));
+    flush();
+    api.End();
+    return out;
+}
+#endif
+
 QVector<OcrLanguage> ocrLanguages() {
-    return inMta([]() {
-        QVector<OcrLanguage> out;
+    QVector<OcrLanguage> out;
+#ifdef YERIA_HAVE_TESSERACT
+    out = tessLanguages();
+#endif
+    out += inMta([]() {
+        QVector<OcrLanguage> win;
         try {
             for (auto const& lang : OcrEngine::AvailableRecognizerLanguages())
-                out.push_back({hs(lang.LanguageTag()), hs(lang.NativeName())});
+                win.push_back({hs(lang.LanguageTag()), hs(lang.NativeName()) + QStringLiteral(" (Windows)")});
         } catch (...) {
         }
-        return out;
+        return win;
     });
+    return out;
+}
+
+QString defaultOcrLanguage() {
+#ifdef YERIA_HAVE_TESSERACT
+    const auto t = tessLanguages();
+    if (!t.isEmpty()) return t.first().tag;
+#endif
+    return {};
 }
 
 static QVector<OcrLine> ocrImageMta(const QImage& src, const QString& tag, QString* error) {
@@ -99,11 +218,61 @@ static QVector<OcrLine> ocrImageMta(const QImage& src, const QString& tag, QStri
     return out;
 }
 
-QVector<OcrLine> ocrImage(const QImage& image, const QString& tag, QString* error) {
+QVector<OcrLine> ocrImage(const QImage& image, const QString& tagIn, QString* error) {
+    const QString tag = tagIn.isEmpty() ? defaultOcrLanguage() : tagIn;
+#ifdef YERIA_HAVE_TESSERACT
+    if (tag.startsWith("tess:")) {
+        QString e;
+        auto r = ocrImageTesseract(image, tag.mid(5), &e);
+        if (error) *error = e;
+        return r;
+    }
+#endif
     QString err;
     auto res = inMta([&]() { return ocrImageMta(image, tag, &err); });
     if (error) *error = err;
     return res;
+}
+
+// PDF text is drawn glyph by glyph left to right, and text extraction applies the bidi
+// algorithm to that visual order. A right-to-left word must therefore be stored reversed
+// (by grapheme cluster, so Hebrew points and Arabic marks stay on their letter).
+static QString toVisualOrder(const QString& wordIn) {
+    // drop bidi control marks (LRM/RLM/embeddings/isolates) - they carry no text and
+    // Tesseract adds them around words in right-to-left lines
+    QString word;
+    for (const QChar c : wordIn) {
+        const ushort u = c.unicode();
+        if (u == 0x200E || u == 0x200F || u == 0x061C || (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)) continue;
+        word += c;
+    }
+    bool rtl = false;
+    for (const QChar c : word) {
+        const auto d = c.direction();
+        if (d == QChar::DirR || d == QChar::DirAL) {
+            rtl = true;
+            break;
+        }
+    }
+    if (!rtl) return word;
+    QStringList clusters;
+    QTextBoundaryFinder bf(QTextBoundaryFinder::Grapheme, word);
+    int start = 0;
+    while (bf.toNextBoundary() != -1) {
+        clusters << word.mid(start, bf.position() - start);
+        start = bf.position();
+    }
+    QString out;
+    for (auto it = clusters.crbegin(); it != clusters.crend(); ++it) {
+        QString g = *it;
+        // mirror paired punctuation when it changes side
+        if (g == "(") g = ")";
+        else if (g == ")") g = "(";
+        else if (g == "[") g = "]";
+        else if (g == "]") g = "[";
+        out += g;
+    }
+    return out;
 }
 
 static QByteArray loadUnicodeFont() {
@@ -157,7 +326,7 @@ bool ocrDocument(PdfDocument& doc, const QList<int>& pages, const QString& tag, 
                 QRectF vr(w.rect.topLeft() / scale, w.rect.size() / scale);
                 FPDF_PAGEOBJECT t = FPDFPageObj_CreateTextObj(core->doc, font, 10.0f);
                 if (!t) continue;
-                FPDFText_SetText(t, wide(w.text));
+                FPDFText_SetText(t, wide(toVisualOrder(w.text)));
                 FPDFTextObj_SetTextRenderMode(t, FPDF_TEXTRENDERMODE_INVISIBLE);
                 float l, b, r, tp;
                 if (!FPDFPageObj_GetBounds(t, &l, &b, &r, &tp) || r - l <= 0 || tp - b <= 0) {

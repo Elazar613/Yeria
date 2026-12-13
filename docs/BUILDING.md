@@ -17,7 +17,20 @@ mkdir pdfium; tar -xzf pdfium.tgz -C pdfium
 # qpdf (https://github.com/qpdf/qpdf/releases) - the msvc64 zip
 curl -L -o qpdf.zip https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3-msvc64.zip
 tar -xf qpdf.zip; ren qpdf-12.4.3-msvc64 qpdf
+
+# Tesseract OCR (optional; without it only the Windows OCR engine is offered)
+git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
+.\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+.\vcpkg\vcpkg.exe install "tesseract[core]:x64-windows-static-md" --disable-metrics
+mkdir tessdata
+# Hebrew and English: tessdata_best (much better on mixed Hebrew/English pages); Russian: tessdata_fast
+curl -L -o tessdata\heb.traineddata https://github.com/tesseract-ocr/tessdata_best/raw/main/heb.traineddata
+curl -L -o tessdata\eng.traineddata https://github.com/tesseract-ocr/tessdata_best/raw/main/eng.traineddata
+curl -L -o tessdata\rus.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata
 ```
+`tesseract[core]` leaves out the optional curl/libarchive features: Yeria never lets the OCR engine
+touch the network. More languages: drop any `*.traineddata` into `tessdata` next to `yeria.exe`,
+or point the `YERIA_TESSDATA` environment variable at another folder.
 
 ## 2. Build
 ```

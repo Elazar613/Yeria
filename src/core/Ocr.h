@@ -1,5 +1,6 @@
-// Yeria - OCR using the built-in Windows OCR engine (Windows.Media.Ocr).
-// No extra downloads: languages come from Windows language packs.
+// Yeria - OCR. Two engines:
+//  * Tesseract (bundled, tags "tess:heb+eng") with the language files in <app>/tessdata
+//  * the built-in Windows OCR engine (Windows.Media.Ocr, BCP-47 tags such as "en-US")
 #pragma once
 
 #include <QImage>
@@ -30,6 +31,7 @@ struct OcrLanguage {
 };
 
 QVector<OcrLanguage> ocrLanguages();
+QString defaultOcrLanguage();  // bundled Hebrew+English when available; empty = Windows default
 // Must not be called from the GUI thread (blocks on WinRT async calls).
 QVector<OcrLine> ocrImage(const QImage& image, const QString& languageTag, QString* error);
 
