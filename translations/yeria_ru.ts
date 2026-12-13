@@ -1733,6 +1733,49 @@ Continue?</source>
     </message>
 </context>
 <context>
+    <name>yeria::HomePage</name>
+    <message>
+        <source>Yeria</source>
+        <translation>Yeria</translation>
+    </message>
+    <message>
+        <source>Display size:</source>
+        <translation>Размер интерфейса:</translation>
+    </message>
+    <message>
+        <source>Smaller</source>
+        <translation>Меньше</translation>
+    </message>
+    <message>
+        <source>Larger</source>
+        <translation>Больше</translation>
+    </message>
+    <message>
+        <source>Smaller display</source>
+        <translation>Уменьшить интерфейс</translation>
+    </message>
+    <message>
+        <source>Larger display</source>
+        <translation>Увеличить интерфейс</translation>
+    </message>
+    <message>
+        <source>What would you like to do?</source>
+        <translation>Что вы хотите сделать?</translation>
+    </message>
+    <message>
+        <source>Recent files</source>
+        <translation>Недавние файлы</translation>
+    </message>
+    <message>
+        <source>Tip: drag PDF, Word, Excel or PowerPoint files into this window to open them.</source>
+        <translation>Совет: перетащите в это окно файлы PDF, Word, Excel или PowerPoint, чтобы открыть их.</translation>
+    </message>
+    <message>
+        <source>Display size %1 percent</source>
+        <translation>Размер интерфейса %1 процентов</translation>
+    </message>
+</context>
+<context>
     <name>yeria::InsertBlankDialog</name>
     <message>
         <source>Insert blank page</source>
@@ -2218,22 +2261,6 @@ Continue?</source>
         <translation>О Qt</translation>
     </message>
     <message>
-        <source>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Free PDF editor&lt;/p&gt;</source>
-        <translation>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Бесплатный редактор PDF&lt;/p&gt;</translation>
-    </message>
-    <message>
-        <source>Open file...</source>
-        <translation>Открыть файл...</translation>
-    </message>
-    <message>
-        <source>&lt;b&gt;Recent files&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Недавние файлы&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Tip: drag PDF files into this window to open them.</source>
-        <translation>Совет: перетащите файлы PDF в это окно, чтобы открыть их.</translation>
-    </message>
-    <message>
         <source>Clear list</source>
         <translation>Очистить список</translation>
     </message>
@@ -2472,6 +2499,126 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Close Word and open it again to see the new tab.</source>
         <translation>Закройте Word и откройте его снова, чтобы увидеть новую вкладку.</translation>
+    </message>
+    <message>
+        <source>Display size (menus and buttons)</source>
+        <translation>Размер интерфейса (меню и кнопки)</translation>
+    </message>
+    <message>
+        <source>%1% (normal)</source>
+        <translation>%1% (обычный)</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>Файлы PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Open a file</source>
+        <translation>Открыть файл</translation>
+    </message>
+    <message>
+        <source>PDF, Word, Excel, PowerPoint or pictures</source>
+        <translation>PDF, Word, Excel, PowerPoint или изображения</translation>
+    </message>
+    <message>
+        <source>Change words and paragraphs in a PDF</source>
+        <translation>Изменить слова и абзацы в PDF</translation>
+    </message>
+    <message>
+        <source>Fill and sign</source>
+        <translation>Заполнить и подписать</translation>
+    </message>
+    <message>
+        <source>Fill in a form and add a signature</source>
+        <translation>Заполнить форму и добавить подпись</translation>
+    </message>
+    <message>
+        <source>PDF to Word</source>
+        <translation>PDF в Word</translation>
+    </message>
+    <message>
+        <source>An editable Word document</source>
+        <translation>Редактируемый документ Word</translation>
+    </message>
+    <message>
+        <source>Word or Excel to PDF</source>
+        <translation>Word или Excel в PDF</translation>
+    </message>
+    <message>
+        <source>Also PowerPoint, through your Office</source>
+        <translation>А также PowerPoint, через ваш Office</translation>
+    </message>
+    <message>
+        <source>Pictures to PDF</source>
+        <translation>Изображения в PDF</translation>
+    </message>
+    <message>
+        <source>Scans and photos become one PDF</source>
+        <translation>Сканы и фото в один PDF</translation>
+    </message>
+    <message>
+        <source>To Markdown</source>
+        <translation>В Markdown</translation>
+    </message>
+    <message>
+        <source>Text for AI tools and websites</source>
+        <translation>Текст для ИИ-инструментов и сайтов</translation>
+    </message>
+    <message>
+        <source>Combine files</source>
+        <translation>Объединение файлов</translation>
+    </message>
+    <message>
+        <source>Several files into one PDF</source>
+        <translation>Несколько файлов в один PDF</translation>
+    </message>
+    <message>
+        <source>Split or extract pages</source>
+        <translation>Разделить или извлечь страницы</translation>
+    </message>
+    <message>
+        <source>Take pages out into a new file</source>
+        <translation>Перенести страницы в новый файл</translation>
+    </message>
+    <message>
+        <source>Remove a password</source>
+        <translation>Снять пароль</translation>
+    </message>
+    <message>
+        <source>Open a protected PDF and save it without the password</source>
+        <translation>Открыть защищённый PDF и сохранить без пароля</translation>
+    </message>
+    <message>
+        <source>Protect with a password</source>
+        <translation>Защитить паролем</translation>
+    </message>
+    <message>
+        <source>Only people with the password can open it</source>
+        <translation>Открыть смогут только те, кто знает пароль</translation>
+    </message>
+    <message>
+        <source>Black out (redact)</source>
+        <translation>Закрасить (редактирование)</translation>
+    </message>
+    <message>
+        <source>Remove private details for good</source>
+        <translation>Удалить личные данные навсегда</translation>
+    </message>
+    <message>
+        <source>Make the file smaller</source>
+        <translation>Уменьшить файл</translation>
+    </message>
+    <message>
+        <source>For sending by e-mail</source>
+        <translation>Для отправки по почте</translation>
+    </message>
+    <message>
+        <source>Recognize text in a scan</source>
+        <translation>Распознать текст в скане</translation>
+    </message>
+    <message>
+        <source>Make a scanned page searchable</source>
+        <translation>Чтобы в скане можно было искать</translation>
     </message>
 </context>
 <context>

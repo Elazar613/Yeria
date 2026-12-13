@@ -83,6 +83,7 @@ qt_add_executable(yeria WIN32
     src/app/Settings.cpp
     src/app/Icons.cpp
     src/ui/MainWindow.cpp
+    src/ui/HomePage.cpp
     src/ui/DocumentTab.cpp
     src/ui/PdfView.cpp
     src/ui/Panels.cpp
@@ -93,7 +94,7 @@ qt_add_executable(yeria WIN32
     resources/yeria.qrc
     resources/yeria.rc
 )
-target_link_libraries(yeria PRIVATE yeria_core Qt6::Widgets Qt6::Svg Qt6::PrintSupport Qt6::Network)
+target_link_libraries(yeria PRIVATE yeria_core Qt6::Widgets Qt6::Svg Qt6::PrintSupport Qt6::Network Qt6::GuiPrivate)
 
 # ---------------------------------------------------------------- CLI / MCP server
 qt_add_executable(yeria-cli src/cli/main.cpp resources/yeria-cli.rc)

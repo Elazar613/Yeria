@@ -4,6 +4,7 @@
 #include "core/Pdfium.h"
 #include "core/RenderWorker.h"
 #include "ui/DocumentTab.h"
+#include "ui/HomePage.h"
 #include "ui/MainWindow.h"
 #include "ui/PdfView.h"
 #include "ui/PreferencesDialog.h"
@@ -87,6 +88,7 @@ int main(int argc, char* argv[]) {
     if (QStyleFactory::keys().contains("windows11", Qt::CaseInsensitive)) app.setStyle(QStyleFactory::create("windows11"));
     else app.setStyle(QStyleFactory::create("Fusion"));
     applyTheme(settings.theme());
+    applyUiScale(settings.uiScale());
 
     initPdfium();
     MainWindow* w = new MainWindow;

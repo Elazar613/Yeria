@@ -1,0 +1,367 @@
+#include "ui/HomePage.h"
+
+#include "app/Icons.h"
+
+#include <QtGui/private/qhighdpiscaling_p.h>
+
+#include <QApplication>
+#include <QEnterEvent>
+#include <QFileInfo>
+#include <QDir>
+#include <QGridLayout>
+#include <QHash>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QListWidget>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
+
+namespace yeria {
+
+// ===================================================================== interface size
+QList<int> uiScaleSteps() { return {100, 125, 150, 175, 200, 250}; }
+
+// The whole interface is scaled by Qt's own high-DPI machinery (the same that follows the
+// Windows display setting): text, icons, menus, dialogs and margins all grow together, and
+// page rendering stays sharp because it renders at the resulting device pixel ratio.
+void applyUiScale(int percent) {
+    const qreal factor = std::clamp(percent, 50, 300) / 100.0;
+    QHighDpiScaling::setGlobalFactor(factor);
+    // windows that already exist: keep their size on screen and lay them out again
+    for (QWidget* w : QApplication::topLevelWidgets()) {
+        if (!w->isVisible() || !w->windowHandle()) continue;
+        QEvent ev(QEvent::ScreenChangeInternal);
+        QCoreApplication::sendEvent(w, &ev);
+        const bool maximized = w->isMaximized();
+        if (maximized) {
+            w->showNormal();
+            w->showMaximized();
+        } else {
+            w->adjustSize();
+        }
+    }
+}
+
+// ===================================================================== TaskTile
+TaskTile::TaskTile(const QString& icon, const QColor& color, const QString& title, const QString& description, QWidget* parent)
+    : QAbstractButton(parent), m_icon(icon), m_title(title), m_desc(description), m_color(color) {
+    setText(title);  // read by screen readers
+    setAccessibleName(title);
+    setAccessibleDescription(description);
+    setToolTip(description);
+    setFocusPolicy(Qt::StrongFocus);
+    setCursor(Qt::PointingHandCursor);
+    setAttribute(Qt::WA_Hover);
+}
+
+void TaskTile::setScale(double s) {
+    m_scale = s;
+    updateGeometry();
+    update();
+}
+
+QSize TaskTile::sizeHint() const {
+    QFont tf = font();
+    tf.setBold(true);
+    tf.setPointSizeF(tf.pointSizeF() * 1.3);
+    QFont df = font();
+    df.setPointSizeF(df.pointSizeF() * 1.05);
+    const QFontMetrics tm(tf), dm(df);
+    const int w = int(std::lround(std::max(230.0 * m_scale, tm.averageCharWidth() * 18.0)));
+    const int h = int(std::lround(18 * m_scale + 64 * m_scale + 12 * m_scale + 2 * tm.lineSpacing() + 6 * m_scale + 3 * dm.lineSpacing() + 14 * m_scale));
+    return {w, h};
+}
+
+void TaskTile::keyPressEvent(QKeyEvent* e) {
+    if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
+        animateClick();
+        return;
+    }
+    QAbstractButton::keyPressEvent(e);
+}
+
+void TaskTile::enterEvent(QEnterEvent* e) {
+    m_hover = true;
+    update();
+    QAbstractButton::enterEvent(e);
+}
+
+void TaskTile::leaveEvent(QEvent* e) {
+    m_hover = false;
+    update();
+    QAbstractButton::leaveEvent(e);
+}
+
+static QColor mix(const QColor& a, const QColor& b, double t) {
+    return QColor::fromRgbF(float(a.redF() * (1 - t) + b.redF() * t), float(a.greenF() * (1 - t) + b.greenF() * t),
+                            float(a.blueF() * (1 - t) + b.blueF() * t));
+}
+
+void TaskTile::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QPalette& pal = palette();
+    const QColor window = pal.color(QPalette::Window);
+    const bool dark = window.lightness() < 128;
+    const double s = m_scale;
+    QColor bg = dark ? window.lighter(155) : QColor(Qt::white);
+    if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : 0.10);
+    if (isDown()) bg = mix(bg, m_color, dark ? 0.35 : 0.20);
+    const QRectF r = QRectF(rect()).adjusted(3, 3, -3, -3);
+    const double radius = 14 * s;
+    p.setPen(QPen(m_hover ? m_color : pal.color(QPalette::Mid), m_hover ? 2.0 : 1.0));
+    p.setBrush(bg);
+    p.drawRoundedRect(r, radius, radius);
+    if (hasFocus()) {  // a frame that is easy to see, for keyboard users
+        p.setPen(QPen(pal.color(QPalette::Highlight), std::max(3.0, 3 * s)));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(r.adjusted(1, 1, -1, -1), radius, radius);
+    }
+    // icon on a coloured circle
+    const double d = 64 * s;
+    const QRectF circle(r.center().x() - d / 2, r.top() + 18 * s, d, d);
+    p.setPen(Qt::NoPen);
+    p.setBrush(m_color);
+    p.drawEllipse(circle);
+    const int iconPx = int(std::lround(34 * s));
+    const QPixmap pm = Icons::colored(m_icon, Qt::white).pixmap(QSize(iconPx, iconPx), devicePixelRatioF());
+    p.drawPixmap(QPointF(circle.center().x() - iconPx / 2.0, circle.center().y() - iconPx / 2.0), pm);
+    // title and description
+    QFont tf = font();
+    tf.setBold(true);
+    tf.setPointSizeF(tf.pointSizeF() * 1.3);
+    const QFontMetrics tm(tf);
+    const double pad = 10 * s;
+    QRectF tr(r.left() + pad, circle.bottom() + 12 * s, r.width() - 2 * pad, 2 * tm.lineSpacing());
+    p.setFont(tf);
+    p.setPen(pal.color(QPalette::WindowText));
+    p.drawText(tr, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, m_title);
+    QColor muted = pal.color(QPalette::WindowText);
+    muted.setAlphaF(0.78f);
+    QFont df = font();
+    df.setPointSizeF(df.pointSizeF() * 1.05);
+    p.setFont(df);
+    p.setPen(muted);
+    QRectF dr(r.left() + pad, tr.bottom() + 6 * s, r.width() - 2 * pad, r.bottom() - tr.bottom() - 6 * s - 8 * s);
+    p.drawText(dr, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, m_desc);
+}
+
+// ===================================================================== HomePage
+HomePage::HomePage(QWidget* parent) : QWidget(parent) {
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    outer->addWidget(scroll);
+    m_content = new QWidget(scroll);
+    scroll->setWidget(m_content);
+    auto* hcenter = new QHBoxLayout(m_content);
+    m_column = new QWidget(m_content);
+    hcenter->addStretch(1);
+    hcenter->addWidget(m_column);
+    hcenter->addStretch(1);
+    auto* lay = new QVBoxLayout(m_column);
+    lay->setContentsMargins(0, 0, 0, 0);
+
+    // header: name on the reading side, interface size on the other
+    auto* top = new QHBoxLayout;
+    m_logo = new QLabel(m_column);
+    top->addWidget(m_logo);
+    m_title = new QLabel(m_column);
+    m_title->setText(tr("Yeria"));
+    top->addWidget(m_title);
+    top->addStretch(1);
+    m_sizeLabel = new QLabel(tr("Display size:"), m_column);
+    m_smaller = new QToolButton(m_column);
+    m_larger = new QToolButton(m_column);
+    m_sizeValue = new QLabel(m_column);
+    m_smaller->setText(QStringLiteral("−"));  // minus sign
+    m_larger->setText(QStringLiteral("+"));
+    m_smaller->setToolTip(tr("Smaller"));
+    m_larger->setToolTip(tr("Larger"));
+    m_smaller->setAccessibleName(tr("Smaller display"));
+    m_larger->setAccessibleName(tr("Larger display"));
+    m_sizeLabel->setBuddy(m_larger);
+    for (QToolButton* b : {m_smaller, m_larger}) b->setFocusPolicy(Qt::StrongFocus);
+    top->addWidget(m_sizeLabel);
+    top->addWidget(m_smaller);
+    top->addWidget(m_sizeValue);
+    top->addWidget(m_larger);
+    lay->addLayout(top);
+    connect(m_smaller, &QToolButton::clicked, this, [this] {
+        const auto steps = uiScaleSteps();
+        int i = int(std::lower_bound(steps.begin(), steps.end(), m_scale) - steps.begin());
+        if (i > 0) emit scaleRequested(steps[i - 1]);
+    });
+    connect(m_larger, &QToolButton::clicked, this, [this] {
+        const auto steps = uiScaleSteps();
+        auto it = std::upper_bound(steps.begin(), steps.end(), m_scale);
+        if (it != steps.end()) emit scaleRequested(*it);
+    });
+
+    m_question = new QLabel(tr("What would you like to do?"), m_column);
+    lay->addWidget(m_question);
+    auto* gridHost = new QWidget(m_column);
+    m_grid = new QGridLayout(gridHost);
+    m_grid->setContentsMargins(0, 0, 0, 0);
+    lay->addWidget(gridHost);
+
+    m_recentTitle = new QLabel(tr("Recent files"), m_column);
+    lay->addWidget(m_recentTitle);
+    m_recent = new QListWidget(m_column);
+    m_recent->setAccessibleName(tr("Recent files"));
+    m_recent->setMinimumHeight(140);
+    lay->addWidget(m_recent);
+    connect(m_recent, &QListWidget::itemActivated, this, [this](QListWidgetItem* it) { emit openRecent(it->data(Qt::UserRole).toString()); });
+    connect(m_recent, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) { emit openRecent(it->data(Qt::UserRole).toString()); });
+    auto* hint = new QLabel(tr("Tip: drag PDF, Word, Excel or PowerPoint files into this window to open them."), m_column);
+    hint->setWordWrap(true);
+    lay->addWidget(hint);
+    lay->addStretch(1);
+    setScale(100);
+}
+
+void HomePage::setTasks(const QVector<Task>& tasks) {
+    qDeleteAll(m_tiles);
+    m_tiles.clear();
+    m_tasks = tasks;
+    for (const Task& t : tasks) {
+        auto* tile = new TaskTile(t.icon, t.color, t.title, t.description, m_grid->parentWidget());
+        connect(tile, &QAbstractButton::clicked, this, [run = t.run] {
+            if (run) run();
+        });
+        tile->installEventFilter(this);
+        m_tiles << tile;
+    }
+    setScale(m_scale);
+}
+
+void HomePage::setRecentFiles(const QStringList& files) {
+    m_recent->clear();
+    for (const QString& f : files) {
+        auto* it = new QListWidgetItem(Icons::get(QStringLiteral("file")), QFileInfo(f).fileName(), m_recent);
+        it->setToolTip(QDir::toNativeSeparators(f));
+        it->setData(Qt::UserRole, f);
+        if (!QFileInfo::exists(f)) it->setForeground(Qt::gray);
+    }
+    m_recentTitle->setVisible(!files.isEmpty());
+    m_recent->setVisible(!files.isEmpty());
+}
+
+void HomePage::setScale(int percent) {
+    m_scale = percent;
+    const double s = 1.0;  // the whole interface is scaled globally
+    for (TaskTile* t : std::as_const(m_tiles)) t->setScale(s);
+    QFont big = font();
+    big.setPointSizeF(big.pointSizeF() * 2.0);
+    big.setBold(true);
+    m_title->setFont(big);
+    QFont q = font();
+    q.setPointSizeF(q.pointSizeF() * 1.45);
+    q.setBold(true);
+    m_question->setFont(q);
+    QFont rt = font();
+    rt.setPointSizeF(rt.pointSizeF() * 1.2);
+    rt.setBold(true);
+    m_recentTitle->setFont(rt);
+    m_logo->setPixmap(Icons::appIcon().pixmap(int(56 * s), int(56 * s)));
+    m_sizeValue->setText(QStringLiteral("%1%").arg(percent));
+    m_sizeValue->setAccessibleName(tr("Display size %1 percent").arg(percent));
+    const int btn = int(std::lround(36 * s));
+    for (QToolButton* b : {m_smaller, m_larger}) {
+        b->setMinimumSize(btn, btn);
+        QFont bf = font();
+        bf.setPointSizeF(bf.pointSizeF() * 1.4);
+        bf.setBold(true);
+        b->setFont(bf);
+    }
+    m_smaller->setEnabled(percent > uiScaleSteps().first());
+    m_larger->setEnabled(percent < uiScaleSteps().last());
+    m_recent->setIconSize(QSize(int(22 * s), int(22 * s)));
+    m_grid->setSpacing(int(16 * s));
+    const int margin = int(28 * s);
+    m_content->layout()->setContentsMargins(margin, margin, margin, margin);
+    static_cast<QVBoxLayout*>(m_column->layout())->setSpacing(int(14 * s));
+    m_columns = 0;
+    relayout();
+}
+
+int HomePage::columns() const {
+    if (m_tiles.isEmpty()) return 1;
+    const int tileW = m_tiles.first()->sizeHint().width() + m_grid->spacing();
+    const int avail = width() - 2 * m_content->layout()->contentsMargins().left() - 24;
+    return std::clamp(avail / std::max(1, tileW), 1, 5);
+}
+
+void HomePage::relayout() {
+    const int cols = columns();
+    if (cols == m_columns) return;
+    m_columns = cols;
+    for (TaskTile* t : std::as_const(m_tiles)) m_grid->removeWidget(t);
+    for (int i = 0; i < m_tiles.size(); ++i) {
+        m_tiles[i]->setFixedSize(m_tiles[i]->sizeHint());
+        m_grid->addWidget(m_tiles[i], i / cols, i % cols);
+    }
+    if (!m_tiles.isEmpty()) m_column->setFixedWidth(cols * m_tiles.first()->width() + (cols - 1) * m_grid->spacing());
+    // keyboard order follows reading order
+    for (int i = 1; i < m_tiles.size(); ++i) setTabOrder(m_tiles[i - 1], m_tiles[i]);
+}
+
+void HomePage::showEvent(QShowEvent* e) {
+    QWidget::showEvent(e);
+    if (!m_tiles.isEmpty() && !m_column->isAncestorOf(QApplication::focusWidget())) m_tiles.first()->setFocus(Qt::OtherFocusReason);
+}
+
+void HomePage::resizeEvent(QResizeEvent* e) {
+    QWidget::resizeEvent(e);
+    relayout();
+}
+
+void HomePage::changeEvent(QEvent* e) {
+    QWidget::changeEvent(e);
+    if (e->type() == QEvent::FontChange || e->type() == QEvent::ApplicationFontChange) {
+        m_columns = 0;
+        setScale(m_scale);
+    }
+}
+
+// Arrow keys move between tiles like in a grid (mirrored in right-to-left layouts).
+bool HomePage::eventFilter(QObject* o, QEvent* e) {
+    if (e->type() != QEvent::KeyPress) return QWidget::eventFilter(o, e);
+    auto* tile = qobject_cast<TaskTile*>(o);
+    const int i = m_tiles.indexOf(tile);
+    if (i < 0) return false;
+    const int key = static_cast<QKeyEvent*>(e)->key();
+    const bool rtl = layoutDirection() == Qt::RightToLeft;
+    int next = -1;
+    switch (key) {
+    case Qt::Key_Right: next = rtl ? i - 1 : i + 1; break;
+    case Qt::Key_Left: next = rtl ? i + 1 : i - 1; break;
+    case Qt::Key_Down: next = i + std::max(1, m_columns); break;
+    case Qt::Key_Up: next = i - std::max(1, m_columns); break;
+    case Qt::Key_Home: next = 0; break;
+    case Qt::Key_End: next = int(m_tiles.size()) - 1; break;
+    default: return false;
+    }
+    if (next >= 0 && next < m_tiles.size()) {
+        m_tiles[next]->setFocus(Qt::TabFocusReason);
+        if (auto* sa = findChild<QScrollArea*>())
+            sa->ensureWidgetVisible(m_tiles[next], 20, 20);
+    } else if (key == Qt::Key_Down && next >= m_tiles.size() && m_recent->isVisible()) {
+        m_recent->setFocus(Qt::TabFocusReason);
+    }
+    return true;
+}
+
+}  // namespace yeria

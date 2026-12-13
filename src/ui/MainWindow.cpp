@@ -11,6 +11,7 @@
 #include "core/Tools.h"
 #include "ui/Dialogs.h"
 #include "ui/DocumentTab.h"
+#include "ui/HomePage.h"
 #include "ui/PreferencesDialog.h"
 
 #include <QActionGroup>
@@ -179,6 +180,7 @@ void MainWindow::createActions() {
 
 void MainWindow::createToolBar() {
     auto* tb = addToolBar(tr("Main"));
+    m_mainToolbar = tb;
     tb->setObjectName("mainToolbar");
     tb->setMovable(false);
     tb->setIconSize(QSize(20, 20));
@@ -410,6 +412,19 @@ void MainWindow::createMenus() {
 
     // ---- View
     QMenu* view = menuBar()->addMenu(tr("&View"));
+    m_scaleMenu = view->addMenu(Icons::get("zoom-in"), tr("Display size (menus and buttons)"));
+    {
+        auto* group = new QActionGroup(m_scaleMenu);
+        for (int pct : uiScaleSteps()) {
+            QAction* a = m_scaleMenu->addAction(pct == 100 ? tr("%1% (normal)").arg(pct) : QStringLiteral("%1%").arg(pct));
+            a->setCheckable(true);
+            a->setData(pct);
+            a->setChecked(pct == Settings::instance().uiScale());
+            group->addAction(a);
+            connect(a, &QAction::triggered, this, [this, pct] { setUiScale(pct); });
+        }
+    }
+    view->addSeparator();
     QAction* zin = act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn);
     onTab(zin, [](DocumentTab* t) { t->view()->zoomIn(); });
     QAction* zout = act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut);
@@ -606,49 +621,59 @@ void MainWindow::createMenus() {
     help->addAction(aboutQt);
 }
 
+// Opens a PDF the user picks, then runs `fn` on it (a task tile on the start screen).
+void MainWindow::runOnPdf(const QString& title, const std::function<void(DocumentTab*)>& fn) {
+    const QString f = QFileDialog::getOpenFileName(this, title, Settings::instance().lastDirectory(), tr("PDF files (*.pdf)"));
+    if (f.isEmpty()) return;
+    openFiles({f});
+    DocumentTab* t = currentTab();
+    if (t && QFileInfo(t->doc()->filePath()) == QFileInfo(f) && fn) fn(t);
+}
+
 void MainWindow::createWelcome() {
-    m_welcome = new QWidget(this);
-    auto* outer = new QVBoxLayout(m_welcome);
-    outer->addStretch(1);
-    auto* center = new QHBoxLayout;
-    center->addStretch(1);
-    auto* box = new QVBoxLayout;
-    auto* logo = new QLabel(m_welcome);
-    logo->setPixmap(Icons::appIcon().pixmap(96, 96));
-    logo->setAlignment(Qt::AlignCenter);
-    box->addWidget(logo);
-    auto* title = new QLabel(tr("<h1>Yeria</h1><p>Free PDF editor</p>"), m_welcome);
-    title->setAlignment(Qt::AlignCenter);
-    box->addWidget(title);
-    auto* buttons = new QHBoxLayout;
-    auto* openBtn = new QPushButton(Icons::get("folder-open"), tr("Open file..."), m_welcome);
-    auto* combineBtn = new QPushButton(Icons::get("files"), tr("Combine files..."), m_welcome);
-    auto* imgBtn = new QPushButton(Icons::get("photo"), tr("PDF from images..."), m_welcome);
-    for (auto* b : {openBtn, combineBtn, imgBtn}) {
-        b->setMinimumHeight(36);
-        buttons->addWidget(b);
-    }
-    box->addLayout(buttons);
-    connect(openBtn, &QPushButton::clicked, this, &MainWindow::openDialog);
-    connect(combineBtn, &QPushButton::clicked, this, &MainWindow::combineFiles);
-    connect(imgBtn, &QPushButton::clicked, this, &MainWindow::createFromImages);
-    auto* recentTitle = new QLabel(tr("<b>Recent files</b>"), m_welcome);
-    box->addSpacing(12);
-    box->addWidget(recentTitle);
-    m_welcomeRecent = new QListWidget(m_welcome);
-    m_welcomeRecent->setMinimumSize(460, 220);
-    box->addWidget(m_welcomeRecent);
-    connect(m_welcomeRecent, &QListWidget::itemActivated, this, [this](QListWidgetItem* it) { openFiles({it->data(Qt::UserRole).toString()}); });
-    connect(m_welcomeRecent, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) { openFiles({it->data(Qt::UserRole).toString()}); });
-    auto* hint = new QLabel(tr("Tip: drag PDF files into this window to open them."), m_welcome);
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setStyleSheet("color: gray");
-    box->addWidget(hint);
-    center->addLayout(box);
-    center->addStretch(1);
-    outer->addLayout(center);
-    outer->addStretch(2);
+    m_home = new HomePage(this);
+    m_welcome = m_home;
+    // colours by kind of task; white icons on them keep a contrast of at least 5:1
+    const QColor view("#2a5bd7"), convert("#1d7a46"), pages("#7b3fb8"), secure("#b9400c"), tools("#0f6e66");
+    using T = HomePage::Task;
+    QVector<T> tasks{
+        {"folder-open", view, tr("Open a file"), tr("PDF, Word, Excel, PowerPoint or pictures"), [this] { openDialog(); }},
+        {"file-pencil", view, tr("Edit text"), tr("Change words and paragraphs in a PDF"),
+         [this] { runOnPdf(tr("Edit text"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::EditText); }); }},
+        {"signature", view, tr("Fill and sign"), tr("Fill in a form and add a signature"),
+         [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Hand); t->startSignature(); }); }},
+        {"file-text", convert, tr("PDF to Word"), tr("An editable Word document"),
+         [this] { runOnPdf(tr("PDF to Word"), [this](DocumentTab*) { convertPdfToWord(); }); }},
+        {"file-import", convert, tr("Word or Excel to PDF"), tr("Also PowerPoint, through your Office"), [this] { createPdfFromOffice(); }},
+        {"photo", convert, tr("Pictures to PDF"), tr("Scans and photos become one PDF"), [this] { createFromImages(); }},
+        {"file-description", convert, tr("To Markdown"), tr("Text for AI tools and websites"), [this] { convertFilesToMarkdown(); }},
+        {"files", pages, tr("Combine files"), tr("Several files into one PDF"), [this] { combineFiles(); }},
+        {"scissors", pages, tr("Split or extract pages"), tr("Take pages out into a new file"),
+         [this] { runOnPdf(tr("Split or extract pages"), [](DocumentTab* t) { t->splitDialog(); }); }},
+        {"lock-open", secure, tr("Remove a password"), tr("Open a protected PDF and save it without the password"),
+         [this] { runOnPdf(tr("Remove a password"), [](DocumentTab* t) { t->decrypt(); }); }},
+        {"lock", secure, tr("Protect with a password"), tr("Only people with the password can open it"),
+         [this] { runOnPdf(tr("Protect with a password"), [](DocumentTab* t) { t->encrypt(); }); }},
+        {"eraser", secure, tr("Black out (redact)"), tr("Remove private details for good"),
+         [this] { runOnPdf(tr("Black out (redact)"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Redact); }); }},
+        {"file-zip", tools, tr("Make the file smaller"), tr("For sending by e-mail"),
+         [this] { runOnPdf(tr("Make the file smaller"), [](DocumentTab* t) { t->compress(); }); }},
+        {"text-recognition", tools, tr("Recognize text in a scan"), tr("Make a scanned page searchable"),
+         [this] { runOnPdf(tr("Recognize text in a scan"), [](DocumentTab* t) { t->ocr(); }); }},
+    };
+    m_home->setTasks(tasks);
+    m_home->setScale(Settings::instance().uiScale());
+    connect(m_home, &HomePage::openRecent, this, [this](const QString& f) { openFiles({f}); });
+    connect(m_home, &HomePage::scaleRequested, this, &MainWindow::setUiScale);
     updateRecentMenu();
+}
+
+void MainWindow::setUiScale(int percent) {
+    Settings::instance().setUiScale(percent);
+    applyUiScale(percent);
+    if (m_home) m_home->setScale(percent);
+    if (m_scaleMenu)
+        for (QAction* a : m_scaleMenu->actions()) a->setChecked(a->data().toInt() == percent);
 }
 
 // ------------------------------------------------------------------ state
@@ -669,13 +694,7 @@ void MainWindow::updateRecentMenu() {
         }
         m_recentMenu->setEnabled(!files.isEmpty());
     }
-    m_welcomeRecent->clear();
-    for (const QString& f : files) {
-        auto* it = new QListWidgetItem(Icons::get("file"), QFileInfo(f).fileName(), m_welcomeRecent);
-        it->setToolTip(QDir::toNativeSeparators(f));
-        it->setData(Qt::UserRole, f);
-        if (!QFileInfo::exists(f)) it->setForeground(Qt::gray);
-    }
+    if (m_home) m_home->setRecentFiles(files);
 }
 
 void MainWindow::updateActions() {

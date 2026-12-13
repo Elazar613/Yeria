@@ -1721,6 +1721,49 @@ Continue?</source>
     </message>
 </context>
 <context>
+    <name>yeria::HomePage</name>
+    <message>
+        <source>Yeria</source>
+        <translation>יריעה</translation>
+    </message>
+    <message>
+        <source>Display size:</source>
+        <translation>גודל התצוגה:</translation>
+    </message>
+    <message>
+        <source>Smaller</source>
+        <translation>קטן יותר</translation>
+    </message>
+    <message>
+        <source>Larger</source>
+        <translation>גדול יותר</translation>
+    </message>
+    <message>
+        <source>Smaller display</source>
+        <translation>הקטנת התצוגה</translation>
+    </message>
+    <message>
+        <source>Larger display</source>
+        <translation>הגדלת התצוגה</translation>
+    </message>
+    <message>
+        <source>What would you like to do?</source>
+        <translation>מה תרצו לעשות?</translation>
+    </message>
+    <message>
+        <source>Recent files</source>
+        <translation>קבצים אחרונים</translation>
+    </message>
+    <message>
+        <source>Tip: drag PDF, Word, Excel or PowerPoint files into this window to open them.</source>
+        <translation>טיפ: אפשר לגרור לחלון הזה קובצי PDF, וורד, אקסל או פאוורפוינט כדי לפתוח אותם.</translation>
+    </message>
+    <message>
+        <source>Display size %1 percent</source>
+        <translation>גודל התצוגה %1 אחוז</translation>
+    </message>
+</context>
+<context>
     <name>yeria::InsertBlankDialog</name>
     <message>
         <source>Insert blank page</source>
@@ -2206,22 +2249,6 @@ Continue?</source>
         <translation>אודות Qt</translation>
     </message>
     <message>
-        <source>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Free PDF editor&lt;/p&gt;</source>
-        <translation>&lt;h1&gt;יריעה&lt;/h1&gt;&lt;p&gt;עורך PDF חינמי&lt;/p&gt;</translation>
-    </message>
-    <message>
-        <source>Open file...</source>
-        <translation>פתיחת קובץ...</translation>
-    </message>
-    <message>
-        <source>&lt;b&gt;Recent files&lt;/b&gt;</source>
-        <translation>&lt;b&gt;קבצים אחרונים&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Tip: drag PDF files into this window to open them.</source>
-        <translation>טיפ: גררו קובצי PDF לחלון הזה כדי לפתוח אותם.</translation>
-    </message>
-    <message>
         <source>Clear list</source>
         <translation>ניקוי הרשימה</translation>
     </message>
@@ -2460,6 +2487,126 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Close Word and open it again to see the new tab.</source>
         <translation>כדי לראות את הלשונית החדשה צריך לסגור את וורד ולפתוח אותו שוב.</translation>
+    </message>
+    <message>
+        <source>Display size (menus and buttons)</source>
+        <translation>גודל התצוגה (תפריטים וכפתורים)</translation>
+    </message>
+    <message>
+        <source>%1% (normal)</source>
+        <translation>%1% (רגיל)</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>קובצי PDF ‏(*.pdf)</translation>
+    </message>
+    <message>
+        <source>Open a file</source>
+        <translation>פתיחת קובץ</translation>
+    </message>
+    <message>
+        <source>PDF, Word, Excel, PowerPoint or pictures</source>
+        <translation>PDF, וורד, אקסל, פאוורפוינט או תמונות</translation>
+    </message>
+    <message>
+        <source>Change words and paragraphs in a PDF</source>
+        <translation>שינוי מילים ופסקאות בקובץ PDF</translation>
+    </message>
+    <message>
+        <source>Fill and sign</source>
+        <translation>מילוי וחתימה</translation>
+    </message>
+    <message>
+        <source>Fill in a form and add a signature</source>
+        <translation>מילוי טופס והוספת חתימה</translation>
+    </message>
+    <message>
+        <source>PDF to Word</source>
+        <translation>PDF לוורד</translation>
+    </message>
+    <message>
+        <source>An editable Word document</source>
+        <translation>מסמך וורד שאפשר לערוך</translation>
+    </message>
+    <message>
+        <source>Word or Excel to PDF</source>
+        <translation>וורד או אקסל ל-PDF</translation>
+    </message>
+    <message>
+        <source>Also PowerPoint, through your Office</source>
+        <translation>גם פאוורפוינט, דרך האופיס שלכם</translation>
+    </message>
+    <message>
+        <source>Pictures to PDF</source>
+        <translation>תמונות ל-PDF</translation>
+    </message>
+    <message>
+        <source>Scans and photos become one PDF</source>
+        <translation>סריקות ותמונות הופכות לקובץ PDF אחד</translation>
+    </message>
+    <message>
+        <source>To Markdown</source>
+        <translation>המרה ל-Markdown</translation>
+    </message>
+    <message>
+        <source>Text for AI tools and websites</source>
+        <translation>טקסט לכלי בינה מלאכותית ולאתרים</translation>
+    </message>
+    <message>
+        <source>Combine files</source>
+        <translation>איחוד קבצים</translation>
+    </message>
+    <message>
+        <source>Several files into one PDF</source>
+        <translation>כמה קבצים לקובץ PDF אחד</translation>
+    </message>
+    <message>
+        <source>Split or extract pages</source>
+        <translation>פיצול או הוצאת דפים</translation>
+    </message>
+    <message>
+        <source>Take pages out into a new file</source>
+        <translation>העברת דפים לקובץ חדש</translation>
+    </message>
+    <message>
+        <source>Remove a password</source>
+        <translation>הסרת סיסמה</translation>
+    </message>
+    <message>
+        <source>Open a protected PDF and save it without the password</source>
+        <translation>פתיחת PDF מוגן ושמירה שלו בלי הסיסמה</translation>
+    </message>
+    <message>
+        <source>Protect with a password</source>
+        <translation>הגנה בסיסמה</translation>
+    </message>
+    <message>
+        <source>Only people with the password can open it</source>
+        <translation>רק מי שיודע את הסיסמה יוכל לפתוח</translation>
+    </message>
+    <message>
+        <source>Black out (redact)</source>
+        <translation>השחרה</translation>
+    </message>
+    <message>
+        <source>Remove private details for good</source>
+        <translation>מחיקה סופית של פרטים אישיים</translation>
+    </message>
+    <message>
+        <source>Make the file smaller</source>
+        <translation>הקטנת הקובץ</translation>
+    </message>
+    <message>
+        <source>For sending by e-mail</source>
+        <translation>כדי לשלוח במייל</translation>
+    </message>
+    <message>
+        <source>Recognize text in a scan</source>
+        <translation>זיהוי טקסט בסריקה</translation>
+    </message>
+    <message>
+        <source>Make a scanned page searchable</source>
+        <translation>כך שאפשר לחפש ולהעתיק מדף סרוק</translation>
     </message>
 </context>
 <context>

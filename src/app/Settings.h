@@ -15,6 +15,8 @@ public:
     QString language() const;  // "he", "en", "ru"
     void setLanguage(const QString& l);
     QString theme() const;  // "system", "light", "dark"
+    int uiScale() const;    // interface size in percent (100 = normal)
+    void setUiScale(int percent);
     void setTheme(const QString& t);
     QString author() const;
     void setAuthor(const QString& a);

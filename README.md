@@ -12,6 +12,7 @@
 יריעה היא תוכנה לצפייה, עריכה, חתימה והגנה על קובצי PDF, כתובה ב-C++ ‏(Qt 6 + PDFium + qpdf) כדי לרוץ היטב גם על מחשבים חלשים.
 
 ### יכולות
+- **מסך פתיחה נוח**: אריחים גדולים לכל משימה (עריכת טקסט, מילוי וחתימה, המרה לוורד, הסרת סיסמה, הקטנת קובץ ועוד), וגודל תצוגה שאפשר להגדיל עד 250% לכל התוכנה: תפריטים, כפתורים וטקסט. כל המסך נגיש במקלדת ובקורא מסך.
 - **צפייה**: גלילה רציפה, תצוגת ספר, התאמה לרוחב/לדף, תמונות ממוזערות, סימניות, חיפוש (כולל עברית), מצב כהה.
 - **טפסים**: מילוי טפסים, יצירת טפסים חדשים (שדות טקסט, תיבות סימון, לחצני בחירה, רשימות נפתחות ותיבות רשימה) ושיטוח טפסים.
 - **הערות**: הדגשה, קו תחתון, קו חוצה, פתקים, ציור חופשי, מלבנים, אליפסות, קווים וחצים, הוספת טקסט בכל שפה (כולל עברית מימין לשמאל), הוספת תמונות.
@@ -37,6 +38,7 @@
 Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to run well on low-end PCs.
 
 ### Features
+- **Start screen**: large task tiles (edit text, fill and sign, PDF to Word, remove a password, make smaller ...) and a display size for the whole application (menus, buttons, text) up to 250%. Fully usable with the keyboard and screen readers.
 - **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
 - **Forms**: fill interactive forms, create new ones (text fields, check boxes, radio buttons, drop-down lists, list boxes), flatten.
 - **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.

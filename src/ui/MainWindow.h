@@ -54,12 +54,14 @@ private slots:
     void updateRecentMenu();
     void preferences();
     void mcpSetup();
+    void setUiScale(int percent);
 
 private:
     void createActions();
     void createMenus();
     void createToolBar();
     void createWelcome();
+    void runOnPdf(const QString& title, const std::function<void(DocumentTab*)>& fn);
     void addTab(DocumentTab* tab);
     void openData(const QByteArray& data, const QString& title);
     QAction* act(const QString& icon, const QString& text, const QKeySequence& key = {}, const QString& tip = {});
@@ -70,7 +72,9 @@ private:
     QTabWidget* m_tabs;
     QStackedWidget* m_stack;
     QWidget* m_welcome;
-    QListWidget* m_welcomeRecent = nullptr;
+    class HomePage* m_home = nullptr;
+    QToolBar* m_mainToolbar = nullptr;
+    QMenu* m_scaleMenu = nullptr;
     QMenu* m_recentMenu = nullptr;
     QLabel *m_pageLabel, *m_zoomLabel;
     QSpinBox* m_pageSpin;

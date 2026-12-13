@@ -23,6 +23,9 @@ Settings& Settings::instance() {
 
 Settings::Settings() : m_s(settingsPath(), QSettings::IniFormat) {}
 
+int Settings::uiScale() const { return std::clamp(m_s.value("ui/scale", 100).toInt(), 50, 300); }
+void Settings::setUiScale(int percent) { m_s.setValue("ui/scale", percent); }
+
 QString Settings::language() const { return m_s.value("ui/language", "he").toString(); }
 void Settings::setLanguage(const QString& l) { m_s.setValue("ui/language", l); }
 QString Settings::theme() const { return m_s.value("ui/theme", "system").toString(); }
