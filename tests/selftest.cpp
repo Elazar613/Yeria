@@ -9,6 +9,7 @@
 #include "core/Redactor.h"
 #include "core/RenderWorker.h"
 #include "core/Signer.h"
+#include "core/TextEdit.h"
 #include "core/Tools.h"
 
 #include <QDir>
@@ -325,6 +326,48 @@ int main(int argc, char** argv) {
         check(rm.ok() && removed == "Agree" && qpdftools::listFields(rm.data, {}).size() == 6, "delete a form field: " + removed);
         auto rm2 = qpdftools::removeFieldAt(rm.data, {}, 0, QPointF(338, 618), &removed);
         check(rm2.ok() && qpdftools::listFields(rm2.data, {}).size() == 5, "delete one radio button, keep its group");
+    }
+
+    // ---- editing existing text
+    {
+        using namespace textedit;
+        const QString shalom = QStringLiteral("שלום"), visShalom = QStringLiteral("םולש");
+        check(reorder(visShalom, true) == shalom, "bidi: Hebrew word");
+        check(reorder(QStringLiteral("Hello ") + visShalom, true) == shalom + QStringLiteral(" Hello"), "bidi: Hebrew line with English");
+        const QString logical = QStringLiteral("שורה 12: טקסט (בדיקה) Hello World");
+        check(reorder(reorder(logical, true), true) == logical, "bidi: conversion is reversible");
+        check(visualLineIsRtl(QStringLiteral("Hello ") + visShalom) && !visualLineIsRtl(QStringLiteral("Hello world")), "bidi: line direction");
+
+        auto ed = PdfDocument::open(in, {}, &st);
+        auto hits = ed->search(QStringLiteral("ישראל"), false, false);
+        check(!hits.isEmpty(), "find a Hebrew line to edit");
+        if (!hits.isEmpty()) {
+            const QRectF hr = hits.first().rects.first();
+            TextLine line = lineAt(*ed, hits.first().page, hr.center());
+            check(line.valid() && line.text.contains(QStringLiteral("ישראל")), "pick the line under the mouse: " + line.text.left(40));
+            check(line.rtl, "the picked Hebrew line reads right to left");
+            // 1. only letters the embedded font already has: the original font is kept
+            QString t1 = line.text;
+            t1.replace(QStringLiteral("ישראל"), QStringLiteral("לארשי"));
+            check(replaceLine(*ed, line, t1) == EditResult::SameFont, "edit with the document's own font");
+            check(ed->pageText(line.page).contains(QStringLiteral("לארשי")), "edited text is in the page");
+            // 2. letters the subset does not have: the line is redrawn with an installed font
+            TextLine line2 = lineAt(*ed, hits.first().page, hr.center());
+            check(line2.valid(), "pick the edited line again");
+            if (line2.valid()) {
+                QString t2 = line2.text + QStringLiteral(" ZQX ץ");
+                check(replaceLine(*ed, line2, t2) == EditResult::NewFont, "edit that needs another font");
+                check(ed->pageText(line2.page).contains(QStringLiteral("ZQX")), "redrawn text is extractable");
+                TextLine line3 = lineAt(*ed, hits.first().page, hr.center());
+                check(line3.valid() && line3.text.contains(QStringLiteral("ZQX")), "a line in the new font can be edited again: " + line3.text.left(50));
+                if (line3.valid()) check(replaceLine(*ed, line3, line3.text + QStringLiteral(" OK")) != EditResult::Failed, "edit it again");
+            }
+            check(ed->saveAs(out.filePath("textedit.pdf"), &err), "save textedit.pdf " + err);
+            check(QFileInfo(out.filePath("textedit.pdf")).size() < QFileInfo(in).size() + 3 * 1024 * 1024,
+                  QStringLiteral("file size after editing: %1 KB").arg(QFileInfo(out.filePath("textedit.pdf")).size() / 1024));
+            check(ed->undo() && ed->undo() && ed->undo(), "undo text edits");
+            check(ed->pageText(hits.first().page) == PdfDocument::open(in, {}, &st)->pageText(hits.first().page), "undo restores the original text");
+        }
     }
 
     RenderWorker::shutdown();

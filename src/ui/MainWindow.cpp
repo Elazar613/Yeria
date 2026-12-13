@@ -159,6 +159,8 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Signature, "signature", tr("Sign"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
     toolAction(PdfView::Tool::Redact, "eraser", tr("Mark for redaction"));
     toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
+    toolAction(PdfView::Tool::EditText, "file-pencil", tr("Edit text"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_E))
+        ->setToolTip(tr("Edit text: click a line of text on the page and type"));
     toolAction(PdfView::Tool::Crop, "crop", tr("Crop"));
     toolAction(PdfView::Tool::Snapshot, "scan", tr("Snapshot"));
     toolAction(PdfView::Tool::FormField, "forms", tr("Add form field"))
@@ -389,6 +391,7 @@ void MainWindow::createMenus() {
     edit->addActions({find, findNext, findPrev});
     edit->addSeparator();
     QAction* editObj = m_toolActions[int(PdfView::Tool::EditObjects)];
+    edit->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
     edit->addAction(editObj);
     edit->addAction(m_toolActions[int(PdfView::Tool::Snapshot)]);
     edit->addSeparator();

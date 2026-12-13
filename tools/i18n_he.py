@@ -719,4 +719,11 @@ HE = {
 "Please enter at least one item.": "נא להזין לפחות פריט אחד.",
 "Add form field: draw a box on the page. Click a field to delete it.": "הוספת שדה טופס: מציירים מסגרת על הדף. לחיצה על שדה קיים מאפשרת למחוק אותו.",
 "F&orms": "&טפסים",
+"Edit text": "עריכת טקסט",
+"Edit text: click a line of text on the page and type": "עריכת טקסט: לוחצים על שורת טקסט בדף ומקלידים",
+"There is no text here. Click on a line of text to edit it.": "אין כאן טקסט. כדי לערוך, לוחצים על שורת טקסט.",
+"Type the new text and press Enter. Esc cancels.": "מקלידים את הטקסט החדש ולוחצים Enter. \u200fEsc מבטל.",
+"Text changed": "הטקסט שונה",
+"Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.": "הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן השורה נכתבה מחדש בגופן דומה.",
+"This text could not be changed.": "לא ניתן לשנות את הטקסט הזה.",
 }

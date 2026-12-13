@@ -2328,6 +2328,14 @@ Continue?</source>
         <source>F&amp;orms</source>
         <translation>Ф&amp;ормы</translation>
     </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
+    </message>
+    <message>
+        <source>Edit text: click a line of text on the page and type</source>
+        <translation>Редактирование текста: щёлкните по строке текста на странице и печатайте</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -2538,6 +2546,30 @@ Open it in your browser?</source>
 %1
 
 Открыть в браузере?</translation>
+    </message>
+    <message>
+        <source>There is no text here. Click on a line of text to edit it.</source>
+        <translation>Здесь нет текста. Щёлкните по строке текста, чтобы изменить её.</translation>
+    </message>
+    <message>
+        <source>Type the new text and press Enter. Esc cancels.</source>
+        <translation>Введите новый текст и нажмите Enter. Esc — отмена.</translation>
+    </message>
+    <message>
+        <source>Text changed</source>
+        <translation>Текст изменён</translation>
+    </message>
+    <message>
+        <source>Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.</source>
+        <translation>Текст изменён. В шрифте документа нет всех этих букв, поэтому строка набрана похожим шрифтом.</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
+    </message>
+    <message>
+        <source>This text could not be changed.</source>
+        <translation>Не удалось изменить этот текст.</translation>
     </message>
 </context>
 <context>
@@ -3396,6 +3428,13 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>Добавить водяной знак</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::textedit</name>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
     </message>
 </context>
 <context>

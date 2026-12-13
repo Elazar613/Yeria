@@ -52,6 +52,7 @@ add_library(yeria_core STATIC
     src/core/RenderWorker.cpp
     src/core/PageOps.cpp
     src/core/Stamper.cpp
+    src/core/TextEdit.cpp
     src/core/QpdfTools.cpp
     src/core/Signer.cpp
     src/core/Ocr.cpp

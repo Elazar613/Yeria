@@ -719,4 +719,11 @@ RU = {
 "Please enter at least one item.": "Введите хотя бы один элемент.",
 "Add form field: draw a box on the page. Click a field to delete it.": "Добавить поле формы: нарисуйте рамку на странице. Щелчок по полю позволяет удалить его.",
 "F&orms": "Ф&ормы",
+"Edit text": "Редактировать текст",
+"Edit text: click a line of text on the page and type": "Редактирование текста: щёлкните по строке текста на странице и печатайте",
+"There is no text here. Click on a line of text to edit it.": "Здесь нет текста. Щёлкните по строке текста, чтобы изменить её.",
+"Type the new text and press Enter. Esc cancels.": "Введите новый текст и нажмите Enter. Esc — отмена.",
+"Text changed": "Текст изменён",
+"Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.": "Текст изменён. В шрифте документа нет всех этих букв, поэтому строка набрана похожим шрифтом.",
+"This text could not be changed.": "Не удалось изменить этот текст.",
 }

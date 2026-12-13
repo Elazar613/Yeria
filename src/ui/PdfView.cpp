@@ -8,6 +8,7 @@
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
@@ -316,6 +317,7 @@ void PdfView::setLayoutMode(LayoutMode m) {
 
 void PdfView::setTool(Tool t) {
     if (m_tool == t) return;
+    if (m_textEditor) endTextEdit(true);
     m_tool = t;
     m_rubber = QRect();
     m_inkStroke.clear();
@@ -559,6 +561,7 @@ void PdfView::onPageChanged(int page) {
 }
 
 void PdfView::paintEvent(QPaintEvent* e) {
+    placeTextEditor();  // keeps an open text editor on its line while scrolling and zooming
     QPainter p(viewport());
     const QPalette& pal = palette();
     QColor bg = pal.color(QPalette::Window).darker(pal.color(QPalette::Window).lightness() > 128 ? 112 : 80);
@@ -733,6 +736,7 @@ void PdfView::updateCursor(QPoint pos) {
     case Tool::Underline:
     case Tool::Strikeout: shape = Qt::IBeamCursor; break;
     case Tool::EditObjects: shape = Qt::ArrowCursor; break;
+    case Tool::EditText: shape = Qt::IBeamCursor; break;
     default: shape = Qt::CrossCursor; break;
     }
     if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
@@ -822,9 +826,94 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         }
         break;
     }
+    case Tool::EditText: {
+        if (m_textEditor) endTextEdit(true);
+        if (m_pressPage < 0) break;
+        textedit::TextLine line = textedit::lineAt(*m_doc, m_pressPage, m_pressPt);
+        if (line.valid()) beginTextEdit(line);
+        else emit statusMessage(tr("There is no text here. Click on a line of text to edit it."));
+        break;
+    }
     default:
         if (m_pressPage >= 0) m_rubber = QRect(pos, pos);
         break;
+    }
+}
+
+// ------------------------------------------------------------------ in-place text editing
+namespace {
+// Line edit that reports Escape (cancel) instead of passing it on.
+class TextLineEditor : public QLineEdit {
+public:
+    using QLineEdit::QLineEdit;
+    std::function<void()> onCancel;
+protected:
+    void keyPressEvent(QKeyEvent* e) override {
+        if (e->key() == Qt::Key_Escape && onCancel) {
+            onCancel();
+            return;
+        }
+        QLineEdit::keyPressEvent(e);
+    }
+};
+}  // namespace
+
+void PdfView::beginTextEdit(const textedit::TextLine& line) {
+    m_editLine = line;
+    auto* ed = new TextLineEditor(viewport());
+    m_textEditor = ed;
+    QFont f(line.fontFamily.isEmpty() ? font().family() : line.fontFamily);
+    f.setBold(line.bold);
+    f.setItalic(line.italic);
+    f.setPixelSize(std::max(6, int(std::lround(line.fontSize * pxPerPt()))));
+    ed->setFont(f);
+    ed->setLayoutDirection(line.rtl ? Qt::RightToLeft : Qt::LeftToRight);
+    ed->setAlignment(line.rtl ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
+    ed->setFrame(false);
+    QPalette pal = ed->palette();
+    pal.setColor(QPalette::Base, Qt::white);
+    pal.setColor(QPalette::Text, line.color.isValid() ? line.color : QColor(Qt::black));
+    ed->setPalette(pal);
+    ed->setStyleSheet(QStringLiteral("QLineEdit { border: 1px solid palette(highlight); background: white; padding: 0px 2px; }"));
+    ed->setText(line.text);
+    ed->onCancel = [this] { endTextEdit(false); };
+    connect(ed, &QLineEdit::editingFinished, this, [this] { endTextEdit(true); });
+    connect(ed, &QLineEdit::textChanged, this, [this] { placeTextEditor(); });
+    placeTextEditor();
+    ed->show();
+    ed->setFocus();
+    ed->selectAll();
+    emit statusMessage(tr("Type the new text and press Enter. Esc cancels."));
+}
+
+void PdfView::placeTextEditor() {
+    if (!m_textEditor) return;
+    QRectF r = toViewport(m_editLine.page, m_editLine.viewRect);
+    const QFontMetrics fm(m_textEditor->font());
+    const int textW = fm.horizontalAdvance(m_textEditor->text()) + fm.averageCharWidth() * 3 + 8;
+    const int h = std::max(int(r.height()) + 6, fm.height() + 6);
+    const int w = std::max(int(r.width()) + 8, textW);
+    QRect g(0, 0, w, h);
+    if (m_editLine.rtl) g.moveTopRight(QPoint(int(r.right()) + 4, int(r.center().y() - h / 2.0)));
+    else g.moveTopLeft(QPoint(int(r.left()) - 4, int(r.center().y() - h / 2.0)));
+    if (m_textEditor->geometry() != g) m_textEditor->setGeometry(g);
+}
+
+void PdfView::endTextEdit(bool commit) {
+    if (!m_textEditor) return;
+    QLineEdit* ed = m_textEditor;
+    m_textEditor = nullptr;  // editingFinished fires again while the editor goes away
+    const QString text = ed->text();
+    ed->hide();
+    ed->deleteLater();
+    setFocus();
+    if (!commit || !m_doc || text.trimmed() == m_editLine.text) return;
+    switch (textedit::replaceLine(*m_doc, m_editLine, text)) {
+    case textedit::EditResult::SameFont: emit statusMessage(tr("Text changed")); break;
+    case textedit::EditResult::NewFont:
+        emit statusMessage(tr("Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font."));
+        break;
+    case textedit::EditResult::Failed: QMessageBox::warning(this, tr("Edit text"), tr("This text could not be changed.")); break;
     }
 }
 

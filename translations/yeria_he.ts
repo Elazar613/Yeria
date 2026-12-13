@@ -2316,6 +2316,14 @@ Continue?</source>
         <source>F&amp;orms</source>
         <translation>&amp;טפסים</translation>
     </message>
+    <message>
+        <source>Edit text</source>
+        <translation>עריכת טקסט</translation>
+    </message>
+    <message>
+        <source>Edit text: click a line of text on the page and type</source>
+        <translation>עריכת טקסט: לוחצים על שורת טקסט בדף ומקלידים</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -2526,6 +2534,30 @@ Open it in your browser?</source>
 %1
 
 לפתוח בדפדפן?</translation>
+    </message>
+    <message>
+        <source>There is no text here. Click on a line of text to edit it.</source>
+        <translation>אין כאן טקסט. כדי לערוך, לוחצים על שורת טקסט.</translation>
+    </message>
+    <message>
+        <source>Type the new text and press Enter. Esc cancels.</source>
+        <translation>מקלידים את הטקסט החדש ולוחצים Enter. ‏Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Text changed</source>
+        <translation>הטקסט שונה</translation>
+    </message>
+    <message>
+        <source>Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.</source>
+        <translation>הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן השורה נכתבה מחדש בגופן דומה.</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>עריכת טקסט</translation>
+    </message>
+    <message>
+        <source>This text could not be changed.</source>
+        <translation>לא ניתן לשנות את הטקסט הזה.</translation>
     </message>
 </context>
 <context>
@@ -3383,6 +3415,13 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>הוספת סימן מים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::textedit</name>
+    <message>
+        <source>Edit text</source>
+        <translation>עריכת טקסט</translation>
     </message>
 </context>
 <context>

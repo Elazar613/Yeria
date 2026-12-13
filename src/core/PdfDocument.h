@@ -92,6 +92,7 @@ public:
     QHash<int, FPDF_TEXTPAGE> textPages;
     std::function<void(int)> onInvalidate;  // form repaint request (page index)
     std::function<void()> onFormChange;
+    QHash<QString, FPDF_FONT> editFonts;  // installed fonts embedded for text editing (one copy each)
 
     FPDF_PAGE page(int index);
     FPDF_TEXTPAGE textPage(int index);

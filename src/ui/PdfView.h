@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/PdfDocument.h"
+#include "core/TextEdit.h"
 
 #include <QAbstractScrollArea>
 #include <QHash>
@@ -10,6 +11,8 @@
 #include <QPointer>
 #include <QTimer>
 
+class QLineEdit;
+
 namespace yeria {
 
 class PdfView : public QAbstractScrollArea {
@@ -17,7 +20,7 @@ class PdfView : public QAbstractScrollArea {
 public:
     enum class Tool {
         Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
-        Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField
+        Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField, EditText
     };
     Q_ENUM(Tool)
     enum class ZoomMode { Custom, FitWidth, FitPage };
@@ -184,6 +187,13 @@ private:
     QPointF m_objDrag;
 
     QMap<int, QVector<QRectF>> m_redactions;
+
+    // in-place text editing (Tool::EditText)
+    void beginTextEdit(const textedit::TextLine& line);
+    void endTextEdit(bool commit);
+    void placeTextEditor();
+    QPointer<QLineEdit> m_textEditor;
+    textedit::TextLine m_editLine;
 };
 
 }  // namespace yeria
