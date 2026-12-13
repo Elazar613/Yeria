@@ -113,6 +113,7 @@ private slots:
     void onFormFieldClicked(int page, QPointF pos, QPoint globalPos);
     bool confirmFormEditOnSigned();
     void onAnnotationActivated(int page, int index);
+    void onAnnotationGeometry(int page, int index, QRectF rect);
     void onContextMenu(int page, QPointF pos, QPoint global);
     void runSearch();
     void updateInfoBar();

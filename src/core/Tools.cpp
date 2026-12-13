@@ -13,6 +13,8 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPageSize>
 #include <QPdfWriter>
 #include <QRegularExpression>
@@ -34,8 +36,46 @@ static Qt::LayoutDirection directionOf(const QString& text) {
     return text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
 }
 
-bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& st) {
-    if (text.isEmpty()) return false;
+QString encodeTextStyle(const TextStyle& st) {
+    QJsonObject o;
+    o[QStringLiteral("font")] = st.font.toString();
+    o[QStringLiteral("color")] = st.color.name(QColor::HexArgb);
+    o[QStringLiteral("background")] = st.background.name(QColor::HexArgb);
+    o[QStringLiteral("border")] = st.border.name(QColor::HexArgb);
+    o[QStringLiteral("align")] = int(st.align);
+    o[QStringLiteral("opacity")] = st.opacity;
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+bool decodeTextStyle(const QString& data, TextStyle* st) {
+    const QJsonObject o = QJsonDocument::fromJson(data.toUtf8()).object();
+    if (o.isEmpty()) return false;
+    st->font.fromString(o.value(QStringLiteral("font")).toString());
+    st->color = QColor::fromString(o.value(QStringLiteral("color")).toString());
+    st->background = QColor::fromString(o.value(QStringLiteral("background")).toString());
+    st->border = QColor::fromString(o.value(QStringLiteral("border")).toString());
+    st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
+    st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
+    return true;
+}
+
+QSizeF textBoxSize(const QString& text, const TextStyle& st, double width) {
+    // measured at a large size and scaled down, so the result is in points without rounding
+    QFont f = st.font;
+    const double pt = st.font.pointSizeF() > 0 ? st.font.pointSizeF() : 12;
+    f.setPointSizeF(pt * 10);
+    f.setHintingPreference(QFont::PreferNoHinting);
+    const QFontMetricsF fm(f);
+    const double scale = 72.0 / fm.fontDpi() / 10.0;  // measured pixels -> points
+    const int flags = Qt::TextWordWrap;
+    QRectF r;
+    if (width > 0) r = fm.boundingRect(QRectF(0, 0, (width - 4) / scale, 1e7), flags, text);
+    else r = fm.boundingRect(QRectF(0, 0, 1e7, 1e7), 0, text);
+    return {width > 0 ? width : r.width() * scale + 8, r.height() * scale + 6};
+}
+
+int addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& st, int replace) {
+    if (text.isEmpty()) return -1;
     StampItem it;
     it.page = page;
     it.viewRect = viewRect;
@@ -56,7 +96,9 @@ bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QStrin
         opt.setTextDirection(directionOf(text));
         p.drawText(r.adjusted(2, 1, -2, -1), text, opt);
     };
-    return applyStamps(doc, {it}, tr("Add text"));
+    const QByteArray pdf = paintToPdf({it});
+    if (pdf.isEmpty()) return -1;
+    return doc.addTextLayer(page, viewRect, pdf, text, encodeTextStyle(st), replace, replace >= 0 ? tr("Edit text box") : tr("Add text"));
 }
 
 bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity) {

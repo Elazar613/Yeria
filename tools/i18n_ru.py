@@ -931,4 +931,7 @@ RU = {
 "Text files (*.txt)": "Текстовые файлы (*.txt)",
 "PDF files (*.pdf)": "Файлы PDF (*.pdf)",
 "Page %1": "Страница %1",
+"Move comment": "Перемещение комментария",
+"After adding, drag the box to move it, drag a corner to change its size, or double-click it to change the text.": "После добавления: перетащите рамку, чтобы переместить её, потяните за угол, чтобы изменить размер, или дважды щёлкните, чтобы изменить текст. Двигать можно и стрелками.",
+"Edit text box": "Изменение текстового блока",
 }

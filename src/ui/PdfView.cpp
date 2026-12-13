@@ -428,6 +428,41 @@ int PdfView::selectedAnnotation(int* page) const {
     return m_selAnnot;
 }
 
+void PdfView::selectAnnotation(int page, int index) {
+    m_selAnnotPage = index >= 0 ? page : -1;
+    m_selAnnot = index;
+    m_annotGrab = 0;
+    viewport()->update();
+}
+
+// Text boxes, shapes and notes can be moved; text boxes and shapes resized as well.
+bool PdfView::annotMovable(int page, int index, QRectF* rect, bool* resizable) const {
+    if (!m_doc || page < 0 || index < 0) return false;
+    for (const auto& a : m_doc->annotations(page))
+        if (a.index == index) {
+            const bool layer = !a.layer.isEmpty();
+            const bool shape = a.subtype == FPDF_ANNOT_SQUARE || a.subtype == FPDF_ANNOT_CIRCLE;
+            const bool movable = layer || shape || a.subtype == FPDF_ANNOT_TEXT || a.subtype == FPDF_ANNOT_FREETEXT || a.subtype == FPDF_ANNOT_STAMP;
+            if (rect) *rect = a.rect;
+            if (resizable) *resizable = layer || shape || a.subtype == FPDF_ANNOT_FREETEXT;
+            return movable;
+        }
+    return false;
+}
+
+int PdfView::annotHandleAt(QPoint pos) const {
+    QRectF r;
+    bool resizable = false;
+    if (m_selAnnot < 0 || !annotMovable(m_selAnnotPage, m_selAnnot, &r, &resizable)) return 0;
+    const QRectF vr = toViewport(m_selAnnotPage, r);
+    if (resizable) {
+        const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
+        for (int k = 0; k < 4; ++k)
+            if (QLineF(corners[k], pos).length() <= 9) return 2 + k;
+    }
+    return vr.adjusted(-3, -3, 3, 3).contains(pos) ? 1 : 0;
+}
+
 void PdfView::deleteSelected() {
     if (!m_doc) return;
     if (m_selAnnot >= 0) {
@@ -651,11 +686,33 @@ void PdfView::paintEvent(QPaintEvent* e) {
         }
         // selected annotation / object
         if (m_selAnnotPage == i && m_selAnnot >= 0) {
+            QRectF ar;
+            bool resizable = false;
+            const bool movable = annotMovable(i, m_selAnnot, &ar, &resizable);
             for (const auto& a : m_doc->annotations(i))
-                if (a.index == m_selAnnot) {
+                if (a.index == m_selAnnot && !movable) {
                     p.setPen(QPen(pal.color(QPalette::Highlight), 1.5, Qt::DashLine));
                     p.drawRect(toViewport(i, a.rect).adjusted(-3, -3, 3, 3));
                 }
+            if (movable) {
+                const QColor hl = pal.color(QPalette::Highlight);
+                if (m_annotGrab) {  // where it goes
+                    QColor fill = hl;
+                    fill.setAlpha(40);
+                    p.fillRect(toViewport(i, m_annotRect), fill);
+                    ar = m_annotRect;
+                }
+                const QRectF vr = toViewport(i, ar);
+                p.setPen(QPen(hl, 2, Qt::DashLine));
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(vr);
+                if (resizable) {
+                    p.setPen(QPen(hl, 1.5));
+                    p.setBrush(pal.color(QPalette::Base));
+                    for (const QPointF& c : {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()}) p.drawRect(QRectF(c - QPointF(5, 5), QSizeF(10, 10)));
+                    p.setBrush(Qt::NoBrush);
+                }
+            }
         }
         if (m_selObjPage == i && m_selObj >= 0) {
             p.setPen(QPen(QColor(0, 120, 215), 1.5, Qt::DashLine));
@@ -766,6 +823,16 @@ void PdfView::updateCursor(QPoint pos) {
     case Tool::EditText: shape = Qt::IBeamCursor; break;
     default: shape = Qt::CrossCursor; break;
     }
+    if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select) && page == m_selAnnotPage) {
+        switch (annotHandleAt(pos)) {
+        case 1: viewport()->setCursor(Qt::SizeAllCursor); return;
+        case 2:
+        case 4: viewport()->setCursor(Qt::SizeFDiagCursor); return;
+        case 3:
+        case 5: viewport()->setCursor(Qt::SizeBDiagCursor); return;
+        default: break;
+        }
+    }
     if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
         int ft = m_doc->formFieldTypeAt(page, pt);
         if (ft > 0) shape = (ft == FPDF_FORMFIELD_TEXTFIELD || ft == FPDF_FORMFIELD_COMBOBOX) ? Qt::IBeamCursor : Qt::PointingHandCursor;
@@ -800,10 +867,21 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             return;
         }
         if (m_doc->formHasFocus()) m_doc->formKillFocus();
+        if (const int grab = annotHandleAt(pos); grab && m_pressPage == m_selAnnotPage) {
+            annotMovable(m_selAnnotPage, m_selAnnot, &m_annotStart);
+            m_annotRect = m_annotStart;
+            m_annotGrab = grab;
+            return;
+        }
         int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
         if (ai >= 0) {
             m_selAnnotPage = m_pressPage;
             m_selAnnot = ai;
+            // a movable one can be dragged straight away
+            if (annotMovable(m_pressPage, ai, &m_annotStart)) {
+                m_annotRect = m_annotStart;
+                m_annotGrab = annotHandleAt(pos) ? annotHandleAt(pos) : 1;
+            }
             viewport()->update();
             return;
         }
@@ -972,6 +1050,24 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
     QPoint pos = e->position().toPoint();
     QPoint delta = pos - m_lastPos;
     m_lastPos = pos;
+    if (m_annotGrab && (e->buttons() & Qt::LeftButton)) {
+        const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
+        QRectF r = m_annotStart;
+        const double minSide = 8;
+        switch (m_annotGrab) {
+        case 1: r.translate(d); break;
+        case 2: r.setTopLeft(r.topLeft() + d); break;
+        case 3: r.setTopRight(r.topRight() + d); break;
+        case 4: r.setBottomRight(r.bottomRight() + d); break;
+        case 5: r.setBottomLeft(r.bottomLeft() + d); break;
+        }
+        r = r.normalized();
+        if (r.width() < minSide) r.setWidth(minSide);
+        if (r.height() < minSide) r.setHeight(minSide);
+        m_annotRect = r;
+        viewport()->update();
+        return;
+    }
     if (m_dragging) {
         verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
         horizontalScrollBar()->setValue(horizontalScrollBar()->value() + (isRightToLeft() ? delta.x() : -delta.x()));
@@ -1080,6 +1176,17 @@ void PdfView::finishRubberBand(QPoint endPos) {
 void PdfView::mouseReleaseEvent(QMouseEvent* e) {
     if (!m_doc) return;
     QPoint pos = e->position().toPoint();
+    if (m_annotGrab) {
+        const int grab = m_annotGrab;
+        m_annotGrab = 0;
+        const QRectF r = m_annotRect;
+        const bool changed = std::abs(r.left() - m_annotStart.left()) + std::abs(r.top() - m_annotStart.top()) + std::abs(r.width() - m_annotStart.width()) +
+                                 std::abs(r.height() - m_annotStart.height()) > 1.0;
+        Q_UNUSED(grab);
+        viewport()->update();
+        if (changed) emit annotationGeometryRequested(m_selAnnotPage, m_selAnnot, r);
+        return;
+    }
     if (m_dragging) {
         m_dragging = false;
         updateCursor(pos);
@@ -1251,6 +1358,27 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
             handled = true;
         }
         if (handled || vk) return;
+    }
+    // a selected text box, shape or note: arrows move it (Shift: further), Enter edits it
+    if (m_selAnnot >= 0 && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        QRectF r;
+        if (annotMovable(m_selAnnotPage, m_selAnnot, &r)) {
+            const double step = e->modifiers() & Qt::ShiftModifier ? 10 : 1;
+            QPointF d;
+            switch (e->key()) {
+            case Qt::Key_Left: d = {-step, 0}; break;
+            case Qt::Key_Right: d = {step, 0}; break;
+            case Qt::Key_Up: d = {0, -step}; break;
+            case Qt::Key_Down: d = {0, step}; break;
+            case Qt::Key_Return:
+            case Qt::Key_Enter: emit annotationActivated(m_selAnnotPage, m_selAnnot); return;
+            default: break;
+            }
+            if (!d.isNull()) {
+                emit annotationGeometryRequested(m_selAnnotPage, m_selAnnot, r.translated(d));
+                return;
+            }
+        }
     }
     const int screenStep = std::max(40, viewport()->height() - 48);  // keep a little of the previous screen in view
     const int lineStep = std::max(40, viewport()->height() / 12);

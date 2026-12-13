@@ -40,6 +40,10 @@
         <source>PDF engine failed to serialize the document</source>
         <translation>מנוע ה-PDF נכשל בשמירת המסמך</translation>
     </message>
+    <message>
+        <source>Move comment</source>
+        <translation>הזזת הערה</translation>
+    </message>
 </context>
 <context>
     <name>Pdfium</name>
@@ -4083,6 +4087,18 @@ Open it in your browser?</source>
         <source>Add</source>
         <translation>הוספה</translation>
     </message>
+    <message>
+        <source>After adding, drag the box to move it, drag a corner to change its size, or double-click it to change the text.</source>
+        <translation>אחרי ההוספה: גוררים את התיבה כדי להזיז אותה, גוררים פינה כדי לשנות את הגודל, ולחיצה כפולה משנה את הטקסט. אפשר גם להזיז בחצים במקלדת.</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>עריכת טקסט</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>שמירה</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -4348,6 +4364,10 @@ Open it in your browser?</source>
     <message>
         <source>Cannot open %1</source>
         <translation>לא ניתן לפתוח את %1</translation>
+    </message>
+    <message>
+        <source>Edit text box</source>
+        <translation>עריכת תיבת טקסט</translation>
     </message>
 </context>
 <context>

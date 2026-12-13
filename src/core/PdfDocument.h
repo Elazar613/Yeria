@@ -57,6 +57,7 @@ struct AnnotInfo {
     QString author;
     QString modified;
     QColor color;
+    QString layer;  // a text box added by Yeria: its style (see tools::addTextBox); empty for other annotations
 };
 
 struct LinkInfo {
@@ -180,6 +181,13 @@ public:
     bool removeAnnotation(int page, int index);
     bool setAnnotationContents(int page, int index, const QString& text);
     bool setAnnotationColor(int page, int index, const QColor& color);
+    // Moves (or resizes) an annotation; its appearance is stretched to the new place.
+    bool setAnnotationRect(int page, int index, const QRectF& viewRect);
+    // A text box as a layer above the page: a stamp annotation whose appearance is page 0 of
+    // `appearancePdf`, keeping the text and its style so it can be edited, moved and resized.
+    // Replaces annotation `replace` when it is not -1. Returns the new annotation's index.
+    int addTextLayer(int page, const QRectF& viewRect, const QByteArray& appearancePdf, const QString& text, const QString& style, int replace,
+                     const QString& undoLabel);
     void setAuthor(const QString& a) { m_author = a; }
     QString author() const { return m_author; }
 

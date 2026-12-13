@@ -251,6 +251,7 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::requestFormField, this, &DocumentTab::onRequestFormField);
     connect(m_view, &PdfView::formFieldClicked, this, &DocumentTab::onFormFieldClicked);
     connect(m_view, &PdfView::annotationActivated, this, &DocumentTab::onAnnotationActivated);
+    connect(m_view, &PdfView::annotationGeometryRequested, this, &DocumentTab::onAnnotationGeometry);
     connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
     connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
     connect(m_thumbs, &ThumbnailPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
@@ -1075,15 +1076,41 @@ void DocumentTab::onRequestTextBox(int page, QRectF rect) {
     TextBoxDialog d(this);
     if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
     tools::TextStyle st = d.style();
-    // grow the box to fit the text if needed
-    QFont f = st.font;
-    f.setPointSizeF(st.font.pointSizeF());
-    QFontMetricsF fm(f);
-    QRectF need = fm.boundingRect(QRectF(0, 0, rect.width() * logicalDpiX() / 72.0, 1e6), Qt::TextWordWrap, d.text());
-    double needH = need.height() * 72.0 / logicalDpiY() + 6;
-    if (needH > rect.height()) rect.setHeight(needH);
-    tools::addTextBox(*m_doc, page, rect, d.text(), st);
+    const QString text = d.text();
+    const QSizeF pageSize = m_doc->pageSize(page);
+    // a click (no box drawn): the box fits the text, starting where the click was (for
+    // right-to-left text the click is its right edge)
+    if (rect.size() == QSizeF(200, 40)) {
+        const bool rtl = text.isRightToLeft();
+        const double room = std::max(60.0, rtl ? rect.left() - 10 : pageSize.width() - rect.left() - 10);
+        QSizeF size = tools::textBoxSize(text, st);
+        if (size.width() > room) size = tools::textBoxSize(text, st, room);
+        rect = QRectF(QPointF(rtl ? rect.left() - size.width() : rect.left(), rect.top()), size);
+    } else {
+        rect.setHeight(std::max(rect.height(), tools::textBoxSize(text, st, rect.width()).height()));
+    }
+    const int index = tools::addTextBox(*m_doc, page, rect, text, st);
     m_view->setTool(PdfView::Tool::Hand);
+    if (index >= 0) m_view->selectAnnotation(page, index);
+}
+
+void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
+    if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
+    AnnotInfo info;
+    for (const auto& a : m_doc->annotations(page))
+        if (a.index == index) info = a;
+    if (info.index < 0) return;
+    tools::TextStyle st;
+    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {
+        // a text box is laid out again in its new size (the lines wrap to the new width)
+        if (std::abs(rect.width() - info.rect.width()) > 0.5)
+            rect.setHeight(std::max(rect.height(), tools::textBoxSize(info.contents, st, rect.width()).height()));
+        const int again = tools::addTextBox(*m_doc, page, rect, info.contents, st, index);
+        m_view->selectAnnotation(page, again);
+        return;
+    }
+    m_doc->setAnnotationRect(page, index, rect);
+    m_view->selectAnnotation(page, index);
 }
 
 void DocumentTab::onRequestImage(int page, QRectF rect) {
@@ -1206,6 +1233,19 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
     for (const auto& a : m_doc->annotations(page))
         if (a.index == index) info = a;
     if (info.index < 0) return;
+    tools::TextStyle st;
+    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {  // a text box: edit its text and look
+        if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
+        TextBoxDialog d(this);
+        d.setContent(info.contents, st);
+        if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
+        const tools::TextStyle ns = d.style();
+        QRectF rect = info.rect;
+        rect.setHeight(tools::textBoxSize(d.text(), ns, rect.width()).height());
+        const int again = tools::addTextBox(*m_doc, page, rect, d.text(), ns, index);
+        m_view->selectAnnotation(page, again);
+        return;
+    }
     bool ok;
     QString text = QInputDialog::getMultiLineText(this, annotSubtypeName(info.subtype),
                                                   info.author.isEmpty() ? tr("Comment:") : tr("Comment by %1:").arg(info.author), info.contents, &ok);

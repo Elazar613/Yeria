@@ -26,7 +26,14 @@ struct TextStyle {
     double opacity = 1.0;
 };
 
-bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& style);
+// Adds text as a box above the page (an annotation layer) that can be moved, resized and edited
+// again; `replace` is the index of the text box it replaces, or -1. Returns the box's index.
+int addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& style, int replace = -1);
+// The style kept in a text box (AnnotInfo::layer).
+QString encodeTextStyle(const TextStyle& style);
+bool decodeTextStyle(const QString& data, TextStyle* style);
+// The size a text box needs: `width` > 0 keeps the width and finds the height; 0 fits the longest line.
+QSizeF textBoxSize(const QString& text, const TextStyle& style, double width = 0);
 bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity = 1.0);
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow);
 

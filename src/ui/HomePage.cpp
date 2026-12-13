@@ -3,6 +3,8 @@
 #include "app/Icons.h"
 
 #include <QtGui/private/qhighdpiscaling_p.h>
+#include <qpa/qplatformwindow.h>
+#include <qpa/qwindowsysteminterface.h>
 
 #include <QApplication>
 #include <QEnterEvent>
@@ -35,19 +37,39 @@ QList<int> uiScaleSteps() { return {100, 125, 150, 175, 200, 250}; }
 // page rendering stays sharp because it renders at the resulting device pixel ratio.
 void applyUiScale(int percent) {
     const qreal factor = std::clamp(percent, 50, 300) / 100.0;
+    static qreal current = 1.0;
+    if (qFuzzyCompare(current, factor)) return;
+    current = factor;
+    // windows that are not maximized keep their layout and grow or shrink on screen
+    QHash<QWidget*, QSize> sizes;
+    const QWidgetList windows = QApplication::topLevelWidgets();
+    for (QWidget* w : windows)
+        if (w->isVisible() && w->windowHandle()) {
+            sizes.insert(w, w->size());
+            w->setUpdatesEnabled(false);
+        }
     QHighDpiScaling::setGlobalFactor(factor);
-    // windows that already exist: keep their size on screen and lay them out again
-    for (QWidget* w : QApplication::topLevelWidgets()) {
-        if (!w->isVisible() || !w->windowHandle()) continue;
+    for (auto it = sizes.cbegin(); it != sizes.cend(); ++it) {
+        QWidget* w = it.key();
+        QWindow* win = w->windowHandle();
         QEvent ev(QEvent::ScreenChangeInternal);
         QCoreApplication::sendEvent(w, &ev);
-        const bool maximized = w->isMaximized();
-        if (maximized) {
-            w->showNormal();
-            w->showMaximized();
+        // new device pixel ratio: fonts, icons and the window buffer at the new size
+        QWindowSystemInterface::handleWindowDevicePixelRatioChanged<QWindowSystemInterface::SynchronousDelivery>(win);
+        if (w->isMaximized() || w->isFullScreen()) {
+            // the window stays where it is on screen: tell Qt its size in the new units (no
+            // restore and maximize again, which made the window flash)
+            if (QPlatformWindow* pw = win->handle())
+                QWindowSystemInterface::handleGeometryChange<QWindowSystemInterface::SynchronousDelivery>(win, pw->geometry());
         } else {
-            w->adjustSize();
+            QSize s = it.value();
+            if (QScreen* sc = win->screen()) s = s.boundedTo(sc->availableGeometry().size());
+            w->resize(s);
         }
+    }
+    for (auto it = sizes.cbegin(); it != sizes.cend(); ++it) {
+        it.key()->setUpdatesEnabled(true);
+        it.key()->update();
     }
 }
 

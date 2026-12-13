@@ -931,4 +931,7 @@ HE = {
 "Text files (*.txt)": "קובצי טקסט (*.txt)",
 "PDF files (*.pdf)": "קובצי PDF (*.pdf)",
 "Page %1": "עמוד %1",
+"Move comment": "הזזת הערה",
+"After adding, drag the box to move it, drag a corner to change its size, or double-click it to change the text.": "אחרי ההוספה: גוררים את התיבה כדי להזיז אותה, גוררים פינה כדי לשנות את הגודל, ולחיצה כפולה משנה את הטקסט. אפשר גם להזיז בחצים במקלדת.",
+"Edit text box": "עריכת תיבת טקסט",
 }

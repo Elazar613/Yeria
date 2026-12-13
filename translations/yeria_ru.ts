@@ -41,6 +41,10 @@
         <source>PDF engine failed to serialize the document</source>
         <translation>Движок PDF не смог сохранить документ</translation>
     </message>
+    <message>
+        <source>Move comment</source>
+        <translation>Перемещение комментария</translation>
+    </message>
 </context>
 <context>
     <name>Pdfium</name>
@@ -4105,6 +4109,18 @@ Open it in your browser?</source>
         <source>Add</source>
         <translation>Добавить</translation>
     </message>
+    <message>
+        <source>After adding, drag the box to move it, drag a corner to change its size, or double-click it to change the text.</source>
+        <translation>После добавления: перетащите рамку, чтобы переместить её, потяните за угол, чтобы изменить размер, или дважды щёлкните, чтобы изменить текст. Двигать можно и стрелками.</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -4370,6 +4386,10 @@ Open it in your browser?</source>
     <message>
         <source>Cannot open %1</source>
         <translation>Не удалось открыть %1</translation>
+    </message>
+    <message>
+        <source>Edit text box</source>
+        <translation>Изменение текстового блока</translation>
     </message>
 </context>
 <context>

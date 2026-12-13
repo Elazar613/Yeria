@@ -99,7 +99,36 @@ int main(int argc, char** argv) {
     tools::TextStyle ts;
     ts.font.setPointSizeF(14);
     ts.color = Qt::darkBlue;
-    check(tools::addTextBox(*doc, 0, QRectF(300, 40, 250, 40), QStringLiteral("שלום עולם — Hello"), ts), "add Hebrew text box");
+    {
+        // a text box is a layer above the page: it can be moved and edited again
+        auto inkIn = [&](const QRectF& r) {
+            const QImage img = doc->render(0, 1.0, true);
+            int n = 0;
+            for (int y = int(r.top()); y < int(r.bottom()) && y < img.height(); ++y)
+                for (int x = int(r.left()); x < int(r.right()) && x < img.width(); ++x) {
+                    const QColor c = img.pixelColor(x, y);
+                    if (c.blue() > c.red() + 40) ++n;  // dark blue text
+                }
+            return n;
+        };
+        const QRectF first(300, 40, 250, 40), second(300, 300, 250, 40);
+        const int before = int(doc->annotations(0).size());
+        const int idx = tools::addTextBox(*doc, 0, first, QStringLiteral("שלום עולם — Hello"), ts);
+        check(idx >= 0 && doc->annotations(0).size() == before + 1, "add Hebrew text box");
+        const auto infos = doc->annotations(0);
+        const AnnotInfo box = infos.value(idx);
+        tools::TextStyle back;
+        check(box.contents == QStringLiteral("שלום עולם — Hello") && tools::decodeTextStyle(box.layer, &back) && back.color == ts.color,
+              "the text box keeps its text and style");
+        check(inkIn(first) > 30, QStringLiteral("the text box is drawn where it was put (%1)").arg(inkIn(first)));
+        check(doc->setAnnotationRect(0, idx, second) && inkIn(second) > 30 && inkIn(first) == 0, "the text box moves");
+        const int again = tools::addTextBox(*doc, 0, second, QStringLiteral("טקסט חדש"), back, idx);
+        check(again >= 0 && doc->annotations(0).size() == before + 1 && doc->annotations(0).value(again).contents == QStringLiteral("טקסט חדש"),
+              "the text box is edited in place");
+        const QSizeF fit = tools::textBoxSize(QStringLiteral("Hello world"), ts);
+        check(fit.width() > 60 && fit.width() < 150 && fit.height() > 14 && fit.height() < 30,
+              QStringLiteral("text box size %1 x %2").arg(fit.width()).arg(fit.height()));
+    }
     tools::WatermarkOptions wm;
     wm.text = QStringLiteral("טיוטה");
     check(tools::addWatermark(*doc, wm), "watermark");

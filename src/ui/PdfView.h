@@ -82,6 +82,7 @@ public:
     void clearRedactionMarks();
 
     int selectedAnnotation(int* page) const;
+    void selectAnnotation(int page, int index);
     void deleteSelected();
     void refresh();  // drop cache and repaint
 
@@ -99,6 +100,8 @@ signals:
     void requestFormField(int page, QRectF rect);                 // a box was drawn with the form tool
     void formFieldClicked(int page, QPointF pos, QPoint globalPos);  // a click with the form tool
     void annotationActivated(int page, int index);
+    // a text box, shape or note was moved or resized (view coordinates of its new place)
+    void annotationGeometryRequested(int page, int index, QRectF rect);
     void redactionMarksChanged();
     void statusMessage(const QString& msg);
     void contextMenuRequestedAt(int page, QPointF pos, QPoint globalPos);
@@ -197,6 +200,11 @@ private:
 
     // annotation / object selection
     int m_selAnnotPage = -1, m_selAnnot = -1;
+    // moving / resizing the selected annotation: 0 none, 1 move, 2..5 a corner (top-left, top-right, bottom-right, bottom-left)
+    int m_annotGrab = 0;
+    QRectF m_annotStart, m_annotRect;  // view coordinates (points)
+    bool annotMovable(int page, int index, QRectF* rect = nullptr, bool* resizable = nullptr) const;
+    int annotHandleAt(QPoint viewportPos) const;  // 1 inside, 2..5 corner, 0 elsewhere
     int m_selObjPage = -1, m_selObj = -1;
     QRectF m_selObjRect;
     QPointF m_objDrag;

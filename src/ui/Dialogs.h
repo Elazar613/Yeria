@@ -150,6 +150,8 @@ public:
     explicit TextBoxDialog(QWidget* parent = nullptr);
     QString text() const;
     tools::TextStyle style() const;
+    // editing a text box that is already on the page
+    void setContent(const QString& text, const tools::TextStyle& style);
 private:
     QPlainTextEdit* m_text;
     QFontComboBox* m_font;

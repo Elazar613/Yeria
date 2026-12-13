@@ -591,10 +591,31 @@ TextBoxDialog::TextBoxDialog(QWidget* parent) : QDialog(parent) {
     f->addRow(row2);
     lay->addLayout(f);
     lay->addWidget(okCancel(this, tr("Add")));
+    auto* hint = new QLabel(tr("After adding, drag the box to move it, drag a corner to change its size, or double-click it to change the text."), this);
+    hint->setWordWrap(true);
+    lay->insertWidget(lay->count() - 1, hint);
     m_text->setFocus();
-    resize(460, 380);
+    resize(460, 400);
 }
 QString TextBoxDialog::text() const { return m_text->toPlainText(); }
+void TextBoxDialog::setContent(const QString& text, const tools::TextStyle& s) {
+    setWindowTitle(tr("Edit text"));
+    m_text->setPlainText(text);
+    m_text->selectAll();
+    m_font->setCurrentFont(s.font);
+    m_size->setValue(s.font.pointSizeF() > 0 ? s.font.pointSizeF() : 12);
+    m_bold->setChecked(s.font.bold());
+    m_italic->setChecked(s.font.italic());
+    m_color->setColor(s.color);
+    const int a = int(s.align & ~Qt::AlignVertical_Mask);
+    for (int i = 0; i < m_align->count(); ++i)
+        if (m_align->itemData(i).toInt() == a) m_align->setCurrentIndex(i);
+    m_fill->setChecked(s.background.alpha() > 0);
+    if (s.background.alpha() > 0) m_bg->setColor(s.background);
+    m_border->setChecked(s.border.alpha() > 0);
+    if (auto* box = findChild<QDialogButtonBox*>())
+        if (QPushButton* ok = box->button(QDialogButtonBox::Ok)) ok->setText(tr("Save"));
+}
 tools::TextStyle TextBoxDialog::style() const {
     tools::TextStyle s;
     s.font = m_font->currentFont();

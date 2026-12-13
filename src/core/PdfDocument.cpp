@@ -15,6 +15,7 @@
 #include <fpdf_doc.h>
 #include <fpdf_edit.h>
 #include <fpdf_fwlevent.h>
+#include <fpdf_ppo.h>
 #include <fpdf_save.h>
 #include <fpdf_signature.h>
 
@@ -707,6 +708,7 @@ QVector<AnnotInfo> PdfDocument::annotations(int page) const {
         ai.contents = annotString(a, "Contents");
         ai.author = annotString(a, "T");
         ai.modified = annotString(a, "M");
+        ai.layer = annotString(a, "YeriaText");
         unsigned int R = 0, G = 0, B = 0, A = 255;
         if (FPDFAnnot_GetColor(a, FPDFANNOT_COLORTYPE_Color, &R, &G, &B, &A)) ai.color = QColor(R, G, B, A);
         FPDFPage_CloseAnnot(a);
@@ -850,6 +852,65 @@ bool PdfDocument::addNote(int page, QPointF viewPos, const QString& text, const 
     m_core->closePage(page);
     notifyPageChanged(page);
     return true;
+}
+
+bool PdfDocument::setAnnotationRect(int page, int index, const QRectF& viewRect) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Move comment"));
+    bool ok = false;
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (p) {
+            AnnotScope s(FPDFPage_GetAnnot(p, index));
+            if (s.a) {
+                FS_RECTF r = toFsRect(m_core->geom(page).toPdf(viewRect));
+                ok = FPDFAnnot_SetRect(s.a, &r);
+                FPDFAnnot_SetStringValue(s.a, "M", wide(pdfDateNow()));
+            }
+        }
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return ok;
+}
+
+int PdfDocument::addTextLayer(int page, const QRectF& viewRect, const QByteArray& appearancePdf, const QString& text, const QString& style, int replace,
+                              const QString& undoLabel) {
+    checkpoint(undoLabel);
+    int index = -1;
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return -1;
+        FPDF_DOCUMENT src = FPDF_LoadMemDocument64(appearancePdf.constData(), size_t(appearancePdf.size()), nullptr);
+        if (!src) return -1;
+        FPDF_XOBJECT xo = FPDF_NewXObjectFromPage(m_core->doc, src, 0);
+        FPDF_PAGEOBJECT fo = xo ? FPDF_NewFormObjectFromXObject(xo) : nullptr;
+        if (xo) FPDF_CloseXObject(xo);
+        if (fo) {
+            double m[6];
+            m_core->geom(page).stampMatrix(viewRect, m);
+            FPDFPageObj_Transform(fo, m[0], m[1], m[2], m[3], m[4], m[5]);
+            if (replace >= 0) FPDFPage_RemoveAnnot(p, replace);
+            AnnotScope s(FPDFPage_CreateAnnot(p, FPDF_ANNOT_STAMP));
+            if (s.a) {
+                FS_RECTF r = toFsRect(m_core->geom(page).toPdf(viewRect));
+                FPDFAnnot_SetRect(s.a, &r);
+                if (FPDFAnnot_AppendObject(s.a, fo)) fo = nullptr;  // the annotation owns it now
+                if (!m_author.isEmpty()) FPDFAnnot_SetStringValue(s.a, "T", wide(m_author));
+                FPDFAnnot_SetStringValue(s.a, "M", wide(pdfDateNow()));
+                FPDFAnnot_SetStringValue(s.a, "Contents", wide(text));
+                FPDFAnnot_SetStringValue(s.a, "YeriaText", wide(style));
+                FPDFAnnot_SetFlags(s.a, FPDF_ANNOT_FLAG_PRINT);
+                index = FPDFPage_GetAnnotCount(p) - 1;
+            }
+            if (fo) FPDFPageObj_Destroy(fo);
+        }
+        FPDF_CloseDocument(src);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return index;
 }
 
 bool PdfDocument::removeAnnotation(int page, int index) {
