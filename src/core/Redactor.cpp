@@ -122,7 +122,8 @@ void processObjects(FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& pare
             }
             break;
         case FPDF_PAGEOBJ_FORM:
-            processObjects(page, o, matrixOf(o) * parent, marks, fill, res);
+            // never edited in place (PDFium cannot reliably rewrite form XObjects);
+            // pages with marked form content are rasterized instead (see formUnderMarks)
             break;
         default: break;
         }
@@ -131,6 +132,39 @@ void processObjects(FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& pare
             if (ok) FPDFPageObj_Destroy(o);
         }
     }
+}
+
+// True when content inside a form XObject lies under a mark, or when a text
+// object under a mark is much larger than the mark (removing the whole object
+// would delete unrelated text). Such pages are redacted by rasterizing.
+bool formUnderMarks(FPDF_PAGE page, const QVector<QRectF>& marks) {
+    const int n = FPDFPage_CountObjects(page);
+    for (int i = 0; i < n; ++i) {
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
+        if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT) continue;
+        QRectF b = boundsOf(o, QTransform());
+        if (b.isNull() || !intersectsAny(b, marks)) continue;
+        double covered = 0;
+        for (const QRectF& m : marks) {
+            QRectF x = b.intersected(m);
+            covered += x.width() * x.height();
+        }
+        if (b.width() * b.height() > covered * 1.6 + 4.0) return true;
+    }
+    for (int i = 0; i < n; ++i) {
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
+        if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_FORM) continue;
+        const QTransform m = matrixOf(o);
+        const int cn = FPDFFormObj_CountObjects(o);
+        for (int k = 0; k < cn; ++k) {
+            FPDF_PAGEOBJECT c = FPDFFormObj_GetObject(o, (unsigned long)k);
+            if (!c) continue;
+            int t = FPDFPageObj_GetType(c);
+            if (t != FPDF_PAGEOBJ_TEXT && t != FPDF_PAGEOBJ_IMAGE && t != FPDF_PAGEOBJ_FORM) continue;
+            if (intersectsAny(boundsOf(c, m), marks)) return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace
@@ -151,7 +185,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
             QVector<QRectF> pdfMarks;
             for (const QRectF& v : it.value()) pdfMarks << g.toPdf(v);
 
-            if (mode == RedactMode::Rasterize) {
+            if (mode == RedactMode::Rasterize || formUnderMarks(page, pdfMarks)) {
                 const double scale = 200.0 / 72.0;
                 QImage img = core->render(pg, scale, true, true);
                 {

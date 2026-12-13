@@ -50,9 +50,18 @@ int main(int argc, char** argv) {
         return 2;
     }
     initPdfium();
-    const QString in = QString::fromLocal8Bit(argv[1]);
+    QString in = QString::fromLocal8Bit(argv[1]);
     QDir out(QString::fromLocal8Bit(argv[2]));
     out.mkpath(".");
+    if (in == "--sample") {  // generate a Hebrew/English test document (used by CI)
+        QString body;
+        for (int i = 1; i <= 60; ++i)
+            body += QStringLiteral("שורה %1: מדינת ישראל - טופס בדיקה עם טקסט בעברית. Line %1: sample English text for testing.\n").arg(i);
+        auto sample = tools::textToPdf(body, QFont("Arial", 12), QSizeF(595, 842), 56);
+        QString err;
+        check(sample && sample->saveAs(out.filePath("sample.pdf"), &err), "generate sample.pdf " + err);
+        in = out.filePath("sample.pdf");
+    }
 
     PdfDocument::OpenStatus st;
     auto doc = PdfDocument::open(in, {}, &st);
@@ -119,7 +128,11 @@ int main(int argc, char** argv) {
     if (!word.isEmpty()) {
         auto hits = red->search(word, false, false);
         QMap<int, QVector<QRectF>> marks;
-        for (const auto& h : hits) marks[h.page] += h.rects;
+        for (const auto& h : hits) {
+            marks[h.page] += h.rects;
+            for (const QRectF& r : h.rects)
+                printf("    hit p%d [%.0f,%.0f %.0fx%.0f]\n", h.page + 1, r.x(), r.y(), r.width(), r.height());
+        }
         RedactionResult rr;
         check(applyRedactions(*red, marks, RedactMode::RemoveObjects, Qt::black, &rr), QStringLiteral("redact \"%1\" (%2 hits)").arg(word).arg(hits.size()));
         check(red->search(word, false, false).isEmpty(), "redacted word is gone from text layer");
@@ -187,8 +200,8 @@ int main(int argc, char** argv) {
         check(sd && sd->signatureCount() == 2, "PDFium sees 2 signatures");
         // tamper
         QByteArray tampered = signedBytes;
-        int pos = tampered.indexOf("/Type /Page");
-        if (pos > 0) tampered[pos + 7] = 'X';
+        // change one byte inside the signed range (the header comment, harmless for parsing)
+        tampered[3] = tampered[3] == '1' ? '2' : '1';
         auto vt = verifySignatures(tampered);
         check(!vt.isEmpty() && !vt[0].integrityOk, "tampered document detected");
     }
@@ -197,7 +210,8 @@ int main(int argc, char** argv) {
     auto langs = ocrLanguages();
     QStringList tags;
     for (const auto& l : langs) tags << l.tag;
-    check(!langs.isEmpty(), "OCR languages: " + tags.join(", "));
+    if (langs.isEmpty()) printf("[skip] no Windows OCR languages installed\n");
+    else check(true, "OCR languages: " + tags.join(", "));
     if (!langs.isEmpty()) {
         QImage page = doc->render(0, 200.0 / 72.0, false);
         auto lines = ocrImage(page, tags.contains("he") ? "he" : tags.first(), &err);
@@ -227,7 +241,7 @@ int main(int argc, char** argv) {
     check(init["result"].toObject()["serverInfo"].toObject()["name"].toString() == "yeria", "MCP initialize");
     QJsonObject list = mcp.handle({{"jsonrpc", "2.0"}, {"id", 2}, {"method", "tools/list"}});
     check(list["result"].toObject()["tools"].toArray().size() > 15, "MCP tools/list");
-    QJsonObject denied = mcp.callTool("pdf_info", {{"path", in}});
+    QJsonObject denied = mcp.callTool("pdf_info", {{"path", QCoreApplication::applicationFilePath()}});
     check(denied["isError"].toBool(), "MCP blocks paths outside allowed roots");
     QJsonObject info = mcp.callTool("pdf_info", {{"path", out.filePath("edited.pdf")}});
     check(!info["isError"].toBool(), "MCP pdf_info inside root");

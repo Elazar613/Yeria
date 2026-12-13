@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          arch: win64_msvc2022_64
+          dir: ${{ github.workspace }}/third_party
+          cache: true
+
+      - name: Download PDFium and qpdf
+        shell: pwsh
+        run: |
+          cd third_party
+          Invoke-WebRequest https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8206/pdfium-win-x64.tgz -OutFile pdfium.tgz
+          New-Item -ItemType Directory pdfium | Out-Null
+          tar -xzf pdfium.tgz -C pdfium
+          Invoke-WebRequest https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3-msvc64.zip -OutFile qpdf.zip
+          Expand-Archive qpdf.zip -DestinationPath .
+          Rename-Item qpdf-12.4.3-msvc64 qpdf
+
+      - name: Build
+        shell: cmd
+        run: |
+          set QTDIR=%QT_ROOT_DIR%
+          call build.bat Release deploy
+
+      - name: Self test
+        shell: pwsh
+        run: |
+          $env:PATH = "$PWD\dist\Yeria;$env:PATH"
+          Copy-Item build\Release\yeria-selftest.exe dist\Yeria\
+          dist\Yeria\yeria-selftest.exe --sample test-output
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Remove-Item dist\Yeria\yeria-selftest.exe
+          Compress-Archive dist\Yeria\* dist\Yeria-portable-win64.zip
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" installer\yeria.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yeria-windows
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*-setup.exe
