@@ -1,0 +1,3224 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TS version="2.1" language="he" sourcelanguage="en">
+<context>
+    <name>PdfDocument</name>
+    <message>
+        <source>Untitled</source>
+        <translation>ללא שם</translation>
+    </message>
+    <message>
+        <source>Delete annotation</source>
+        <translation>מחיקת הערה</translation>
+    </message>
+    <message>
+        <source>Edit annotation</source>
+        <translation>עריכת הערה</translation>
+    </message>
+    <message>
+        <source>Delete object</source>
+        <translation>מחיקת אובייקט</translation>
+    </message>
+    <message>
+        <source>Move object</source>
+        <translation>הזזת אובייקט</translation>
+    </message>
+    <message>
+        <source>No file name</source>
+        <translation>לא צוין שם קובץ</translation>
+    </message>
+    <message>
+        <source>PDF engine failed to serialize the document</source>
+        <translation>מנוע ה-PDF נכשל בשמירת המסמך</translation>
+    </message>
+</context>
+<context>
+    <name>Pdfium</name>
+    <message>
+        <source>No error</source>
+        <translation>אין שגיאה</translation>
+    </message>
+    <message>
+        <source>File not found or could not be opened</source>
+        <translation>הקובץ לא נמצא או שלא ניתן לפתוח אותו</translation>
+    </message>
+    <message>
+        <source>File is not a PDF or is damaged</source>
+        <translation>הקובץ אינו PDF או שהוא פגום</translation>
+    </message>
+    <message>
+        <source>Incorrect password</source>
+        <translation>סיסמה שגויה</translation>
+    </message>
+    <message>
+        <source>Unsupported security scheme</source>
+        <translation>שיטת אבטחה לא נתמכת</translation>
+    </message>
+    <message>
+        <source>Page not found or content error</source>
+        <translation>הדף לא נמצא או שתוכנו שגוי</translation>
+    </message>
+    <message>
+        <source>Unknown error</source>
+        <translation>שגיאה לא ידועה</translation>
+    </message>
+</context>
+<context>
+    <name>QDialog</name>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>אישור</translation>
+    </message>
+    <message>
+        <source>Incorrect password. Try again.
+
+%1</source>
+        <translation>סיסמה שגויה. נסו שוב.
+
+%1</translation>
+    </message>
+    <message>
+        <source>The document "%1" is protected.
+Enter the password to open it:</source>
+        <translation>המסמך "%1" מוגן.
+הקלידו את הסיסמה כדי לפתוח אותו:</translation>
+    </message>
+    <message>
+        <source>Password required</source>
+        <translation>נדרשת סיסמה</translation>
+    </message>
+    <message>
+        <source>About Yeria</source>
+        <translation>אודות יריעה</translation>
+    </message>
+    <message>
+        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free, open source PDF editor.&lt;/p&gt;&lt;p&gt;Built with PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
+        <translation>&lt;h2&gt;יריעה %1&lt;/h2&gt;&lt;p&gt;עורך PDF חינמי בקוד פתוח.&lt;/p&gt;&lt;p&gt;נבנה בעזרת PDFium ‏(BSD), ‏qpdf %2 ‏(Apache 2.0), ‏Qt %3 ‏(LGPL) ו-Tabler Icons ‏(MIT).&lt;/p&gt;&lt;p&gt;רישיון: GNU GPL גרסה 3 ומעלה.&lt;/p&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>Redactor</name>
+    <message>
+        <source>Apply redactions</source>
+        <translation>החלת השחרות</translation>
+    </message>
+</context>
+<context>
+    <name>yeria</name>
+    <message>
+        <source>Note</source>
+        <translation>פתק</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>קישור</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation>תיבת טקסט</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>קו</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>מלבן</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>אליפסה</translation>
+    </message>
+    <message>
+        <source>Polygon</source>
+        <translation>מצולע</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>קו שבור</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Squiggly</source>
+        <translation>קו גלי</translation>
+    </message>
+    <message>
+        <source>Strikeout</source>
+        <translation>קו חוצה</translation>
+    </message>
+    <message>
+        <source>Stamp</source>
+        <translation>חותמת</translation>
+    </message>
+    <message>
+        <source>Caret</source>
+        <translation>סימן הוספה</translation>
+    </message>
+    <message>
+        <source>Freehand</source>
+        <translation>ציור חופשי</translation>
+    </message>
+    <message>
+        <source>Popup</source>
+        <translation>חלון קופץ</translation>
+    </message>
+    <message>
+        <source>File attachment</source>
+        <translation>קובץ מצורף</translation>
+    </message>
+    <message>
+        <source>Form field</source>
+        <translation>שדה טופס</translation>
+    </message>
+    <message>
+        <source>Redaction mark</source>
+        <translation>סימון להשחרה</translation>
+    </message>
+    <message>
+        <source>Annotation</source>
+        <translation>הערה</translation>
+    </message>
+    <message>
+        <source>Cancelled by user</source>
+        <translation>בוטל על ידי המשתמש</translation>
+    </message>
+    <message>
+        <source>Cannot access the private key: %1</source>
+        <translation>אין גישה למפתח הפרטי: %1</translation>
+    </message>
+    <message>
+        <source>Signing failed: %1</source>
+        <translation>החתימה נכשלה: %1</translation>
+    </message>
+    <message>
+        <source>Timestamp server did not answer (%1). The document was signed without a timestamp.</source>
+        <translation>שרת חותמת הזמן לא הגיב (%1). המסמך נחתם ללא חותמת זמן.</translation>
+    </message>
+    <message>
+        <source>Digitally signed by %1</source>
+        <translation>נחתם דיגיטלית על ידי %1</translation>
+    </message>
+    <message>
+        <source>Date: %1</source>
+        <translation>תאריך: %1</translation>
+    </message>
+    <message>
+        <source>Reason: %1</source>
+        <translation>סיבה: %1</translation>
+    </message>
+    <message>
+        <source>Location: %1</source>
+        <translation>מיקום: %1</translation>
+    </message>
+    <message>
+        <source>No certificate selected</source>
+        <translation>לא נבחרה תעודה</translation>
+    </message>
+    <message>
+        <source>The certificate has expired</source>
+        <translation>תוקף התעודה פג</translation>
+    </message>
+    <message>
+        <source>Encrypted documents cannot be signed yet. Remove the password, sign, and then protect the document.</source>
+        <translation>עדיין לא ניתן לחתום על מסמכים מוצפנים. הסירו את הסיסמה, חתמו, ואז הגנו שוב על המסמך.</translation>
+    </message>
+    <message>
+        <source>Signature is larger than the reserved space</source>
+        <translation>החתימה גדולה מהמקום ששוריין עבורה</translation>
+    </message>
+    <message>
+        <source>Cannot sign: %1</source>
+        <translation>לא ניתן לחתום: %1</translation>
+    </message>
+    <message>
+        <source>the certificate does not chain to a trusted authority (self-signed or unknown issuer)</source>
+        <translation>התעודה אינה מקושרת לרשות מאשרת מהימנה (תעודה עצמית או מנפיק לא מוכר)</translation>
+    </message>
+    <message>
+        <source>the issuer certificate was not found</source>
+        <translation>תעודת המנפיק לא נמצאה</translation>
+    </message>
+    <message>
+        <source>the certificate was not valid at signing time</source>
+        <translation>התעודה לא הייתה בתוקף בזמן החתימה</translation>
+    </message>
+    <message>
+        <source>the certificate was revoked</source>
+        <translation>התעודה בוטלה</translation>
+    </message>
+    <message>
+        <source>the certificate signature is invalid</source>
+        <translation>החתימה על התעודה אינה תקינה</translation>
+    </message>
+    <message>
+        <source>the certificate is not valid for signing</source>
+        <translation>התעודה אינה מיועדת לחתימה</translation>
+    </message>
+    <message>
+        <source>the certificate chain is cyclic</source>
+        <translation>שרשרת התעודות מעגלית</translation>
+    </message>
+    <message>
+        <source>Malformed signature dictionary</source>
+        <translation>מבנה החתימה פגום</translation>
+    </message>
+    <message>
+        <source>Invalid byte range</source>
+        <translation>טווח הבתים החתום אינו תקין</translation>
+    </message>
+    <message>
+        <source>The document was changed after it was signed</source>
+        <translation>המסמך שונה לאחר שנחתם</translation>
+    </message>
+    <message>
+        <source>No OCR language is installed in Windows. Add a language pack (Settings &gt; Time &amp; language &gt; Language) with the Optical character recognition feature.</source>
+        <translation>לא מותקנת בווינדוס שפה לזיהוי תווים. הוסיפו חבילת שפה (הגדרות &gt; זמן ושפה &gt; שפה) עם רכיב "זיהוי תווים אופטי".</translation>
+    </message>
+    <message>
+        <source>No suitable font found</source>
+        <translation>לא נמצא גופן מתאים</translation>
+    </message>
+    <message>
+        <source>Recognize text (OCR)</source>
+        <translation>זיהוי טקסט (OCR)</translation>
+    </message>
+    <message>
+        <source>Cannot load font into the document</source>
+        <translation>לא ניתן לטעון את הגופן למסמך</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AiAssistant</name>
+    <message>
+        <source>Ollama model</source>
+        <translation>מודל Ollama</translation>
+    </message>
+    <message>
+        <source>Reload model list</source>
+        <translation>רענון רשימת המודלים</translation>
+    </message>
+    <message>
+        <source>Summarize</source>
+        <translation>סיכום</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>עוד</translation>
+    </message>
+    <message>
+        <source>Key points as a list</source>
+        <translation>נקודות עיקריות ברשימה</translation>
+    </message>
+    <message>
+        <source>List the key points of this document as short bullet points.</source>
+        <translation>פרט את הנקודות העיקריות של המסמך ברשימת תבליטים קצרה.</translation>
+    </message>
+    <message>
+        <source>Explain in simple words</source>
+        <translation>הסבר במילים פשוטות</translation>
+    </message>
+    <message>
+        <source>Explain this document in simple words.</source>
+        <translation>הסבר את המסמך הזה במילים פשוטות.</translation>
+    </message>
+    <message>
+        <source>What do I need to fill or do?</source>
+        <translation>מה עליי למלא או לעשות?</translation>
+    </message>
+    <message>
+        <source>This is probably a form or official letter. What does the reader need to fill in, attach or do, and by when?</source>
+        <translation>זה כנראה טופס או מכתב רשמי. מה הקורא צריך למלא, לצרף או לעשות, ועד מתי?</translation>
+    </message>
+    <message>
+        <source>Translate selection to English</source>
+        <translation>תרגום הטקסט המסומן לאנגלית</translation>
+    </message>
+    <message>
+        <source>Assistant</source>
+        <translation>עוזר</translation>
+    </message>
+    <message>
+        <source>Select text in the document first.</source>
+        <translation>סמנו קודם טקסט במסמך.</translation>
+    </message>
+    <message>
+        <source>Translate to English:
+
+%1</source>
+        <translation>תרגם לאנגלית:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Translate selection to Hebrew</source>
+        <translation>תרגום הטקסט המסומן לעברית</translation>
+    </message>
+    <message>
+        <source>Translate to Hebrew:
+
+%1</source>
+        <translation>תרגם לעברית:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Ask about the document...</source>
+        <translation>שאלו על המסמך...</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>שליחה</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>עצירה</translation>
+    </message>
+    <message>
+        <source>Runs locally with Ollama - your document stays on this computer.</source>
+        <translation>פועל מקומית עם Ollama - המסמך שלכם נשאר במחשב הזה.</translation>
+    </message>
+    <message>
+        <source>Summarize this document in a few short paragraphs.</source>
+        <translation>סכם את המסמך בכמה פסקאות קצרות.</translation>
+    </message>
+    <message>
+        <source>Ollama is not running</source>
+        <translation>Ollama אינו פועל</translation>
+    </message>
+    <message>
+        <source>No models - run: ollama pull qwen2.5</source>
+        <translation>אין מודלים - הריצו: ollama pull qwen2.5</translation>
+    </message>
+    <message>
+        <source>Start Ollama and install a model first (for example: ollama pull qwen2.5).</source>
+        <translation>הפעילו את Ollama והתקינו מודל (לדוגמה: ollama pull qwen2.5).</translation>
+    </message>
+    <message>
+        <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
+        <translation>שימו לב: השרת אינו במחשב הזה (%1). טקסט המסמך יישלח אליו.</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>אתם</translation>
+    </message>
+    <message>
+        <source>You are a helpful assistant inside a PDF editor. Answer in the language of the user's question. Be concise and accurate; say if the document does not contain the answer.</source>
+        <translation>אתה עוזר בתוך עורך PDF. ענה בשפת השאלה של המשתמש. היה תמציתי ומדויק, וציין אם המסמך אינו מכיל את התשובה.</translation>
+    </message>
+    <message>
+        <source>Document "%1":
+
+%2</source>
+        <translation>המסמך "%1":
+
+%2</translation>
+    </message>
+    <message>
+        <source>I have read the document.</source>
+        <translation>קראתי את המסמך.</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>שגיאה: %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AnnotationPanel</name>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>Edit text...</source>
+        <translation>עריכת טקסט...</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AttachmentPanel</name>
+    <message>
+        <source>Add file</source>
+        <translation>הוספת קובץ</translation>
+    </message>
+    <message>
+        <source>Save attachment</source>
+        <translation>שמירת קובץ מצורף</translation>
+    </message>
+    <message>
+        <source>Remove attachment</source>
+        <translation>הסרת קובץ מצורף</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>שם</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>גודל</translation>
+    </message>
+    <message>
+        <source>Attach file</source>
+        <translation>צירוף קובץ</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::Certificate</name>
+    <message>
+        <source>Not a PFX/P12 certificate file</source>
+        <translation>הקובץ אינו תעודה מסוג PFX/P12</translation>
+    </message>
+    <message>
+        <source>Wrong PIN / password</source>
+        <translation>קוד PIN או סיסמה שגויים</translation>
+    </message>
+    <message>
+        <source>The file does not contain a private key</source>
+        <translation>הקובץ אינו מכיל מפתח פרטי</translation>
+    </message>
+    <message>
+        <source>A name is required</source>
+        <translation>נדרש שם</translation>
+    </message>
+    <message>
+        <source>The PIN must have at least 4 characters</source>
+        <translation>קוד ה-PIN חייב להכיל לפחות 4 תווים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ColorButton</name>
+    <message>
+        <source>Choose color</source>
+        <translation>בחירת צבע</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CompressDialog</name>
+    <message>
+        <source>Reduce file size</source>
+        <translation>הקטנת גודל הקובץ</translation>
+    </message>
+    <message>
+        <source>Screen (smallest, 96 dpi)</source>
+        <translation>מסך (הקטן ביותר, 96 dpi)</translation>
+    </message>
+    <message>
+        <source>E-mail (120 dpi)</source>
+        <translation>דואר אלקטרוני (120 dpi)</translation>
+    </message>
+    <message>
+        <source>Balanced (150 dpi)</source>
+        <translation>מאוזן (150 dpi)</translation>
+    </message>
+    <message>
+        <source>Print (300 dpi)</source>
+        <translation>הדפסה (300 dpi)</translation>
+    </message>
+    <message>
+        <source>Lossless (structure only)</source>
+        <translation>ללא אובדן איכות (מבנה בלבד)</translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation>איכות:</translation>
+    </message>
+    <message>
+        <source>Downsample and recompress images</source>
+        <translation>הקטנה ודחיסה מחדש של תמונות</translation>
+    </message>
+    <message>
+        <source>Maximum image resolution:</source>
+        <translation>רזולוציית תמונה מרבית:</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>איכות JPEG:</translation>
+    </message>
+    <message>
+        <source>Convert images to grayscale</source>
+        <translation>המרת תמונות לגווני אפור</translation>
+    </message>
+    <message>
+        <source>Compress document structure (object streams)</source>
+        <translation>דחיסת מבנה המסמך (זרמי אובייקטים)</translation>
+    </message>
+    <message>
+        <source>Optimize for fast web view</source>
+        <translation>מיטוב לתצוגה מהירה ברשת</translation>
+    </message>
+    <message>
+        <source>Compress</source>
+        <translation>דחיסה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CreateIdDialog</name>
+    <message>
+        <source>Create a personal digital ID</source>
+        <translation>יצירת מזהה דיגיטלי אישי</translation>
+    </message>
+    <message>
+        <source>A personal (self-signed) digital ID proves that a document was not changed after you signed it. Recipients will see your name, but Windows cannot confirm your identity like an ID issued by a certification authority (for example the Israeli ID smart card or a Comsign/PersonalID certificate).</source>
+        <translation>מזהה דיגיטלי אישי (בחתימה עצמית) מוכיח שהמסמך לא שונה לאחר שחתמתם עליו. הנמענים יראו את שמכם, אך ווינדוס לא יוכל לאמת את זהותכם כמו במזהה שהונפק על ידי רשות מאשרת (למשל תעודת זהות חכמה, או תעודה של קומסיין/פרסונל-איי-די).</translation>
+    </message>
+    <message>
+        <source> years</source>
+        <translation> שנים</translation>
+    </message>
+    <message>
+        <source>Full name:</source>
+        <translation>שם מלא:</translation>
+    </message>
+    <message>
+        <source>E-mail:</source>
+        <translation>דואר אלקטרוני:</translation>
+    </message>
+    <message>
+        <source>Organization:</source>
+        <translation>ארגון:</translation>
+    </message>
+    <message>
+        <source>PIN (min. 4 characters):</source>
+        <translation>קוד PIN (לפחות 4 תווים):</translation>
+    </message>
+    <message>
+        <source>Confirm PIN:</source>
+        <translation>אימות קוד PIN:</translation>
+    </message>
+    <message>
+        <source>Valid for:</source>
+        <translation>תוקף:</translation>
+    </message>
+    <message>
+        <source>The private key is stored only in a file encrypted with your PIN (AES-256). Without the PIN nobody can sign in your name - and the PIN cannot be recovered.</source>
+        <translation>המפתח הפרטי נשמר רק בקובץ המוצפן בקוד ה-PIN שלכם (AES-256). בלי ה-PIN איש לא יוכל לחתום בשמכם - ולא ניתן לשחזר את ה-PIN.</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>יצירה</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Enter your name.</source>
+        <translation>הקלידו את שמכם.</translation>
+    </message>
+    <message>
+        <source>The PIN must have at least 4 characters.</source>
+        <translation>קוד ה-PIN חייב להכיל לפחות 4 תווים.</translation>
+    </message>
+    <message>
+        <source>The PINs do not match.</source>
+        <translation>קודי ה-PIN אינם תואמים.</translation>
+    </message>
+    <message>
+        <source>Could not create the digital ID:
+%1</source>
+        <translation>לא ניתן ליצור את המזהה הדיגיטלי:
+%1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::DocumentTab</name>
+    <message>
+        <source>The file could not be opened.</source>
+        <translation>לא ניתן לפתוח את הקובץ.</translation>
+    </message>
+    <message>
+        <source>The file is not a PDF or is damaged.</source>
+        <translation>הקובץ אינו PDF או שהוא פגום.</translation>
+    </message>
+    <message>
+        <source>The document uses an unsupported security method.</source>
+        <translation>המסמך משתמש בשיטת אבטחה שאינה נתמכת.</translation>
+    </message>
+    <message>
+        <source>Incorrect password.</source>
+        <translation>סיסמה שגויה.</translation>
+    </message>
+    <message>
+        <source>Unknown error.</source>
+        <translation>שגיאה לא ידועה.</translation>
+    </message>
+    <message>
+        <source>Find in document</source>
+        <translation>חיפוש במסמך</translation>
+    </message>
+    <message>
+        <source>Previous (Shift+F3)</source>
+        <translation>הקודם (Shift+F3)</translation>
+    </message>
+    <message>
+        <source>Next (F3)</source>
+        <translation>הבא (F3)</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>התאמת רישיות</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>מילים שלמות</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>לא נמצא</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 מתוך %2</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>דפים</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>סימניות</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>הערות</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>קבצים מצורפים</translation>
+    </message>
+    <message>
+        <source>Signatures</source>
+        <translation>חתימות</translation>
+    </message>
+    <message>
+        <source>AI assistant (local)</source>
+        <translation>עוזר בינה מלאכותית (מקומי)</translation>
+    </message>
+    <message>
+        <source>rotate pages</source>
+        <translation>לסובב דפים</translation>
+    </message>
+    <message>
+        <source>delete pages</source>
+        <translation>למחוק דפים</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>מחיקת דפים</translation>
+    </message>
+    <message>
+        <source>A document must keep at least one page.</source>
+        <translation>במסמך חייב להישאר לפחות דף אחד.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n page(s)?</source>
+        <translation>
+            <numerusform>למחוק %n דפים?</numerusform>
+            <numerusform>למחוק %n דפים?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>move pages</source>
+        <translation>להזיז דפים</translation>
+    </message>
+    <message>
+        <source>Restricted document</source>
+        <translation>מסמך מוגבל</translation>
+    </message>
+    <message>
+        <source>The author of this document does not allow you to %1.
+Remove the security (with the owner password) to make changes.</source>
+        <translation>יוצר המסמך אינו מרשה %1.
+כדי לבצע שינויים, הסירו את האבטחה (בעזרת סיסמת הבעלים).</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>שינויים שלא נשמרו</translation>
+    </message>
+    <message>
+        <source>Save changes to "%1"?</source>
+        <translation>לשמור את השינויים ב-"%1"?</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>שמירה</translation>
+    </message>
+    <message>
+        <source>Could not save the file:
+%1</source>
+        <translation>לא ניתן לשמור את הקובץ:
+%1</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>נשמר</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>שמירה בשם</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>קובצי PDF ‏(*.pdf)</translation>
+    </message>
+    <message>
+        <source>Save a copy</source>
+        <translation>שמירת עותק</translation>
+    </message>
+    <message>
+        <source> - copy</source>
+        <translation> - עותק</translation>
+    </message>
+    <message>
+        <source>Could not save the file.</source>
+        <translation>לא ניתן לשמור את הקובץ.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>טעינה מחדש</translation>
+    </message>
+    <message>
+        <source>Discard your changes and reload the file from disk?</source>
+        <translation>לבטל את השינויים ולטעון מחדש את הקובץ מהדיסק?</translation>
+    </message>
+    <message>
+        <source>The result could not be loaded.</source>
+        <translation>לא ניתן לטעון את התוצאה.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n area(s) marked for redaction. Applying removes the content permanently.</source>
+        <translation>
+            <numerusform>%n אזורים סומנו להשחרה. ההחלה מוחקת את התוכן לצמיתות.</numerusform>
+            <numerusform>%n אזורים סומנו להשחרה. ההחלה מוחקת את התוכן לצמיתות.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Apply redactions</source>
+        <translation>החלת השחרות</translation>
+    </message>
+    <message>
+        <source>Clear marks</source>
+        <translation>ניקוי הסימונים</translation>
+    </message>
+    <message>
+        <source>At least one signature is INVALID.</source>
+        <translation>לפחות חתימה אחת אינה תקפה.</translation>
+    </message>
+    <message>
+        <source>Signed and all signatures are valid.</source>
+        <translation>המסמך חתום וכל החתימות תקפות.</translation>
+    </message>
+    <message>
+        <source>This document is signed. Some signatures could not be fully verified.</source>
+        <translation>המסמך חתום. חלק מהחתימות לא אומתו במלואן.</translation>
+    </message>
+    <message>
+        <source>Signature panel</source>
+        <translation>חלונית החתימות</translation>
+    </message>
+    <message>
+        <source>This document contains form fields you can fill in.</source>
+        <translation>המסמך מכיל שדות טופס שניתן למלא.</translation>
+    </message>
+    <message>
+        <source>Highlight fields</source>
+        <translation>הדגשת שדות</translation>
+    </message>
+    <message>
+        <source>This document is protected. Some actions may be restricted by its author.</source>
+        <translation>המסמך מוגן. ייתכן שיוצר המסמך הגביל חלק מהפעולות.</translation>
+    </message>
+    <message>
+        <source>Searching...</source>
+        <translation>מחפש...</translation>
+    </message>
+    <message>
+        <source>print</source>
+        <translation>להדפיס</translation>
+    </message>
+    <message>
+        <source>Print</source>
+        <translation>הדפסה</translation>
+    </message>
+    <message>
+        <source>Could not start printing.</source>
+        <translation>לא ניתן להתחיל בהדפסה.</translation>
+    </message>
+    <message>
+        <source>Printing...</source>
+        <translation>מדפיס...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Choose folder</source>
+        <translation>בחירת תיקייה</translation>
+    </message>
+    <message>
+        <source>Exporting...</source>
+        <translation>מייצא...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) exported</source>
+        <translation>
+            <numerusform>%n תמונות יוצאו</numerusform>
+            <numerusform>%n תמונות יוצאו</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>copy content</source>
+        <translation>להעתיק תוכן</translation>
+    </message>
+    <message>
+        <source>Export text</source>
+        <translation>ייצוא טקסט</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>קובצי טקסט (*.txt)</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>ייצוא</translation>
+    </message>
+    <message>
+        <source>Could not write the file.</source>
+        <translation>לא ניתן לכתוב את הקובץ.</translation>
+    </message>
+    <message>
+        <source>Export HTML</source>
+        <translation>ייצוא ל-HTML</translation>
+    </message>
+    <message>
+        <source>Web pages (*.html)</source>
+        <translation>דפי אינטרנט (*.html)</translation>
+    </message>
+    <message>
+        <source>Extract images</source>
+        <translation>חילוץ תמונות</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) saved.</source>
+        <translation>
+            <numerusform>%n תמונות נשמרו.</numerusform>
+            <numerusform>%n תמונות נשמרו.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>edit the document</source>
+        <translation>לערוך את המסמך</translation>
+    </message>
+    <message>
+        <source>Signed document</source>
+        <translation>מסמך חתום</translation>
+    </message>
+    <message>
+        <source>Changing the properties rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>שינוי המאפיינים כותב את הקובץ מחדש ומבטל את החתימות הקיימות. להמשיך?</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>מאפיינים</translation>
+    </message>
+    <message>
+        <source>Document properties</source>
+        <translation>מאפייני המסמך</translation>
+    </message>
+    <message>
+        <source>Rotate pages</source>
+        <translation>סיבוב דפים</translation>
+    </message>
+    <message>
+        <source>Rotate 90° clockwise:</source>
+        <translation>סיבוב ב-90° עם כיוון השעון:</translation>
+    </message>
+    <message>
+        <source>Pages to delete:</source>
+        <translation>דפים למחיקה:</translation>
+    </message>
+    <message>
+        <source>insert pages</source>
+        <translation>להוסיף דפים</translation>
+    </message>
+    <message>
+        <source>Insert pages from</source>
+        <translation>הוספת דפים מתוך</translation>
+    </message>
+    <message>
+        <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)</source>
+        <translation>PDF ותמונות (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>הוספה</translation>
+    </message>
+    <message>
+        <source>extract pages</source>
+        <translation>לחלץ דפים</translation>
+    </message>
+    <message>
+        <source>Extract pages</source>
+        <translation>חילוץ דפים</translation>
+    </message>
+    <message>
+        <source>Pages to extract into a new document:</source>
+        <translation>דפים לחילוץ למסמך חדש:</translation>
+    </message>
+    <message>
+        <source>Delete the pages from this document after extracting</source>
+        <translation>מחיקת הדפים מהמסמך הנוכחי לאחר החילוץ</translation>
+    </message>
+    <message>
+        <source>Save extracted pages</source>
+        <translation>שמירת הדפים שחולצו</translation>
+    </message>
+    <message>
+        <source> - pages %1</source>
+        <translation> - דפים %1</translation>
+    </message>
+    <message>
+        <source>Pages saved. Open the new file?</source>
+        <translation>הדפים נשמרו. לפתוח את הקובץ החדש?</translation>
+    </message>
+    <message>
+        <source>Folder for the new files</source>
+        <translation>תיקייה לקבצים החדשים</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>פיצול</translation>
+    </message>
+    <message>
+        <source>Invalid page ranges.</source>
+        <translation>טווחי דפים לא תקינים.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) created in:
+%1</source>
+        <translation>
+            <numerusform>נוצרו %n קבצים בתיקייה:
+%1</numerusform>
+            <numerusform>נוצרו %n קבצים בתיקייה:
+%1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Drag a rectangle on the page to crop</source>
+        <translation>גררו מלבן על הדף כדי לחתוך</translation>
+    </message>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>דפים לגיליון</translation>
+    </message>
+    <message>
+        <source>This replaces the pages of the current document. Continue?</source>
+        <translation>הפעולה מחליפה את דפי המסמך הנוכחי. להמשיך?</translation>
+    </message>
+    <message>
+        <source>Flatten</source>
+        <translation>שיטוח</translation>
+    </message>
+    <message>
+        <source>Merge form fields and comments into the page content (they can no longer be edited):</source>
+        <translation>מיזוג שדות טופס והערות לתוך תוכן הדף (לא ניתן יהיה לערוך אותם עוד):</translation>
+    </message>
+    <message>
+        <source>Reverse page order</source>
+        <translation>היפוך סדר הדפים</translation>
+    </message>
+    <message>
+        <source>Compressing rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>הדחיסה כותבת את הקובץ מחדש ומבטלת את החתימות הקיימות. להמשיך?</translation>
+    </message>
+    <message>
+        <source>Reduce file size</source>
+        <translation>הקטנת גודל הקובץ</translation>
+    </message>
+    <message numerus="yes">
+        <source>Size: %1 → %2 (%3% smaller).
+%n image(s) recompressed.
+Save the document to keep the result.</source>
+        <translation>
+            <numerusform>גודל: %1 ← %2 (קטן ב-%3%).
+%n תמונות נדחסו מחדש.
+שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
+            <numerusform>גודל: %1 ← %2 (קטן ב-%3%).
+%n תמונות נדחסו מחדש.
+שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>OCR</source>
+        <translation>זיהוי טקסט</translation>
+    </message>
+    <message>
+        <source>The selected pages already contain text.</source>
+        <translation>הדפים שנבחרו כבר מכילים טקסט.</translation>
+    </message>
+    <message>
+        <source>Recognizing text...</source>
+        <translation>מזהה טקסט...</translation>
+    </message>
+    <message>
+        <source>Recognizing page %1 of %2...</source>
+        <translation>מזהה עמוד %1 מתוך %2...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n word(s) recognized</source>
+        <translation>
+            <numerusform>זוהו %n מילים</numerusform>
+            <numerusform>זוהו %n מילים</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Adding a password rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>הוספת סיסמה כותבת את הקובץ מחדש ומבטלת את החתימות הקיימות. להמשיך?</translation>
+    </message>
+    <message>
+        <source>Protect</source>
+        <translation>הגנה</translation>
+    </message>
+    <message>
+        <source>Save protected document</source>
+        <translation>שמירת המסמך המוגן</translation>
+    </message>
+    <message>
+        <source>The document is now protected with AES-256</source>
+        <translation>המסמך מוגן כעת בהצפנת AES-256</translation>
+    </message>
+    <message>
+        <source>Remove security</source>
+        <translation>הסרת אבטחה</translation>
+    </message>
+    <message>
+        <source>This document is not protected.</source>
+        <translation>המסמך אינו מוגן.</translation>
+    </message>
+    <message>
+        <source>Enter the owner (permissions) password:</source>
+        <translation>הקלידו את סיסמת הבעלים (ההרשאות):</translation>
+    </message>
+    <message>
+        <source>Could not remove the security: wrong password?</source>
+        <translation>לא ניתן להסיר את האבטחה: אולי הסיסמה שגויה?</translation>
+    </message>
+    <message>
+        <source>Security removed - save the document to keep the change</source>
+        <translation>האבטחה הוסרה - שמרו את המסמך כדי לשמור את השינוי</translation>
+    </message>
+    <message>
+        <source>Sanitize</source>
+        <translation>ניקוי</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) removed. Save the document to keep the result.</source>
+        <translation>
+            <numerusform>הוסרו %n פריטים. שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
+            <numerusform>הוסרו %n פריטים. שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Drag rectangles over the content to remove, then apply</source>
+        <translation>גררו מלבנים על התוכן שיש להסיר, ואז החילו</translation>
+    </message>
+    <message>
+        <source>The marked content will be removed permanently. This cannot be undone after saving.</source>
+        <translation>התוכן המסומן יימחק לצמיתות. לאחר השמירה לא ניתן לבטל זאת.</translation>
+    </message>
+    <message>
+        <source>"Remove content" deletes the text and images under the marks and keeps the rest of the page editable. "Flatten pages" turns the marked pages into images - the safest option.</source>
+        <translation>"מחיקת תוכן" מוחקת את הטקסט והתמונות שמתחת לסימונים ומשאירה את שאר הדף ניתן לעריכה. "שיטוח דפים" הופך את הדפים המסומנים לתמונות - האפשרות הבטוחה ביותר.</translation>
+    </message>
+    <message>
+        <source>Remove content</source>
+        <translation>מחיקת תוכן</translation>
+    </message>
+    <message>
+        <source>Flatten pages</source>
+        <translation>שיטוח דפים</translation>
+    </message>
+    <message>
+        <source>Redaction applied: %1 text objects, %2 images removed, %3 images masked</source>
+        <translation>ההשחרה הוחלה: %1 אובייקטי טקסט ו-%2 תמונות נמחקו, %3 תמונות הוסתרו חלקית</translation>
+    </message>
+    <message>
+        <source>Find and redact</source>
+        <translation>חיפוש והשחרה</translation>
+    </message>
+    <message>
+        <source>Words or phrases to redact (one per line).
+For example: names, ID numbers, phone numbers:</source>
+        <translation>מילים או ביטויים להשחרה (אחד בכל שורה).
+לדוגמה: שמות, מספרי זהות, מספרי טלפון:</translation>
+    </message>
+    <message>
+        <source>Nothing was found.</source>
+        <translation>לא נמצא דבר.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n occurrence(s) marked. Review them and click "Apply redactions".</source>
+        <translation>
+            <numerusform>סומנו %n מופעים. בדקו אותם ולחצו על "החלת השחרות".</numerusform>
+            <numerusform>סומנו %n מופעים. בדקו אותם ולחצו על "החלת השחרות".</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>חתימה</translation>
+    </message>
+    <message>
+        <source>Protected documents cannot be signed yet. Remove the security first; you can protect the document again after signing.</source>
+        <translation>עדיין לא ניתן לחתום על מסמכים מוגנים. הסירו קודם את האבטחה; אפשר להגן שוב על המסמך אחרי החתימה.</translation>
+    </message>
+    <message>
+        <source>The document must be saved before signing. Save now?</source>
+        <translation>יש לשמור את המסמך לפני החתימה. לשמור עכשיו?</translation>
+    </message>
+    <message>
+        <source>Drag a rectangle where the signature should appear</source>
+        <translation>גררו מלבן במקום שבו תופיע החתימה</translation>
+    </message>
+    <message>
+        <source>Save signed document</source>
+        <translation>שמירת המסמך החתום</translation>
+    </message>
+    <message>
+        <source> (signed)</source>
+        <translation> (חתום)</translation>
+    </message>
+    <message>
+        <source>Insert image</source>
+        <translation>הוספת תמונה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>Cannot read the image.</source>
+        <translation>לא ניתן לקרוא את התמונה.</translation>
+    </message>
+    <message>
+        <source>add comments</source>
+        <translation>להוסיף הערות</translation>
+    </message>
+    <message>
+        <source>Add note</source>
+        <translation>הוספת פתק</translation>
+    </message>
+    <message>
+        <source>Note text:</source>
+        <translation>תוכן הפתק:</translation>
+    </message>
+    <message>
+        <source>crop pages</source>
+        <translation>לחתוך דפים</translation>
+    </message>
+    <message>
+        <source>Crop pages</source>
+        <translation>חיתוך דפים</translation>
+    </message>
+    <message>
+        <source>Crop to the selected area?</source>
+        <translation>לחתוך לפי האזור שנבחר?</translation>
+    </message>
+    <message>
+        <source>This page</source>
+        <translation>הדף הזה</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>כל הדפים</translation>
+    </message>
+    <message>
+        <source>Snapshot copied to the clipboard</source>
+        <translation>צילום האזור הועתק ללוח</translation>
+    </message>
+    <message>
+        <source>Comment:</source>
+        <translation>הערה:</translation>
+    </message>
+    <message>
+        <source>Comment by %1:</source>
+        <translation>הערה מאת %1:</translation>
+    </message>
+    <message>
+        <source>Edit comment...</source>
+        <translation>עריכת הערה...</translation>
+    </message>
+    <message>
+        <source>Change color...</source>
+        <translation>שינוי צבע...</translation>
+    </message>
+    <message>
+        <source>Delete comment</source>
+        <translation>מחיקת הערה</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>העתקה</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Strike out</source>
+        <translation>קו חוצה</translation>
+    </message>
+    <message>
+        <source>Mark for redaction</source>
+        <translation>סימון להשחרה</translation>
+    </message>
+    <message>
+        <source>Search for this text</source>
+        <translation>חיפוש הטקסט הזה</translation>
+    </message>
+    <message>
+        <source>Select all text on page</source>
+        <translation>בחירת כל הטקסט בדף</translation>
+    </message>
+    <message>
+        <source>Add note here</source>
+        <translation>הוספת פתק כאן</translation>
+    </message>
+    <message>
+        <source>Rotate page right</source>
+        <translation>סיבוב הדף ימינה</translation>
+    </message>
+    <message>
+        <source>Rotate page left</source>
+        <translation>סיבוב הדף שמאלה</translation>
+    </message>
+    <message>
+        <source>Extract page...</source>
+        <translation>חילוץ הדף...</translation>
+    </message>
+    <message>
+        <source>Delete page</source>
+        <translation>מחיקת הדף</translation>
+    </message>
+    <message>
+        <source>Delete page %1?</source>
+        <translation>למחוק את דף %1?</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::EncryptDialog</name>
+    <message>
+        <source>Protect with password</source>
+        <translation>הגנה בסיסמה</translation>
+    </message>
+    <message>
+        <source>Password to open the document</source>
+        <translation>סיסמה לפתיחת המסמך</translation>
+    </message>
+    <message>
+        <source>Require a password to open the document</source>
+        <translation>דרישת סיסמה לפתיחת המסמך</translation>
+    </message>
+    <message>
+        <source>Password:</source>
+        <translation>סיסמה:</translation>
+    </message>
+    <message>
+        <source>Confirm:</source>
+        <translation>אימות:</translation>
+    </message>
+    <message>
+        <source>Permissions (owner password)</source>
+        <translation>הרשאות (סיסמת בעלים)</translation>
+    </message>
+    <message>
+        <source>Owner password:</source>
+        <translation>סיסמת בעלים:</translation>
+    </message>
+    <message>
+        <source>Allow printing</source>
+        <translation>התרת הדפסה</translation>
+    </message>
+    <message>
+        <source>Allow high quality printing</source>
+        <translation>התרת הדפסה באיכות גבוהה</translation>
+    </message>
+    <message>
+        <source>Allow copying text and images</source>
+        <translation>התרת העתקת טקסט ותמונות</translation>
+    </message>
+    <message>
+        <source>Allow editing</source>
+        <translation>התרת עריכה</translation>
+    </message>
+    <message>
+        <source>Allow comments</source>
+        <translation>התרת הערות</translation>
+    </message>
+    <message>
+        <source>Allow filling forms and signing</source>
+        <translation>התרת מילוי טפסים וחתימה</translation>
+    </message>
+    <message>
+        <source>Allow inserting, deleting and rotating pages</source>
+        <translation>התרת הוספה, מחיקה וסיבוב של דפים</translation>
+    </message>
+    <message>
+        <source>Encrypt metadata (title, author...)</source>
+        <translation>הצפנת נתוני המסמך (כותרת, מחבר...)</translation>
+    </message>
+    <message>
+        <source>Encryption: AES-256. Keep your passwords safe - they cannot be recovered.</source>
+        <translation>הצפנה: AES-256. שמרו את הסיסמאות במקום בטוח - לא ניתן לשחזר אותן.</translation>
+    </message>
+    <message>
+        <source>Protect</source>
+        <translation>הגנה</translation>
+    </message>
+    <message>
+        <source>Enter a password to open the document.</source>
+        <translation>הקלידו סיסמה לפתיחת המסמך.</translation>
+    </message>
+    <message>
+        <source>The open passwords do not match.</source>
+        <translation>סיסמאות הפתיחה אינן תואמות.</translation>
+    </message>
+    <message>
+        <source>The owner passwords do not match.</source>
+        <translation>סיסמאות הבעלים אינן תואמות.</translation>
+    </message>
+    <message>
+        <source>Enter at least one password.</source>
+        <translation>הקלידו לפחות סיסמה אחת.</translation>
+    </message>
+    <message>
+        <source>The owner password must be different from the open password.</source>
+        <translation>סיסמת הבעלים חייבת להיות שונה מסיסמת הפתיחה.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ExportImagesDialog</name>
+    <message>
+        <source>Export pages as images</source>
+        <translation>ייצוא דפים כתמונות</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>תבנית:</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>רזולוציה:</translation>
+    </message>
+    <message>
+        <source>Quality (JPEG/WebP):</source>
+        <translation>איכות (JPEG/WebP):</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>דפים</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>ייצוא</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::HeaderFooterDialog</name>
+    <message>
+        <source>Bates numbering</source>
+        <translation>מספור בייטס</translation>
+    </message>
+    <message>
+        <source>Header, footer and page numbers</source>
+        <translation>כותרת עליונה, תחתונה ומספרי עמודים</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>שמאל</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>מרכז</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>ימין</translation>
+    </message>
+    <message>
+        <source>Header:</source>
+        <translation>כותרת עליונה:</translation>
+    </message>
+    <message>
+        <source>Footer:</source>
+        <translation>כותרת תחתונה:</translation>
+    </message>
+    <message>
+        <source>Page {page} of {pages}</source>
+        <translation>עמוד {page} מתוך {pages}</translation>
+    </message>
+    <message>
+        <source>Fields: {page} {pages} {date} {time} {file} {title} {bates}</source>
+        <translation>שדות: {page} {pages} {date} {time} {file} {title} {bates}</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>גופן:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>גודל:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>צבע:</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> נק'</translation>
+    </message>
+    <message>
+        <source>Margin:</source>
+        <translation>שוליים:</translation>
+    </message>
+    <message>
+        <source>Start number:</source>
+        <translation>מספר התחלתי:</translation>
+    </message>
+    <message>
+        <source>First page number:</source>
+        <translation>מספר העמוד הראשון:</translation>
+    </message>
+    <message>
+        <source>Prefix:</source>
+        <translation>קידומת:</translation>
+    </message>
+    <message>
+        <source>Digits:</source>
+        <translation>ספרות:</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>דפים</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>החלה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::InsertBlankDialog</name>
+    <message>
+        <source>Insert blank page</source>
+        <translation>הוספת דף ריק</translation>
+    </message>
+    <message>
+        <source>Same as current page</source>
+        <translation>כמו הדף הנוכחי</translation>
+    </message>
+    <message>
+        <source>A4 landscape</source>
+        <translation>A4 לרוחב</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>גודל דף:</translation>
+    </message>
+    <message>
+        <source>Number of pages:</source>
+        <translation>מספר דפים:</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>הוספה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MainWindow</name>
+    <message>
+        <source>Hand</source>
+        <translation>יד</translation>
+    </message>
+    <message>
+        <source>Select text</source>
+        <translation>בחירת טקסט</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Strike out</source>
+        <translation>קו חוצה</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>פתק</translation>
+    </message>
+    <message>
+        <source>Add text</source>
+        <translation>הוספת טקסט</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>ציור</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>מלבן</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>אליפסה</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>קו</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>חץ</translation>
+    </message>
+    <message>
+        <source>Add image</source>
+        <translation>הוספת תמונה</translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>חתימה</translation>
+    </message>
+    <message>
+        <source>Mark for redaction</source>
+        <translation>סימון להשחרה</translation>
+    </message>
+    <message>
+        <source>Edit objects (move/delete)</source>
+        <translation>עריכת אובייקטים (הזזה/מחיקה)</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation>חיתוך</translation>
+    </message>
+    <message>
+        <source>Snapshot</source>
+        <translation>צילום אזור</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>ראשי</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>פתיחה...</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>שמירה</translation>
+    </message>
+    <message>
+        <source>Print...</source>
+        <translation>הדפסה...</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>ביטול פעולה</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>ביצוע חוזר</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>התרחקות</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>התקרבות</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>התאמה לרוחב</translation>
+    </message>
+    <message>
+        <source>Fit page</source>
+        <translation>התאמה לדף</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>הדף הקודם</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>הדף הבא</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>צבע</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>צהוב</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Pink</source>
+        <translation>ורוד</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>שחור</translation>
+    </message>
+    <message>
+        <source>Other color...</source>
+        <translation>צבע אחר...</translation>
+    </message>
+    <message>
+        <source>Line width %1 pt</source>
+        <translation>עובי קו %1 נק'</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>חיפוש</translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation>&amp;קובץ</translation>
+    </message>
+    <message>
+        <source>&amp;Open...</source>
+        <translation>&amp;פתיחה...</translation>
+    </message>
+    <message>
+        <source>Open &amp;recent</source>
+        <translation>קבצים &amp;אחרונים</translation>
+    </message>
+    <message>
+        <source>&amp;Create</source>
+        <translation>י&amp;צירה</translation>
+    </message>
+    <message>
+        <source>Blank document</source>
+        <translation>מסמך ריק</translation>
+    </message>
+    <message>
+        <source>PDF from images...</source>
+        <translation>PDF מתמונות...</translation>
+    </message>
+    <message>
+        <source>PDF from clipboard</source>
+        <translation>PDF מהלוח</translation>
+    </message>
+    <message>
+        <source>Combine files...</source>
+        <translation>איחוד קבצים...</translation>
+    </message>
+    <message>
+        <source>Save &amp;as...</source>
+        <translation>שמירה &amp;בשם...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>שמירת עותק...</translation>
+    </message>
+    <message>
+        <source>Reload from disk</source>
+        <translation>טעינה מחדש מהדיסק</translation>
+    </message>
+    <message>
+        <source>&amp;Export</source>
+        <translation>&amp;ייצוא</translation>
+    </message>
+    <message>
+        <source>Pages as images...</source>
+        <translation>דפים כתמונות...</translation>
+    </message>
+    <message>
+        <source>Text...</source>
+        <translation>טקסט...</translation>
+    </message>
+    <message>
+        <source>HTML...</source>
+        <translation>HTML...</translation>
+    </message>
+    <message>
+        <source>Extract all images...</source>
+        <translation>חילוץ כל התמונות...</translation>
+    </message>
+    <message>
+        <source>&amp;Print...</source>
+        <translation>ה&amp;דפסה...</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties...</source>
+        <translation>&amp;מאפיינים...</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>&amp;סגירה</translation>
+    </message>
+    <message>
+        <source>E&amp;xit</source>
+        <translation>י&amp;ציאה</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;עריכה</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>ה&amp;עתקה</translation>
+    </message>
+    <message>
+        <source>Select all on page</source>
+        <translation>בחירת הכול בדף</translation>
+    </message>
+    <message>
+        <source>Delete selected</source>
+        <translation>מחיקת הנבחר</translation>
+    </message>
+    <message>
+        <source>&amp;Find...</source>
+        <translation>&amp;חיפוש...</translation>
+    </message>
+    <message>
+        <source>Find next</source>
+        <translation>חיפוש הבא</translation>
+    </message>
+    <message>
+        <source>Find previous</source>
+        <translation>חיפוש הקודם</translation>
+    </message>
+    <message>
+        <source>&amp;Preferences...</source>
+        <translation>ה&amp;גדרות...</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;תצוגה</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>גודל אמיתי</translation>
+    </message>
+    <message>
+        <source>Continuous</source>
+        <translation>רציף</translation>
+    </message>
+    <message>
+        <source>Two pages (book)</source>
+        <translation>שני דפים (ספר)</translation>
+    </message>
+    <message>
+        <source>Sidebar</source>
+        <translation>סרגל צד</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>מסך מלא</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>ערכת נושא</translation>
+    </message>
+    <message>
+        <source>Same as Windows</source>
+        <translation>כמו בווינדוס</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>בהיר</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>כהה</translation>
+    </message>
+    <message>
+        <source>&amp;Pages</source>
+        <translation>&amp;דפים</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>סיבוב ימינה</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>סיבוב שמאלה</translation>
+    </message>
+    <message>
+        <source>Rotate pages...</source>
+        <translation>סיבוב דפים...</translation>
+    </message>
+    <message>
+        <source>Insert blank page...</source>
+        <translation>הוספת דף ריק...</translation>
+    </message>
+    <message>
+        <source>Insert from file...</source>
+        <translation>הוספה מקובץ...</translation>
+    </message>
+    <message>
+        <source>Extract pages...</source>
+        <translation>חילוץ דפים...</translation>
+    </message>
+    <message>
+        <source>Delete pages...</source>
+        <translation>מחיקת דפים...</translation>
+    </message>
+    <message>
+        <source>Split document...</source>
+        <translation>פיצול מסמך...</translation>
+    </message>
+    <message>
+        <source>Reverse page order</source>
+        <translation>היפוך סדר הדפים</translation>
+    </message>
+    <message>
+        <source>Pages per sheet...</source>
+        <translation>דפים לגיליון...</translation>
+    </message>
+    <message>
+        <source>Header, footer and page numbers...</source>
+        <translation>כותרות ומספרי עמודים...</translation>
+    </message>
+    <message>
+        <source>Bates numbering...</source>
+        <translation>מספור בייטס...</translation>
+    </message>
+    <message>
+        <source>Watermark...</source>
+        <translation>סימן מים...</translation>
+    </message>
+    <message>
+        <source>Flatten forms and comments...</source>
+        <translation>שיטוח טפסים והערות...</translation>
+    </message>
+    <message>
+        <source>&amp;Comment</source>
+        <translation>ה&amp;ערות</translation>
+    </message>
+    <message>
+        <source>Comments list</source>
+        <translation>רשימת ההערות</translation>
+    </message>
+    <message>
+        <source>P&amp;rotect</source>
+        <translation>&amp;הגנה</translation>
+    </message>
+    <message>
+        <source>Protect with password...</source>
+        <translation>הגנה בסיסמה...</translation>
+    </message>
+    <message>
+        <source>Remove security...</source>
+        <translation>הסרת אבטחה...</translation>
+    </message>
+    <message>
+        <source>Find and redact...</source>
+        <translation>חיפוש והשחרה...</translation>
+    </message>
+    <message>
+        <source>Apply redactions</source>
+        <translation>החלת השחרות</translation>
+    </message>
+    <message>
+        <source>Sanitize document...</source>
+        <translation>ניקוי המסמך...</translation>
+    </message>
+    <message>
+        <source>Sign document...</source>
+        <translation>חתימה על המסמך...</translation>
+    </message>
+    <message>
+        <source>Sign invisibly...</source>
+        <translation>חתימה בלתי נראית...</translation>
+    </message>
+    <message>
+        <source>Verify signatures</source>
+        <translation>אימות חתימות</translation>
+    </message>
+    <message>
+        <source>My digital IDs folder</source>
+        <translation>תיקיית המזהים הדיגיטליים שלי</translation>
+    </message>
+    <message>
+        <source>&amp;Tools</source>
+        <translation>&amp;כלים</translation>
+    </message>
+    <message>
+        <source>Recognize text (OCR)...</source>
+        <translation>זיהוי טקסט (OCR)...</translation>
+    </message>
+    <message>
+        <source>Reduce file size...</source>
+        <translation>הקטנת גודל הקובץ...</translation>
+    </message>
+    <message>
+        <source>AI assistant (local)</source>
+        <translation>עוזר בינה מלאכותית (מקומי)</translation>
+    </message>
+    <message>
+        <source>Connect to Claude / AI agents (MCP)...</source>
+        <translation>חיבור ל-Claude ולסוכני AI ‏(MCP)...</translation>
+    </message>
+    <message>
+        <source>Restart Yeria now to change the language?</source>
+        <translation>להפעיל מחדש את יריעה עכשיו כדי להחליף שפה?</translation>
+    </message>
+    <message>
+        <source>&amp;Help</source>
+        <translation>ע&amp;זרה</translation>
+    </message>
+    <message>
+        <source>About Yeria</source>
+        <translation>אודות יריעה</translation>
+    </message>
+    <message>
+        <source>About Qt</source>
+        <translation>אודות Qt</translation>
+    </message>
+    <message>
+        <source>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Free PDF editor&lt;/p&gt;</source>
+        <translation>&lt;h1&gt;יריעה&lt;/h1&gt;&lt;p&gt;עורך PDF חינמי&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Open file...</source>
+        <translation>פתיחת קובץ...</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Recent files&lt;/b&gt;</source>
+        <translation>&lt;b&gt;קבצים אחרונים&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Tip: drag PDF files into this window to open them.</source>
+        <translation>טיפ: גררו קובצי PDF לחלון הזה כדי לפתוח אותם.</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>ניקוי הרשימה</translation>
+    </message>
+    <message>
+        <source>Undo %1</source>
+        <translation>ביטול: %1</translation>
+    </message>
+    <message>
+        <source>Redo %1</source>
+        <translation>ביצוע חוזר: %1</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>עמוד %1 מתוך %2</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>פתיחה</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>קובצי PDF ‏(*.pdf);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Choose images</source>
+        <translation>בחירת תמונות</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)</translation>
+    </message>
+    <message>
+        <source>PDF from images</source>
+        <translation>PDF מתמונות</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>גודל דף:</translation>
+    </message>
+    <message>
+        <source>A4</source>
+        <translation>A4</translation>
+    </message>
+    <message>
+        <source>Same as each image</source>
+        <translation>לפי גודל כל תמונה</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>The clipboard contains no text or image.</source>
+        <translation>הלוח אינו מכיל טקסט או תמונה.</translation>
+    </message>
+    <message>
+        <source>Connect AI agents (MCP)</source>
+        <translation>חיבור סוכני AI ‏(MCP)</translation>
+    </message>
+    <message>
+        <source>Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs (read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed below, never changes your original files, and cannot sign documents in your name.</source>
+        <translation>יריעה כוללת שרת MCP, כך שעוזרי בינה מלאכותית כמו Claude Desktop או Claude Code יכולים לעבוד עם קובצי ה-PDF שלכם (קריאה, חיפוש, איחוד, פיצול, הגנה, זיהוי טקסט, השחרה...). מטעמי אבטחה יש לו גישה רק לתיקיות שבהמשך, הוא לעולם לא משנה את הקבצים המקוריים, ואינו יכול לחתום בשמכם.</translation>
+    </message>
+    <message>
+        <source>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</source>
+        <translation>Claude Code:‏ &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>העתקה</translation>
+    </message>
+    <message>
+        <source>Add to Claude Desktop</source>
+        <translation>הוספה ל-Claude Desktop</translation>
+    </message>
+    <message>
+        <source>The Claude Desktop configuration file is not valid JSON; please edit it manually:
+%1</source>
+        <translation>קובץ ההגדרות של Claude Desktop אינו JSON תקין; ערכו אותו ידנית:
+%1</translation>
+    </message>
+    <message>
+        <source>Add Yeria to %1?</source>
+        <translation>להוסיף את יריעה ל-%1?</translation>
+    </message>
+    <message>
+        <source>Done. Restart Claude Desktop to use Yeria.</source>
+        <translation>בוצע. הפעילו מחדש את Claude Desktop כדי להשתמש ביריעה.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MergeDialog</name>
+    <message>
+        <source>Combine files</source>
+        <translation>איחוד קבצים</translation>
+    </message>
+    <message>
+        <source>Drag to reorder. The files will be combined into a new document.</source>
+        <translation>גררו כדי לשנות את הסדר. הקבצים יאוחדו למסמך חדש.</translation>
+    </message>
+    <message>
+        <source>Add files...</source>
+        <translation>הוספת קבצים...</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>הסרה</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>למעלה</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>למטה</translation>
+    </message>
+    <message>
+        <source>Combine</source>
+        <translation>איחוד</translation>
+    </message>
+    <message>
+        <source>Add files</source>
+        <translation>הוספת קבצים</translation>
+    </message>
+    <message>
+        <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</source>
+        <translation>PDF ותמונות (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::NUpDialog</name>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>דפים לגיליון</translation>
+    </message>
+    <message>
+        <source>2 pages (side by side)</source>
+        <translation>2 דפים (זה לצד זה)</translation>
+    </message>
+    <message>
+        <source>4 pages (2 × 2)</source>
+        <translation>4 דפים (2 × 2)</translation>
+    </message>
+    <message>
+        <source>6 pages (2 × 3)</source>
+        <translation>6 דפים (2 × 3)</translation>
+    </message>
+    <message>
+        <source>9 pages (3 × 3)</source>
+        <translation>9 דפים (3 × 3)</translation>
+    </message>
+    <message>
+        <source>16 pages (4 × 4)</source>
+        <translation>16 דפים (4 × 4)</translation>
+    </message>
+    <message>
+        <source>Layout:</source>
+        <translation>פריסה:</translation>
+    </message>
+    <message>
+        <source>Sheet size:</source>
+        <translation>גודל גיליון:</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::OcrDialog</name>
+    <message>
+        <source>Recognize text (OCR)</source>
+        <translation>זיהוי טקסט (OCR)</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>שפה:</translation>
+    </message>
+    <message>
+        <source>Scan resolution:</source>
+        <translation>רזולוציית סריקה:</translation>
+    </message>
+    <message>
+        <source>No OCR languages are installed in Windows. Open Settings &gt; Time &amp; language &gt; Language, add a language (for example Hebrew) and make sure "Optical character recognition" is included.</source>
+        <translation>לא מותקנות בווינדוס שפות לזיהוי טקסט. פתחו את הגדרות &gt; זמן ושפה &gt; שפה, הוסיפו שפה (למשל עברית) וודאו שהרכיב "זיהוי תווים אופטי" כלול.</translation>
+    </message>
+    <message>
+        <source>Tip: to recognize Hebrew, add the Hebrew language pack in Windows settings.</source>
+        <translation>טיפ: כדי לזהות עברית, הוסיפו את חבילת השפה העברית בהגדרות ווינדוס.</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>דפים</translation>
+    </message>
+    <message>
+        <source>Recognize</source>
+        <translation>זיהוי</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::OutlinePanel</name>
+    <message>
+        <source>%1 (page %2)</source>
+        <translation>%1 (עמוד %2)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PageSelector</name>
+    <message>
+        <source>All pages (%1)</source>
+        <translation>כל הדפים (%1)</translation>
+    </message>
+    <message>
+        <source>Current page (%1)</source>
+        <translation>הדף הנוכחי (%1)</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>דפים:</translation>
+    </message>
+    <message>
+        <source>e.g. 1-3, 5, 8-</source>
+        <translation>למשל 1-3, 5, 8-</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PdfDocument</name>
+    <message>
+        <source>Rotate pages</source>
+        <translation>סיבוב דפים</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>מחיקת דפים</translation>
+    </message>
+    <message>
+        <source>Insert blank page</source>
+        <translation>הוספת דף ריק</translation>
+    </message>
+    <message>
+        <source>Insert pages</source>
+        <translation>הוספת דפים</translation>
+    </message>
+    <message>
+        <source>Move pages</source>
+        <translation>הזזת דפים</translation>
+    </message>
+    <message>
+        <source>Crop pages</source>
+        <translation>חיתוך דפים</translation>
+    </message>
+    <message>
+        <source>Flatten</source>
+        <translation>שיטוח</translation>
+    </message>
+    <message>
+        <source>Add attachment</source>
+        <translation>הוספת קובץ מצורף</translation>
+    </message>
+    <message>
+        <source>Remove attachment</source>
+        <translation>הסרת קובץ מצורף</translation>
+    </message>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>דפים לגיליון</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PdfView</name>
+    <message>
+        <source>The document's author does not allow copying text.</source>
+        <translation>יוצר המסמך אינו מתיר העתקת טקסט.</translation>
+    </message>
+    <message>
+        <source>Text copied</source>
+        <translation>הטקסט הועתק</translation>
+    </message>
+    <message>
+        <source>Go to page %1</source>
+        <translation>מעבר לעמוד %1</translation>
+    </message>
+    <message>
+        <source>Blocked link</source>
+        <translation>קישור חסום</translation>
+    </message>
+    <message>
+        <source>For your security, links of type "%1" are not opened.</source>
+        <translation>לביטחונכם, קישורים מסוג "%1" אינם נפתחים.</translation>
+    </message>
+    <message>
+        <source>Open link</source>
+        <translation>פתיחת קישור</translation>
+    </message>
+    <message>
+        <source>The document wants to open:
+%1
+
+Open it in your browser?</source>
+        <translation>המסמך מבקש לפתוח:
+%1
+
+לפתוח בדפדפן?</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PreferencesDialog</name>
+    <message>
+        <source>Preferences</source>
+        <translation>הגדרות</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>כללי</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>שפה:</translation>
+    </message>
+    <message>
+        <source>Same as Windows</source>
+        <translation>כמו בווינדוס</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>בהיר</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>כהה</translation>
+    </message>
+    <message>
+        <source>Theme:</source>
+        <translation>ערכת נושא:</translation>
+    </message>
+    <message>
+        <source>Author name (for comments):</source>
+        <translation>שם המחבר (להערות):</translation>
+    </message>
+    <message>
+        <source>Reopen documents from the last session</source>
+        <translation>פתיחה מחדש של המסמכים מההפעלה הקודמת</translation>
+    </message>
+    <message>
+        <source>Make Yeria the default PDF app...</source>
+        <translation>הגדרת יריעה כתוכנת ברירת המחדל ל-PDF...</translation>
+    </message>
+    <message>
+        <source>Yeria was registered. Windows will now open the Default apps settings - choose Yeria for .pdf files.</source>
+        <translation>יריעה נרשמה. ווינדוס יפתח כעת את הגדרות אפליקציות ברירת המחדל - בחרו ביריעה עבור קובצי ‎.pdf.</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>תצוגה</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>התאמה לרוחב</translation>
+    </message>
+    <message>
+        <source>Fit page</source>
+        <translation>התאמה לדף</translation>
+    </message>
+    <message>
+        <source>Default zoom:</source>
+        <translation>תקריב ברירת מחדל:</translation>
+    </message>
+    <message>
+        <source>Highlight form fields</source>
+        <translation>הדגשת שדות טופס</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> MB</translation>
+    </message>
+    <message>
+        <source>Page cache memory:</source>
+        <translation>זיכרון מטמון לדפים:</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>אבטחה</translation>
+    </message>
+    <message>
+        <source>Ask before opening web links from documents</source>
+        <translation>שאלה לפני פתיחת קישורי אינטרנט ממסמכים</translation>
+    </message>
+    <message>
+        <source>JavaScript in documents is never executed.</source>
+        <translation>קוד JavaScript במסמכים לעולם אינו מופעל.</translation>
+    </message>
+    <message>
+        <source>Local AI assistant (Ollama)</source>
+        <translation>עוזר בינה מלאכותית מקומי (Ollama)</translation>
+    </message>
+    <message>
+        <source>Server address:</source>
+        <translation>כתובת השרת:</translation>
+    </message>
+    <message>
+        <source>automatic</source>
+        <translation>אוטומטי</translation>
+    </message>
+    <message>
+        <source>Model:</source>
+        <translation>מודל:</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>אישור</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PropertiesDialog</name>
+    <message>
+        <source>Document properties</source>
+        <translation>מאפייני המסמך</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>תיאור</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>כותרת:</translation>
+    </message>
+    <message>
+        <source>Author:</source>
+        <translation>מחבר:</translation>
+    </message>
+    <message>
+        <source>Subject:</source>
+        <translation>נושא:</translation>
+    </message>
+    <message>
+        <source>Keywords:</source>
+        <translation>מילות מפתח:</translation>
+    </message>
+    <message>
+        <source>Information</source>
+        <translation>מידע</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>קובץ:</translation>
+    </message>
+    <message>
+        <source>(not saved)</source>
+        <translation>(לא נשמר)</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>גודל:</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>דפים:</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>גודל דף:</translation>
+    </message>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 מ"מ</translation>
+    </message>
+    <message>
+        <source>PDF version:</source>
+        <translation>גרסת PDF:</translation>
+    </message>
+    <message>
+        <source>Creator:</source>
+        <translation>יוצר:</translation>
+    </message>
+    <message>
+        <source>Producer:</source>
+        <translation>תוכנת הפקה:</translation>
+    </message>
+    <message>
+        <source>Created:</source>
+        <translation>נוצר:</translation>
+    </message>
+    <message>
+        <source>Modified:</source>
+        <translation>שונה:</translation>
+    </message>
+    <message>
+        <source>Tagged (accessible):</source>
+        <translation>מתויג (נגיש):</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>כן</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>לא</translation>
+    </message>
+    <message>
+        <source>Forms:</source>
+        <translation>טפסים:</translation>
+    </message>
+    <message>
+        <source>Digital signatures:</source>
+        <translation>חתימות דיגיטליות:</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>אבטחה</translation>
+    </message>
+    <message>
+        <source>No security</source>
+        <translation>ללא אבטחה</translation>
+    </message>
+    <message>
+        <source>Encryption:</source>
+        <translation>הצפנה:</translation>
+    </message>
+    <message>
+        <source>Standard security, revision %1</source>
+        <translation>אבטחה סטנדרטית, גרסה %1</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>מותר</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <translation>אסור</translation>
+    </message>
+    <message>
+        <source>Printing:</source>
+        <translation>הדפסה:</translation>
+    </message>
+    <message>
+        <source>Editing:</source>
+        <translation>עריכה:</translation>
+    </message>
+    <message>
+        <source>Copying:</source>
+        <translation>העתקה:</translation>
+    </message>
+    <message>
+        <source>Comments:</source>
+        <translation>הערות:</translation>
+    </message>
+    <message>
+        <source>Filling forms:</source>
+        <translation>מילוי טפסים:</translation>
+    </message>
+    <message>
+        <source>Page assembly:</source>
+        <translation>סידור דפים:</translation>
+    </message>
+    <message>
+        <source>Remove XMP metadata</source>
+        <translation>הסרת נתוני XMP</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SanitizeDialog</name>
+    <message>
+        <source>Sanitize document</source>
+        <translation>ניקוי המסמך</translation>
+    </message>
+    <message>
+        <source>Remove hidden or potentially dangerous content before sharing the document:</source>
+        <translation>הסרת תוכן מוסתר או מסוכן לפני שיתוף המסמך:</translation>
+    </message>
+    <message>
+        <source>JavaScript, automatic actions, launch and submit actions</source>
+        <translation>JavaScript, פעולות אוטומטיות, הפעלת תוכנות ושליחת נתונים</translation>
+    </message>
+    <message>
+        <source>Embedded files (attachments)</source>
+        <translation>קבצים מוטמעים (מצורפים)</translation>
+    </message>
+    <message>
+        <source>Metadata (author, creator software, dates, XMP)</source>
+        <translation>נתוני המסמך (מחבר, תוכנה, תאריכים, XMP)</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>קישורים</translation>
+    </message>
+    <message>
+        <source>Comments and annotations</source>
+        <translation>הערות וסימונים</translation>
+    </message>
+    <message>
+        <source>Sanitize</source>
+        <translation>ניקוי</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignDialog</name>
+    <message>
+        <source>Sign document</source>
+        <translation>חתימה על המסמך</translation>
+    </message>
+    <message>
+        <source>Digital ID</source>
+        <translation>מזהה דיגיטלי</translation>
+    </message>
+    <message>
+        <source>Signature details</source>
+        <translation>פרטי החתימה</translation>
+    </message>
+    <message>
+        <source>Name from the digital ID</source>
+        <translation>השם מהמזהה הדיגיטלי</translation>
+    </message>
+    <message>
+        <source>Name shown:</source>
+        <translation>השם המוצג:</translation>
+    </message>
+    <message>
+        <source>I approve this document</source>
+        <translation>אני מאשר/ת את המסמך</translation>
+    </message>
+    <message>
+        <source>I am the author of this document</source>
+        <translation>אני מחבר/ת המסמך</translation>
+    </message>
+    <message>
+        <source>I have reviewed this document</source>
+        <translation>בדקתי את המסמך</translation>
+    </message>
+    <message>
+        <source>I agree to the terms of this document</source>
+        <translation>אני מסכים/ה לתנאי המסמך</translation>
+    </message>
+    <message>
+        <source>Reason:</source>
+        <translation>סיבה:</translation>
+    </message>
+    <message>
+        <source>Location:</source>
+        <translation>מיקום:</translation>
+    </message>
+    <message>
+        <source>Contact:</source>
+        <translation>פרטי קשר:</translation>
+    </message>
+    <message>
+        <source>Draw...</source>
+        <translation>ציור...</translation>
+    </message>
+    <message>
+        <source>Image...</source>
+        <translation>תמונה...</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>ללא</translation>
+    </message>
+    <message>
+        <source>Handwritten signature:</source>
+        <translation>חתימה בכתב יד:</translation>
+    </message>
+    <message>
+        <source>Show name, date and reason in the signature</source>
+        <translation>הצגת שם, תאריך וסיבה בחתימה</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>אפשרויות</translation>
+    </message>
+    <message>
+        <source>Use PAdES format (European standard, recommended)</source>
+        <translation>שימוש בתקן PAdES (תקן אירופי, מומלץ)</translation>
+    </message>
+    <message>
+        <source>Add a trusted timestamp (requires internet)</source>
+        <translation>הוספת חותמת זמן מאושרת (נדרש אינטרנט)</translation>
+    </message>
+    <message>
+        <source>Timestamp server:</source>
+        <translation>שרת חותמת זמן:</translation>
+    </message>
+    <message>
+        <source>Certify document (author signature)</source>
+        <translation>אישור המסמך (חתימת מחבר)</translation>
+    </message>
+    <message>
+        <source>No changes allowed</source>
+        <translation>אסור לבצע שינויים</translation>
+    </message>
+    <message>
+        <source>Allow form filling and signing</source>
+        <translation>מותר למלא טפסים ולחתום</translation>
+    </message>
+    <message>
+        <source>Allow form filling, signing and comments</source>
+        <translation>מותר למלא טפסים, לחתום ולהעיר</translation>
+    </message>
+    <message>
+        <source>Allowed changes:</source>
+        <translation>שינויים מותרים:</translation>
+    </message>
+    <message>
+        <source>Lock form fields after signing</source>
+        <translation>נעילת שדות הטופס לאחר החתימה</translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>חתימה</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Signature image</source>
+        <translation>תמונת חתימה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</translation>
+    </message>
+    <message>
+        <source>Open digital ID file</source>
+        <translation>פתיחת קובץ מזהה דיגיטלי</translation>
+    </message>
+    <message>
+        <source>Digital ID (*.pfx *.p12)</source>
+        <translation>מזהה דיגיטלי (*.pfx *.p12)</translation>
+    </message>
+    <message>
+        <source>%1 (personal ID)</source>
+        <translation>%1 (מזהה אישי)</translation>
+    </message>
+    <message>
+        <source>[smart card]</source>
+        <translation>[כרטיס חכם]</translation>
+    </message>
+    <message>
+        <source>Open a digital ID file (PFX/P12)...</source>
+        <translation>פתיחת קובץ מזהה דיגיטלי (PFX/P12)...</translation>
+    </message>
+    <message>
+        <source>Choose from Windows certificates...</source>
+        <translation>בחירה מתעודות ווינדוס...</translation>
+    </message>
+    <message>
+        <source>Create a new personal digital ID...</source>
+        <translation>יצירת מזהה דיגיטלי אישי חדש...</translation>
+    </message>
+    <message>
+        <source>You have no digital ID yet. Create a personal one, open a PFX file, or insert your smart card.</source>
+        <translation>עדיין אין לכם מזהה דיגיטלי. צרו מזהה אישי, פתחו קובץ PFX, או הכניסו את הכרטיס החכם.</translation>
+    </message>
+    <message>
+        <source>Windows will ask for the card PIN</source>
+        <translation>ווינדוס יבקש את קוד ה-PIN של הכרטיס</translation>
+    </message>
+    <message>
+        <source>You will be asked for the PIN of this digital ID.</source>
+        <translation>תתבקשו להקליד את קוד ה-PIN של המזהה הדיגיטלי.</translation>
+    </message>
+    <message>
+        <source>Digitally signed by %1</source>
+        <translation>נחתם דיגיטלית על ידי %1</translation>
+    </message>
+    <message>
+        <source>Date: %1</source>
+        <translation>תאריך: %1</translation>
+    </message>
+    <message>
+        <source>Reason: %1</source>
+        <translation>סיבה: %1</translation>
+    </message>
+    <message>
+        <source>Location: %1</source>
+        <translation>מיקום: %1</translation>
+    </message>
+    <message>
+        <source>Enter PIN</source>
+        <translation>הקלדת קוד PIN</translation>
+    </message>
+    <message>
+        <source>PIN for "%1":</source>
+        <translation>קוד PIN עבור "%1":</translation>
+    </message>
+    <message>
+        <source>Wrong PIN. Try again:</source>
+        <translation>קוד PIN שגוי. נסו שוב:</translation>
+    </message>
+    <message>
+        <source>Wrong PIN / password</source>
+        <translation>קוד PIN או סיסמה שגויים</translation>
+    </message>
+    <message>
+        <source>Choose a digital ID first.</source>
+        <translation>בחרו קודם מזהה דיגיטלי.</translation>
+    </message>
+    <message>
+        <source>Issued by: %1 · Valid until: %2%3</source>
+        <translation>הונפק על ידי: %1 · בתוקף עד: %2%3</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignaturePad</name>
+    <message>
+        <source>Draw your signature</source>
+        <translation>ציירו את חתימתכם</translation>
+    </message>
+    <message>
+        <source>Sign with the mouse, a pen or your finger:</source>
+        <translation>חתמו בעזרת העכבר, עט או האצבע:</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>ניקוי</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>אישור</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignaturePanel</name>
+    <message>
+        <source>Verify again</source>
+        <translation>אימות מחדש</translation>
+    </message>
+    <message>
+        <source>This document is not digitally signed.</source>
+        <translation>המסמך אינו חתום דיגיטלית.</translation>
+    </message>
+    <message>
+        <source>INVALID - %1</source>
+        <translation>לא תקפה - %1</translation>
+    </message>
+    <message>
+        <source>Valid, but the signer's identity is not verified</source>
+        <translation>תקפה, אך זהות החותם לא אומתה</translation>
+    </message>
+    <message>
+        <source>Valid signature</source>
+        <translation>חתימה תקפה</translation>
+    </message>
+    <message>
+        <source>The document was changed after this signature</source>
+        <translation>המסמך שונה לאחר החתימה הזו</translation>
+    </message>
+    <message>
+        <source>Document timestamp</source>
+        <translation>חותמת זמן למסמך</translation>
+    </message>
+    <message>
+        <source>Certified by %1</source>
+        <translation>אושר על ידי %1</translation>
+    </message>
+    <message>
+        <source>Signed by %1</source>
+        <translation>נחתם על ידי %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n signature(s); %1 valid and trusted.</source>
+        <translation>
+            <numerusform>%n חתימות; %1 תקפות ומהימנות.</numerusform>
+            <numerusform>%n חתימות; %1 תקפות ומהימנות.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Signature details</source>
+        <translation>פרטי החתימה</translation>
+    </message>
+    <message>
+        <source>Signer</source>
+        <translation>החותם</translation>
+    </message>
+    <message>
+        <source>Certificate</source>
+        <translation>תעודה</translation>
+    </message>
+    <message>
+        <source>Issued by</source>
+        <translation>הונפקה על ידי</translation>
+    </message>
+    <message>
+        <source>Signing time</source>
+        <translation>זמן החתימה</translation>
+    </message>
+    <message>
+        <source>Trusted timestamp</source>
+        <translation>חותמת זמן מאושרת</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>סיבה</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>מיקום</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>תקן</translation>
+    </message>
+    <message>
+        <source>Integrity</source>
+        <translation>שלמות</translation>
+    </message>
+    <message>
+        <source>The signed content has not been modified</source>
+        <translation>התוכן החתום לא שונה</translation>
+    </message>
+    <message>
+        <source>Identity</source>
+        <translation>זהות</translation>
+    </message>
+    <message>
+        <source>The certificate is trusted by Windows</source>
+        <translation>התעודה מהימנה בווינדוס</translation>
+    </message>
+    <message>
+        <source>Coverage</source>
+        <translation>כיסוי</translation>
+    </message>
+    <message>
+        <source>The signature covers the entire document</source>
+        <translation>החתימה מכסה את המסמך כולו</translation>
+    </message>
+    <message>
+        <source>Changes were added after signing. Use "View signed version" to see what was signed.</source>
+        <translation>נוספו שינויים לאחר החתימה. השתמשו ב"הצגת הגרסה החתומה" כדי לראות על מה חתמו.</translation>
+    </message>
+    <message>
+        <source>Certification</source>
+        <translation>אישור מסמך</translation>
+    </message>
+    <message>
+        <source>Allowed changes level %1</source>
+        <translation>רמת שינויים מותרת %1</translation>
+    </message>
+    <message>
+        <source>Show certificate</source>
+        <translation>הצגת התעודה</translation>
+    </message>
+    <message>
+        <source>View signed version</source>
+        <translation>הצגת הגרסה החתומה</translation>
+    </message>
+    <message>
+        <source>%1 (signed version)</source>
+        <translation>%1 (הגרסה החתומה)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SplitDialog</name>
+    <message>
+        <source>Split document</source>
+        <translation>פיצול מסמך</translation>
+    </message>
+    <message>
+        <source>Every</source>
+        <translation>כל</translation>
+    </message>
+    <message>
+        <source> pages</source>
+        <translation> דפים</translation>
+    </message>
+    <message>
+        <source>By ranges:</source>
+        <translation>לפי טווחים:</translation>
+    </message>
+    <message>
+        <source>e.g. 1-3; 4-10; 11-</source>
+        <translation>למשל 1-3; 4-10; 11-</translation>
+    </message>
+    <message>
+        <source>At top-level bookmarks</source>
+        <translation>לפי הסימניות הראשיות</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>פיצול</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::TextBoxDialog</name>
+    <message>
+        <source>Add text</source>
+        <translation>הוספת טקסט</translation>
+    </message>
+    <message>
+        <source>Type text in any language...</source>
+        <translation>הקלידו טקסט בכל שפה...</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>גופן:</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>מודגש</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>נטוי</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>גודל:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>צבע:</translation>
+    </message>
+    <message>
+        <source>Automatic (by language)</source>
+        <translation>אוטומטי (לפי השפה)</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>שמאל</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>מרכז</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>ימין</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>יישור:</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>רקע</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation>מסגרת</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>הוספה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ThumbnailPanel</name>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>סיבוב ימינה</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>סיבוב שמאלה</translation>
+    </message>
+    <message>
+        <source>Extract pages...</source>
+        <translation>חילוץ דפים...</translation>
+    </message>
+    <message>
+        <source>Print pages...</source>
+        <translation>הדפסת דפים...</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>מחיקת דפים</translation>
+    </message>
+    <message>
+        <source>Insert blank page</source>
+        <translation>הוספת דף ריק</translation>
+    </message>
+    <message>
+        <source>Insert pages from file...</source>
+        <translation>הוספת דפים מקובץ...</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WatermarkDialog</name>
+    <message>
+        <source>Watermark</source>
+        <translation>סימן מים</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>טקסט</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>תמונה</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>סוג:</translation>
+    </message>
+    <message>
+        <source>CONFIDENTIAL</source>
+        <translation>סודי</translation>
+    </message>
+    <message>
+        <source>Text:</source>
+        <translation>טקסט:</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>עיון...</translation>
+    </message>
+    <message>
+        <source>Image:</source>
+        <translation>תמונה:</translation>
+    </message>
+    <message>
+        <source>Choose image</source>
+        <translation>בחירת תמונה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>גופן:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>צבע:</translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation>אטימות:</translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation>זווית:</translation>
+    </message>
+    <message>
+        <source>Size (of page):</source>
+        <translation>גודל (מהדף):</translation>
+    </message>
+    <message>
+        <source>Place behind page content</source>
+        <translation>מיקום מאחורי תוכן הדף</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>דפים</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>הוספת סימן מים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::tools</name>
+    <message>
+        <source>Add text</source>
+        <translation>הוספת טקסט</translation>
+    </message>
+    <message>
+        <source>Add image</source>
+        <translation>הוספת תמונה</translation>
+    </message>
+    <message>
+        <source>Add arrow</source>
+        <translation>הוספת חץ</translation>
+    </message>
+    <message>
+        <source>Add line</source>
+        <translation>הוספת קו</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>סימן מים</translation>
+    </message>
+    <message>
+        <source>Header and footer</source>
+        <translation>כותרת עליונה ותחתונה</translation>
+    </message>
+    <message>
+        <source>Compress images</source>
+        <translation>דחיסת תמונות</translation>
+    </message>
+    <message>
+        <source>Cannot read image: %1</source>
+        <translation>לא ניתן לקרוא את התמונה: %1</translation>
+    </message>
+    <message>
+        <source>Cannot open %1</source>
+        <translation>לא ניתן לפתוח את %1</translation>
+    </message>
+</context>
+</TS>

@@ -1,0 +1,96 @@
+﻿// Yeria - free, open source PDF editor.
+#include "app/Icons.h"
+#include "app/Settings.h"
+#include "core/Pdfium.h"
+#include "core/RenderWorker.h"
+#include "ui/MainWindow.h"
+#include "ui/PreferencesDialog.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QLibraryInfo>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QStyleFactory>
+#include <QTranslator>
+
+using namespace yeria;
+
+static QString instanceName() { return QStringLiteral("Yeria-%1").arg(qEnvironmentVariable("USERNAME")); }
+
+// If another Yeria window is running, hand the files to it and return true.
+static bool forwardToRunningInstance(const QStringList& files) {
+    QLocalSocket s;
+    s.connectToServer(instanceName());
+    if (!s.waitForConnected(300)) return false;
+    QByteArray msg = files.join('\n').toUtf8();
+    if (msg.isEmpty()) msg = "\n";
+    s.write(msg);
+    s.waitForBytesWritten(1000);
+    s.disconnectFromServer();
+    return true;
+}
+
+int main(int argc, char* argv[]) {
+    QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("Yeria"));
+    QApplication::setOrganizationName(QStringLiteral("Yeria"));
+    QApplication::setApplicationVersion(QStringLiteral(YERIA_VERSION));
+    QApplication::setWindowIcon(Icons::appIcon());
+
+    QStringList files;
+    for (const QString& a : app.arguments().mid(1))
+        if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
+    if (!app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
+
+    auto& settings = Settings::instance();
+    // ---- language
+    const QString lang = settings.language();
+    QTranslator qtTr, appTr;
+    if (lang != "en") {
+        const QString qtDir = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+        const QString local = QCoreApplication::applicationDirPath() + "/translations";
+        if (qtTr.load("qtbase_" + lang, local) || qtTr.load("qtbase_" + lang, qtDir)) app.installTranslator(&qtTr);
+        if (appTr.load(":/i18n/yeria_" + lang + ".qm")) app.installTranslator(&appTr);
+    }
+    QLocale::setDefault(QLocale(lang == "he" ? QLocale::Hebrew : lang == "ru" ? QLocale::Russian : QLocale::English,
+                                lang == "he" ? QLocale::Israel : lang == "ru" ? QLocale::Russia : QLocale::UnitedStates));
+    app.setLayoutDirection(lang == "he" ? Qt::RightToLeft : Qt::LeftToRight);
+
+    // ---- look: native Windows 11 style when available (supports dark mode)
+    if (QStyleFactory::keys().contains("windows11", Qt::CaseInsensitive)) app.setStyle(QStyleFactory::create("windows11"));
+    else app.setStyle(QStyleFactory::create("Fusion"));
+    applyTheme(settings.theme());
+
+    initPdfium();
+    MainWindow* w = new MainWindow;
+    w->show();
+    if (!files.isEmpty()) w->openFiles(files);
+
+    // ---- single instance server
+    QLocalServer server;
+    QLocalServer::removeServer(instanceName());
+    server.setSocketOptions(QLocalServer::UserAccessOption);
+    if (server.listen(instanceName())) {
+        QObject::connect(&server, &QLocalServer::newConnection, [&] {
+            QLocalSocket* c = server.nextPendingConnection();
+            QObject::connect(c, &QLocalSocket::readyRead, c, [c, w] {
+                QStringList list;
+                for (const QString& f : QString::fromUtf8(c->readAll()).split('\n', Qt::SkipEmptyParts)) list << f;
+                if (!list.isEmpty()) w->openFiles(list);
+                w->setWindowState((w->windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+                w->raise();
+                w->activateWindow();
+            });
+            QObject::connect(c, &QLocalSocket::disconnected, c, &QObject::deleteLater);
+        });
+    }
+
+    int rc = app.exec();
+    delete w;
+    RenderWorker::shutdown();
+    shutdownPdfium();
+    return rc;
+}

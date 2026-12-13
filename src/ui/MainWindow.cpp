@@ -1,0 +1,952 @@
+#include "ui/MainWindow.h"
+
+#include "app/Icons.h"
+#include "app/Settings.h"
+#include "core/Pdfium.h"
+#include "core/Signer.h"
+#include "core/Tools.h"
+#include "ui/Dialogs.h"
+#include "ui/DocumentTab.h"
+#include "ui/PreferencesDialog.h"
+
+#include <QActionGroup>
+#include <QApplication>
+#include <QClipboard>
+#include <QCloseEvent>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QPlainTextEdit>
+#include <QProcess>
+#include <QPushButton>
+#include <QSaveFile>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QToolBar>
+#include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace yeria {
+
+MainWindow::MainWindow() {
+    setWindowTitle(QStringLiteral("Yeria"));
+    setWindowIcon(Icons::appIcon());
+    setAcceptDrops(true);
+    setUnifiedTitleAndToolBarOnMac(true);
+
+    m_stack = new QStackedWidget(this);
+    m_tabs = new QTabWidget(m_stack);
+    m_tabs->setDocumentMode(true);
+    m_tabs->setTabsClosable(true);
+    m_tabs->setMovable(true);
+    m_tabs->setElideMode(Qt::ElideMiddle);
+    connect(m_tabs, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
+    connect(m_tabs, &QTabWidget::currentChanged, this, &MainWindow::onTabChanged);
+    createWelcome();
+    m_stack->addWidget(m_welcome);
+    m_stack->addWidget(m_tabs);
+    setCentralWidget(m_stack);
+
+    createActions();
+    createToolBar();
+    createMenus();
+
+    m_pageLabel = new QLabel(this);
+    m_zoomLabel = new QLabel(this);
+    statusBar()->addPermanentWidget(m_pageLabel);
+    statusBar()->addPermanentWidget(m_zoomLabel);
+
+    if (!restoreGeometry(Settings::instance().windowGeometry())) resize(1200, 820);
+    restoreState(Settings::instance().windowState());
+    updateActions();
+    if (Settings::instance().restoreSession()) {
+        QStringList files;
+        for (const QString& f : Settings::instance().sessionFiles())
+            if (QFileInfo::exists(f)) files << f;
+        if (!files.isEmpty()) QMetaObject::invokeMethod(this, [this, files] { openFiles(files); }, Qt::QueuedConnection);
+    }
+}
+
+DocumentTab* MainWindow::currentTab() const { return qobject_cast<DocumentTab*>(m_tabs->currentWidget()); }
+
+QAction* MainWindow::act(const QString& icon, const QString& text, const QKeySequence& key, const QString& tip) {
+    auto* a = new QAction(icon.isEmpty() ? QIcon() : Icons::get(icon), text, this);
+    if (!key.isEmpty()) a->setShortcut(key);
+    if (!tip.isEmpty()) a->setStatusTip(tip);
+    a->setToolTip(key.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, key.toString(QKeySequence::NativeText)));
+    return a;
+}
+
+template <typename F>
+void MainWindow::onTab(QAction* a, F&& fn) {
+    m_docActions << a;
+    connect(a, &QAction::triggered, this, [this, fn = std::forward<F>(fn)] {
+        if (DocumentTab* t = currentTab()) fn(t);
+    });
+}
+
+QAction* MainWindow::toolAction(PdfView::Tool t, const QString& icon, const QString& text, const QKeySequence& key) {
+    QAction* a = act(icon, text, key);
+    a->setCheckable(true);
+    a->setActionGroup(m_toolGroup);
+    m_toolActions[int(t)] = a;
+    onTab(a, [t](DocumentTab* tab) { tab->view()->setTool(t); });
+    return a;
+}
+
+// ------------------------------------------------------------------ actions / menus
+void MainWindow::createActions() {
+    m_toolGroup = new QActionGroup(this);
+    m_toolGroup->setExclusive(true);
+    toolAction(PdfView::Tool::Hand, "hand-stop", tr("Hand"), QKeySequence(Qt::Key_H));
+    toolAction(PdfView::Tool::Select, "cursor-text", tr("Select text"), QKeySequence(Qt::Key_V));
+    toolAction(PdfView::Tool::Highlight, "highlight", tr("Highlight"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_H));
+    toolAction(PdfView::Tool::Underline, "underline", tr("Underline"));
+    toolAction(PdfView::Tool::Strikeout, "strikethrough", tr("Strike out"));
+    toolAction(PdfView::Tool::Note, "note", tr("Note"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_N));
+    toolAction(PdfView::Tool::TextBox, "typography", tr("Add text"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_T));
+    toolAction(PdfView::Tool::Ink, "pencil", tr("Draw"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_D));
+    toolAction(PdfView::Tool::Rect, "square", tr("Rectangle"));
+    toolAction(PdfView::Tool::Ellipse, "circle", tr("Ellipse"));
+    toolAction(PdfView::Tool::Line, "line", tr("Line"));
+    toolAction(PdfView::Tool::Arrow, "arrow-narrow-right", tr("Arrow"));
+    toolAction(PdfView::Tool::Image, "photo", tr("Add image"));
+    toolAction(PdfView::Tool::Signature, "signature", tr("Sign"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_S));
+    toolAction(PdfView::Tool::Redact, "eraser", tr("Mark for redaction"));
+    toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
+    toolAction(PdfView::Tool::Crop, "crop", tr("Crop"));
+    toolAction(PdfView::Tool::Snapshot, "scan", tr("Snapshot"));
+    m_toolActions[int(PdfView::Tool::Hand)]->setChecked(true);
+}
+
+void MainWindow::createToolBar() {
+    auto* tb = addToolBar(tr("Main"));
+    tb->setObjectName("mainToolbar");
+    tb->setMovable(false);
+    tb->setIconSize(QSize(20, 20));
+    tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
+    QAction* open = act("folder-open", tr("Open..."), QKeySequence::Open);
+    connect(open, &QAction::triggered, this, &MainWindow::openDialog);
+    tb->addAction(open);
+    m_save = act("device-floppy", tr("Save"), QKeySequence::Save);
+    onTab(m_save, [](DocumentTab* t) { t->save(); });
+    tb->addAction(m_save);
+    QAction* print = act("printer", tr("Print..."), QKeySequence::Print);
+    onTab(print, [](DocumentTab* t) { t->print(); });
+    tb->addAction(print);
+    tb->addSeparator();
+    m_undo = act("arrow-back-up", tr("Undo"), QKeySequence::Undo);
+    onTab(m_undo, [](DocumentTab* t) { t->doc()->undo(); });
+    m_redo = act("arrow-forward-up", tr("Redo"), QKeySequence::Redo);
+    onTab(m_redo, [](DocumentTab* t) { t->doc()->redo(); });
+    tb->addAction(m_undo);
+    tb->addAction(m_redo);
+    tb->addSeparator();
+    tb->addAction(m_toolActions[int(PdfView::Tool::Hand)]);
+    tb->addAction(m_toolActions[int(PdfView::Tool::Select)]);
+    tb->addSeparator();
+
+    QAction* zoomOut = act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut);
+    onTab(zoomOut, [](DocumentTab* t) { t->view()->zoomOut(); });
+    QAction* zoomIn = act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn);
+    onTab(zoomIn, [](DocumentTab* t) { t->view()->zoomIn(); });
+    tb->addAction(zoomOut);
+    m_zoomCombo = new QComboBox(this);
+    m_zoomCombo->setEditable(true);
+    m_zoomCombo->setInsertPolicy(QComboBox::NoInsert);
+    m_zoomCombo->setMinimumContentsLength(6);
+    m_zoomCombo->addItem(tr("Fit width"), "fit-width");
+    m_zoomCombo->addItem(tr("Fit page"), "fit-page");
+    for (int z : {50, 75, 100, 125, 150, 200, 300, 400}) m_zoomCombo->addItem(QStringLiteral("%1%").arg(z), z);
+    m_docActions << tb->addWidget(m_zoomCombo);
+    auto applyZoom = [this] {
+        DocumentTab* t = currentTab();
+        if (!t) return;
+        QVariant d = m_zoomCombo->currentData();
+        QString text = m_zoomCombo->currentText();
+        if (m_zoomCombo->currentIndex() >= 0 && m_zoomCombo->itemText(m_zoomCombo->currentIndex()) == text) {
+            if (d.toString() == "fit-width") return t->view()->setZoomMode(PdfView::ZoomMode::FitWidth);
+            if (d.toString() == "fit-page") return t->view()->setZoomMode(PdfView::ZoomMode::FitPage);
+        }
+        QString num = text;
+        num.remove('%');
+        bool ok;
+        double v = num.trimmed().toDouble(&ok);
+        if (ok && v > 0) t->view()->setZoom(v / 100.0);
+        t->view()->setFocus();
+    };
+    connect(m_zoomCombo, &QComboBox::activated, this, applyZoom);
+    connect(m_zoomCombo->lineEdit(), &QLineEdit::returnPressed, this, applyZoom);
+    tb->addAction(zoomIn);
+    tb->addSeparator();
+
+    QAction* prev = act("chevron-up", tr("Previous page"), QKeySequence(Qt::CTRL | Qt::Key_PageUp));
+    onTab(prev, [](DocumentTab* t) { t->view()->prevPage(); });
+    QAction* next = act("chevron-down", tr("Next page"), QKeySequence(Qt::CTRL | Qt::Key_PageDown));
+    onTab(next, [](DocumentTab* t) { t->view()->nextPage(); });
+    tb->addAction(prev);
+    m_pageSpin = new QSpinBox(this);
+    m_pageSpin->setRange(1, 1);
+    m_pageSpin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    m_pageSpin->setAlignment(Qt::AlignCenter);
+    m_pageSpin->setMinimumWidth(50);
+    m_pageSpin->setKeyboardTracking(false);
+    m_docActions << tb->addWidget(m_pageSpin);
+    m_pageCountLabel = new QLabel(this);
+    tb->addWidget(m_pageCountLabel);
+    connect(m_pageSpin, &QSpinBox::valueChanged, this, [this](int v) {
+        if (DocumentTab* t = currentTab())
+            if (t->view()->currentPage() != v - 1) t->view()->goToPage(v - 1);
+    });
+    tb->addAction(next);
+    tb->addSeparator();
+
+    for (auto t : {PdfView::Tool::Highlight, PdfView::Tool::Note, PdfView::Tool::TextBox, PdfView::Tool::Ink})
+        tb->addAction(m_toolActions[int(t)]);
+    auto* shapes = new QToolButton(this);
+    shapes->setPopupMode(QToolButton::MenuButtonPopup);
+    auto* shapesMenu = new QMenu(shapes);
+    for (auto t : {PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Underline,
+                   PdfView::Tool::Strikeout})
+        shapesMenu->addAction(m_toolActions[int(t)]);
+    shapes->setMenu(shapesMenu);
+    shapes->setDefaultAction(m_toolActions[int(PdfView::Tool::Rect)]);
+    connect(shapesMenu, &QMenu::triggered, shapes, &QToolButton::setDefaultAction);
+    tb->addWidget(shapes);
+    tb->addAction(m_toolActions[int(PdfView::Tool::Image)]);
+
+    m_colorBtn = new QToolButton(this);
+    m_colorBtn->setIcon(Icons::colorSwatch(Settings::instance().annotationColor()));
+    m_colorBtn->setToolTip(tr("Color"));
+    m_colorBtn->setPopupMode(QToolButton::InstantPopup);
+    auto* colorMenu = new QMenu(m_colorBtn);
+    const QList<QPair<QColor, QString>> colors = {{QColor(255, 220, 0), tr("Yellow")}, {QColor(120, 220, 90), tr("Green")},
+                                                  {QColor(90, 180, 255), tr("Blue")},   {QColor(255, 120, 180), tr("Pink")},
+                                                  {QColor(230, 30, 30), tr("Red")},     {QColor(0, 0, 0), tr("Black")}};
+    for (const auto& [c, name] : colors) {
+        QColor col = c;
+        colorMenu->addAction(Icons::colorSwatch(c), name, this, [this, col] {
+            Settings::instance().setAnnotationColor(col);
+            m_colorBtn->setIcon(Icons::colorSwatch(col));
+            if (DocumentTab* t = currentTab()) t->view()->setColor(col);
+        });
+    }
+    colorMenu->addSeparator();
+    colorMenu->addAction(tr("Other color..."), this, [this] {
+        QColor c = QColorDialog::getColor(Settings::instance().annotationColor(), this);
+        if (!c.isValid()) return;
+        Settings::instance().setAnnotationColor(c);
+        m_colorBtn->setIcon(Icons::colorSwatch(c));
+        if (DocumentTab* t = currentTab()) t->view()->setColor(c);
+    });
+    colorMenu->addSeparator();
+    for (double w : {1.0, 2.0, 3.0, 5.0, 8.0}) {
+        colorMenu->addAction(tr("Line width %1 pt").arg(w), this, [this, w] {
+            Settings::instance().setStrokeWidth(w);
+            if (DocumentTab* t = currentTab()) t->view()->setStrokeWidth(w);
+        });
+    }
+    m_colorBtn->setMenu(colorMenu);
+    tb->addWidget(m_colorBtn);
+    tb->addSeparator();
+    tb->addAction(m_toolActions[int(PdfView::Tool::Signature)]);
+    tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
+    QAction* find = act("search", tr("Find"), QKeySequence::Find);
+    onTab(find, [](DocumentTab* t) { t->showSearch(); });
+    tb->addAction(find);
+}
+
+void MainWindow::createMenus() {
+    // ---- File
+    QMenu* file = menuBar()->addMenu(tr("&File"));
+    QAction* open = act("folder-open", tr("&Open..."), QKeySequence::Open);
+    connect(open, &QAction::triggered, this, &MainWindow::openDialog);
+    file->addAction(open);
+    m_recentMenu = file->addMenu(Icons::get("files"), tr("Open &recent"));
+    connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::updateRecentMenu);
+    QMenu* create = file->addMenu(Icons::get("file-plus"), tr("&Create"));
+    QAction* blank = act("file", tr("Blank document"), QKeySequence::New);
+    connect(blank, &QAction::triggered, this, &MainWindow::newBlank);
+    create->addAction(blank);
+    QAction* fromImg = act("photo", tr("PDF from images..."));
+    connect(fromImg, &QAction::triggered, this, &MainWindow::createFromImages);
+    create->addAction(fromImg);
+    QAction* fromClip = act("clipboard-text", tr("PDF from clipboard"));
+    connect(fromClip, &QAction::triggered, this, &MainWindow::createFromClipboard);
+    create->addAction(fromClip);
+    QAction* combine = act("files", tr("Combine files..."));
+    connect(combine, &QAction::triggered, this, &MainWindow::combineFiles);
+    create->addAction(combine);
+    file->addSeparator();
+    file->addAction(m_save);
+    QAction* saveAs = act("device-floppy", tr("Save &as..."), QKeySequence::SaveAs);
+    onTab(saveAs, [](DocumentTab* t) { t->saveAs(); });
+    file->addAction(saveAs);
+    QAction* saveCopy = act({}, tr("Save a copy..."));
+    onTab(saveCopy, [](DocumentTab* t) { t->saveCopy(); });
+    file->addAction(saveCopy);
+    QAction* reload = act("refresh", tr("Reload from disk"));
+    onTab(reload, [](DocumentTab* t) { t->reloadFromDisk(); });
+    file->addAction(reload);
+    QMenu* exportMenu = file->addMenu(Icons::get("file-export"), tr("&Export"));
+    QAction* exImg = act("photo-down", tr("Pages as images..."));
+    onTab(exImg, [](DocumentTab* t) { t->exportImages(); });
+    QAction* exTxt = act("file-text", tr("Text..."));
+    onTab(exTxt, [](DocumentTab* t) { t->exportText(); });
+    QAction* exHtml = act("world", tr("HTML..."));
+    onTab(exHtml, [](DocumentTab* t) { t->exportHtml(); });
+    QAction* exImages = act("photo", tr("Extract all images..."));
+    onTab(exImages, [](DocumentTab* t) { t->extractImagesAction(); });
+    exportMenu->addActions({exImg, exTxt, exHtml, exImages});
+    file->addSeparator();
+    QAction* print = act("printer", tr("&Print..."), QKeySequence::Print);
+    onTab(print, [](DocumentTab* t) { t->print(); });
+    file->addAction(print);
+    QAction* props = act("file-info", tr("P&roperties..."), QKeySequence(Qt::CTRL | Qt::Key_D));
+    onTab(props, [](DocumentTab* t) { t->properties(); });
+    file->addAction(props);
+    file->addSeparator();
+    QAction* closeAct = act("x", tr("&Close"), QKeySequence::Close);
+    connect(closeAct, &QAction::triggered, this, [this] {
+        if (m_tabs->currentIndex() >= 0) closeTab(m_tabs->currentIndex());
+    });
+    m_docActions << closeAct;
+    file->addAction(closeAct);
+    QAction* quit = act({}, tr("E&xit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
+    connect(quit, &QAction::triggered, this, &QWidget::close);
+    file->addAction(quit);
+
+    // ---- Edit
+    QMenu* edit = menuBar()->addMenu(tr("&Edit"));
+    edit->addAction(m_undo);
+    edit->addAction(m_redo);
+    edit->addSeparator();
+    QAction* copy = act("copy", tr("&Copy"), QKeySequence::Copy);
+    onTab(copy, [](DocumentTab* t) { t->view()->copySelection(); });
+    copy->setShortcutContext(Qt::WidgetShortcut);  // the view handles Ctrl+C itself
+    edit->addAction(copy);
+    QAction* selAll = act({}, tr("Select all on page"), QKeySequence::SelectAll);
+    onTab(selAll, [](DocumentTab* t) { t->view()->selectAllOnPage(); });
+    edit->addAction(selAll);
+    QAction* del = act("trash", tr("Delete selected"), QKeySequence());
+    onTab(del, [](DocumentTab* t) { t->view()->deleteSelected(); });
+    edit->addAction(del);
+    edit->addSeparator();
+    QAction* find = act("search", tr("&Find..."), QKeySequence::Find);
+    onTab(find, [](DocumentTab* t) { t->showSearch(); });
+    QAction* findNext = act({}, tr("Find next"), QKeySequence::FindNext);
+    onTab(findNext, [](DocumentTab* t) { t->findNext(); });
+    QAction* findPrev = act({}, tr("Find previous"), QKeySequence::FindPrevious);
+    onTab(findPrev, [](DocumentTab* t) { t->findPrev(); });
+    edit->addActions({find, findNext, findPrev});
+    edit->addSeparator();
+    QAction* editObj = m_toolActions[int(PdfView::Tool::EditObjects)];
+    edit->addAction(editObj);
+    edit->addAction(m_toolActions[int(PdfView::Tool::Snapshot)]);
+    edit->addSeparator();
+    QAction* prefs = act("settings", tr("&Preferences..."), QKeySequence(Qt::CTRL | Qt::Key_Comma));
+    connect(prefs, &QAction::triggered, this, &MainWindow::preferences);
+    edit->addAction(prefs);
+
+    // ---- View
+    QMenu* view = menuBar()->addMenu(tr("&View"));
+    QAction* zin = act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn);
+    onTab(zin, [](DocumentTab* t) { t->view()->zoomIn(); });
+    QAction* zout = act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut);
+    onTab(zout, [](DocumentTab* t) { t->view()->zoomOut(); });
+    QAction* actual = act({}, tr("Actual size"), QKeySequence(Qt::CTRL | Qt::Key_0));
+    onTab(actual, [](DocumentTab* t) { t->view()->setZoom(1.0); });
+    QAction* fitW = act("arrows-horizontal", tr("Fit width"), QKeySequence(Qt::CTRL | Qt::Key_2));
+    onTab(fitW, [](DocumentTab* t) { t->view()->setZoomMode(PdfView::ZoomMode::FitWidth); });
+    QAction* fitP = act("arrows-maximize", tr("Fit page"), QKeySequence(Qt::CTRL | Qt::Key_1));
+    onTab(fitP, [](DocumentTab* t) { t->view()->setZoomMode(PdfView::ZoomMode::FitPage); });
+    view->addActions({zin, zout, actual, fitW, fitP});
+    view->addSeparator();
+    auto* layoutGroup = new QActionGroup(this);
+    m_continuous = act({}, tr("Continuous"));
+    m_continuous->setCheckable(true);
+    m_continuous->setChecked(true);
+    m_facing = act("columns", tr("Two pages (book)"));
+    m_facing->setCheckable(true);
+    layoutGroup->addAction(m_continuous);
+    layoutGroup->addAction(m_facing);
+    onTab(m_continuous, [](DocumentTab* t) { t->view()->setLayoutMode(PdfView::LayoutMode::Continuous); });
+    onTab(m_facing, [](DocumentTab* t) { t->view()->setLayoutMode(PdfView::LayoutMode::Facing); });
+    view->addActions({m_continuous, m_facing});
+    view->addSeparator();
+    m_sidebar = act("layout-sidebar", tr("Sidebar"), QKeySequence(Qt::Key_F4));
+    m_sidebar->setCheckable(true);
+    m_sidebar->setChecked(true);
+    onTab(m_sidebar, [this](DocumentTab* t) { t->setSidebarVisible(m_sidebar->isChecked()); });
+    view->addAction(m_sidebar);
+    QAction* full = act("arrows-maximize", tr("Full screen"), QKeySequence::FullScreen);
+    connect(full, &QAction::triggered, this, [this] { isFullScreen() ? showNormal() : showFullScreen(); });
+    view->addAction(full);
+    QMenu* theme = view->addMenu(Icons::get("palette"), tr("Theme"));
+    auto* themeGroup = new QActionGroup(this);
+    for (auto [id, name] : {std::pair<const char*, QString>{"system", tr("Same as Windows")}, {"light", tr("Light")}, {"dark", tr("Dark")}}) {
+        QAction* a = theme->addAction(name);
+        a->setCheckable(true);
+        a->setChecked(Settings::instance().theme() == id);
+        themeGroup->addAction(a);
+        QString tid = id;
+        connect(a, &QAction::triggered, this, [tid] {
+            Settings::instance().setTheme(tid);
+            applyTheme(tid);
+        });
+    }
+
+    // ---- Pages
+    QMenu* pages = menuBar()->addMenu(tr("&Pages"));
+    QAction* rr = act("rotate-clockwise", tr("Rotate right"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Plus));
+    onTab(rr, [](DocumentTab* t) { t->rotateCurrent(1); });
+    QAction* rl = act("rotate", tr("Rotate left"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Minus));
+    onTab(rl, [](DocumentTab* t) { t->rotateCurrent(-1); });
+    QAction* rot = act({}, tr("Rotate pages..."));
+    onTab(rot, [](DocumentTab* t) { t->rotatePagesDialog(); });
+    pages->addActions({rr, rl, rot});
+    pages->addSeparator();
+    QAction* ib = act("file-plus", tr("Insert blank page..."));
+    onTab(ib, [](DocumentTab* t) { t->insertBlank(); });
+    QAction* iff = act("file-import", tr("Insert from file..."));
+    onTab(iff, [](DocumentTab* t) { t->insertFromFile(); });
+    QAction* ex = act("file-export", tr("Extract pages..."));
+    onTab(ex, [](DocumentTab* t) { t->extractPagesDialog(); });
+    QAction* dl = act("trash", tr("Delete pages..."));
+    onTab(dl, [](DocumentTab* t) { t->deletePagesDialog(); });
+    QAction* sp = act("scissors", tr("Split document..."));
+    onTab(sp, [](DocumentTab* t) { t->splitDialog(); });
+    QAction* rev = act({}, tr("Reverse page order"));
+    onTab(rev, [](DocumentTab* t) { t->reversePages(); });
+    pages->addActions({ib, iff, ex, dl, sp, rev});
+    pages->addSeparator();
+    pages->addAction(m_toolActions[int(PdfView::Tool::Crop)]);
+    QAction* nup = act("layout-grid", tr("Pages per sheet..."));
+    onTab(nup, [](DocumentTab* t) { t->nUp(); });
+    pages->addAction(nup);
+    pages->addSeparator();
+    QAction* hf = act("list-numbers", tr("Header, footer and page numbers..."));
+    onTab(hf, [](DocumentTab* t) { t->headerFooter(); });
+    QAction* bates = act({}, tr("Bates numbering..."));
+    onTab(bates, [](DocumentTab* t) { t->batesNumbering(); });
+    QAction* wm = act("droplet", tr("Watermark..."));
+    onTab(wm, [](DocumentTab* t) { t->addWatermark(); });
+    QAction* fl = act("layers-intersect", tr("Flatten forms and comments..."));
+    onTab(fl, [](DocumentTab* t) { t->flatten(); });
+    pages->addActions({hf, bates, wm, fl});
+
+    // ---- Comment
+    QMenu* comment = menuBar()->addMenu(tr("&Comment"));
+    for (auto t : {PdfView::Tool::Highlight, PdfView::Tool::Underline, PdfView::Tool::Strikeout, PdfView::Tool::Note, PdfView::Tool::TextBox,
+                   PdfView::Tool::Ink, PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Image})
+        comment->addAction(m_toolActions[int(t)]);
+    comment->addSeparator();
+    QAction* list = act("message", tr("Comments list"));
+    onTab(list, [](DocumentTab* t) { t->showSidebarPage(2); });
+    comment->addAction(list);
+
+    // ---- Protect
+    QMenu* protect = menuBar()->addMenu(tr("P&rotect"));
+    QAction* enc = act("lock", tr("Protect with password..."));
+    onTab(enc, [](DocumentTab* t) { t->encrypt(); });
+    QAction* dec = act("lock-open", tr("Remove security..."));
+    onTab(dec, [](DocumentTab* t) { t->decrypt(); });
+    protect->addActions({enc, dec});
+    protect->addSeparator();
+    protect->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
+    QAction* findRedact = act("file-search", tr("Find and redact..."));
+    onTab(findRedact, [](DocumentTab* t) { t->searchAndRedact(); });
+    QAction* applyRedact = act("eraser", tr("Apply redactions"));
+    onTab(applyRedact, [](DocumentTab* t) { t->applyRedactions(); });
+    QAction* san = act("spray", tr("Sanitize document..."));
+    onTab(san, [](DocumentTab* t) { t->sanitize(); });
+    protect->addActions({findRedact, applyRedact, san});
+    protect->addSeparator();
+    QAction* signVis = act("signature", tr("Sign document..."));
+    onTab(signVis, [](DocumentTab* t) { t->startSignature(); });
+    QAction* signInv = act("fingerprint", tr("Sign invisibly..."));
+    onTab(signInv, [](DocumentTab* t) { t->signInvisible(); });
+    QAction* verify = act("circle-check", tr("Verify signatures"));
+    onTab(verify, [](DocumentTab* t) { t->verifySignatures(); });
+    protect->addActions({signVis, signInv, verify});
+    QAction* ids = act("id-badge", tr("My digital IDs folder"));
+    connect(ids, &QAction::triggered, this, [] {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(Certificate::userCertificateFolder()));
+    });
+    protect->addAction(ids);
+
+    // ---- Tools
+    QMenu* tools = menuBar()->addMenu(tr("&Tools"));
+    QAction* ocr = act("text-recognition", tr("Recognize text (OCR)..."));
+    onTab(ocr, [](DocumentTab* t) { t->ocr(); });
+    QAction* comp = act("file-zip", tr("Reduce file size..."));
+    onTab(comp, [](DocumentTab* t) { t->compress(); });
+    tools->addActions({ocr, comp});
+    tools->addAction(combine);
+    QAction* ai = act("robot", tr("AI assistant (local)"));
+    onTab(ai, [](DocumentTab* t) { t->showSidebarPage(5); });
+    tools->addAction(ai);
+    tools->addSeparator();
+    QAction* mcp = act("link", tr("Connect to Claude / AI agents (MCP)..."));
+    connect(mcp, &QAction::triggered, this, &MainWindow::mcpSetup);
+    tools->addAction(mcp);
+    QMenu* lang = tools->addMenu(Icons::get("language"), QStringLiteral("Language / שפה / Язык"));
+    for (auto [id, name] : {std::pair<const char*, const char*>{"he", "עברית"}, {"en", "English"}, {"ru", "Русский"}}) {
+        QAction* a = lang->addAction(QString::fromUtf8(name));
+        a->setCheckable(true);
+        a->setChecked(Settings::instance().language() == id);
+        QString lid = id;
+        connect(a, &QAction::triggered, this, [this, lid] {
+            Settings::instance().setLanguage(lid);
+            if (QMessageBox::question(this, QStringLiteral("Yeria"), tr("Restart Yeria now to change the language?")) == QMessageBox::Yes) {
+                QStringList files;
+                for (int i = 0; i < m_tabs->count(); ++i)
+                    if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty()) files << t->doc()->filePath();
+                if (close()) QProcess::startDetached(QCoreApplication::applicationFilePath(), files);
+            }
+        });
+    }
+
+    // ---- Help
+    QMenu* help = menuBar()->addMenu(tr("&Help"));
+    QAction* about = act("info-circle", tr("About Yeria"));
+    connect(about, &QAction::triggered, this, [this] { showAbout(this); });
+    help->addAction(about);
+    QAction* aboutQt = act({}, tr("About Qt"));
+    connect(aboutQt, &QAction::triggered, qApp, &QApplication::aboutQt);
+    help->addAction(aboutQt);
+}
+
+void MainWindow::createWelcome() {
+    m_welcome = new QWidget(this);
+    auto* outer = new QVBoxLayout(m_welcome);
+    outer->addStretch(1);
+    auto* center = new QHBoxLayout;
+    center->addStretch(1);
+    auto* box = new QVBoxLayout;
+    auto* logo = new QLabel(m_welcome);
+    logo->setPixmap(Icons::appIcon().pixmap(96, 96));
+    logo->setAlignment(Qt::AlignCenter);
+    box->addWidget(logo);
+    auto* title = new QLabel(tr("<h1>Yeria</h1><p>Free PDF editor</p>"), m_welcome);
+    title->setAlignment(Qt::AlignCenter);
+    box->addWidget(title);
+    auto* buttons = new QHBoxLayout;
+    auto* openBtn = new QPushButton(Icons::get("folder-open"), tr("Open file..."), m_welcome);
+    auto* combineBtn = new QPushButton(Icons::get("files"), tr("Combine files..."), m_welcome);
+    auto* imgBtn = new QPushButton(Icons::get("photo"), tr("PDF from images..."), m_welcome);
+    for (auto* b : {openBtn, combineBtn, imgBtn}) {
+        b->setMinimumHeight(36);
+        buttons->addWidget(b);
+    }
+    box->addLayout(buttons);
+    connect(openBtn, &QPushButton::clicked, this, &MainWindow::openDialog);
+    connect(combineBtn, &QPushButton::clicked, this, &MainWindow::combineFiles);
+    connect(imgBtn, &QPushButton::clicked, this, &MainWindow::createFromImages);
+    auto* recentTitle = new QLabel(tr("<b>Recent files</b>"), m_welcome);
+    box->addSpacing(12);
+    box->addWidget(recentTitle);
+    m_welcomeRecent = new QListWidget(m_welcome);
+    m_welcomeRecent->setMinimumSize(460, 220);
+    box->addWidget(m_welcomeRecent);
+    connect(m_welcomeRecent, &QListWidget::itemActivated, this, [this](QListWidgetItem* it) { openFiles({it->data(Qt::UserRole).toString()}); });
+    connect(m_welcomeRecent, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) { openFiles({it->data(Qt::UserRole).toString()}); });
+    auto* hint = new QLabel(tr("Tip: drag PDF files into this window to open them."), m_welcome);
+    hint->setAlignment(Qt::AlignCenter);
+    hint->setStyleSheet("color: gray");
+    box->addWidget(hint);
+    center->addLayout(box);
+    center->addStretch(1);
+    outer->addLayout(center);
+    outer->addStretch(2);
+    updateRecentMenu();
+}
+
+// ------------------------------------------------------------------ state
+void MainWindow::updateRecentMenu() {
+    QStringList files = Settings::instance().recentFiles();
+    if (m_recentMenu) {
+        m_recentMenu->clear();
+        for (const QString& f : files) {
+            QAction* a = m_recentMenu->addAction(QDir::toNativeSeparators(f));
+            connect(a, &QAction::triggered, this, [this, f] { openFiles({f}); });
+        }
+        if (!files.isEmpty()) {
+            m_recentMenu->addSeparator();
+            m_recentMenu->addAction(tr("Clear list"), this, [this] {
+                Settings::instance().clearRecentFiles();
+                updateRecentMenu();
+            });
+        }
+        m_recentMenu->setEnabled(!files.isEmpty());
+    }
+    m_welcomeRecent->clear();
+    for (const QString& f : files) {
+        auto* it = new QListWidgetItem(Icons::get("file"), QFileInfo(f).fileName(), m_welcomeRecent);
+        it->setToolTip(QDir::toNativeSeparators(f));
+        it->setData(Qt::UserRole, f);
+        if (!QFileInfo::exists(f)) it->setForeground(Qt::gray);
+    }
+}
+
+void MainWindow::updateActions() {
+    DocumentTab* t = currentTab();
+    for (QAction* a : std::as_const(m_docActions)) a->setEnabled(t != nullptr);
+    m_toolGroup->setEnabled(t != nullptr);
+    m_stack->setCurrentWidget(m_tabs->count() ? static_cast<QWidget*>(m_tabs) : m_welcome);
+    if (!t) {
+        setWindowTitle(QStringLiteral("Yeria"));
+        m_pageLabel->clear();
+        m_zoomLabel->clear();
+        m_pageCountLabel->clear();
+        return;
+    }
+    m_undo->setEnabled(t->doc()->canUndo());
+    m_redo->setEnabled(t->doc()->canRedo());
+    m_undo->setText(t->doc()->canUndo() ? tr("Undo %1").arg(t->doc()->undoLabel()) : tr("Undo"));
+    m_redo->setText(t->doc()->canRedo() ? tr("Redo %1").arg(t->doc()->redoLabel()) : tr("Redo"));
+    m_save->setEnabled(true);
+    setWindowTitle(QStringLiteral("%1 - Yeria").arg(t->title()));
+    m_tabs->setTabText(m_tabs->currentIndex(), t->title());
+    int page = t->view()->currentPage(), count = t->doc()->pageCount();
+    {
+        QSignalBlocker b(m_pageSpin);
+        m_pageSpin->setRange(1, std::max(1, count));
+        m_pageSpin->setValue(page + 1);
+    }
+    m_pageCountLabel->setText(QStringLiteral(" / %1 ").arg(count));
+    m_pageLabel->setText(tr("Page %1 of %2").arg(page + 1).arg(count));
+    QString z = QStringLiteral("%1%").arg(qRound(t->view()->zoom() * 100));
+    m_zoomLabel->setText(z);
+    if (!m_zoomCombo->hasFocus()) m_zoomCombo->setEditText(z);
+    if (QAction* a = m_toolActions.value(int(t->view()->tool()))) a->setChecked(true);
+    m_sidebar->setChecked(t->sidebarVisible());
+    m_facing->setChecked(t->view()->layoutMode() == PdfView::LayoutMode::Facing);
+    m_continuous->setChecked(t->view()->layoutMode() != PdfView::LayoutMode::Facing);
+}
+
+void MainWindow::onTabChanged() {
+    if (DocumentTab* t = currentTab()) {
+        t->view()->setColor(Settings::instance().annotationColor());
+        t->view()->setStrokeWidth(Settings::instance().strokeWidth());
+    }
+    updateActions();
+}
+
+void MainWindow::addTab(DocumentTab* tab) {
+    int idx = m_tabs->addTab(tab, Icons::get("file"), tab->title());
+    m_tabs->setTabToolTip(idx, QDir::toNativeSeparators(tab->doc()->filePath()));
+    m_tabs->setCurrentIndex(idx);
+    connect(tab, &DocumentTab::titleChanged, this, [this, tab] {
+        int i = m_tabs->indexOf(tab);
+        if (i >= 0) {
+            m_tabs->setTabText(i, tab->title());
+            m_tabs->setTabToolTip(i, QDir::toNativeSeparators(tab->doc()->filePath()));
+        }
+        updateActions();
+    });
+    connect(tab, &DocumentTab::stateChanged, this, &MainWindow::updateActions);
+    connect(tab, &DocumentTab::pageInfoChanged, this, &MainWindow::updateActions);
+    connect(tab, &DocumentTab::zoomInfoChanged, this, &MainWindow::updateActions);
+    connect(tab->view(), &PdfView::toolChanged, this, &MainWindow::updateActions);
+    connect(tab, &DocumentTab::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 5000); });
+    connect(tab, &DocumentTab::openDataRequested, this, &MainWindow::openData);
+    connect(tab, &DocumentTab::openFileRequested, this, [this](const QString& f) { openFiles({f}); });
+    tab->view()->setFocus();
+    updateActions();
+}
+
+void MainWindow::openFiles(const QStringList& files) {
+    QStringList images;
+    for (const QString& f : files) {
+        QString abs = QFileInfo(f).absoluteFilePath();
+        QString ext = QFileInfo(f).suffix().toLower();
+        if (ext != "pdf" && QStringList{"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"}.contains(ext)) {
+            images << abs;
+            continue;
+        }
+        // already open?
+        bool found = false;
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i));
+            if (t && QFileInfo(t->doc()->filePath()) == QFileInfo(abs)) {
+                m_tabs->setCurrentIndex(i);
+                found = true;
+            }
+        }
+        if (found) continue;
+        QString err;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        DocumentTab* tab = DocumentTab::openFile(abs, this, &err);
+        QApplication::restoreOverrideCursor();
+        if (!tab) {
+            if (!err.isEmpty()) QMessageBox::warning(this, tr("Open"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(abs), err));
+            if (!QFileInfo::exists(abs)) Settings::instance().removeRecentFile(abs);
+            continue;
+        }
+        Settings::instance().addRecentFile(abs);
+        Settings::instance().setLastDirectory(QFileInfo(abs).absolutePath());
+        addTab(tab);
+    }
+    if (!images.isEmpty()) {
+        QString err;
+        auto doc = tools::imagesToPdf(images, paperSize("A4"), 18, &err);
+        if (doc) {
+            doc->setModified(true);
+            addTab(new DocumentTab(std::move(doc), this));
+        }
+    }
+    updateRecentMenu();
+}
+
+void MainWindow::openData(const QByteArray& data, const QString& title) {
+    PdfDocument::OpenStatus st;
+    auto doc = PdfDocument::fromData(data, {}, &st);
+    if (!doc) return;
+    auto* tab = new DocumentTab(std::move(doc), this);
+    addTab(tab);
+    m_tabs->setTabText(m_tabs->indexOf(tab), title);
+}
+
+void MainWindow::openDialog() {
+    QStringList files = QFileDialog::getOpenFileNames(this, tr("Open"), Settings::instance().lastDirectory(),
+                                                      tr("PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)"));
+    if (!files.isEmpty()) openFiles(files);
+}
+
+void MainWindow::newBlank() {
+    auto doc = PdfDocument::createEmpty();
+    doc->insertBlankPage(0, paperSize("A4"));
+    doc->setModified(true);
+    addTab(new DocumentTab(std::move(doc), this));
+}
+
+void MainWindow::createFromImages() {
+    QStringList files = QFileDialog::getOpenFileNames(this, tr("Choose images"), Settings::instance().lastDirectory(),
+                                                      tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)"));
+    if (files.isEmpty()) return;
+    QMessageBox box(this);
+    box.setWindowTitle(tr("PDF from images"));
+    box.setText(tr("Page size:"));
+    auto* a4 = box.addButton(tr("A4"), QMessageBox::AcceptRole);
+    auto* fit = box.addButton(tr("Same as each image"), QMessageBox::AcceptRole);
+    box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() != a4 && box.clickedButton() != fit) return;
+    QString err;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    auto doc = tools::imagesToPdf(files, box.clickedButton() == a4 ? paperSize("A4") : QSizeF(), box.clickedButton() == a4 ? 18 : 0, &err);
+    QApplication::restoreOverrideCursor();
+    if (!doc) {
+        QMessageBox::warning(this, tr("PDF from images"), err);
+        return;
+    }
+    doc->setModified(true);
+    addTab(new DocumentTab(std::move(doc), this));
+}
+
+void MainWindow::createFromClipboard() {
+    const QMimeData* md = QApplication::clipboard()->mimeData();
+    std::unique_ptr<PdfDocument> doc;
+    if (md->hasImage()) {
+        QImage img = qvariant_cast<QImage>(md->imageData());
+        QString tmp = QDir::temp().filePath("yeria-clipboard.png");
+        img.save(tmp);
+        QString err;
+        doc = tools::imagesToPdf({tmp}, paperSize("A4"), 18, &err);
+        QFile::remove(tmp);
+    } else if (md->hasText()) {
+        doc = tools::textToPdf(md->text(), QFont("Arial", 12), paperSize("A4"), 56);
+    }
+    if (!doc) {
+        QMessageBox::information(this, tr("PDF from clipboard"), tr("The clipboard contains no text or image."));
+        return;
+    }
+    doc->setModified(true);
+    addTab(new DocumentTab(std::move(doc), this));
+}
+
+void MainWindow::combineFiles() {
+    QStringList initial;
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty() && !t->doc()->isEncrypted())
+            initial << t->doc()->filePath();
+    MergeDialog d(initial.size() > 1 ? initial : QStringList(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QStringList files = d.files();
+    if (files.isEmpty()) return;
+    auto out = PdfDocument::createEmpty();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    for (const QString& f : files) {
+        std::unique_ptr<PdfDocument> src;
+        if (f.endsWith(".pdf", Qt::CaseInsensitive)) {
+            QApplication::restoreOverrideCursor();
+            QString err;
+            src = DocumentTab::openDocument(f, this, &err);
+            QApplication::setOverrideCursor(Qt::WaitCursor);
+            if (!src) continue;
+        } else {
+            QString err;
+            src = tools::imagesToPdf({f}, paperSize("A4"), 18, &err);
+            if (!src) continue;
+        }
+        QList<int> all;
+        for (int i = 0; i < src->pageCount(); ++i) all << i;
+        out->importPages(*src, all, out->pageCount());
+    }
+    QApplication::restoreOverrideCursor();
+    if (out->pageCount() == 0) return;
+    out->setModified(true);
+    addTab(new DocumentTab(std::move(out), this));
+}
+
+bool MainWindow::closeTab(int index) {
+    auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(index));
+    if (!t) return true;
+    m_tabs->setCurrentIndex(index);
+    if (!t->maybeSave()) return false;
+    m_tabs->removeTab(index);
+    t->deleteLater();
+    updateActions();
+    return true;
+}
+
+void MainWindow::preferences() {
+    PreferencesDialog d(this);
+    if (d.exec() != QDialog::Accepted) return;
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i))) {
+            t->doc()->setAuthor(Settings::instance().author());
+            t->doc()->setFormHighlight(Settings::instance().highlightForms());
+            t->view()->refresh();
+        }
+    if (d.languageChanged() &&
+        QMessageBox::question(this, QStringLiteral("Yeria"), tr("Restart Yeria now to change the language?")) == QMessageBox::Yes) {
+        QStringList files;
+        for (int i = 0; i < m_tabs->count(); ++i)
+            if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty()) files << t->doc()->filePath();
+        if (close()) QProcess::startDetached(QCoreApplication::applicationFilePath(), files);
+    }
+}
+
+void MainWindow::mcpSetup() {
+    QString cli = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/yeria-cli.exe");
+    QString docs = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    QString desktop = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    QString downloads = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    QJsonObject server{{"command", cli}, {"args", QJsonArray{"mcp", "--root", docs, "--root", desktop, "--root", downloads}}};
+    QJsonObject snippet{{"mcpServers", QJsonObject{{"yeria", server}}}};
+    QDialog d(this);
+    d.setWindowTitle(tr("Connect AI agents (MCP)"));
+    auto* lay = new QVBoxLayout(&d);
+    auto* info = new QLabel(tr("Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs "
+                               "(read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed "
+                               "below, never changes your original files, and cannot sign documents in your name."), &d);
+    info->setWordWrap(true);
+    lay->addWidget(info);
+    auto* text = new QPlainTextEdit(QString::fromUtf8(QJsonDocument(snippet).toJson()), &d);
+    text->setLayoutDirection(Qt::LeftToRight);
+    text->setReadOnly(true);
+    lay->addWidget(text);
+    auto* cmd = new QLabel(tr("Claude Code: <code>claude mcp add yeria -- \"%1\" mcp --root \"%2\"</code>").arg(cli.toHtmlEscaped(), docs.toHtmlEscaped()), &d);
+    cmd->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    cmd->setWordWrap(true);
+    lay->addWidget(cmd);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
+    auto* copy = bb->addButton(tr("Copy"), QDialogButtonBox::ActionRole);
+    auto* install = bb->addButton(tr("Add to Claude Desktop"), QDialogButtonBox::ActionRole);
+    connect(copy, &QPushButton::clicked, &d, [text] { QApplication::clipboard()->setText(text->toPlainText()); });
+    connect(install, &QPushButton::clicked, &d, [&] {
+        QString cfgPath = QDir(qEnvironmentVariable("APPDATA")).filePath("Claude/claude_desktop_config.json");
+        QJsonObject cfg;
+        QFile f(cfgPath);
+        if (f.open(QIODevice::ReadOnly)) {
+            QJsonParseError pe;
+            QJsonDocument jd = QJsonDocument::fromJson(f.readAll(), &pe);
+            f.close();
+            if (pe.error != QJsonParseError::NoError) {
+                QMessageBox::warning(&d, d.windowTitle(), tr("The Claude Desktop configuration file is not valid JSON; please edit it manually:\n%1").arg(cfgPath));
+                return;
+            }
+            cfg = jd.object();
+        }
+        if (QMessageBox::question(&d, d.windowTitle(), tr("Add Yeria to %1?").arg(QDir::toNativeSeparators(cfgPath))) != QMessageBox::Yes) return;
+        QJsonObject servers = cfg.value("mcpServers").toObject();
+        servers["yeria"] = server;
+        cfg["mcpServers"] = servers;
+        QDir().mkpath(QFileInfo(cfgPath).absolutePath());
+        QSaveFile out(cfgPath);
+        QByteArray bytes = QJsonDocument(cfg).toJson();
+        if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())
+            QMessageBox::information(&d, d.windowTitle(), tr("Done. Restart Claude Desktop to use Yeria."));
+        else
+            QMessageBox::warning(&d, d.windowTitle(), out.errorString());
+    });
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    lay->addWidget(bb);
+    d.resize(640, 420);
+    d.exec();
+}
+
+// ------------------------------------------------------------------ events
+void MainWindow::closeEvent(QCloseEvent* e) {
+    QStringList session;
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty()) session << t->doc()->filePath();
+    while (m_tabs->count() > 0) {
+        if (!closeTab(0)) {
+            e->ignore();
+            return;
+        }
+    }
+    Settings::instance().setSessionFiles(session);
+    Settings::instance().setWindowGeometry(saveGeometry());
+    Settings::instance().setWindowState(saveState());
+    e->accept();
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* e) {
+    if (e->mimeData()->hasUrls()) e->acceptProposedAction();
+}
+
+void MainWindow::dropEvent(QDropEvent* e) {
+    QStringList files;
+    for (const QUrl& u : e->mimeData()->urls())
+        if (u.isLocalFile()) files << u.toLocalFile();
+    if (!files.isEmpty()) {
+        e->acceptProposedAction();
+        openFiles(files);
+    }
+}
+
+void MainWindow::changeEvent(QEvent* e) {
+    QMainWindow::changeEvent(e);
+    if (e->type() == QEvent::PaletteChange || e->type() == QEvent::ThemeChange) {
+        for (QWidget* w : findChildren<QWidget*>()) w->update();
+    }
+}
+
+}  // namespace yeria

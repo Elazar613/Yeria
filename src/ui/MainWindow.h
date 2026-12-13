@@ -1,0 +1,80 @@
+﻿// Yeria - main window.
+#pragma once
+
+#include "ui/PdfView.h"
+
+#include <QHash>
+#include <QMainWindow>
+#include <QPointer>
+
+class QAction;
+class QActionGroup;
+class QComboBox;
+class QLabel;
+class QMenu;
+class QSpinBox;
+class QStackedWidget;
+class QTabWidget;
+class QToolButton;
+class QListWidget;
+
+namespace yeria {
+
+class DocumentTab;
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    MainWindow();
+    void openFiles(const QStringList& files);
+    DocumentTab* currentTab() const;
+
+protected:
+    void closeEvent(QCloseEvent* e) override;
+    void dragEnterEvent(QDragEnterEvent* e) override;
+    void dropEvent(QDropEvent* e) override;
+    void changeEvent(QEvent* e) override;
+
+private slots:
+    void openDialog();
+    void newBlank();
+    void createFromImages();
+    void createFromClipboard();
+    void combineFiles();
+    bool closeTab(int index);
+    void onTabChanged();
+    void updateActions();
+    void updateRecentMenu();
+    void preferences();
+    void mcpSetup();
+
+private:
+    void createActions();
+    void createMenus();
+    void createToolBar();
+    void createWelcome();
+    void addTab(DocumentTab* tab);
+    void openData(const QByteArray& data, const QString& title);
+    QAction* act(const QString& icon, const QString& text, const QKeySequence& key = {}, const QString& tip = {});
+    QAction* toolAction(PdfView::Tool t, const QString& icon, const QString& text, const QKeySequence& key = {});
+    template <typename F>
+    void onTab(QAction* a, F&& fn);
+
+    QTabWidget* m_tabs;
+    QStackedWidget* m_stack;
+    QWidget* m_welcome;
+    QListWidget* m_welcomeRecent = nullptr;
+    QMenu* m_recentMenu = nullptr;
+    QLabel *m_pageLabel, *m_zoomLabel;
+    QSpinBox* m_pageSpin;
+    QLabel* m_pageCountLabel;
+    QComboBox* m_zoomCombo;
+    QToolButton* m_colorBtn;
+    QActionGroup* m_toolGroup;
+    QHash<int, QAction*> m_toolActions;
+    QList<QAction*> m_docActions;  // enabled only with a document
+
+    QAction *m_undo, *m_redo, *m_save, *m_sidebar, *m_facing, *m_continuous;
+};
+
+}  // namespace yeria

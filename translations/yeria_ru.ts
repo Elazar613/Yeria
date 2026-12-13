@@ -1,0 +1,3237 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TS version="2.1" language="ru" sourcelanguage="en">
+<context>
+    <name>PdfDocument</name>
+    <message>
+        <source>Untitled</source>
+        <translation>Без названия</translation>
+    </message>
+    <message>
+        <source>Delete annotation</source>
+        <translation>Удаление примечания</translation>
+    </message>
+    <message>
+        <source>Edit annotation</source>
+        <translation>Изменение примечания</translation>
+    </message>
+    <message>
+        <source>Delete object</source>
+        <translation>Удаление объекта</translation>
+    </message>
+    <message>
+        <source>Move object</source>
+        <translation>Перемещение объекта</translation>
+    </message>
+    <message>
+        <source>No file name</source>
+        <translation>Не указано имя файла</translation>
+    </message>
+    <message>
+        <source>PDF engine failed to serialize the document</source>
+        <translation>Движок PDF не смог сохранить документ</translation>
+    </message>
+</context>
+<context>
+    <name>Pdfium</name>
+    <message>
+        <source>No error</source>
+        <translation>Нет ошибки</translation>
+    </message>
+    <message>
+        <source>File not found or could not be opened</source>
+        <translation>Файл не найден или не может быть открыт</translation>
+    </message>
+    <message>
+        <source>File is not a PDF or is damaged</source>
+        <translation>Файл не является PDF или повреждён</translation>
+    </message>
+    <message>
+        <source>Incorrect password</source>
+        <translation>Неверный пароль</translation>
+    </message>
+    <message>
+        <source>Unsupported security scheme</source>
+        <translation>Неподдерживаемый метод защиты</translation>
+    </message>
+    <message>
+        <source>Page not found or content error</source>
+        <translation>Страница не найдена или её содержимое повреждено</translation>
+    </message>
+    <message>
+        <source>Unknown error</source>
+        <translation>Неизвестная ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>QDialog</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Incorrect password. Try again.
+
+%1</source>
+        <translation>Неверный пароль. Попробуйте ещё раз.
+
+%1</translation>
+    </message>
+    <message>
+        <source>The document "%1" is protected.
+Enter the password to open it:</source>
+        <translation>Документ «%1» защищён.
+Введите пароль, чтобы открыть его:</translation>
+    </message>
+    <message>
+        <source>Password required</source>
+        <translation>Требуется пароль</translation>
+    </message>
+    <message>
+        <source>About Yeria</source>
+        <translation>О программе Yeria</translation>
+    </message>
+    <message>
+        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free, open source PDF editor.&lt;/p&gt;&lt;p&gt;Built with PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
+        <translation>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;Бесплатный редактор PDF с открытым исходным кодом.&lt;/p&gt;&lt;p&gt;Создан с использованием PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) и Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;Лицензия: GNU GPL версии 3 или новее.&lt;/p&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>Redactor</name>
+    <message>
+        <source>Apply redactions</source>
+        <translation>Применить редактирование</translation>
+    </message>
+</context>
+<context>
+    <name>yeria</name>
+    <message>
+        <source>Note</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation>Текстовое поле</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Линия</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Прямоугольник</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>Эллипс</translation>
+    </message>
+    <message>
+        <source>Polygon</source>
+        <translation>Многоугольник</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Ломаная</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Подчёркивание</translation>
+    </message>
+    <message>
+        <source>Squiggly</source>
+        <translation>Волнистая линия</translation>
+    </message>
+    <message>
+        <source>Strikeout</source>
+        <translation>Зачёркивание</translation>
+    </message>
+    <message>
+        <source>Stamp</source>
+        <translation>Штамп</translation>
+    </message>
+    <message>
+        <source>Caret</source>
+        <translation>Знак вставки</translation>
+    </message>
+    <message>
+        <source>Freehand</source>
+        <translation>Рисунок от руки</translation>
+    </message>
+    <message>
+        <source>Popup</source>
+        <translation>Всплывающее окно</translation>
+    </message>
+    <message>
+        <source>File attachment</source>
+        <translation>Вложенный файл</translation>
+    </message>
+    <message>
+        <source>Form field</source>
+        <translation>Поле формы</translation>
+    </message>
+    <message>
+        <source>Redaction mark</source>
+        <translation>Пометка для удаления</translation>
+    </message>
+    <message>
+        <source>Annotation</source>
+        <translation>Примечание</translation>
+    </message>
+    <message>
+        <source>Cancelled by user</source>
+        <translation>Отменено пользователем</translation>
+    </message>
+    <message>
+        <source>Cannot access the private key: %1</source>
+        <translation>Нет доступа к закрытому ключу: %1</translation>
+    </message>
+    <message>
+        <source>Signing failed: %1</source>
+        <translation>Не удалось подписать: %1</translation>
+    </message>
+    <message>
+        <source>Timestamp server did not answer (%1). The document was signed without a timestamp.</source>
+        <translation>Сервер меток времени не ответил (%1). Документ подписан без метки времени.</translation>
+    </message>
+    <message>
+        <source>Digitally signed by %1</source>
+        <translation>Цифровая подпись: %1</translation>
+    </message>
+    <message>
+        <source>Date: %1</source>
+        <translation>Дата: %1</translation>
+    </message>
+    <message>
+        <source>Reason: %1</source>
+        <translation>Причина: %1</translation>
+    </message>
+    <message>
+        <source>Location: %1</source>
+        <translation>Место: %1</translation>
+    </message>
+    <message>
+        <source>No certificate selected</source>
+        <translation>Сертификат не выбран</translation>
+    </message>
+    <message>
+        <source>The certificate has expired</source>
+        <translation>Срок действия сертификата истёк</translation>
+    </message>
+    <message>
+        <source>Encrypted documents cannot be signed yet. Remove the password, sign, and then protect the document.</source>
+        <translation>Зашифрованные документы пока нельзя подписывать. Снимите пароль, подпишите, а затем снова защитите документ.</translation>
+    </message>
+    <message>
+        <source>Signature is larger than the reserved space</source>
+        <translation>Подпись больше зарезервированного места</translation>
+    </message>
+    <message>
+        <source>Cannot sign: %1</source>
+        <translation>Невозможно подписать: %1</translation>
+    </message>
+    <message>
+        <source>the certificate does not chain to a trusted authority (self-signed or unknown issuer)</source>
+        <translation>сертификат не связан с доверенным центром (самоподписанный или неизвестный издатель)</translation>
+    </message>
+    <message>
+        <source>the issuer certificate was not found</source>
+        <translation>сертификат издателя не найден</translation>
+    </message>
+    <message>
+        <source>the certificate was not valid at signing time</source>
+        <translation>сертификат был недействителен на момент подписания</translation>
+    </message>
+    <message>
+        <source>the certificate was revoked</source>
+        <translation>сертификат отозван</translation>
+    </message>
+    <message>
+        <source>the certificate signature is invalid</source>
+        <translation>подпись сертификата недействительна</translation>
+    </message>
+    <message>
+        <source>the certificate is not valid for signing</source>
+        <translation>сертификат не предназначен для подписи</translation>
+    </message>
+    <message>
+        <source>the certificate chain is cyclic</source>
+        <translation>цепочка сертификатов зациклена</translation>
+    </message>
+    <message>
+        <source>Malformed signature dictionary</source>
+        <translation>Повреждённая структура подписи</translation>
+    </message>
+    <message>
+        <source>Invalid byte range</source>
+        <translation>Неверный диапазон байтов</translation>
+    </message>
+    <message>
+        <source>The document was changed after it was signed</source>
+        <translation>Документ был изменён после подписания</translation>
+    </message>
+    <message>
+        <source>No OCR language is installed in Windows. Add a language pack (Settings &gt; Time &amp; language &gt; Language) with the Optical character recognition feature.</source>
+        <translation>В Windows не установлен язык для распознавания текста. Добавьте языковой пакет (Параметры &gt; Время и язык &gt; Язык) с компонентом «Оптическое распознавание символов».</translation>
+    </message>
+    <message>
+        <source>No suitable font found</source>
+        <translation>Подходящий шрифт не найден</translation>
+    </message>
+    <message>
+        <source>Recognize text (OCR)</source>
+        <translation>Распознавание текста (OCR)</translation>
+    </message>
+    <message>
+        <source>Cannot load font into the document</source>
+        <translation>Не удалось загрузить шрифт в документ</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AiAssistant</name>
+    <message>
+        <source>Ollama model</source>
+        <translation>Модель Ollama</translation>
+    </message>
+    <message>
+        <source>Reload model list</source>
+        <translation>Обновить список моделей</translation>
+    </message>
+    <message>
+        <source>Summarize</source>
+        <translation>Кратко изложить</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Ещё</translation>
+    </message>
+    <message>
+        <source>Key points as a list</source>
+        <translation>Основные пункты списком</translation>
+    </message>
+    <message>
+        <source>List the key points of this document as short bullet points.</source>
+        <translation>Перечисли основные пункты этого документа короткими тезисами.</translation>
+    </message>
+    <message>
+        <source>Explain in simple words</source>
+        <translation>Объяснить простыми словами</translation>
+    </message>
+    <message>
+        <source>Explain this document in simple words.</source>
+        <translation>Объясни этот документ простыми словами.</translation>
+    </message>
+    <message>
+        <source>What do I need to fill or do?</source>
+        <translation>Что мне нужно заполнить или сделать?</translation>
+    </message>
+    <message>
+        <source>This is probably a form or official letter. What does the reader need to fill in, attach or do, and by when?</source>
+        <translation>Вероятно, это бланк или официальное письмо. Что читателю нужно заполнить, приложить или сделать и в какой срок?</translation>
+    </message>
+    <message>
+        <source>Translate selection to English</source>
+        <translation>Перевести выделенное на английский</translation>
+    </message>
+    <message>
+        <source>Assistant</source>
+        <translation>Помощник</translation>
+    </message>
+    <message>
+        <source>Select text in the document first.</source>
+        <translation>Сначала выделите текст в документе.</translation>
+    </message>
+    <message>
+        <source>Translate to English:
+
+%1</source>
+        <translation>Переведи на английский:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Translate selection to Hebrew</source>
+        <translation>Перевести выделенное на иврит</translation>
+    </message>
+    <message>
+        <source>Translate to Hebrew:
+
+%1</source>
+        <translation>Переведи на иврит:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Ask about the document...</source>
+        <translation>Спросите о документе...</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Runs locally with Ollama - your document stays on this computer.</source>
+        <translation>Работает локально через Ollama — документ не покидает этот компьютер.</translation>
+    </message>
+    <message>
+        <source>Summarize this document in a few short paragraphs.</source>
+        <translation>Кратко изложи этот документ в нескольких абзацах.</translation>
+    </message>
+    <message>
+        <source>Ollama is not running</source>
+        <translation>Ollama не запущена</translation>
+    </message>
+    <message>
+        <source>No models - run: ollama pull qwen2.5</source>
+        <translation>Нет моделей — выполните: ollama pull qwen2.5</translation>
+    </message>
+    <message>
+        <source>Start Ollama and install a model first (for example: ollama pull qwen2.5).</source>
+        <translation>Запустите Ollama и установите модель (например: ollama pull qwen2.5).</translation>
+    </message>
+    <message>
+        <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
+        <translation>Внимание: сервер находится не на этом компьютере (%1). Текст документа будет отправлен туда.</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Вы</translation>
+    </message>
+    <message>
+        <source>You are a helpful assistant inside a PDF editor. Answer in the language of the user's question. Be concise and accurate; say if the document does not contain the answer.</source>
+        <translation>Ты помощник в редакторе PDF. Отвечай на языке вопроса пользователя. Будь кратким и точным; скажи, если в документе нет ответа.</translation>
+    </message>
+    <message>
+        <source>Document "%1":
+
+%2</source>
+        <translation>Документ «%1»:
+
+%2</translation>
+    </message>
+    <message>
+        <source>I have read the document.</source>
+        <translation>Я прочитал документ.</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Ошибка: %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AnnotationPanel</name>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Edit text...</source>
+        <translation>Изменить текст...</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::AttachmentPanel</name>
+    <message>
+        <source>Add file</source>
+        <translation>Добавить файл</translation>
+    </message>
+    <message>
+        <source>Save attachment</source>
+        <translation>Сохранить вложение</translation>
+    </message>
+    <message>
+        <source>Remove attachment</source>
+        <translation>Удалить вложение</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Attach file</source>
+        <translation>Вложить файл</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::Certificate</name>
+    <message>
+        <source>Not a PFX/P12 certificate file</source>
+        <translation>Файл не является сертификатом PFX/P12</translation>
+    </message>
+    <message>
+        <source>Wrong PIN / password</source>
+        <translation>Неверный PIN-код или пароль</translation>
+    </message>
+    <message>
+        <source>The file does not contain a private key</source>
+        <translation>Файл не содержит закрытого ключа</translation>
+    </message>
+    <message>
+        <source>A name is required</source>
+        <translation>Требуется имя</translation>
+    </message>
+    <message>
+        <source>The PIN must have at least 4 characters</source>
+        <translation>PIN-код должен содержать не менее 4 символов</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ColorButton</name>
+    <message>
+        <source>Choose color</source>
+        <translation>Выбор цвета</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CompressDialog</name>
+    <message>
+        <source>Reduce file size</source>
+        <translation>Уменьшение размера файла</translation>
+    </message>
+    <message>
+        <source>Screen (smallest, 96 dpi)</source>
+        <translation>Экран (наименьший, 96 dpi)</translation>
+    </message>
+    <message>
+        <source>E-mail (120 dpi)</source>
+        <translation>Эл. почта (120 dpi)</translation>
+    </message>
+    <message>
+        <source>Balanced (150 dpi)</source>
+        <translation>Сбалансированный (150 dpi)</translation>
+    </message>
+    <message>
+        <source>Print (300 dpi)</source>
+        <translation>Печать (300 dpi)</translation>
+    </message>
+    <message>
+        <source>Lossless (structure only)</source>
+        <translation>Без потерь (только структура)</translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation>Качество:</translation>
+    </message>
+    <message>
+        <source>Downsample and recompress images</source>
+        <translation>Уменьшить и пережать изображения</translation>
+    </message>
+    <message>
+        <source>Maximum image resolution:</source>
+        <translation>Максимальное разрешение изображений:</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>Качество JPEG:</translation>
+    </message>
+    <message>
+        <source>Convert images to grayscale</source>
+        <translation>Преобразовать изображения в оттенки серого</translation>
+    </message>
+    <message>
+        <source>Compress document structure (object streams)</source>
+        <translation>Сжать структуру документа (потоки объектов)</translation>
+    </message>
+    <message>
+        <source>Optimize for fast web view</source>
+        <translation>Оптимизировать для быстрого просмотра в сети</translation>
+    </message>
+    <message>
+        <source>Compress</source>
+        <translation>Сжать</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CreateIdDialog</name>
+    <message>
+        <source>Create a personal digital ID</source>
+        <translation>Создание личного цифрового удостоверения</translation>
+    </message>
+    <message>
+        <source>A personal (self-signed) digital ID proves that a document was not changed after you signed it. Recipients will see your name, but Windows cannot confirm your identity like an ID issued by a certification authority (for example the Israeli ID smart card or a Comsign/PersonalID certificate).</source>
+        <translation>Личное (самоподписанное) цифровое удостоверение доказывает, что документ не изменялся после подписания. Получатели увидят ваше имя, но Windows не сможет подтвердить вашу личность так, как удостоверение, выданное центром сертификации.</translation>
+    </message>
+    <message>
+        <source> years</source>
+        <translation> лет</translation>
+    </message>
+    <message>
+        <source>Full name:</source>
+        <translation>Полное имя:</translation>
+    </message>
+    <message>
+        <source>E-mail:</source>
+        <translation>Эл. почта:</translation>
+    </message>
+    <message>
+        <source>Organization:</source>
+        <translation>Организация:</translation>
+    </message>
+    <message>
+        <source>PIN (min. 4 characters):</source>
+        <translation>PIN-код (не менее 4 символов):</translation>
+    </message>
+    <message>
+        <source>Confirm PIN:</source>
+        <translation>Подтверждение PIN-кода:</translation>
+    </message>
+    <message>
+        <source>Valid for:</source>
+        <translation>Срок действия:</translation>
+    </message>
+    <message>
+        <source>The private key is stored only in a file encrypted with your PIN (AES-256). Without the PIN nobody can sign in your name - and the PIN cannot be recovered.</source>
+        <translation>Закрытый ключ хранится только в файле, зашифрованном вашим PIN-кодом (AES-256). Без PIN-кода никто не сможет подписать от вашего имени — и восстановить PIN-код невозможно.</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Enter your name.</source>
+        <translation>Введите ваше имя.</translation>
+    </message>
+    <message>
+        <source>The PIN must have at least 4 characters.</source>
+        <translation>PIN-код должен содержать не менее 4 символов.</translation>
+    </message>
+    <message>
+        <source>The PINs do not match.</source>
+        <translation>PIN-коды не совпадают.</translation>
+    </message>
+    <message>
+        <source>Could not create the digital ID:
+%1</source>
+        <translation>Не удалось создать цифровое удостоверение:
+%1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::DocumentTab</name>
+    <message>
+        <source>The file could not be opened.</source>
+        <translation>Не удалось открыть файл.</translation>
+    </message>
+    <message>
+        <source>The file is not a PDF or is damaged.</source>
+        <translation>Файл не является PDF или повреждён.</translation>
+    </message>
+    <message>
+        <source>The document uses an unsupported security method.</source>
+        <translation>Документ использует неподдерживаемый метод защиты.</translation>
+    </message>
+    <message>
+        <source>Incorrect password.</source>
+        <translation>Неверный пароль.</translation>
+    </message>
+    <message>
+        <source>Unknown error.</source>
+        <translation>Неизвестная ошибка.</translation>
+    </message>
+    <message>
+        <source>Find in document</source>
+        <translation>Поиск в документе</translation>
+    </message>
+    <message>
+        <source>Previous (Shift+F3)</source>
+        <translation>Предыдущее (Shift+F3)</translation>
+    </message>
+    <message>
+        <source>Next (F3)</source>
+        <translation>Следующее (F3)</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>Учитывать регистр</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>Слова целиком</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>Не найдено</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 из %2</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Страницы</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Закладки</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>Комментарии</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>Вложения</translation>
+    </message>
+    <message>
+        <source>Signatures</source>
+        <translation>Подписи</translation>
+    </message>
+    <message>
+        <source>AI assistant (local)</source>
+        <translation>ИИ-помощник (локальный)</translation>
+    </message>
+    <message>
+        <source>rotate pages</source>
+        <translation>поворачивать страницы</translation>
+    </message>
+    <message>
+        <source>delete pages</source>
+        <translation>удалять страницы</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>Удаление страниц</translation>
+    </message>
+    <message>
+        <source>A document must keep at least one page.</source>
+        <translation>В документе должна остаться хотя бы одна страница.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n page(s)?</source>
+        <translation>
+            <numerusform>Удалить страниц: %n?</numerusform>
+            <numerusform>Удалить страниц: %n?</numerusform>
+            <numerusform>Удалить страниц: %n?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>move pages</source>
+        <translation>перемещать страницы</translation>
+    </message>
+    <message>
+        <source>Restricted document</source>
+        <translation>Документ с ограничениями</translation>
+    </message>
+    <message>
+        <source>The author of this document does not allow you to %1.
+Remove the security (with the owner password) to make changes.</source>
+        <translation>Автор документа не разрешает %1.
+Чтобы внести изменения, снимите защиту (с помощью пароля владельца).</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>Несохранённые изменения</translation>
+    </message>
+    <message>
+        <source>Save changes to "%1"?</source>
+        <translation>Сохранить изменения в «%1»?</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Could not save the file:
+%1</source>
+        <translation>Не удалось сохранить файл:
+%1</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>Сохранено</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>Сохранить как</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>Файлы PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Save a copy</source>
+        <translation>Сохранить копию</translation>
+    </message>
+    <message>
+        <source> - copy</source>
+        <translation> - копия</translation>
+    </message>
+    <message>
+        <source>Could not save the file.</source>
+        <translation>Не удалось сохранить файл.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Перезагрузка</translation>
+    </message>
+    <message>
+        <source>Discard your changes and reload the file from disk?</source>
+        <translation>Отменить изменения и заново загрузить файл с диска?</translation>
+    </message>
+    <message>
+        <source>The result could not be loaded.</source>
+        <translation>Не удалось загрузить результат.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n area(s) marked for redaction. Applying removes the content permanently.</source>
+        <translation>
+            <numerusform>Областей отмечено для удаления: %n. Применение удалит содержимое навсегда.</numerusform>
+            <numerusform>Областей отмечено для удаления: %n. Применение удалит содержимое навсегда.</numerusform>
+            <numerusform>Областей отмечено для удаления: %n. Применение удалит содержимое навсегда.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Apply redactions</source>
+        <translation>Применить редактирование</translation>
+    </message>
+    <message>
+        <source>Clear marks</source>
+        <translation>Снять отметки</translation>
+    </message>
+    <message>
+        <source>At least one signature is INVALID.</source>
+        <translation>Как минимум одна подпись НЕДЕЙСТВИТЕЛЬНА.</translation>
+    </message>
+    <message>
+        <source>Signed and all signatures are valid.</source>
+        <translation>Документ подписан, все подписи действительны.</translation>
+    </message>
+    <message>
+        <source>This document is signed. Some signatures could not be fully verified.</source>
+        <translation>Документ подписан. Некоторые подписи не удалось полностью проверить.</translation>
+    </message>
+    <message>
+        <source>Signature panel</source>
+        <translation>Панель подписей</translation>
+    </message>
+    <message>
+        <source>This document contains form fields you can fill in.</source>
+        <translation>Документ содержит поля формы, которые можно заполнить.</translation>
+    </message>
+    <message>
+        <source>Highlight fields</source>
+        <translation>Подсветить поля</translation>
+    </message>
+    <message>
+        <source>This document is protected. Some actions may be restricted by its author.</source>
+        <translation>Документ защищён. Автор мог ограничить некоторые действия.</translation>
+    </message>
+    <message>
+        <source>Searching...</source>
+        <translation>Поиск...</translation>
+    </message>
+    <message>
+        <source>print</source>
+        <translation>печатать</translation>
+    </message>
+    <message>
+        <source>Print</source>
+        <translation>Печать</translation>
+    </message>
+    <message>
+        <source>Could not start printing.</source>
+        <translation>Не удалось начать печать.</translation>
+    </message>
+    <message>
+        <source>Printing...</source>
+        <translation>Печать...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Choose folder</source>
+        <translation>Выбор папки</translation>
+    </message>
+    <message>
+        <source>Exporting...</source>
+        <translation>Экспорт...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) exported</source>
+        <translation>
+            <numerusform>Экспортировано изображений: %n</numerusform>
+            <numerusform>Экспортировано изображений: %n</numerusform>
+            <numerusform>Экспортировано изображений: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>copy content</source>
+        <translation>копировать содержимое</translation>
+    </message>
+    <message>
+        <source>Export text</source>
+        <translation>Экспорт текста</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>Текстовые файлы (*.txt)</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Экспорт</translation>
+    </message>
+    <message>
+        <source>Could not write the file.</source>
+        <translation>Не удалось записать файл.</translation>
+    </message>
+    <message>
+        <source>Export HTML</source>
+        <translation>Экспорт в HTML</translation>
+    </message>
+    <message>
+        <source>Web pages (*.html)</source>
+        <translation>Веб-страницы (*.html)</translation>
+    </message>
+    <message>
+        <source>Extract images</source>
+        <translation>Извлечение изображений</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) saved.</source>
+        <translation>
+            <numerusform>Сохранено изображений: %n.</numerusform>
+            <numerusform>Сохранено изображений: %n.</numerusform>
+            <numerusform>Сохранено изображений: %n.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>edit the document</source>
+        <translation>редактировать документ</translation>
+    </message>
+    <message>
+        <source>Signed document</source>
+        <translation>Подписанный документ</translation>
+    </message>
+    <message>
+        <source>Changing the properties rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>Изменение свойств перезапишет файл и сделает существующие подписи недействительными. Продолжить?</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <source>Document properties</source>
+        <translation>Свойства документа</translation>
+    </message>
+    <message>
+        <source>Rotate pages</source>
+        <translation>Поворот страниц</translation>
+    </message>
+    <message>
+        <source>Rotate 90° clockwise:</source>
+        <translation>Повернуть на 90° по часовой стрелке:</translation>
+    </message>
+    <message>
+        <source>Pages to delete:</source>
+        <translation>Удаляемые страницы:</translation>
+    </message>
+    <message>
+        <source>insert pages</source>
+        <translation>вставлять страницы</translation>
+    </message>
+    <message>
+        <source>Insert pages from</source>
+        <translation>Вставить страницы из</translation>
+    </message>
+    <message>
+        <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)</source>
+        <translation>PDF и изображения (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Вставка</translation>
+    </message>
+    <message>
+        <source>extract pages</source>
+        <translation>извлекать страницы</translation>
+    </message>
+    <message>
+        <source>Extract pages</source>
+        <translation>Извлечение страниц</translation>
+    </message>
+    <message>
+        <source>Pages to extract into a new document:</source>
+        <translation>Страницы для извлечения в новый документ:</translation>
+    </message>
+    <message>
+        <source>Delete the pages from this document after extracting</source>
+        <translation>Удалить страницы из этого документа после извлечения</translation>
+    </message>
+    <message>
+        <source>Save extracted pages</source>
+        <translation>Сохранить извлечённые страницы</translation>
+    </message>
+    <message>
+        <source> - pages %1</source>
+        <translation> - страницы %1</translation>
+    </message>
+    <message>
+        <source>Pages saved. Open the new file?</source>
+        <translation>Страницы сохранены. Открыть новый файл?</translation>
+    </message>
+    <message>
+        <source>Folder for the new files</source>
+        <translation>Папка для новых файлов</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Разделить</translation>
+    </message>
+    <message>
+        <source>Invalid page ranges.</source>
+        <translation>Неверные диапазоны страниц.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) created in:
+%1</source>
+        <translation>
+            <numerusform>Создано файлов: %n в папке:
+%1</numerusform>
+            <numerusform>Создано файлов: %n в папке:
+%1</numerusform>
+            <numerusform>Создано файлов: %n в папке:
+%1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Drag a rectangle on the page to crop</source>
+        <translation>Выделите прямоугольник на странице для обрезки</translation>
+    </message>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>Страниц на листе</translation>
+    </message>
+    <message>
+        <source>This replaces the pages of the current document. Continue?</source>
+        <translation>Страницы текущего документа будут заменены. Продолжить?</translation>
+    </message>
+    <message>
+        <source>Flatten</source>
+        <translation>Сведение</translation>
+    </message>
+    <message>
+        <source>Merge form fields and comments into the page content (they can no longer be edited):</source>
+        <translation>Объединить поля форм и комментарии с содержимым страницы (их больше нельзя будет изменить):</translation>
+    </message>
+    <message>
+        <source>Reverse page order</source>
+        <translation>Обратный порядок страниц</translation>
+    </message>
+    <message>
+        <source>Compressing rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>Сжатие перезапишет файл и сделает существующие подписи недействительными. Продолжить?</translation>
+    </message>
+    <message>
+        <source>Reduce file size</source>
+        <translation>Уменьшение размера файла</translation>
+    </message>
+    <message numerus="yes">
+        <source>Size: %1 → %2 (%3% smaller).
+%n image(s) recompressed.
+Save the document to keep the result.</source>
+        <translation>
+            <numerusform>Размер: %1 → %2 (меньше на %3%).
+Пережато изображений: %n.
+Сохраните документ, чтобы сохранить результат.</numerusform>
+            <numerusform>Размер: %1 → %2 (меньше на %3%).
+Пережато изображений: %n.
+Сохраните документ, чтобы сохранить результат.</numerusform>
+            <numerusform>Размер: %1 → %2 (меньше на %3%).
+Пережато изображений: %n.
+Сохраните документ, чтобы сохранить результат.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>OCR</source>
+        <translation>Распознавание</translation>
+    </message>
+    <message>
+        <source>The selected pages already contain text.</source>
+        <translation>Выбранные страницы уже содержат текст.</translation>
+    </message>
+    <message>
+        <source>Recognizing text...</source>
+        <translation>Распознавание текста...</translation>
+    </message>
+    <message>
+        <source>Recognizing page %1 of %2...</source>
+        <translation>Распознавание страницы %1 из %2...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n word(s) recognized</source>
+        <translation>
+            <numerusform>Распознано слов: %n</numerusform>
+            <numerusform>Распознано слов: %n</numerusform>
+            <numerusform>Распознано слов: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Adding a password rewrites the file and invalidates the existing signatures. Continue?</source>
+        <translation>Добавление пароля перезапишет файл и сделает существующие подписи недействительными. Продолжить?</translation>
+    </message>
+    <message>
+        <source>Protect</source>
+        <translation>Защитить</translation>
+    </message>
+    <message>
+        <source>Save protected document</source>
+        <translation>Сохранить защищённый документ</translation>
+    </message>
+    <message>
+        <source>The document is now protected with AES-256</source>
+        <translation>Документ защищён шифрованием AES-256</translation>
+    </message>
+    <message>
+        <source>Remove security</source>
+        <translation>Снятие защиты</translation>
+    </message>
+    <message>
+        <source>This document is not protected.</source>
+        <translation>Документ не защищён.</translation>
+    </message>
+    <message>
+        <source>Enter the owner (permissions) password:</source>
+        <translation>Введите пароль владельца (прав доступа):</translation>
+    </message>
+    <message>
+        <source>Could not remove the security: wrong password?</source>
+        <translation>Не удалось снять защиту: неверный пароль?</translation>
+    </message>
+    <message>
+        <source>Security removed - save the document to keep the change</source>
+        <translation>Защита снята — сохраните документ, чтобы сохранить изменение</translation>
+    </message>
+    <message>
+        <source>Sanitize</source>
+        <translation>Очистка</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) removed. Save the document to keep the result.</source>
+        <translation>
+            <numerusform>Удалено элементов: %n. Сохраните документ, чтобы сохранить результат.</numerusform>
+            <numerusform>Удалено элементов: %n. Сохраните документ, чтобы сохранить результат.</numerusform>
+            <numerusform>Удалено элементов: %n. Сохраните документ, чтобы сохранить результат.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Drag rectangles over the content to remove, then apply</source>
+        <translation>Выделите прямоугольниками удаляемое содержимое, затем примените</translation>
+    </message>
+    <message>
+        <source>The marked content will be removed permanently. This cannot be undone after saving.</source>
+        <translation>Отмеченное содержимое будет удалено навсегда. После сохранения это нельзя отменить.</translation>
+    </message>
+    <message>
+        <source>"Remove content" deletes the text and images under the marks and keeps the rest of the page editable. "Flatten pages" turns the marked pages into images - the safest option.</source>
+        <translation>«Удалить содержимое» удаляет текст и изображения под отметками, остальная страница остаётся редактируемой. «Растрировать страницы» превращает отмеченные страницы в изображения — самый надёжный вариант.</translation>
+    </message>
+    <message>
+        <source>Remove content</source>
+        <translation>Удалить содержимое</translation>
+    </message>
+    <message>
+        <source>Flatten pages</source>
+        <translation>Растрировать страницы</translation>
+    </message>
+    <message>
+        <source>Redaction applied: %1 text objects, %2 images removed, %3 images masked</source>
+        <translation>Редактирование применено: удалено текстовых объектов %1, изображений %2, закрашено изображений %3</translation>
+    </message>
+    <message>
+        <source>Find and redact</source>
+        <translation>Найти и удалить</translation>
+    </message>
+    <message>
+        <source>Words or phrases to redact (one per line).
+For example: names, ID numbers, phone numbers:</source>
+        <translation>Слова или фразы для удаления (по одной в строке).
+Например: имена, номера документов, телефоны:</translation>
+    </message>
+    <message>
+        <source>Nothing was found.</source>
+        <translation>Ничего не найдено.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n occurrence(s) marked. Review them and click "Apply redactions".</source>
+        <translation>
+            <numerusform>Отмечено совпадений: %n. Проверьте их и нажмите «Применить редактирование».</numerusform>
+            <numerusform>Отмечено совпадений: %n. Проверьте их и нажмите «Применить редактирование».</numerusform>
+            <numerusform>Отмечено совпадений: %n. Проверьте их и нажмите «Применить редактирование».</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>Подписать</translation>
+    </message>
+    <message>
+        <source>Protected documents cannot be signed yet. Remove the security first; you can protect the document again after signing.</source>
+        <translation>Защищённые документы пока нельзя подписывать. Сначала снимите защиту; после подписания документ можно снова защитить.</translation>
+    </message>
+    <message>
+        <source>The document must be saved before signing. Save now?</source>
+        <translation>Перед подписанием документ нужно сохранить. Сохранить сейчас?</translation>
+    </message>
+    <message>
+        <source>Drag a rectangle where the signature should appear</source>
+        <translation>Выделите прямоугольник там, где должна быть подпись</translation>
+    </message>
+    <message>
+        <source>Save signed document</source>
+        <translation>Сохранить подписанный документ</translation>
+    </message>
+    <message>
+        <source> (signed)</source>
+        <translation> (подписан)</translation>
+    </message>
+    <message>
+        <source>Insert image</source>
+        <translation>Вставка изображения</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>Cannot read the image.</source>
+        <translation>Не удалось прочитать изображение.</translation>
+    </message>
+    <message>
+        <source>add comments</source>
+        <translation>добавлять комментарии</translation>
+    </message>
+    <message>
+        <source>Add note</source>
+        <translation>Добавить заметку</translation>
+    </message>
+    <message>
+        <source>Note text:</source>
+        <translation>Текст заметки:</translation>
+    </message>
+    <message>
+        <source>crop pages</source>
+        <translation>обрезать страницы</translation>
+    </message>
+    <message>
+        <source>Crop pages</source>
+        <translation>Обрезка страниц</translation>
+    </message>
+    <message>
+        <source>Crop to the selected area?</source>
+        <translation>Обрезать по выделенной области?</translation>
+    </message>
+    <message>
+        <source>This page</source>
+        <translation>Эта страница</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>Все страницы</translation>
+    </message>
+    <message>
+        <source>Snapshot copied to the clipboard</source>
+        <translation>Снимок скопирован в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Comment:</source>
+        <translation>Комментарий:</translation>
+    </message>
+    <message>
+        <source>Comment by %1:</source>
+        <translation>Комментарий от %1:</translation>
+    </message>
+    <message>
+        <source>Edit comment...</source>
+        <translation>Изменить комментарий...</translation>
+    </message>
+    <message>
+        <source>Change color...</source>
+        <translation>Изменить цвет...</translation>
+    </message>
+    <message>
+        <source>Delete comment</source>
+        <translation>Удалить комментарий</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Подчёркивание</translation>
+    </message>
+    <message>
+        <source>Strike out</source>
+        <translation>Зачеркнуть</translation>
+    </message>
+    <message>
+        <source>Mark for redaction</source>
+        <translation>Отметить для удаления</translation>
+    </message>
+    <message>
+        <source>Search for this text</source>
+        <translation>Искать этот текст</translation>
+    </message>
+    <message>
+        <source>Select all text on page</source>
+        <translation>Выделить весь текст на странице</translation>
+    </message>
+    <message>
+        <source>Add note here</source>
+        <translation>Добавить заметку здесь</translation>
+    </message>
+    <message>
+        <source>Rotate page right</source>
+        <translation>Повернуть страницу вправо</translation>
+    </message>
+    <message>
+        <source>Rotate page left</source>
+        <translation>Повернуть страницу влево</translation>
+    </message>
+    <message>
+        <source>Extract page...</source>
+        <translation>Извлечь страницу...</translation>
+    </message>
+    <message>
+        <source>Delete page</source>
+        <translation>Удалить страницу</translation>
+    </message>
+    <message>
+        <source>Delete page %1?</source>
+        <translation>Удалить страницу %1?</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::EncryptDialog</name>
+    <message>
+        <source>Protect with password</source>
+        <translation>Защита паролем</translation>
+    </message>
+    <message>
+        <source>Password to open the document</source>
+        <translation>Пароль для открытия документа</translation>
+    </message>
+    <message>
+        <source>Require a password to open the document</source>
+        <translation>Требовать пароль для открытия документа</translation>
+    </message>
+    <message>
+        <source>Password:</source>
+        <translation>Пароль:</translation>
+    </message>
+    <message>
+        <source>Confirm:</source>
+        <translation>Подтверждение:</translation>
+    </message>
+    <message>
+        <source>Permissions (owner password)</source>
+        <translation>Права доступа (пароль владельца)</translation>
+    </message>
+    <message>
+        <source>Owner password:</source>
+        <translation>Пароль владельца:</translation>
+    </message>
+    <message>
+        <source>Allow printing</source>
+        <translation>Разрешить печать</translation>
+    </message>
+    <message>
+        <source>Allow high quality printing</source>
+        <translation>Разрешить печать в высоком качестве</translation>
+    </message>
+    <message>
+        <source>Allow copying text and images</source>
+        <translation>Разрешить копирование текста и изображений</translation>
+    </message>
+    <message>
+        <source>Allow editing</source>
+        <translation>Разрешить редактирование</translation>
+    </message>
+    <message>
+        <source>Allow comments</source>
+        <translation>Разрешить комментарии</translation>
+    </message>
+    <message>
+        <source>Allow filling forms and signing</source>
+        <translation>Разрешить заполнение форм и подписание</translation>
+    </message>
+    <message>
+        <source>Allow inserting, deleting and rotating pages</source>
+        <translation>Разрешить вставку, удаление и поворот страниц</translation>
+    </message>
+    <message>
+        <source>Encrypt metadata (title, author...)</source>
+        <translation>Шифровать метаданные (название, автор...)</translation>
+    </message>
+    <message>
+        <source>Encryption: AES-256. Keep your passwords safe - they cannot be recovered.</source>
+        <translation>Шифрование: AES-256. Храните пароли надёжно — восстановить их невозможно.</translation>
+    </message>
+    <message>
+        <source>Protect</source>
+        <translation>Защитить</translation>
+    </message>
+    <message>
+        <source>Enter a password to open the document.</source>
+        <translation>Введите пароль для открытия документа.</translation>
+    </message>
+    <message>
+        <source>The open passwords do not match.</source>
+        <translation>Пароли открытия не совпадают.</translation>
+    </message>
+    <message>
+        <source>The owner passwords do not match.</source>
+        <translation>Пароли владельца не совпадают.</translation>
+    </message>
+    <message>
+        <source>Enter at least one password.</source>
+        <translation>Введите хотя бы один пароль.</translation>
+    </message>
+    <message>
+        <source>The owner password must be different from the open password.</source>
+        <translation>Пароль владельца должен отличаться от пароля открытия.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ExportImagesDialog</name>
+    <message>
+        <source>Export pages as images</source>
+        <translation>Экспорт страниц в изображения</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Формат:</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>Разрешение:</translation>
+    </message>
+    <message>
+        <source>Quality (JPEG/WebP):</source>
+        <translation>Качество (JPEG/WebP):</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Страницы</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Экспорт</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::HeaderFooterDialog</name>
+    <message>
+        <source>Bates numbering</source>
+        <translation>Нумерация Бейтса</translation>
+    </message>
+    <message>
+        <source>Header, footer and page numbers</source>
+        <translation>Колонтитулы и номера страниц</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Слева</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Справа</translation>
+    </message>
+    <message>
+        <source>Header:</source>
+        <translation>Верхний колонтитул:</translation>
+    </message>
+    <message>
+        <source>Footer:</source>
+        <translation>Нижний колонтитул:</translation>
+    </message>
+    <message>
+        <source>Page {page} of {pages}</source>
+        <translation>Страница {page} из {pages}</translation>
+    </message>
+    <message>
+        <source>Fields: {page} {pages} {date} {time} {file} {title} {bates}</source>
+        <translation>Поля: {page} {pages} {date} {time} {file} {title} {bates}</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>Шрифт:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Размер:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>Цвет:</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> пт</translation>
+    </message>
+    <message>
+        <source>Margin:</source>
+        <translation>Отступ:</translation>
+    </message>
+    <message>
+        <source>Start number:</source>
+        <translation>Начальный номер:</translation>
+    </message>
+    <message>
+        <source>First page number:</source>
+        <translation>Номер первой страницы:</translation>
+    </message>
+    <message>
+        <source>Prefix:</source>
+        <translation>Префикс:</translation>
+    </message>
+    <message>
+        <source>Digits:</source>
+        <translation>Цифр:</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Страницы</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::InsertBlankDialog</name>
+    <message>
+        <source>Insert blank page</source>
+        <translation>Вставка пустой страницы</translation>
+    </message>
+    <message>
+        <source>Same as current page</source>
+        <translation>Как текущая страница</translation>
+    </message>
+    <message>
+        <source>A4 landscape</source>
+        <translation>A4 альбомная</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>Размер страницы:</translation>
+    </message>
+    <message>
+        <source>Number of pages:</source>
+        <translation>Количество страниц:</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Вставка</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MainWindow</name>
+    <message>
+        <source>Hand</source>
+        <translation>Рука</translation>
+    </message>
+    <message>
+        <source>Select text</source>
+        <translation>Выделение текста</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Подчёркивание</translation>
+    </message>
+    <message>
+        <source>Strike out</source>
+        <translation>Зачеркнуть</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>Add text</source>
+        <translation>Добавить текст</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>Рисование</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Прямоугольник</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>Эллипс</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Линия</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>Стрелка</translation>
+    </message>
+    <message>
+        <source>Add image</source>
+        <translation>Добавить изображение</translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>Подписать</translation>
+    </message>
+    <message>
+        <source>Mark for redaction</source>
+        <translation>Отметить для удаления</translation>
+    </message>
+    <message>
+        <source>Edit objects (move/delete)</source>
+        <translation>Правка объектов (перемещение/удаление)</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation>Обрезка</translation>
+    </message>
+    <message>
+        <source>Snapshot</source>
+        <translation>Снимок области</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>Основная</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>Открыть...</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Print...</source>
+        <translation>Печать...</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Уменьшить</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Увеличить</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>По ширине</translation>
+    </message>
+    <message>
+        <source>Fit page</source>
+        <translation>Страница целиком</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Предыдущая страница</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Следующая страница</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Жёлтый</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёный</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Pink</source>
+        <translation>Розовый</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Other color...</source>
+        <translation>Другой цвет...</translation>
+    </message>
+    <message>
+        <source>Line width %1 pt</source>
+        <translation>Толщина линии %1 пт</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Поиск</translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation>&amp;Файл</translation>
+    </message>
+    <message>
+        <source>&amp;Open...</source>
+        <translation>&amp;Открыть...</translation>
+    </message>
+    <message>
+        <source>Open &amp;recent</source>
+        <translation>&amp;Недавние файлы</translation>
+    </message>
+    <message>
+        <source>&amp;Create</source>
+        <translation>&amp;Создать</translation>
+    </message>
+    <message>
+        <source>Blank document</source>
+        <translation>Пустой документ</translation>
+    </message>
+    <message>
+        <source>PDF from images...</source>
+        <translation>PDF из изображений...</translation>
+    </message>
+    <message>
+        <source>PDF from clipboard</source>
+        <translation>PDF из буфера обмена</translation>
+    </message>
+    <message>
+        <source>Combine files...</source>
+        <translation>Объединить файлы...</translation>
+    </message>
+    <message>
+        <source>Save &amp;as...</source>
+        <translation>Сохранить &amp;как...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>Сохранить копию...</translation>
+    </message>
+    <message>
+        <source>Reload from disk</source>
+        <translation>Перезагрузить с диска</translation>
+    </message>
+    <message>
+        <source>&amp;Export</source>
+        <translation>&amp;Экспорт</translation>
+    </message>
+    <message>
+        <source>Pages as images...</source>
+        <translation>Страницы как изображения...</translation>
+    </message>
+    <message>
+        <source>Text...</source>
+        <translation>Текст...</translation>
+    </message>
+    <message>
+        <source>HTML...</source>
+        <translation>HTML...</translation>
+    </message>
+    <message>
+        <source>Extract all images...</source>
+        <translation>Извлечь все изображения...</translation>
+    </message>
+    <message>
+        <source>&amp;Print...</source>
+        <translation>&amp;Печать...</translation>
+    </message>
+    <message>
+        <source>P&amp;roperties...</source>
+        <translation>Сво&amp;йства...</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>&amp;Закрыть</translation>
+    </message>
+    <message>
+        <source>E&amp;xit</source>
+        <translation>В&amp;ыход</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;Правка</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Копировать</translation>
+    </message>
+    <message>
+        <source>Select all on page</source>
+        <translation>Выделить всё на странице</translation>
+    </message>
+    <message>
+        <source>Delete selected</source>
+        <translation>Удалить выбранное</translation>
+    </message>
+    <message>
+        <source>&amp;Find...</source>
+        <translation>&amp;Найти...</translation>
+    </message>
+    <message>
+        <source>Find next</source>
+        <translation>Найти далее</translation>
+    </message>
+    <message>
+        <source>Find previous</source>
+        <translation>Найти предыдущее</translation>
+    </message>
+    <message>
+        <source>&amp;Preferences...</source>
+        <translation>&amp;Настройки...</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Вид</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Реальный размер</translation>
+    </message>
+    <message>
+        <source>Continuous</source>
+        <translation>Непрерывно</translation>
+    </message>
+    <message>
+        <source>Two pages (book)</source>
+        <translation>Две страницы (книга)</translation>
+    </message>
+    <message>
+        <source>Sidebar</source>
+        <translation>Боковая панель</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Полный экран</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Тема</translation>
+    </message>
+    <message>
+        <source>Same as Windows</source>
+        <translation>Как в Windows</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
+    <message>
+        <source>&amp;Pages</source>
+        <translation>&amp;Страницы</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>Повернуть вправо</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>Повернуть влево</translation>
+    </message>
+    <message>
+        <source>Rotate pages...</source>
+        <translation>Повернуть страницы...</translation>
+    </message>
+    <message>
+        <source>Insert blank page...</source>
+        <translation>Вставить пустую страницу...</translation>
+    </message>
+    <message>
+        <source>Insert from file...</source>
+        <translation>Вставить из файла...</translation>
+    </message>
+    <message>
+        <source>Extract pages...</source>
+        <translation>Извлечь страницы...</translation>
+    </message>
+    <message>
+        <source>Delete pages...</source>
+        <translation>Удалить страницы...</translation>
+    </message>
+    <message>
+        <source>Split document...</source>
+        <translation>Разделить документ...</translation>
+    </message>
+    <message>
+        <source>Reverse page order</source>
+        <translation>Обратный порядок страниц</translation>
+    </message>
+    <message>
+        <source>Pages per sheet...</source>
+        <translation>Страниц на листе...</translation>
+    </message>
+    <message>
+        <source>Header, footer and page numbers...</source>
+        <translation>Колонтитулы и номера страниц...</translation>
+    </message>
+    <message>
+        <source>Bates numbering...</source>
+        <translation>Нумерация Бейтса...</translation>
+    </message>
+    <message>
+        <source>Watermark...</source>
+        <translation>Водяной знак...</translation>
+    </message>
+    <message>
+        <source>Flatten forms and comments...</source>
+        <translation>Свести формы и комментарии...</translation>
+    </message>
+    <message>
+        <source>&amp;Comment</source>
+        <translation>&amp;Комментарии</translation>
+    </message>
+    <message>
+        <source>Comments list</source>
+        <translation>Список комментариев</translation>
+    </message>
+    <message>
+        <source>P&amp;rotect</source>
+        <translation>&amp;Защита</translation>
+    </message>
+    <message>
+        <source>Protect with password...</source>
+        <translation>Защитить паролем...</translation>
+    </message>
+    <message>
+        <source>Remove security...</source>
+        <translation>Снять защиту...</translation>
+    </message>
+    <message>
+        <source>Find and redact...</source>
+        <translation>Найти и удалить...</translation>
+    </message>
+    <message>
+        <source>Apply redactions</source>
+        <translation>Применить редактирование</translation>
+    </message>
+    <message>
+        <source>Sanitize document...</source>
+        <translation>Очистить документ...</translation>
+    </message>
+    <message>
+        <source>Sign document...</source>
+        <translation>Подписать документ...</translation>
+    </message>
+    <message>
+        <source>Sign invisibly...</source>
+        <translation>Невидимая подпись...</translation>
+    </message>
+    <message>
+        <source>Verify signatures</source>
+        <translation>Проверить подписи</translation>
+    </message>
+    <message>
+        <source>My digital IDs folder</source>
+        <translation>Папка моих цифровых удостоверений</translation>
+    </message>
+    <message>
+        <source>&amp;Tools</source>
+        <translation>&amp;Инструменты</translation>
+    </message>
+    <message>
+        <source>Recognize text (OCR)...</source>
+        <translation>Распознать текст (OCR)...</translation>
+    </message>
+    <message>
+        <source>Reduce file size...</source>
+        <translation>Уменьшить размер файла...</translation>
+    </message>
+    <message>
+        <source>AI assistant (local)</source>
+        <translation>ИИ-помощник (локальный)</translation>
+    </message>
+    <message>
+        <source>Connect to Claude / AI agents (MCP)...</source>
+        <translation>Подключить Claude / ИИ-агентов (MCP)...</translation>
+    </message>
+    <message>
+        <source>Restart Yeria now to change the language?</source>
+        <translation>Перезапустить Yeria сейчас, чтобы сменить язык?</translation>
+    </message>
+    <message>
+        <source>&amp;Help</source>
+        <translation>&amp;Справка</translation>
+    </message>
+    <message>
+        <source>About Yeria</source>
+        <translation>О программе Yeria</translation>
+    </message>
+    <message>
+        <source>About Qt</source>
+        <translation>О Qt</translation>
+    </message>
+    <message>
+        <source>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Free PDF editor&lt;/p&gt;</source>
+        <translation>&lt;h1&gt;Yeria&lt;/h1&gt;&lt;p&gt;Бесплатный редактор PDF&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Open file...</source>
+        <translation>Открыть файл...</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Recent files&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Недавние файлы&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Tip: drag PDF files into this window to open them.</source>
+        <translation>Совет: перетащите файлы PDF в это окно, чтобы открыть их.</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Очистить список</translation>
+    </message>
+    <message>
+        <source>Undo %1</source>
+        <translation>Отменить: %1</translation>
+    </message>
+    <message>
+        <source>Redo %1</source>
+        <translation>Повторить: %1</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Страница %1 из %2</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>Файлы PDF (*.pdf);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Choose images</source>
+        <translation>Выбор изображений</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)</translation>
+    </message>
+    <message>
+        <source>PDF from images</source>
+        <translation>PDF из изображений</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>Размер страницы:</translation>
+    </message>
+    <message>
+        <source>A4</source>
+        <translation>A4</translation>
+    </message>
+    <message>
+        <source>Same as each image</source>
+        <translation>По размеру каждого изображения</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The clipboard contains no text or image.</source>
+        <translation>Буфер обмена не содержит текста или изображения.</translation>
+    </message>
+    <message>
+        <source>Connect AI agents (MCP)</source>
+        <translation>Подключение ИИ-агентов (MCP)</translation>
+    </message>
+    <message>
+        <source>Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs (read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed below, never changes your original files, and cannot sign documents in your name.</source>
+        <translation>Yeria содержит MCP-сервер, поэтому ИИ-помощники, такие как Claude Desktop или Claude Code, могут работать с вашими PDF (чтение, поиск, объединение, разделение, защита, распознавание, удаление данных...). В целях безопасности он имеет доступ только к перечисленным ниже папкам, никогда не изменяет исходные файлы и не может подписывать документы от вашего имени.</translation>
+    </message>
+    <message>
+        <source>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</source>
+        <translation>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Add to Claude Desktop</source>
+        <translation>Добавить в Claude Desktop</translation>
+    </message>
+    <message>
+        <source>The Claude Desktop configuration file is not valid JSON; please edit it manually:
+%1</source>
+        <translation>Файл настроек Claude Desktop содержит некорректный JSON; отредактируйте его вручную:
+%1</translation>
+    </message>
+    <message>
+        <source>Add Yeria to %1?</source>
+        <translation>Добавить Yeria в %1?</translation>
+    </message>
+    <message>
+        <source>Done. Restart Claude Desktop to use Yeria.</source>
+        <translation>Готово. Перезапустите Claude Desktop, чтобы использовать Yeria.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MergeDialog</name>
+    <message>
+        <source>Combine files</source>
+        <translation>Объединение файлов</translation>
+    </message>
+    <message>
+        <source>Drag to reorder. The files will be combined into a new document.</source>
+        <translation>Перетаскивайте, чтобы изменить порядок. Файлы будут объединены в новый документ.</translation>
+    </message>
+    <message>
+        <source>Add files...</source>
+        <translation>Добавить файлы...</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Вниз</translation>
+    </message>
+    <message>
+        <source>Combine</source>
+        <translation>Объединить</translation>
+    </message>
+    <message>
+        <source>Add files</source>
+        <translation>Добавление файлов</translation>
+    </message>
+    <message>
+        <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</source>
+        <translation>PDF и изображения (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::NUpDialog</name>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>Страниц на листе</translation>
+    </message>
+    <message>
+        <source>2 pages (side by side)</source>
+        <translation>2 страницы (рядом)</translation>
+    </message>
+    <message>
+        <source>4 pages (2 × 2)</source>
+        <translation>4 страницы (2 × 2)</translation>
+    </message>
+    <message>
+        <source>6 pages (2 × 3)</source>
+        <translation>6 страниц (2 × 3)</translation>
+    </message>
+    <message>
+        <source>9 pages (3 × 3)</source>
+        <translation>9 страниц (3 × 3)</translation>
+    </message>
+    <message>
+        <source>16 pages (4 × 4)</source>
+        <translation>16 страниц (4 × 4)</translation>
+    </message>
+    <message>
+        <source>Layout:</source>
+        <translation>Раскладка:</translation>
+    </message>
+    <message>
+        <source>Sheet size:</source>
+        <translation>Размер листа:</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::OcrDialog</name>
+    <message>
+        <source>Recognize text (OCR)</source>
+        <translation>Распознавание текста (OCR)</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Язык:</translation>
+    </message>
+    <message>
+        <source>Scan resolution:</source>
+        <translation>Разрешение сканирования:</translation>
+    </message>
+    <message>
+        <source>No OCR languages are installed in Windows. Open Settings &gt; Time &amp; language &gt; Language, add a language (for example Hebrew) and make sure "Optical character recognition" is included.</source>
+        <translation>В Windows не установлены языки распознавания. Откройте Параметры &gt; Время и язык &gt; Язык, добавьте язык и убедитесь, что включён компонент «Оптическое распознавание символов».</translation>
+    </message>
+    <message>
+        <source>Tip: to recognize Hebrew, add the Hebrew language pack in Windows settings.</source>
+        <translation>Совет: чтобы распознавать иврит, добавьте языковой пакет иврита в настройках Windows.</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Страницы</translation>
+    </message>
+    <message>
+        <source>Recognize</source>
+        <translation>Распознать</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::OutlinePanel</name>
+    <message>
+        <source>%1 (page %2)</source>
+        <translation>%1 (страница %2)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PageSelector</name>
+    <message>
+        <source>All pages (%1)</source>
+        <translation>Все страницы (%1)</translation>
+    </message>
+    <message>
+        <source>Current page (%1)</source>
+        <translation>Текущая страница (%1)</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>Страницы:</translation>
+    </message>
+    <message>
+        <source>e.g. 1-3, 5, 8-</source>
+        <translation>напр. 1-3, 5, 8-</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PdfDocument</name>
+    <message>
+        <source>Rotate pages</source>
+        <translation>Поворот страниц</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>Удаление страниц</translation>
+    </message>
+    <message>
+        <source>Insert blank page</source>
+        <translation>Вставка пустой страницы</translation>
+    </message>
+    <message>
+        <source>Insert pages</source>
+        <translation>Вставка страниц</translation>
+    </message>
+    <message>
+        <source>Move pages</source>
+        <translation>Перемещение страниц</translation>
+    </message>
+    <message>
+        <source>Crop pages</source>
+        <translation>Обрезка страниц</translation>
+    </message>
+    <message>
+        <source>Flatten</source>
+        <translation>Сведение</translation>
+    </message>
+    <message>
+        <source>Add attachment</source>
+        <translation>Добавление вложения</translation>
+    </message>
+    <message>
+        <source>Remove attachment</source>
+        <translation>Удалить вложение</translation>
+    </message>
+    <message>
+        <source>Pages per sheet</source>
+        <translation>Страниц на листе</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PdfView</name>
+    <message>
+        <source>The document's author does not allow copying text.</source>
+        <translation>Автор документа запретил копирование текста.</translation>
+    </message>
+    <message>
+        <source>Text copied</source>
+        <translation>Текст скопирован</translation>
+    </message>
+    <message>
+        <source>Go to page %1</source>
+        <translation>Перейти на страницу %1</translation>
+    </message>
+    <message>
+        <source>Blocked link</source>
+        <translation>Ссылка заблокирована</translation>
+    </message>
+    <message>
+        <source>For your security, links of type "%1" are not opened.</source>
+        <translation>В целях безопасности ссылки типа «%1» не открываются.</translation>
+    </message>
+    <message>
+        <source>Open link</source>
+        <translation>Открытие ссылки</translation>
+    </message>
+    <message>
+        <source>The document wants to open:
+%1
+
+Open it in your browser?</source>
+        <translation>Документ хочет открыть:
+%1
+
+Открыть в браузере?</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PreferencesDialog</name>
+    <message>
+        <source>Preferences</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Общие</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Язык:</translation>
+    </message>
+    <message>
+        <source>Same as Windows</source>
+        <translation>Как в Windows</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
+    <message>
+        <source>Theme:</source>
+        <translation>Тема:</translation>
+    </message>
+    <message>
+        <source>Author name (for comments):</source>
+        <translation>Имя автора (для комментариев):</translation>
+    </message>
+    <message>
+        <source>Reopen documents from the last session</source>
+        <translation>Открывать документы из прошлого сеанса</translation>
+    </message>
+    <message>
+        <source>Make Yeria the default PDF app...</source>
+        <translation>Сделать Yeria программой по умолчанию для PDF...</translation>
+    </message>
+    <message>
+        <source>Yeria was registered. Windows will now open the Default apps settings - choose Yeria for .pdf files.</source>
+        <translation>Yeria зарегистрирована. Сейчас откроются параметры приложений по умолчанию — выберите Yeria для файлов .pdf.</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>По ширине</translation>
+    </message>
+    <message>
+        <source>Fit page</source>
+        <translation>Страница целиком</translation>
+    </message>
+    <message>
+        <source>Default zoom:</source>
+        <translation>Масштаб по умолчанию:</translation>
+    </message>
+    <message>
+        <source>Highlight form fields</source>
+        <translation>Подсвечивать поля форм</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> МБ</translation>
+    </message>
+    <message>
+        <source>Page cache memory:</source>
+        <translation>Память кэша страниц:</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>Безопасность</translation>
+    </message>
+    <message>
+        <source>Ask before opening web links from documents</source>
+        <translation>Спрашивать перед открытием веб-ссылок из документов</translation>
+    </message>
+    <message>
+        <source>JavaScript in documents is never executed.</source>
+        <translation>JavaScript в документах никогда не выполняется.</translation>
+    </message>
+    <message>
+        <source>Local AI assistant (Ollama)</source>
+        <translation>Локальный ИИ-помощник (Ollama)</translation>
+    </message>
+    <message>
+        <source>Server address:</source>
+        <translation>Адрес сервера:</translation>
+    </message>
+    <message>
+        <source>automatic</source>
+        <translation>автоматически</translation>
+    </message>
+    <message>
+        <source>Model:</source>
+        <translation>Модель:</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::PropertiesDialog</name>
+    <message>
+        <source>Document properties</source>
+        <translation>Свойства документа</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Название:</translation>
+    </message>
+    <message>
+        <source>Author:</source>
+        <translation>Автор:</translation>
+    </message>
+    <message>
+        <source>Subject:</source>
+        <translation>Тема:</translation>
+    </message>
+    <message>
+        <source>Keywords:</source>
+        <translation>Ключевые слова:</translation>
+    </message>
+    <message>
+        <source>Information</source>
+        <translation>Сведения</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Файл:</translation>
+    </message>
+    <message>
+        <source>(not saved)</source>
+        <translation>(не сохранён)</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Размер:</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>Страницы:</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>Размер страницы:</translation>
+    </message>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 мм</translation>
+    </message>
+    <message>
+        <source>PDF version:</source>
+        <translation>Версия PDF:</translation>
+    </message>
+    <message>
+        <source>Creator:</source>
+        <translation>Создатель:</translation>
+    </message>
+    <message>
+        <source>Producer:</source>
+        <translation>Программа:</translation>
+    </message>
+    <message>
+        <source>Created:</source>
+        <translation>Создан:</translation>
+    </message>
+    <message>
+        <source>Modified:</source>
+        <translation>Изменён:</translation>
+    </message>
+    <message>
+        <source>Tagged (accessible):</source>
+        <translation>Теговый (доступный):</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Да</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Forms:</source>
+        <translation>Формы:</translation>
+    </message>
+    <message>
+        <source>Digital signatures:</source>
+        <translation>Цифровые подписи:</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>Безопасность</translation>
+    </message>
+    <message>
+        <source>No security</source>
+        <translation>Без защиты</translation>
+    </message>
+    <message>
+        <source>Encryption:</source>
+        <translation>Шифрование:</translation>
+    </message>
+    <message>
+        <source>Standard security, revision %1</source>
+        <translation>Стандартная защита, ревизия %1</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Разрешено</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <translation>Запрещено</translation>
+    </message>
+    <message>
+        <source>Printing:</source>
+        <translation>Печать:</translation>
+    </message>
+    <message>
+        <source>Editing:</source>
+        <translation>Редактирование:</translation>
+    </message>
+    <message>
+        <source>Copying:</source>
+        <translation>Копирование:</translation>
+    </message>
+    <message>
+        <source>Comments:</source>
+        <translation>Комментарии:</translation>
+    </message>
+    <message>
+        <source>Filling forms:</source>
+        <translation>Заполнение форм:</translation>
+    </message>
+    <message>
+        <source>Page assembly:</source>
+        <translation>Сборка страниц:</translation>
+    </message>
+    <message>
+        <source>Remove XMP metadata</source>
+        <translation>Удалить метаданные XMP</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SanitizeDialog</name>
+    <message>
+        <source>Sanitize document</source>
+        <translation>Очистка документа</translation>
+    </message>
+    <message>
+        <source>Remove hidden or potentially dangerous content before sharing the document:</source>
+        <translation>Удалить скрытое или потенциально опасное содержимое перед отправкой документа:</translation>
+    </message>
+    <message>
+        <source>JavaScript, automatic actions, launch and submit actions</source>
+        <translation>JavaScript, автоматические действия, запуск программ и отправка данных</translation>
+    </message>
+    <message>
+        <source>Embedded files (attachments)</source>
+        <translation>Встроенные файлы (вложения)</translation>
+    </message>
+    <message>
+        <source>Metadata (author, creator software, dates, XMP)</source>
+        <translation>Метаданные (автор, программа, даты, XMP)</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>Ссылки</translation>
+    </message>
+    <message>
+        <source>Comments and annotations</source>
+        <translation>Комментарии и примечания</translation>
+    </message>
+    <message>
+        <source>Sanitize</source>
+        <translation>Очистка</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignDialog</name>
+    <message>
+        <source>Sign document</source>
+        <translation>Подписание документа</translation>
+    </message>
+    <message>
+        <source>Digital ID</source>
+        <translation>Цифровое удостоверение</translation>
+    </message>
+    <message>
+        <source>Signature details</source>
+        <translation>Сведения о подписи</translation>
+    </message>
+    <message>
+        <source>Name from the digital ID</source>
+        <translation>Имя из цифрового удостоверения</translation>
+    </message>
+    <message>
+        <source>Name shown:</source>
+        <translation>Отображаемое имя:</translation>
+    </message>
+    <message>
+        <source>I approve this document</source>
+        <translation>Я утверждаю этот документ</translation>
+    </message>
+    <message>
+        <source>I am the author of this document</source>
+        <translation>Я автор этого документа</translation>
+    </message>
+    <message>
+        <source>I have reviewed this document</source>
+        <translation>Я проверил(а) этот документ</translation>
+    </message>
+    <message>
+        <source>I agree to the terms of this document</source>
+        <translation>Я согласен(на) с условиями документа</translation>
+    </message>
+    <message>
+        <source>Reason:</source>
+        <translation>Причина:</translation>
+    </message>
+    <message>
+        <source>Location:</source>
+        <translation>Место:</translation>
+    </message>
+    <message>
+        <source>Contact:</source>
+        <translation>Контакт:</translation>
+    </message>
+    <message>
+        <source>Draw...</source>
+        <translation>Нарисовать...</translation>
+    </message>
+    <message>
+        <source>Image...</source>
+        <translation>Изображение...</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Handwritten signature:</source>
+        <translation>Рукописная подпись:</translation>
+    </message>
+    <message>
+        <source>Show name, date and reason in the signature</source>
+        <translation>Показывать имя, дату и причину в подписи</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Use PAdES format (European standard, recommended)</source>
+        <translation>Формат PAdES (европейский стандарт, рекомендуется)</translation>
+    </message>
+    <message>
+        <source>Add a trusted timestamp (requires internet)</source>
+        <translation>Добавить доверенную метку времени (нужен интернет)</translation>
+    </message>
+    <message>
+        <source>Timestamp server:</source>
+        <translation>Сервер меток времени:</translation>
+    </message>
+    <message>
+        <source>Certify document (author signature)</source>
+        <translation>Заверить документ (подпись автора)</translation>
+    </message>
+    <message>
+        <source>No changes allowed</source>
+        <translation>Изменения запрещены</translation>
+    </message>
+    <message>
+        <source>Allow form filling and signing</source>
+        <translation>Разрешить заполнение форм и подписание</translation>
+    </message>
+    <message>
+        <source>Allow form filling, signing and comments</source>
+        <translation>Разрешить заполнение форм, подписание и комментарии</translation>
+    </message>
+    <message>
+        <source>Allowed changes:</source>
+        <translation>Разрешённые изменения:</translation>
+    </message>
+    <message>
+        <source>Lock form fields after signing</source>
+        <translation>Заблокировать поля формы после подписания</translation>
+    </message>
+    <message>
+        <source>Sign</source>
+        <translation>Подписать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Signature image</source>
+        <translation>Изображение подписи</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</translation>
+    </message>
+    <message>
+        <source>Open digital ID file</source>
+        <translation>Открыть файл цифрового удостоверения</translation>
+    </message>
+    <message>
+        <source>Digital ID (*.pfx *.p12)</source>
+        <translation>Цифровое удостоверение (*.pfx *.p12)</translation>
+    </message>
+    <message>
+        <source>%1 (personal ID)</source>
+        <translation>%1 (личное удостоверение)</translation>
+    </message>
+    <message>
+        <source>[smart card]</source>
+        <translation>[смарт-карта]</translation>
+    </message>
+    <message>
+        <source>Open a digital ID file (PFX/P12)...</source>
+        <translation>Открыть файл удостоверения (PFX/P12)...</translation>
+    </message>
+    <message>
+        <source>Choose from Windows certificates...</source>
+        <translation>Выбрать из сертификатов Windows...</translation>
+    </message>
+    <message>
+        <source>Create a new personal digital ID...</source>
+        <translation>Создать новое личное удостоверение...</translation>
+    </message>
+    <message>
+        <source>You have no digital ID yet. Create a personal one, open a PFX file, or insert your smart card.</source>
+        <translation>У вас пока нет цифрового удостоверения. Создайте личное, откройте файл PFX или вставьте смарт-карту.</translation>
+    </message>
+    <message>
+        <source>Windows will ask for the card PIN</source>
+        <translation>Windows запросит PIN-код карты</translation>
+    </message>
+    <message>
+        <source>You will be asked for the PIN of this digital ID.</source>
+        <translation>Будет запрошен PIN-код этого удостоверения.</translation>
+    </message>
+    <message>
+        <source>Digitally signed by %1</source>
+        <translation>Цифровая подпись: %1</translation>
+    </message>
+    <message>
+        <source>Date: %1</source>
+        <translation>Дата: %1</translation>
+    </message>
+    <message>
+        <source>Reason: %1</source>
+        <translation>Причина: %1</translation>
+    </message>
+    <message>
+        <source>Location: %1</source>
+        <translation>Место: %1</translation>
+    </message>
+    <message>
+        <source>Enter PIN</source>
+        <translation>Ввод PIN-кода</translation>
+    </message>
+    <message>
+        <source>PIN for "%1":</source>
+        <translation>PIN-код для «%1»:</translation>
+    </message>
+    <message>
+        <source>Wrong PIN. Try again:</source>
+        <translation>Неверный PIN-код. Попробуйте ещё раз:</translation>
+    </message>
+    <message>
+        <source>Wrong PIN / password</source>
+        <translation>Неверный PIN-код или пароль</translation>
+    </message>
+    <message>
+        <source>Choose a digital ID first.</source>
+        <translation>Сначала выберите цифровое удостоверение.</translation>
+    </message>
+    <message>
+        <source>Issued by: %1 · Valid until: %2%3</source>
+        <translation>Выдан: %1 · Действует до: %2%3</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignaturePad</name>
+    <message>
+        <source>Draw your signature</source>
+        <translation>Нарисуйте подпись</translation>
+    </message>
+    <message>
+        <source>Sign with the mouse, a pen or your finger:</source>
+        <translation>Распишитесь мышью, пером или пальцем:</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SignaturePanel</name>
+    <message>
+        <source>Verify again</source>
+        <translation>Проверить снова</translation>
+    </message>
+    <message>
+        <source>This document is not digitally signed.</source>
+        <translation>Документ не подписан цифровой подписью.</translation>
+    </message>
+    <message>
+        <source>INVALID - %1</source>
+        <translation>НЕДЕЙСТВИТЕЛЬНА — %1</translation>
+    </message>
+    <message>
+        <source>Valid, but the signer's identity is not verified</source>
+        <translation>Действительна, но личность подписавшего не подтверждена</translation>
+    </message>
+    <message>
+        <source>Valid signature</source>
+        <translation>Подпись действительна</translation>
+    </message>
+    <message>
+        <source>The document was changed after this signature</source>
+        <translation>Документ изменён после этой подписи</translation>
+    </message>
+    <message>
+        <source>Document timestamp</source>
+        <translation>Метка времени документа</translation>
+    </message>
+    <message>
+        <source>Certified by %1</source>
+        <translation>Заверено: %1</translation>
+    </message>
+    <message>
+        <source>Signed by %1</source>
+        <translation>Подписано: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n signature(s); %1 valid and trusted.</source>
+        <translation>
+            <numerusform>Подписей: %n; действительных и доверенных: %1.</numerusform>
+            <numerusform>Подписей: %n; действительных и доверенных: %1.</numerusform>
+            <numerusform>Подписей: %n; действительных и доверенных: %1.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Signature details</source>
+        <translation>Сведения о подписи</translation>
+    </message>
+    <message>
+        <source>Signer</source>
+        <translation>Подписавший</translation>
+    </message>
+    <message>
+        <source>Certificate</source>
+        <translation>Сертификат</translation>
+    </message>
+    <message>
+        <source>Issued by</source>
+        <translation>Издатель</translation>
+    </message>
+    <message>
+        <source>Signing time</source>
+        <translation>Время подписания</translation>
+    </message>
+    <message>
+        <source>Trusted timestamp</source>
+        <translation>Доверенная метка времени</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Место</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Формат</translation>
+    </message>
+    <message>
+        <source>Integrity</source>
+        <translation>Целостность</translation>
+    </message>
+    <message>
+        <source>The signed content has not been modified</source>
+        <translation>Подписанное содержимое не изменялось</translation>
+    </message>
+    <message>
+        <source>Identity</source>
+        <translation>Личность</translation>
+    </message>
+    <message>
+        <source>The certificate is trusted by Windows</source>
+        <translation>Сертификат является доверенным в Windows</translation>
+    </message>
+    <message>
+        <source>Coverage</source>
+        <translation>Охват</translation>
+    </message>
+    <message>
+        <source>The signature covers the entire document</source>
+        <translation>Подпись охватывает весь документ</translation>
+    </message>
+    <message>
+        <source>Changes were added after signing. Use "View signed version" to see what was signed.</source>
+        <translation>После подписания были внесены изменения. Используйте «Показать подписанную версию», чтобы увидеть подписанное.</translation>
+    </message>
+    <message>
+        <source>Certification</source>
+        <translation>Заверение</translation>
+    </message>
+    <message>
+        <source>Allowed changes level %1</source>
+        <translation>Уровень разрешённых изменений %1</translation>
+    </message>
+    <message>
+        <source>Show certificate</source>
+        <translation>Показать сертификат</translation>
+    </message>
+    <message>
+        <source>View signed version</source>
+        <translation>Показать подписанную версию</translation>
+    </message>
+    <message>
+        <source>%1 (signed version)</source>
+        <translation>%1 (подписанная версия)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::SplitDialog</name>
+    <message>
+        <source>Split document</source>
+        <translation>Разделение документа</translation>
+    </message>
+    <message>
+        <source>Every</source>
+        <translation>Каждые</translation>
+    </message>
+    <message>
+        <source> pages</source>
+        <translation> стр.</translation>
+    </message>
+    <message>
+        <source>By ranges:</source>
+        <translation>По диапазонам:</translation>
+    </message>
+    <message>
+        <source>e.g. 1-3; 4-10; 11-</source>
+        <translation>напр. 1-3; 4-10; 11-</translation>
+    </message>
+    <message>
+        <source>At top-level bookmarks</source>
+        <translation>По закладкам верхнего уровня</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Разделить</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::TextBoxDialog</name>
+    <message>
+        <source>Add text</source>
+        <translation>Добавить текст</translation>
+    </message>
+    <message>
+        <source>Type text in any language...</source>
+        <translation>Введите текст на любом языке...</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>Шрифт:</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Жирный</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Курсив</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Размер:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>Цвет:</translation>
+    </message>
+    <message>
+        <source>Automatic (by language)</source>
+        <translation>Автоматически (по языку)</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Слева</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Справа</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>Выравнивание:</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation>Рамка</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ThumbnailPanel</name>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>Повернуть вправо</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>Повернуть влево</translation>
+    </message>
+    <message>
+        <source>Extract pages...</source>
+        <translation>Извлечь страницы...</translation>
+    </message>
+    <message>
+        <source>Print pages...</source>
+        <translation>Печать страниц...</translation>
+    </message>
+    <message>
+        <source>Delete pages</source>
+        <translation>Удаление страниц</translation>
+    </message>
+    <message>
+        <source>Insert blank page</source>
+        <translation>Вставка пустой страницы</translation>
+    </message>
+    <message>
+        <source>Insert pages from file...</source>
+        <translation>Вставить страницы из файла...</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WatermarkDialog</name>
+    <message>
+        <source>Watermark</source>
+        <translation>Водяной знак</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Изображение</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>Тип:</translation>
+    </message>
+    <message>
+        <source>CONFIDENTIAL</source>
+        <translation>КОНФИДЕНЦИАЛЬНО</translation>
+    </message>
+    <message>
+        <source>Text:</source>
+        <translation>Текст:</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Обзор...</translation>
+    </message>
+    <message>
+        <source>Image:</source>
+        <translation>Изображение:</translation>
+    </message>
+    <message>
+        <source>Choose image</source>
+        <translation>Выбор изображения</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.webp)</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>Шрифт:</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>Цвет:</translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation>Непрозрачность:</translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation>Угол:</translation>
+    </message>
+    <message>
+        <source>Size (of page):</source>
+        <translation>Размер (от страницы):</translation>
+    </message>
+    <message>
+        <source>Place behind page content</source>
+        <translation>Поместить за содержимым страницы</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Страницы</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>Добавить водяной знак</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::tools</name>
+    <message>
+        <source>Add text</source>
+        <translation>Добавить текст</translation>
+    </message>
+    <message>
+        <source>Add image</source>
+        <translation>Добавить изображение</translation>
+    </message>
+    <message>
+        <source>Add arrow</source>
+        <translation>Добавление стрелки</translation>
+    </message>
+    <message>
+        <source>Add line</source>
+        <translation>Добавление линии</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>Водяной знак</translation>
+    </message>
+    <message>
+        <source>Header and footer</source>
+        <translation>Колонтитулы</translation>
+    </message>
+    <message>
+        <source>Compress images</source>
+        <translation>Сжатие изображений</translation>
+    </message>
+    <message>
+        <source>Cannot read image: %1</source>
+        <translation>Не удалось прочитать изображение: %1</translation>
+    </message>
+    <message>
+        <source>Cannot open %1</source>
+        <translation>Не удалось открыть %1</translation>
+    </message>
+</context>
+</TS>

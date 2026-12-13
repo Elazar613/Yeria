@@ -1,0 +1,1144 @@
+#include "ui/DocumentTab.h"
+
+#include "app/Icons.h"
+#include "app/Settings.h"
+#include "core/Exporter.h"
+#include "core/Ocr.h"
+#include "core/QpdfTools.h"
+#include "core/Redactor.h"
+#include "core/Signer.h"
+#include "core/Tools.h"
+#include "ui/AiAssistant.h"
+#include "ui/Dialogs.h"
+#include "ui/Panels.h"
+#include "ui/SignDialog.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QColorDialog>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QImageReader>
+#include <QInputDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPrintDialog>
+#include <QPrinter>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QSaveFile>
+#include <QShortcut>
+#include <QSplitter>
+#include <QTabWidget>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QtConcurrent/QtConcurrentRun>
+
+#include <fpdf_annot.h>
+
+namespace yeria {
+
+// PDF permission bits (PDF 32000-1, table 22)
+static constexpr unsigned long kPermPrint = 1u << 2;
+static constexpr unsigned long kPermModify = 1u << 3;
+static constexpr unsigned long kPermCopy = 1u << 4;
+static constexpr unsigned long kPermAnnotate = 1u << 5;
+static constexpr unsigned long kPermAssemble = 1u << 10;
+
+DocumentTab* DocumentTab::openFile(const QString& path, QWidget* parent, QString* error) {
+    auto doc = openDocument(path, parent, error);
+    return doc ? new DocumentTab(std::move(doc), parent) : nullptr;
+}
+
+std::unique_ptr<PdfDocument> DocumentTab::openDocument(const QString& path, QWidget* parent, QString* error) {
+    QByteArray password;
+    PdfDocument::OpenStatus st;
+    auto doc = PdfDocument::open(path, password, &st);
+    int attempts = 0;
+    while (!doc && st == PdfDocument::OpenStatus::PasswordRequired && attempts < 5) {
+        bool ok;
+        QString pw = askPassword(parent, QFileInfo(path).fileName(), attempts > 0, &ok);
+        if (!ok) return nullptr;
+        password = pw.toUtf8();
+        doc = PdfDocument::open(path, password, &st);
+        ++attempts;
+    }
+    if (!doc) {
+        if (error) {
+            switch (st) {
+            case PdfDocument::OpenStatus::FileError: *error = tr("The file could not be opened."); break;
+            case PdfDocument::OpenStatus::FormatError: *error = tr("The file is not a PDF or is damaged."); break;
+            case PdfDocument::OpenStatus::SecurityError: *error = tr("The document uses an unsupported security method."); break;
+            case PdfDocument::OpenStatus::PasswordRequired: *error = tr("Incorrect password."); break;
+            default: *error = tr("Unknown error."); break;
+            }
+        }
+        return nullptr;
+    }
+    return doc;
+}
+
+DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QWidget(parent), m_doc(std::move(doc)) {
+    m_doc->setAuthor(Settings::instance().author());
+    auto* lay = new QVBoxLayout(this);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(0);
+
+    // ---- info bar
+    m_infoBar = new QWidget(this);
+    m_infoBar->setAutoFillBackground(true);
+    m_infoBar->setObjectName("infoBar");
+    auto* il = new QHBoxLayout(m_infoBar);
+    il->setContentsMargins(8, 4, 8, 4);
+    m_infoText = new QLabel(m_infoBar);
+    m_infoText->setWordWrap(true);
+    m_infoAction1 = new QPushButton(m_infoBar);
+    m_infoAction2 = new QPushButton(m_infoBar);
+    il->addWidget(m_infoText, 1);
+    il->addWidget(m_infoAction1);
+    il->addWidget(m_infoAction2);
+    m_infoBar->hide();
+    lay->addWidget(m_infoBar);
+
+    // ---- search bar
+    m_searchBar = new QWidget(this);
+    auto* sl = new QHBoxLayout(m_searchBar);
+    sl->setContentsMargins(6, 3, 6, 3);
+    m_searchEdit = new QLineEdit(m_searchBar);
+    m_searchEdit->setPlaceholderText(tr("Find in document"));
+    m_searchEdit->setClearButtonEnabled(true);
+    auto* prev = new QToolButton(m_searchBar);
+    prev->setIcon(Icons::get("chevron-up"));
+    prev->setToolTip(tr("Previous (Shift+F3)"));
+    auto* next = new QToolButton(m_searchBar);
+    next->setIcon(Icons::get("chevron-down"));
+    next->setToolTip(tr("Next (F3)"));
+    m_matchCase = new QCheckBox(tr("Match case"), m_searchBar);
+    m_wholeWord = new QCheckBox(tr("Whole words"), m_searchBar);
+    m_searchStatus = new QLabel(m_searchBar);
+    auto* close = new QToolButton(m_searchBar);
+    close->setIcon(Icons::get("x"));
+    close->setAutoRaise(true);
+    sl->addWidget(m_searchEdit, 1);
+    sl->addWidget(prev);
+    sl->addWidget(next);
+    sl->addWidget(m_matchCase);
+    sl->addWidget(m_wholeWord);
+    sl->addWidget(m_searchStatus);
+    sl->addWidget(close);
+    m_searchBar->hide();
+    lay->addWidget(m_searchBar);
+    connect(m_searchEdit, &QLineEdit::returnPressed, this, [this] {
+        if (QApplication::keyboardModifiers() & Qt::ShiftModifier) findPrev();
+        else findNext();
+    });
+    connect(next, &QToolButton::clicked, this, &DocumentTab::findNext);
+    connect(prev, &QToolButton::clicked, this, &DocumentTab::findPrev);
+    connect(m_matchCase, &QCheckBox::toggled, this, [this] { m_lastQuery.clear(); });
+    connect(m_wholeWord, &QCheckBox::toggled, this, [this] { m_lastQuery.clear(); });
+    connect(close, &QToolButton::clicked, this, [this] {
+        m_searchBar->hide();
+        m_hits.clear();
+        m_view->setSearchHits({}, -1);
+        m_view->setFocus();
+    });
+    auto* esc = new QShortcut(QKeySequence(Qt::Key_Escape), m_searchEdit, nullptr, nullptr, Qt::WidgetShortcut);
+    connect(esc, &QShortcut::activated, close, &QToolButton::click);
+    connect(&m_searchWatcher, &QFutureWatcher<QVector<SearchHit>>::finished, this, [this] {
+        m_hits = m_searchWatcher.result();
+        m_hitIndex = -1;
+        // start from the current page
+        for (int i = 0; i < m_hits.size(); ++i)
+            if (m_hits[i].page >= m_view->currentPage()) {
+                m_hitIndex = i;
+                break;
+            }
+        if (m_hitIndex < 0 && !m_hits.isEmpty()) m_hitIndex = 0;
+        m_view->setSearchHits(m_hits, m_hitIndex);
+        m_searchStatus->setText(m_hits.isEmpty() ? tr("Not found") : tr("%1 of %2").arg(m_hitIndex + 1).arg(m_hits.size()));
+        QApplication::restoreOverrideCursor();
+    });
+
+    // ---- main area
+    m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_sidebar = new QTabWidget(m_splitter);
+    m_sidebar->setDocumentMode(true);
+    m_sidebar->setTabPosition(QTabWidget::North);
+    m_thumbs = new ThumbnailPanel(m_sidebar);
+    m_outline = new OutlinePanel(m_sidebar);
+    m_annots = new AnnotationPanel(m_sidebar);
+    m_attachments = new AttachmentPanel(m_sidebar);
+    m_signatures = new SignaturePanel(m_sidebar);
+    m_ai = new AiAssistant(m_sidebar);
+    m_sidebar->addTab(m_thumbs, Icons::get("layout-grid"), QString());
+    m_sidebar->addTab(m_outline, Icons::get("bookmark"), QString());
+    m_sidebar->addTab(m_annots, Icons::get("message"), QString());
+    m_sidebar->addTab(m_attachments, Icons::get("paperclip"), QString());
+    m_sidebar->addTab(m_signatures, Icons::get("certificate"), QString());
+    m_sidebar->addTab(m_ai, Icons::get("robot"), QString());
+    m_sidebar->setTabToolTip(0, tr("Pages"));
+    m_sidebar->setTabToolTip(1, tr("Bookmarks"));
+    m_sidebar->setTabToolTip(2, tr("Comments"));
+    m_sidebar->setTabToolTip(3, tr("Attachments"));
+    m_sidebar->setTabToolTip(4, tr("Signatures"));
+    m_sidebar->setTabToolTip(5, tr("AI assistant (local)"));
+    m_view = new PdfView(m_splitter);
+    m_splitter->addWidget(m_sidebar);
+    m_splitter->addWidget(m_view);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setSizes({200, 900});
+    lay->addWidget(m_splitter, 1);
+
+    m_view->setDocument(m_doc.get());
+    m_thumbs->setDocument(m_doc.get());
+    m_outline->setDocument(m_doc.get());
+    m_annots->setDocument(m_doc.get());
+    m_attachments->setDocument(m_doc.get());
+    m_signatures->setDocument(m_doc.get());
+    m_ai->setDocument(m_doc.get());
+    m_ai->setSelectionProvider([this] { return m_view->selectedText(); });
+    if (!m_outline->isEmpty()) m_sidebar->setCurrentIndex(1);
+    if (m_doc->signatureCount() > 0) m_sidebar->setCurrentIndex(4);
+
+    // ---- wiring
+    connect(m_view, &PdfView::currentPageChanged, this, [this](int p) {
+        m_thumbs->setCurrentPage(p);
+        emit pageInfoChanged(p, m_doc->pageCount());
+    });
+    connect(m_view, &PdfView::zoomChanged, this, &DocumentTab::zoomInfoChanged);
+    connect(m_view, &PdfView::statusMessage, this, &DocumentTab::statusMessage);
+    connect(m_view, &PdfView::selectionChanged, this, &DocumentTab::stateChanged);
+    connect(m_view, &PdfView::requestTextBox, this, &DocumentTab::onRequestTextBox);
+    connect(m_view, &PdfView::requestImage, this, &DocumentTab::onRequestImage);
+    connect(m_view, &PdfView::requestNote, this, &DocumentTab::onRequestNote);
+    connect(m_view, &PdfView::requestSignature, this, &DocumentTab::onRequestSignature);
+    connect(m_view, &PdfView::requestCrop, this, &DocumentTab::onRequestCrop);
+    connect(m_view, &PdfView::requestSnapshot, this, &DocumentTab::onRequestSnapshot);
+    connect(m_view, &PdfView::annotationActivated, this, &DocumentTab::onAnnotationActivated);
+    connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
+    connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
+    connect(m_thumbs, &ThumbnailPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
+    connect(m_outline, &OutlinePanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
+    connect(m_annots, &AnnotationPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
+    connect(m_annots, &AnnotationPanel::annotationActivated, this, &DocumentTab::onAnnotationActivated);
+    connect(m_signatures, &SignaturePanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
+    connect(m_signatures, &SignaturePanel::openSignedRevision, this, &DocumentTab::openDataRequested);
+    connect(m_signatures, &SignaturePanel::verified, this, &DocumentTab::updateInfoBar);
+    connect(m_thumbs, &ThumbnailPanel::requestRotate, this, [this](const QList<int>& p, int q) {
+        if (checkPermission(kPermAssemble, tr("rotate pages"))) m_doc->rotatePages(p, q);
+    });
+    connect(m_thumbs, &ThumbnailPanel::requestDelete, this, [this](const QList<int>& p) {
+        if (!checkPermission(kPermAssemble, tr("delete pages"))) return;
+        if (p.size() >= m_doc->pageCount()) {
+            QMessageBox::warning(this, tr("Delete pages"), tr("A document must keep at least one page."));
+            return;
+        }
+        if (QMessageBox::question(this, tr("Delete pages"), tr("Delete %n page(s)?", "", int(p.size()))) == QMessageBox::Yes) m_doc->deletePages(p);
+    });
+    connect(m_thumbs, &ThumbnailPanel::requestExtract, this, [this](const QList<int>& p) { extractPagesDialog(p); });
+    connect(m_thumbs, &ThumbnailPanel::requestInsertBlank, this, &DocumentTab::insertBlank);
+    connect(m_thumbs, &ThumbnailPanel::requestInsertFile, this, &DocumentTab::insertFromFile);
+    connect(m_thumbs, &ThumbnailPanel::requestInsertFiles, this, &DocumentTab::insertFiles);
+    connect(m_thumbs, &ThumbnailPanel::requestPrint, this, [this](const QList<int>& p) { print(p); });
+    connect(m_thumbs, &ThumbnailPanel::requestMove, this, [this](const QList<int>& p, int dest) {
+        if (checkPermission(kPermAssemble, tr("move pages"))) m_doc->movePages(p, dest);
+    });
+    connect(m_doc.get(), &PdfDocument::modifiedChanged, this, &DocumentTab::titleChanged);
+    connect(m_doc.get(), &PdfDocument::historyChanged, this, &DocumentTab::stateChanged);
+    connect(m_doc.get(), &PdfDocument::structureChanged, this, [this] {
+        emit pageInfoChanged(m_view->currentPage(), m_doc->pageCount());
+        m_attachments->rebuild();
+    });
+    updateInfoBar();
+}
+
+DocumentTab::~DocumentTab() {
+    m_searchWatcher.waitForFinished();
+}
+
+QString DocumentTab::title() const { return m_doc->displayName() + (m_doc->isModified() ? QStringLiteral(" *") : QString()); }
+
+void DocumentTab::setSidebarVisible(bool on) { m_sidebar->setVisible(on); }
+bool DocumentTab::sidebarVisible() const { return m_sidebar->isVisible(); }
+void DocumentTab::showSidebarPage(int index) {
+    m_sidebar->show();
+    m_sidebar->setCurrentIndex(index);
+}
+
+bool DocumentTab::checkPermission(unsigned long bit, const QString& what) {
+    if (!m_doc->isEncrypted() || (m_doc->permissions() & bit)) return true;
+    QMessageBox::warning(this, tr("Restricted document"),
+                         tr("The author of this document does not allow you to %1.\nRemove the security (with the owner password) to make changes.").arg(what));
+    return false;
+}
+
+// ------------------------------------------------------------------ save
+bool DocumentTab::maybeSave() {
+    if (!m_doc->isModified()) return true;
+    auto r = QMessageBox::question(this, tr("Unsaved changes"), tr("Save changes to \"%1\"?").arg(m_doc->displayName()),
+                                   QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (r == QMessageBox::Cancel) return false;
+    if (r == QMessageBox::Discard) return true;
+    return save();
+}
+
+bool DocumentTab::save() {
+    if (m_doc->filePath().isEmpty()) return saveAs();
+    QString err;
+    if (!m_doc->save(&err)) {
+        QMessageBox::critical(this, tr("Save"), tr("Could not save the file:\n%1").arg(err));
+        return false;
+    }
+    Settings::instance().addRecentFile(m_doc->filePath());
+    emit statusMessage(tr("Saved"));
+    emit titleChanged();
+    m_signatures->verify();
+    return true;
+}
+
+bool DocumentTab::saveAs() {
+    QString suggested = m_doc->filePath().isEmpty() ? QDir(Settings::instance().lastDirectory()).filePath(m_doc->displayName() + ".pdf")
+                                                    : m_doc->filePath();
+    QString path = QFileDialog::getSaveFileName(this, tr("Save as"), suggested, tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return false;
+    if (!path.endsWith(".pdf", Qt::CaseInsensitive)) path += ".pdf";
+    QString err;
+    if (!m_doc->saveAs(path, &err)) {
+        QMessageBox::critical(this, tr("Save"), tr("Could not save the file:\n%1").arg(err));
+        return false;
+    }
+    Settings::instance().setLastDirectory(QFileInfo(path).absolutePath());
+    Settings::instance().addRecentFile(path);
+    emit titleChanged();
+    return true;
+}
+
+bool DocumentTab::saveCopy() {
+    QString path = QFileDialog::getSaveFileName(this, tr("Save a copy"), QFileInfo(m_doc->filePath()).completeBaseName() + tr(" - copy") + ".pdf",
+                                                tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return false;
+    QSaveFile f(path);
+    QByteArray b = m_doc->saveToBytes();
+    if (b.isEmpty() || !f.open(QIODevice::WriteOnly) || f.write(b) != b.size() || !f.commit()) {
+        QMessageBox::critical(this, tr("Save"), tr("Could not save the file."));
+        return false;
+    }
+    return true;
+}
+
+void DocumentTab::reloadFromDisk() {
+    if (m_doc->filePath().isEmpty()) return;
+    if (m_doc->isModified() &&
+        QMessageBox::question(this, tr("Reload"), tr("Discard your changes and reload the file from disk?")) != QMessageBox::Yes)
+        return;
+    QFile f(m_doc->filePath());
+    if (!f.open(QIODevice::ReadOnly)) return;
+    m_doc->reloadFromBytes(f.readAll());
+    m_doc->setModified(false);
+    m_signatures->verify();
+}
+
+bool DocumentTab::applyBytes(const QByteArray& bytes, const QString& label, const QByteArray& newPassword) {
+    if (bytes.isEmpty()) return false;
+    m_doc->checkpoint(label);
+    if (!m_doc->reloadFromBytes(bytes, newPassword)) {
+        m_doc->undo();
+        QMessageBox::critical(this, label, tr("The result could not be loaded."));
+        return false;
+    }
+    m_doc->setModified(true);
+    return true;
+}
+
+// ------------------------------------------------------------------ info bar
+void DocumentTab::updateInfoBar() {
+    disconnect(m_infoAction1, nullptr, nullptr, nullptr);
+    disconnect(m_infoAction2, nullptr, nullptr, nullptr);
+    m_infoAction1->hide();
+    m_infoAction2->hide();
+    QPalette pal = m_infoBar->palette();
+    auto show = [&](const QString& text, const QColor& bg) {
+        m_infoText->setText(text);
+        QColor c = bg;
+        if (palette().color(QPalette::Window).lightness() < 128) c = c.darker(330);
+        pal.setColor(QPalette::Window, c);
+        m_infoBar->setPalette(pal);
+        m_infoBar->show();
+    };
+    int marks = 0;
+    for (const auto& v : m_view->redactionMarks()) marks += int(v.size());
+    if (marks > 0) {
+        show(tr("%n area(s) marked for redaction. Applying removes the content permanently.", "", marks), QColor(255, 225, 225));
+        m_infoAction1->setText(tr("Apply redactions"));
+        m_infoAction1->show();
+        connect(m_infoAction1, &QPushButton::clicked, this, &DocumentTab::applyRedactions);
+        m_infoAction2->setText(tr("Clear marks"));
+        m_infoAction2->show();
+        connect(m_infoAction2, &QPushButton::clicked, m_view, &PdfView::clearRedactionMarks);
+        return;
+    }
+    if (m_doc->signatureCount() > 0) {
+        const auto& r = m_signatures->results();
+        bool allOk = !r.isEmpty() && std::all_of(r.begin(), r.end(), [](const SignatureStatus& s) { return s.integrityOk && s.certificateTrusted; });
+        bool anyBad = std::any_of(r.begin(), r.end(), [](const SignatureStatus& s) { return !s.integrityOk; });
+        show(anyBad ? tr("At least one signature is INVALID.")
+             : allOk ? tr("Signed and all signatures are valid.")
+                     : tr("This document is signed. Some signatures could not be fully verified."),
+             anyBad ? QColor(255, 220, 220) : allOk ? QColor(220, 245, 220) : QColor(255, 245, 205));
+        m_infoAction1->setText(tr("Signature panel"));
+        m_infoAction1->show();
+        connect(m_infoAction1, &QPushButton::clicked, this, [this] { showSidebarPage(4); });
+        return;
+    }
+    if (m_doc->hasForm()) {
+        show(tr("This document contains form fields you can fill in."), QColor(225, 235, 255));
+        m_infoAction1->setText(m_doc->isEncrypted() && !(m_doc->permissions() & (1 << 8)) ? QString() : tr("Highlight fields"));
+        m_infoAction1->setCheckable(true);
+        m_infoAction1->setChecked(Settings::instance().highlightForms());
+        m_infoAction1->show();
+        connect(m_infoAction1, &QPushButton::toggled, this, [this](bool on) {
+            m_doc->setFormHighlight(on);
+            m_view->refresh();
+        });
+        return;
+    }
+    if (m_doc->isEncrypted()) {
+        show(tr("This document is protected. Some actions may be restricted by its author."), QColor(255, 245, 205));
+        return;
+    }
+    m_infoBar->hide();
+}
+
+// ------------------------------------------------------------------ search
+void DocumentTab::showSearch() {
+    m_searchBar->show();
+    QString sel = m_view->selectedText().simplified();
+    if (!sel.isEmpty() && sel.size() < 100) m_searchEdit->setText(sel);
+    m_searchEdit->setFocus();
+    m_searchEdit->selectAll();
+}
+
+void DocumentTab::runSearch() {
+    QString q = m_searchEdit->text();
+    if (q.isEmpty()) return;
+    m_lastQuery = q;
+    if (m_searchWatcher.isRunning()) return;
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    m_searchStatus->setText(tr("Searching..."));
+    PdfDocument* d = m_doc.get();
+    bool cs = m_matchCase->isChecked(), ww = m_wholeWord->isChecked();
+    m_searchWatcher.setFuture(QtConcurrent::run([d, q, cs, ww] { return d->search(q, cs, ww); }));
+}
+
+void DocumentTab::findNext() {
+    if (m_searchBar->isHidden()) return showSearch();
+    if (m_searchEdit->text() != m_lastQuery) return runSearch();
+    if (m_hits.isEmpty()) return;
+    m_hitIndex = (m_hitIndex + 1) % m_hits.size();
+    m_view->setCurrentHit(m_hitIndex);
+    m_searchStatus->setText(tr("%1 of %2").arg(m_hitIndex + 1).arg(m_hits.size()));
+}
+
+void DocumentTab::findPrev() {
+    if (m_searchBar->isHidden()) return showSearch();
+    if (m_searchEdit->text() != m_lastQuery) return runSearch();
+    if (m_hits.isEmpty()) return;
+    m_hitIndex = (m_hitIndex - 1 + m_hits.size()) % m_hits.size();
+    m_view->setCurrentHit(m_hitIndex);
+    m_searchStatus->setText(tr("%1 of %2").arg(m_hitIndex + 1).arg(m_hits.size()));
+}
+
+// ------------------------------------------------------------------ print / export
+void DocumentTab::print(const QList<int>& pagesIn) {
+    if (!checkPermission(kPermPrint, tr("print"))) return;
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setDocName(m_doc->displayName());
+    printer.setFromTo(1, m_doc->pageCount());
+    QPrintDialog dlg(&printer, this);
+    dlg.setOption(QAbstractPrintDialog::PrintCurrentPage, true);
+    dlg.setOption(QAbstractPrintDialog::PrintSelection, false);
+    if (!pagesIn.isEmpty()) {
+        printer.setPrintRange(QPrinter::PageRange);
+        printer.setFromTo(pagesIn.first() + 1, pagesIn.last() + 1);
+    }
+    if (dlg.exec() != QDialog::Accepted) return;
+    QList<int> pages;
+    switch (printer.printRange()) {
+    case QPrinter::PageRange:
+        for (int i = printer.fromPage(); i <= printer.toPage(); ++i) pages << i - 1;
+        break;
+    case QPrinter::CurrentPage: pages << m_view->currentPage(); break;
+    default:
+        for (int i = 0; i < m_doc->pageCount(); ++i) pages << i;
+        break;
+    }
+    const int dpi = std::min(300, printer.resolution());
+    QPainter p;
+    if (!p.begin(&printer)) {
+        QMessageBox::warning(this, tr("Print"), tr("Could not start printing."));
+        return;
+    }
+    QProgressDialog prog(tr("Printing..."), tr("Cancel"), 0, int(pages.size()), this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.setMinimumDuration(400);
+    for (int i = 0; i < pages.size(); ++i) {
+        prog.setValue(i);
+        if (prog.wasCanceled()) {
+            printer.abort();
+            break;
+        }
+        if (i > 0) printer.newPage();
+        QRectF area = printer.pageLayout().paintRectPixels(printer.resolution());
+        area.moveTo(0, 0);
+        QSizeF ps = m_doc->pageSize(pages[i]);
+        bool rotate = (ps.width() > ps.height()) != (area.width() > area.height());
+        QSizeF fitted = (rotate ? ps.transposed() : ps).scaled(area.size(), Qt::KeepAspectRatio);
+        double scaleToPrinter = fitted.width() / (rotate ? ps.height() : ps.width());
+        QImage img = m_doc->render(pages[i], std::min(dpi / 72.0, scaleToPrinter), true);
+        p.save();
+        QRectF target(area.center() - QPointF(fitted.width() / 2, fitted.height() / 2), fitted);
+        if (rotate) {
+            p.translate(target.center());
+            p.rotate(90);
+            p.translate(-target.height() / 2, -target.width() / 2);
+            p.drawImage(QRectF(0, 0, target.height(), target.width()), img);
+        } else {
+            p.drawImage(target, img);
+        }
+        p.restore();
+        QApplication::processEvents();
+    }
+    p.end();
+}
+
+void DocumentTab::exportImages() {
+    ExportImagesDialog d(m_doc->pageCount(), m_view->currentPage(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QString dir = QFileDialog::getExistingDirectory(this, tr("Choose folder"), Settings::instance().lastDirectory());
+    if (dir.isEmpty()) return;
+    QProgressDialog prog(tr("Exporting..."), tr("Cancel"), 0, 100, this);
+    prog.setWindowModality(Qt::WindowModal);
+    QStringList files = exportPagesAsImages(*m_doc, d.pages(), dir, QFileInfo(m_doc->displayName()).completeBaseName(), d.format(), d.dpi(),
+                                            d.quality(), [&](int done, int total) {
+                                                prog.setMaximum(total);
+                                                prog.setValue(done);
+                                                QApplication::processEvents();
+                                                return !prog.wasCanceled();
+                                            });
+    emit statusMessage(tr("%n image(s) exported", "", int(files.size())));
+}
+
+void DocumentTab::exportText() {
+    if (!checkPermission(kPermCopy, tr("copy content"))) return;
+    QString path = QFileDialog::getSaveFileName(this, tr("Export text"), QFileInfo(m_doc->displayName()).completeBaseName() + ".txt",
+                                                tr("Text files (*.txt)"));
+    if (path.isEmpty()) return;
+    if (!yeria::exportText(*m_doc, path)) QMessageBox::warning(this, tr("Export"), tr("Could not write the file."));
+}
+
+void DocumentTab::exportHtml() {
+    if (!checkPermission(kPermCopy, tr("copy content"))) return;
+    QString path = QFileDialog::getSaveFileName(this, tr("Export HTML"), QFileInfo(m_doc->displayName()).completeBaseName() + ".html",
+                                                tr("Web pages (*.html)"));
+    if (path.isEmpty()) return;
+    if (!yeria::exportHtml(*m_doc, path)) QMessageBox::warning(this, tr("Export"), tr("Could not write the file."));
+}
+
+void DocumentTab::extractImagesAction() {
+    if (!checkPermission(kPermCopy, tr("copy content"))) return;
+    QString dir = QFileDialog::getExistingDirectory(this, tr("Choose folder"), Settings::instance().lastDirectory());
+    if (dir.isEmpty()) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QStringList files = extractImages(*m_doc, dir, QFileInfo(m_doc->displayName()).completeBaseName());
+    QApplication::restoreOverrideCursor();
+    QMessageBox::information(this, tr("Extract images"), tr("%n image(s) saved.", "", int(files.size())));
+}
+
+void DocumentTab::properties() {
+    PropertiesDialog d(m_doc.get(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    auto changed = d.changedInfo();
+    if (changed.isEmpty() && !d.removeXmp()) return;
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    if (m_doc->signatureCount() > 0 &&
+        QMessageBox::question(this, tr("Signed document"), tr("Changing the properties rewrites the file and invalidates the existing signatures. Continue?")) !=
+            QMessageBox::Yes)
+        return;
+    auto r = qpdftools::setInfo(m_doc->saveToBytes(), m_doc->password(), changed, d.removeXmp());
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Properties"), r.error);
+        return;
+    }
+    applyBytes(r.data, tr("Document properties"));
+}
+
+// ------------------------------------------------------------------ pages
+void DocumentTab::rotateCurrent(int q) {
+    if (!checkPermission(kPermAssemble, tr("rotate pages"))) return;
+    QList<int> sel = m_thumbs->selectedPages();
+    if (sel.size() <= 1) sel = {m_view->currentPage()};
+    m_doc->rotatePages(sel, q);
+}
+
+void DocumentTab::rotatePagesDialog() {
+    if (!checkPermission(kPermAssemble, tr("rotate pages"))) return;
+    PageRangeDialog d(tr("Rotate pages"), tr("Rotate 90° clockwise:"), m_doc->pageCount(), m_view->currentPage(), this, true);
+    if (d.exec() == QDialog::Accepted && !d.pages().isEmpty()) m_doc->rotatePages(d.pages(), 1);
+}
+
+void DocumentTab::deletePagesDialog() {
+    if (!checkPermission(kPermAssemble, tr("delete pages"))) return;
+    PageRangeDialog d(tr("Delete pages"), tr("Pages to delete:"), m_doc->pageCount(), m_view->currentPage(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QList<int> p = d.pages();
+    if (p.isEmpty()) return;
+    if (p.size() >= m_doc->pageCount()) {
+        QMessageBox::warning(this, tr("Delete pages"), tr("A document must keep at least one page."));
+        return;
+    }
+    m_doc->deletePages(p);
+}
+
+void DocumentTab::insertBlank(int at) {
+    if (!checkPermission(kPermAssemble, tr("insert pages"))) return;
+    if (at < 0) at = m_view->currentPage() + 1;
+    InsertBlankDialog d(m_doc->pageSize(m_view->currentPage()), this);
+    if (d.exec() != QDialog::Accepted) return;
+    for (int i = 0; i < d.count(); ++i) m_doc->insertBlankPage(at + i, d.pageSize());
+    m_view->goToPage(at);
+}
+
+void DocumentTab::insertFromFile(int at) {
+    if (!checkPermission(kPermAssemble, tr("insert pages"))) return;
+    QStringList files = QFileDialog::getOpenFileNames(this, tr("Insert pages from"), Settings::instance().lastDirectory(),
+                                                      tr("PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp)"));
+    if (files.isEmpty()) return;
+    insertFiles(files, at < 0 ? m_view->currentPage() + 1 : at);
+}
+
+void DocumentTab::insertFiles(const QStringList& files, int at) {
+    if (!checkPermission(kPermAssemble, tr("insert pages"))) return;
+    int pos = at;
+    for (const QString& f : files) {
+        std::unique_ptr<PdfDocument> src;
+        if (f.endsWith(".pdf", Qt::CaseInsensitive)) {
+            QString err;
+            std::unique_ptr<DocumentTab> tmp(DocumentTab::openFile(f, nullptr, &err));
+            if (!tmp) {
+                if (!err.isEmpty()) QMessageBox::warning(this, tr("Insert"), QStringLiteral("%1\n%2").arg(f, err));
+                continue;
+            }
+            src = std::move(tmp->m_doc);
+            tmp->m_view->setDocument(nullptr);
+        } else {
+            QString err;
+            src = tools::imagesToPdf({f}, m_doc->pageSize(m_view->currentPage()), 18, &err);
+        }
+        if (!src) continue;
+        QList<int> all;
+        for (int i = 0; i < src->pageCount(); ++i) all << i;
+        m_doc->importPages(*src, all, pos);
+        pos += src->pageCount();
+    }
+}
+
+void DocumentTab::extractPagesDialog(const QList<int>& preset) {
+    if (!checkPermission(kPermCopy, tr("extract pages"))) return;
+    QList<int> pages = preset;
+    bool deleteAfter = false;
+    if (pages.isEmpty()) {
+        PageRangeDialog d(tr("Extract pages"), tr("Pages to extract into a new document:"), m_doc->pageCount(), m_view->currentPage(), this);
+        auto* del = new QCheckBox(tr("Delete the pages from this document after extracting"));
+        d.addCheckBox(del);
+        if (d.exec() != QDialog::Accepted) return;
+        pages = d.pages();
+        deleteAfter = del->isChecked();
+    }
+    if (pages.isEmpty()) return;
+    auto sub = m_doc->extractPages(pages);
+    if (!sub) return;
+    QString path = QFileDialog::getSaveFileName(this, tr("Save extracted pages"),
+                                                QFileInfo(m_doc->displayName()).completeBaseName() + tr(" - pages %1").arg(tools::formatPageRange(pages)) + ".pdf",
+                                                tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return;
+    QString err;
+    if (!sub->saveAs(path, &err)) {
+        QMessageBox::critical(this, tr("Extract pages"), err);
+        return;
+    }
+    if (deleteAfter && pages.size() < m_doc->pageCount()) m_doc->deletePages(pages);
+    if (QMessageBox::question(this, tr("Extract pages"), tr("Pages saved. Open the new file?")) == QMessageBox::Yes) emit openFileRequested(path);
+}
+
+void DocumentTab::splitDialog() {
+    if (!checkPermission(kPermCopy, tr("extract pages"))) return;
+    SplitDialog d(m_doc->pageCount(), !m_doc->outline().isEmpty(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QString dir = QFileDialog::getExistingDirectory(this, tr("Folder for the new files"), QFileInfo(m_doc->filePath()).absolutePath());
+    if (dir.isEmpty()) return;
+    QString base = QFileInfo(m_doc->displayName()).completeBaseName();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QStringList files;
+    if (d.mode() == 0) files = splitEvery(*m_doc, d.every(), dir, base);
+    else if (d.mode() == 2) files = splitByBookmarks(*m_doc, dir, base);
+    else {
+        bool ok;
+        auto ranges = d.ranges(m_doc->pageCount(), &ok);
+        if (!ok) {
+            QApplication::restoreOverrideCursor();
+            QMessageBox::warning(this, tr("Split"), tr("Invalid page ranges."));
+            return;
+        }
+        files = splitRanges(*m_doc, ranges, dir, base);
+    }
+    QApplication::restoreOverrideCursor();
+    QMessageBox::information(this, tr("Split"), tr("%n file(s) created in:\n%1", "", int(files.size())).arg(QDir::toNativeSeparators(dir)));
+}
+
+void DocumentTab::cropDialog() {
+    m_view->setTool(PdfView::Tool::Crop);
+    emit statusMessage(tr("Drag a rectangle on the page to crop"));
+}
+
+void DocumentTab::nUp() {
+    NUpDialog d(this);
+    if (d.exec() != QDialog::Accepted) return;
+    auto r = QMessageBox::question(this, tr("Pages per sheet"), tr("This replaces the pages of the current document. Continue?"));
+    if (r == QMessageBox::Yes) m_doc->nUp(d.cols(), d.rows(), d.sheet());
+}
+
+void DocumentTab::flatten() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    PageRangeDialog d(tr("Flatten"), tr("Merge form fields and comments into the page content (they can no longer be edited):"),
+                      m_doc->pageCount(), m_view->currentPage(), this, true);
+    if (d.exec() == QDialog::Accepted && !d.pages().isEmpty()) m_doc->flattenPages(d.pages());
+}
+
+void DocumentTab::reversePages() {
+    if (!checkPermission(kPermAssemble, tr("move pages"))) return;
+    const int n = m_doc->pageCount();
+    QList<int> order;
+    for (int i = n - 1; i >= 0; --i) order << i;
+    auto rev = m_doc->extractPages(order);
+    if (rev) applyBytes(rev->saveToBytes(), tr("Reverse page order"));
+}
+
+// ------------------------------------------------------------------ content tools
+void DocumentTab::addWatermark() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    WatermarkDialog d(m_doc->pageCount(), m_view->currentPage(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    auto o = d.options();
+    if (o.text.isEmpty() && o.image.isNull()) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    tools::addWatermark(*m_doc, o);
+    QApplication::restoreOverrideCursor();
+}
+
+void DocumentTab::headerFooter() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    HeaderFooterDialog d(m_doc->pageCount(), m_view->currentPage(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    tools::addHeaderFooter(*m_doc, d.options());
+    QApplication::restoreOverrideCursor();
+}
+
+void DocumentTab::batesNumbering() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    HeaderFooterDialog d(m_doc->pageCount(), m_view->currentPage(), this, true);
+    if (d.exec() != QDialog::Accepted) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    tools::addHeaderFooter(*m_doc, d.options());
+    QApplication::restoreOverrideCursor();
+}
+
+void DocumentTab::compress() {
+    CompressDialog d(this);
+    if (d.exec() != QDialog::Accepted) return;
+    if (m_doc->signatureCount() > 0 &&
+        QMessageBox::question(this, tr("Signed document"), tr("Compressing rewrites the file and invalidates the existing signatures. Continue?")) !=
+            QMessageBox::Yes)
+        return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    qint64 before = m_doc->filePath().isEmpty() ? m_doc->saveToBytes().size() : QFileInfo(m_doc->filePath()).size();
+    int images = 0;
+    if (d.compressImages()) images = tools::compressImages(*m_doc, d.imageOptions());
+    auto r = qpdftools::optimize(m_doc->saveToBytes(), m_doc->password(), d.optimizeOptions());
+    QApplication::restoreOverrideCursor();
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Reduce file size"), r.error);
+        return;
+    }
+    if (m_doc->isEncrypted()) {
+        // qpdf preserves the encryption of the input
+    }
+    applyBytes(r.data, tr("Reduce file size"));
+    qint64 after = r.data.size();
+    QMessageBox::information(this, tr("Reduce file size"),
+                             tr("Size: %1 → %2 (%3% smaller).\n%n image(s) recompressed.\nSave the document to keep the result.", "", images)
+                                 .arg(QLocale().formattedDataSize(before), QLocale().formattedDataSize(after))
+                                 .arg(before > 0 ? std::max<qint64>(0, (before - after) * 100 / before) : 0));
+}
+
+void DocumentTab::ocr() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    OcrDialog d(m_doc->pageCount(), m_view->currentPage(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    QList<int> pages = d.pages();
+    // skip pages that already have text
+    QList<int> todo;
+    for (int p : pages)
+        if (m_doc->charCount(p) < 20) todo << p;
+    if (todo.isEmpty()) {
+        QMessageBox::information(this, tr("OCR"), tr("The selected pages already contain text."));
+        return;
+    }
+    QProgressDialog prog(tr("Recognizing text..."), tr("Cancel"), 0, int(todo.size()), this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.setMinimumDuration(0);
+    QString err;
+    int words = 0;
+    bool ok = ocrDocument(*m_doc, todo, d.language(), d.dpi(), [&](int done, int total) {
+        prog.setMaximum(total);
+        prog.setValue(done);
+        prog.setLabelText(tr("Recognizing page %1 of %2...").arg(std::min(done + 1, total)).arg(total));
+        QApplication::processEvents();
+        return !prog.wasCanceled();
+    }, &err, &words);
+    prog.close();
+    if (!ok) QMessageBox::warning(this, tr("OCR"), err);
+    else emit statusMessage(tr("%n word(s) recognized", "", words));
+}
+
+// ------------------------------------------------------------------ protection
+void DocumentTab::encrypt() {
+    if (m_doc->signatureCount() > 0 &&
+        QMessageBox::question(this, tr("Signed document"), tr("Adding a password rewrites the file and invalidates the existing signatures. Continue?")) !=
+            QMessageBox::Yes)
+        return;
+    EncryptDialog d(this);
+    if (d.exec() != QDialog::Accepted) return;
+    auto o = d.options();
+    auto r = qpdftools::encrypt(m_doc->saveToBytes(), m_doc->password(), o);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Protect"), r.error);
+        return;
+    }
+    QString path = QFileDialog::getSaveFileName(this, tr("Save protected document"),
+                                                m_doc->filePath().isEmpty() ? m_doc->displayName() + ".pdf" : m_doc->filePath(), tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return;
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(r.data) != r.data.size() || !f.commit()) {
+        QMessageBox::critical(this, tr("Protect"), f.errorString());
+        return;
+    }
+    QByteArray pw = (o.userPassword.isEmpty() ? o.ownerPassword : o.userPassword).toUtf8();
+    m_doc->reloadFromBytes(r.data, pw);
+    m_doc->setFilePath(path);
+    m_doc->setModified(false);
+    emit titleChanged();
+    updateInfoBar();
+    emit statusMessage(tr("The document is now protected with AES-256"));
+}
+
+void DocumentTab::decrypt() {
+    if (!m_doc->isEncrypted()) {
+        QMessageBox::information(this, tr("Remove security"), tr("This document is not protected."));
+        return;
+    }
+    QByteArray pw = m_doc->password();
+    auto r = qpdftools::decrypt(m_doc->saveToBytes(), pw);
+    if (!r.ok()) {
+        bool ok;
+        QString owner = QInputDialog::getText(this, tr("Remove security"), tr("Enter the owner (permissions) password:"), QLineEdit::Password,
+                                              QString(), &ok);
+        if (!ok) return;
+        QFile f(m_doc->filePath());
+        QByteArray src = f.open(QIODevice::ReadOnly) ? f.readAll() : m_doc->saveToBytes();
+        r = qpdftools::decrypt(src, owner.toUtf8());
+        if (!r.ok()) {
+            QMessageBox::critical(this, tr("Remove security"), tr("Could not remove the security: wrong password?"));
+            return;
+        }
+    }
+    applyBytes(r.data, tr("Remove security"), QByteArray());
+    updateInfoBar();
+    emit statusMessage(tr("Security removed - save the document to keep the change"));
+}
+
+void DocumentTab::sanitize() {
+    SanitizeDialog d(this);
+    if (d.exec() != QDialog::Accepted) return;
+    int removed = 0;
+    auto r = qpdftools::sanitize(m_doc->saveToBytes(), m_doc->password(), d.options(), &removed);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Sanitize"), r.error);
+        return;
+    }
+    applyBytes(r.data, tr("Sanitize"));
+    m_attachments->rebuild();
+    QMessageBox::information(this, tr("Sanitize"), tr("%n item(s) removed. Save the document to keep the result.", "", removed));
+}
+
+void DocumentTab::applyRedactions() {
+    auto marks = m_view->redactionMarks();
+    if (marks.isEmpty()) {
+        m_view->setTool(PdfView::Tool::Redact);
+        emit statusMessage(tr("Drag rectangles over the content to remove, then apply"));
+        return;
+    }
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Apply redactions"));
+    box.setIcon(QMessageBox::Warning);
+    box.setText(tr("The marked content will be removed permanently. This cannot be undone after saving."));
+    box.setInformativeText(tr("\"Remove content\" deletes the text and images under the marks and keeps the rest of the page editable. "
+                              "\"Flatten pages\" turns the marked pages into images - the safest option."));
+    auto* remove = box.addButton(tr("Remove content"), QMessageBox::AcceptRole);
+    auto* raster = box.addButton(tr("Flatten pages"), QMessageBox::AcceptRole);
+    box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() != remove && box.clickedButton() != raster) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    RedactionResult res;
+    yeria::applyRedactions(*m_doc, marks, box.clickedButton() == raster ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &res);
+    QApplication::restoreOverrideCursor();
+    m_view->clearRedactionMarks();
+    emit statusMessage(tr("Redaction applied: %1 text objects, %2 images removed, %3 images masked")
+                           .arg(res.removedText).arg(res.removedImages).arg(res.maskedImages));
+}
+
+void DocumentTab::searchAndRedact() {
+    bool ok;
+    QString text = QInputDialog::getMultiLineText(this, tr("Find and redact"),
+                                                  tr("Words or phrases to redact (one per line).\nFor example: names, ID numbers, phone numbers:"),
+                                                  QString(), &ok);
+    if (!ok || text.trimmed().isEmpty()) return;
+    QMap<int, QVector<QRectF>> marks;
+    int count = 0;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    for (const QString& line : text.split('\n', Qt::SkipEmptyParts)) {
+        QString term = line.trimmed();
+        if (term.isEmpty()) continue;
+        for (const auto& h : m_doc->search(term, false, false)) {
+            for (const QRectF& r : h.rects) marks[h.page] << r.adjusted(-0.5, -0.5, 0.5, 0.5);
+            ++count;
+        }
+    }
+    QApplication::restoreOverrideCursor();
+    if (count == 0) {
+        QMessageBox::information(this, tr("Find and redact"), tr("Nothing was found."));
+        return;
+    }
+    m_view->addRedactionMarks(marks);
+    emit statusMessage(tr("%n occurrence(s) marked. Review them and click \"Apply redactions\".", "", count));
+}
+
+bool DocumentTab::ensureSavedForSigning() {
+    if (m_doc->isEncrypted()) {
+        QMessageBox::warning(this, tr("Sign"), tr("Protected documents cannot be signed yet. Remove the security first; you can protect the document again after signing."));
+        return false;
+    }
+    if (m_doc->isModified() || m_doc->filePath().isEmpty()) {
+        if (QMessageBox::question(this, tr("Sign"), tr("The document must be saved before signing. Save now?")) != QMessageBox::Yes) return false;
+        if (!save()) return false;
+    }
+    return true;
+}
+
+void DocumentTab::startSignature() {
+    m_view->setTool(PdfView::Tool::Signature);
+    emit statusMessage(tr("Drag a rectangle where the signature should appear"));
+}
+
+void DocumentTab::signInvisible() { sign(0, QRectF()); }
+
+void DocumentTab::sign(int page, const QRectF& rect) {
+    if (!ensureSavedForSigning()) return;
+    SignDialog d(this, !rect.isEmpty());
+    if (d.exec() != QDialog::Accepted) return;
+    SignOptions o = d.options();
+    o.page = page;
+    o.viewRect = rect;
+    QFile f(m_doc->filePath());
+    if (!f.open(QIODevice::ReadOnly)) return;
+    QByteArray original = f.readAll();
+    f.close();
+    QString err;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QByteArray signedBytes = signPdf(original, d.certificate(), o, &err);
+    QApplication::restoreOverrideCursor();
+    if (signedBytes.isEmpty()) {
+        if (!err.isEmpty()) QMessageBox::critical(this, tr("Sign"), err);
+        return;
+    }
+    if (!err.isEmpty()) QMessageBox::warning(this, tr("Sign"), err);
+    QFileInfo fi(m_doc->filePath());
+    QString path = QFileDialog::getSaveFileName(this, tr("Save signed document"),
+                                                fi.absoluteDir().filePath(fi.completeBaseName() + tr(" (signed)") + ".pdf"), tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return;
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly) || out.write(signedBytes) != signedBytes.size() || !out.commit()) {
+        QMessageBox::critical(this, tr("Sign"), out.errorString());
+        return;
+    }
+    m_doc->reloadFromBytes(signedBytes);
+    m_doc->setFilePath(path);
+    m_doc->setModified(false);
+    Settings::instance().addRecentFile(path);
+    emit titleChanged();
+    m_signatures->verify();
+    showSidebarPage(4);
+    m_view->setTool(PdfView::Tool::Hand);
+}
+
+void DocumentTab::verifySignatures() {
+    m_signatures->verify();
+    showSidebarPage(4);
+}
+
+// ------------------------------------------------------------------ view requests
+void DocumentTab::onRequestTextBox(int page, QRectF rect) {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    TextBoxDialog d(this);
+    if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
+    tools::TextStyle st = d.style();
+    // grow the box to fit the text if needed
+    QFont f = st.font;
+    f.setPointSizeF(st.font.pointSizeF());
+    QFontMetricsF fm(f);
+    QRectF need = fm.boundingRect(QRectF(0, 0, rect.width() * logicalDpiX() / 72.0, 1e6), Qt::TextWordWrap, d.text());
+    double needH = need.height() * 72.0 / logicalDpiY() + 6;
+    if (needH > rect.height()) rect.setHeight(needH);
+    tools::addTextBox(*m_doc, page, rect, d.text(), st);
+    m_view->setTool(PdfView::Tool::Hand);
+}
+
+void DocumentTab::onRequestImage(int page, QRectF rect) {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    QString path = QFileDialog::getOpenFileName(this, tr("Insert image"), Settings::instance().lastDirectory(),
+                                                tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)"));
+    if (path.isEmpty()) return;
+    QImageReader r(path);
+    r.setAutoTransform(true);
+    QImage img = r.read();
+    if (img.isNull()) {
+        QMessageBox::warning(this, tr("Insert image"), tr("Cannot read the image."));
+        return;
+    }
+    QSizeF s = QSizeF(img.size()).scaled(rect.size(), Qt::KeepAspectRatio);
+    QRectF target(rect.center() - QPointF(s.width() / 2, s.height() / 2), s);
+    tools::addImage(*m_doc, page, target, img);
+    m_view->setTool(PdfView::Tool::Hand);
+}
+
+void DocumentTab::onRequestNote(int page, QPointF pos) {
+    if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
+    bool ok;
+    QString text = QInputDialog::getMultiLineText(this, tr("Add note"), tr("Note text:"), QString(), &ok);
+    if (ok && !text.isEmpty()) m_doc->addNote(page, pos, text, m_view->color());
+}
+
+void DocumentTab::onRequestSignature(int page, QRectF rect) {
+    if (rect.width() < 30 || rect.height() < 15) rect = QRectF(rect.topLeft(), QSizeF(180, 60));
+    sign(page, rect);
+}
+
+void DocumentTab::onRequestCrop(int page, QRectF rect) {
+    if (!checkPermission(kPermAssemble, tr("crop pages"))) return;
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Crop pages"));
+    box.setText(tr("Crop to the selected area?"));
+    auto* one = box.addButton(tr("This page"), QMessageBox::AcceptRole);
+    auto* all = box.addButton(tr("All pages"), QMessageBox::AcceptRole);
+    box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    box.exec();
+    QList<int> pages;
+    if (box.clickedButton() == one) pages = {page};
+    else if (box.clickedButton() == all)
+        for (int i = 0; i < m_doc->pageCount(); ++i) pages << i;
+    if (!pages.isEmpty()) m_doc->setCropBox(pages, rect);
+    m_view->setTool(PdfView::Tool::Hand);
+}
+
+void DocumentTab::onRequestSnapshot(int page, QRectF rect) {
+    const double scale = 200.0 / 72.0;
+    QImage img = m_doc->render(page, scale, true);
+    QImage part = img.copy(QRectF(rect.topLeft() * scale, rect.size() * scale).toRect());
+    QApplication::clipboard()->setImage(part);
+    emit statusMessage(tr("Snapshot copied to the clipboard"));
+}
+
+void DocumentTab::onAnnotationActivated(int page, int index) {
+    AnnotInfo info;
+    for (const auto& a : m_doc->annotations(page))
+        if (a.index == index) info = a;
+    if (info.index < 0) return;
+    bool ok;
+    QString text = QInputDialog::getMultiLineText(this, annotSubtypeName(info.subtype),
+                                                  info.author.isEmpty() ? tr("Comment:") : tr("Comment by %1:").arg(info.author), info.contents, &ok);
+    if (ok && text != info.contents) m_doc->setAnnotationContents(page, index, text);
+}
+
+void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
+    QMenu m(this);
+    int annotPage = -1;
+    int annot = m_view->selectedAnnotation(&annotPage);
+    if (annot >= 0 && annotPage == page) {
+        m.addAction(Icons::get("pencil"), tr("Edit comment..."), this, [=, this] { onAnnotationActivated(page, annot); });
+        m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
+            QColor c = QColorDialog::getColor(m_view->color(), this);
+            if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
+        });
+        m.addAction(Icons::get("trash"), tr("Delete comment"), this, [=, this] { m_doc->removeAnnotation(page, annot); });
+        m.addSeparator();
+    }
+    if (m_view->hasSelection()) {
+        m.addAction(Icons::get("copy"), tr("Copy"), m_view, &PdfView::copySelection);
+        QVector<QRectF> rects = m_view->selectionRects();
+        int sp = m_view->selectionPage();
+        QColor col = m_view->color();
+        m.addAction(Icons::get("highlight"), tr("Highlight"), this, [=, this] {
+            m_doc->addMarkup(sp, FPDF_ANNOT_HIGHLIGHT, rects, col);
+            m_view->clearSelection();
+        });
+        m.addAction(Icons::get("underline"), tr("Underline"), this, [=, this] {
+            m_doc->addMarkup(sp, FPDF_ANNOT_UNDERLINE, rects, QColor(0, 90, 220));
+            m_view->clearSelection();
+        });
+        m.addAction(Icons::get("strikethrough"), tr("Strike out"), this, [=, this] {
+            m_doc->addMarkup(sp, FPDF_ANNOT_STRIKEOUT, rects, QColor(220, 0, 0));
+            m_view->clearSelection();
+        });
+        m.addAction(Icons::get("eraser"), tr("Mark for redaction"), this, [=, this] {
+            m_view->addRedactionMarks({{sp, rects}});
+            m_view->clearSelection();
+        });
+        m.addAction(Icons::get("search"), tr("Search for this text"), this, [this] {
+            showSearch();
+            runSearch();
+        });
+        m.addSeparator();
+    }
+    m.addAction(tr("Select all text on page"), m_view, &PdfView::selectAllOnPage);
+    if (page >= 0) {
+        m.addSeparator();
+        m.addAction(Icons::get("note"), tr("Add note here"), this, [=, this] { onRequestNote(page, pos); });
+        m.addAction(Icons::get("rotate-clockwise"), tr("Rotate page right"), this, [=, this] { m_doc->rotatePages({page}, 1); });
+        m.addAction(Icons::get("rotate"), tr("Rotate page left"), this, [=, this] { m_doc->rotatePages({page}, -1); });
+        m.addAction(Icons::get("file-export"), tr("Extract page..."), this, [=, this] { extractPagesDialog({page}); });
+        m.addAction(Icons::get("trash"), tr("Delete page"), this, [=, this] {
+            if (m_doc->pageCount() > 1 && QMessageBox::question(this, tr("Delete page"), tr("Delete page %1?").arg(page + 1)) == QMessageBox::Yes)
+                m_doc->deletePages({page});
+        });
+    }
+    m.exec(global);
+}
+
+}  // namespace yeria

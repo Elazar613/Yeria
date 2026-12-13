@@ -1,0 +1,627 @@
+#include "core/McpServer.h"
+
+#include "core/Exporter.h"
+#include "core/Ocr.h"
+#include "core/PdfDocument.h"
+#include "core/QpdfTools.h"
+#include "core/Redactor.h"
+#include "core/Signer.h"
+#include "core/Tools.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QSaveFile>
+
+#include <fpdf_annot.h>
+
+#include <cstdio>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <string>
+
+#include <fcntl.h>
+#include <io.h>
+
+namespace yeria {
+
+namespace {
+
+struct ToolError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+    explicit ToolError(const QString& s) : std::runtime_error(s.toStdString()) {}
+};
+
+QJsonObject prop(const char* type, const char* desc) { return {{"type", type}, {"description", desc}}; }
+QJsonObject arrProp(const char* itemType, const char* desc) {
+    return {{"type", "array"}, {"items", QJsonObject{{"type", itemType}}}, {"description", desc}};
+}
+
+QJsonObject toolDef(const char* name, const char* title, const char* desc, const QJsonObject& props, const QStringList& required,
+                    bool readOnly) {
+    QJsonObject schema{{"type", "object"}, {"properties", props}};
+    if (!required.isEmpty()) schema["required"] = QJsonArray::fromStringList(required);
+    return {{"name", name},
+            {"title", title},
+            {"description", desc},
+            {"inputSchema", schema},
+            {"annotations", QJsonObject{{"readOnlyHint", readOnly}, {"destructiveHint", false}, {"openWorldHint", false}}}};
+}
+
+QJsonObject textResult(const QString& text, bool isError = false) {
+    return {{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}}, {"isError", isError}};
+}
+
+QString str(const QJsonObject& a, const char* k, const QString& def = {}) {
+    return a.contains(k) ? a.value(k).toVariant().toString() : def;
+}
+
+QStringList strList(const QJsonObject& a, const char* k) {
+    QStringList out;
+    QJsonValue v = a.value(k);
+    if (v.isArray())
+        for (const auto& x : v.toArray()) out << x.toVariant().toString();
+    else if (v.isString())
+        for (const QString& s : v.toString().split(QLatin1Char(';'), Qt::SkipEmptyParts)) out << s.trimmed();
+    return out;
+}
+
+}  // namespace
+
+McpServer::McpServer() = default;
+
+void McpServer::setAllowedRoots(const QStringList& roots) {
+    m_roots.clear();
+    for (const QString& r : roots) m_roots << QDir::cleanPath(QFileInfo(r).absoluteFilePath());
+}
+
+QString McpServer::checkPath(const QString& path, bool forWrite, bool* ok, QString* error) const {
+    *ok = false;
+    if (path.isEmpty()) {
+        *error = QStringLiteral("missing path");
+        return {};
+    }
+    QFileInfo fi(path);
+    QString abs = QDir::cleanPath(fi.isSymLink() ? fi.symLinkTarget() : fi.absoluteFilePath());
+    if (abs.startsWith(QLatin1String("//")) || abs.startsWith(QLatin1String("\\\\"))) {
+        *error = QStringLiteral("network paths are not allowed");
+        return {};
+    }
+    if (!m_roots.isEmpty()) {
+        bool inside = false;
+        for (const QString& r : m_roots)
+            if (abs.compare(r, Qt::CaseInsensitive) == 0 || abs.startsWith(r + '/', Qt::CaseInsensitive)) inside = true;
+        if (!inside) {
+            *error = QStringLiteral("path is outside the allowed folders: %1").arg(abs);
+            return {};
+        }
+    }
+    if (forWrite && m_readOnly) {
+        *error = QStringLiteral("server is read-only");
+        return {};
+    }
+    *ok = true;
+    return abs;
+}
+
+QJsonArray McpServer::toolList() const {
+    const QJsonObject path = prop("string", "Absolute path of the input PDF file");
+    const QJsonObject password = prop("string", "Password if the PDF is encrypted");
+    const QJsonObject output = prop("string", "Absolute path of the output file (must not exist unless overwrite is true)");
+    const QJsonObject overwrite = prop("boolean", "Allow replacing an existing output file");
+    const QJsonObject pages = prop("string", "Pages, 1-based ranges like \"1-3,5,8-\", \"odd\", \"even\" or \"all\" (default all)");
+    QJsonArray t;
+    t << toolDef("pdf_info", "PDF information", "Page count, sizes, metadata, encryption, forms, signatures, bookmarks count.",
+                 {{"path", path}, {"password", password}}, {"path"}, true);
+    t << toolDef("pdf_extract_text", "Extract text", "Extract the text of a PDF (any language incl. Hebrew, Arabic, Russian).",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"max_chars", prop("integer", "Truncate output (default 200000)")}},
+                 {"path"}, true);
+    t << toolDef("pdf_search", "Search text", "Find text in a PDF; returns page numbers and context.",
+                 {{"path", path}, {"password", password}, {"query", prop("string", "Text to find")},
+                  {"match_case", prop("boolean", "Case sensitive")}, {"whole_word", prop("boolean", "Whole words only")}},
+                 {"path", "query"}, true);
+    t << toolDef("pdf_outline", "Bookmarks", "List the bookmarks (table of contents) with page numbers.",
+                 {{"path", path}, {"password", password}}, {"path"}, true);
+    t << toolDef("pdf_list_annotations", "List annotations", "List comments/annotations per page.",
+                 {{"path", path}, {"password", password}, {"pages", pages}}, {"path"}, true);
+    t << toolDef("pdf_render_page", "Render page to image", "Render one page to a PNG/JPG image file.",
+                 {{"path", path}, {"password", password}, {"page", prop("integer", "1-based page number")},
+                  {"dpi", prop("integer", "Resolution (default 150, max 600)")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "page", "output"}, false);
+    t << toolDef("pdf_merge", "Merge PDFs", "Merge several PDF files into one.",
+                 {{"inputs", arrProp("string", "Input PDF paths in order")}, {"output", output}, {"overwrite", overwrite}},
+                 {"inputs", "output"}, false);
+    t << toolDef("pdf_extract_pages", "Extract pages", "Write selected pages (in the given order) to a new PDF.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "pages", "output"}, false);
+    t << toolDef("pdf_split", "Split PDF", "Split into several files: every N pages, or at top-level bookmarks.",
+                 {{"path", path}, {"password", password}, {"output_dir", prop("string", "Folder for the parts")},
+                  {"every", prop("integer", "Pages per part")}, {"by_bookmarks", prop("boolean", "Split at top-level bookmarks")}},
+                 {"path", "output_dir"}, false);
+    t << toolDef("pdf_rotate", "Rotate pages", "Rotate pages by 90/180/270 degrees clockwise.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"angle", prop("integer", "90, 180 or 270")},
+                  {"output", output}, {"overwrite", overwrite}},
+                 {"path", "angle", "output"}, false);
+    t << toolDef("pdf_delete_pages", "Delete pages", "Remove pages from a PDF.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "pages", "output"}, false);
+    t << toolDef("pdf_encrypt", "Protect with password", "Encrypt with AES-256 and set permissions.",
+                 {{"path", path}, {"password", password}, {"user_password", prop("string", "Password to open (may be empty)")},
+                  {"owner_password", prop("string", "Password to change permissions")},
+                  {"allow_print", prop("boolean", "default true")}, {"allow_copy", prop("boolean", "default false")},
+                  {"allow_modify", prop("boolean", "default false")}, {"allow_annotate", prop("boolean", "default false")},
+                  {"allow_fill_forms", prop("boolean", "default true")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "owner_password", "output"}, false);
+    t << toolDef("pdf_decrypt", "Remove password", "Remove encryption (requires the owner password, or a document without restrictions).",
+                 {{"path", path}, {"password", password}, {"output", output}, {"overwrite", overwrite}}, {"path", "output"}, false);
+    t << toolDef("pdf_compress", "Compress", "Reduce file size: downsample images, recompress streams, object streams.",
+                 {{"path", path}, {"password", password}, {"image_dpi", prop("integer", "Max image resolution (default 150, 0 = keep images)")},
+                  {"jpeg_quality", prop("integer", "1-100 (default 70)")}, {"grayscale", prop("boolean", "Convert images to grayscale")},
+                  {"linearize", prop("boolean", "Fast web view")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("pdf_watermark", "Watermark", "Add a diagonal text watermark (any language).",
+                 {{"path", path}, {"password", password}, {"text", prop("string", "Watermark text")},
+                  {"opacity", prop("number", "0..1 (default 0.25)")}, {"angle", prop("number", "Degrees (default 45)")},
+                  {"color", prop("string", "Color name or #RRGGBB (default #C80000)")}, {"pages", pages}, {"output", output},
+                  {"overwrite", overwrite}},
+                 {"path", "text", "output"}, false);
+    t << toolDef("pdf_header_footer", "Header / footer / page numbers",
+                 "Add header/footer text. Tokens: {page} {pages} {date} {time} {file} {title} {bates}.",
+                 {{"path", path}, {"password", password}, {"header_left", prop("string", "")}, {"header_center", prop("string", "")},
+                  {"header_right", prop("string", "")}, {"footer_left", prop("string", "")},
+                  {"footer_center", prop("string", "Default: \"{page} / {pages}\" when nothing else is given")},
+                  {"footer_right", prop("string", "")}, {"font_size", prop("number", "Default 10")},
+                  {"start_number", prop("integer", "First page/Bates number (default 1)")}, {"bates_prefix", prop("string", "")},
+                  {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("pdf_set_metadata", "Set metadata", "Set title/author/subject/keywords (empty string removes a field).",
+                 {{"path", path}, {"password", password}, {"title", prop("string", "")}, {"author", prop("string", "")},
+                  {"subject", prop("string", "")}, {"keywords", prop("string", "")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("pdf_sanitize", "Sanitize", "Remove JavaScript/actions and optionally attachments, metadata, links, comments.",
+                 {{"path", path}, {"password", password}, {"remove_attachments", prop("boolean", "")}, {"remove_metadata", prop("boolean", "")},
+                  {"remove_links", prop("boolean", "")}, {"remove_comments", prop("boolean", "")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("pdf_redact_text", "Redact text", "Permanently remove all occurrences of the given words/phrases (true redaction).",
+                 {{"path", path}, {"password", password}, {"terms", arrProp("string", "Words or phrases to remove")},
+                  {"match_case", prop("boolean", "")}, {"rasterize", prop("boolean", "Rasterize affected pages (strongest)")},
+                  {"output", output}, {"overwrite", overwrite}},
+                 {"path", "terms", "output"}, false);
+    t << toolDef("pdf_ocr", "OCR (make searchable)", "Recognize text in scanned pages with the Windows OCR engine and add an invisible text layer.",
+                 {{"path", path}, {"password", password}, {"language", prop("string", "BCP-47 tag, e.g. he, en-US, ru (default: user languages)")},
+                  {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
+    t << toolDef("pdf_verify_signatures", "Verify signatures", "Check digital signatures: integrity, signer, trust, timestamp.",
+                 {{"path", path}}, {"path"}, true);
+    t << toolDef("images_to_pdf", "Images to PDF", "Create a PDF from image files (one per page).",
+                 {{"images", arrProp("string", "Image paths")}, {"page_size", prop("string", "A4, Letter or \"fit\" (default fit)")},
+                  {"output", output}, {"overwrite", overwrite}},
+                 {"images", "output"}, false);
+    t << toolDef("pdf_export_images", "Export pages as images", "Render pages to image files in a folder.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"output_dir", prop("string", "Folder")},
+                  {"format", prop("string", "png (default), jpg, tiff, webp")}, {"dpi", prop("integer", "Default 150")}},
+                 {"path", "output_dir"}, false);
+    return t;
+}
+
+QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
+    try {
+        auto inPath = [&](const char* key = "path") {
+            bool ok;
+            QString err;
+            QString p = checkPath(str(a, key), false, &ok, &err);
+            if (!ok) throw ToolError(err);
+            if (!QFileInfo::exists(p)) throw ToolError(QStringLiteral("file not found: %1").arg(p));
+            return p;
+        };
+        auto outPath = [&](const char* key = "output") {
+            bool ok;
+            QString err;
+            QString p = checkPath(str(a, key), true, &ok, &err);
+            if (!ok) throw ToolError(err);
+            if (QFileInfo::exists(p) && !a.value("overwrite").toBool())
+                throw ToolError(QStringLiteral("output exists (set overwrite=true to replace): %1").arg(p));
+            QDir().mkpath(QFileInfo(p).absolutePath());
+            return p;
+        };
+        auto outDir = [&](const char* key = "output_dir") {
+            bool ok;
+            QString err;
+            QString p = checkPath(str(a, key), true, &ok, &err);
+            if (!ok) throw ToolError(err);
+            QDir().mkpath(p);
+            return p;
+        };
+        auto openDoc = [&](const QString& p) {
+            PdfDocument::OpenStatus st;
+            auto d = PdfDocument::open(p, str(a, "password").toUtf8(), &st);
+            if (!d) {
+                if (st == PdfDocument::OpenStatus::PasswordRequired) throw ToolError("the PDF is encrypted: a correct password is required");
+                throw ToolError(QStringLiteral("cannot open PDF: %1").arg(p));
+            }
+            return d;
+        };
+        auto pageList = [&](const PdfDocument& d, const char* key = "pages") {
+            bool ok;
+            QList<int> l = tools::parsePageRange(str(a, key), d.pageCount(), &ok);
+            if (!ok) throw ToolError(QStringLiteral("invalid page range: %1").arg(str(a, key)));
+            return l;
+        };
+        auto saveDoc = [&](PdfDocument& d, const QString& out) {
+            QString err;
+            if (!d.saveAs(out, &err)) throw ToolError(err);
+            return QStringLiteral("Saved %1 (%2 pages)").arg(out).arg(d.pageCount());
+        };
+        auto writeBytes = [&](const QByteArray& b, const QString& out) {
+            QSaveFile f(out);
+            if (!f.open(QIODevice::WriteOnly) || f.write(b) != b.size() || !f.commit()) throw ToolError(f.errorString());
+            return QStringLiteral("Saved %1 (%2 bytes)").arg(out).arg(b.size());
+        };
+        auto readFile = [&](const QString& p) {
+            QFile f(p);
+            if (!f.open(QIODevice::ReadOnly)) throw ToolError(f.errorString());
+            return f.readAll();
+        };
+
+        if (name == "pdf_info") {
+            auto d = openDoc(inPath());
+            QJsonObject o;
+            o["file"] = d->filePath();
+            o["pages"] = d->pageCount();
+            o["pdf_version"] = QStringLiteral("%1.%2").arg(d->fileVersion() / 10).arg(d->fileVersion() % 10);
+            QJsonObject meta;
+            for (const char* k : {"Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"}) {
+                QString v = d->metadata(k);
+                if (!v.isEmpty()) meta[k] = v;
+            }
+            o["metadata"] = meta;
+            o["encrypted"] = d->isEncrypted();
+            o["tagged"] = d->isTagged();
+            o["has_form"] = d->hasForm();
+            o["signatures"] = d->signatureCount();
+            o["attachments"] = int(d->attachments().size());
+            o["bookmarks"] = int(d->outline().size());
+            QSizeF s = d->pageSize(0);
+            o["first_page_size_pt"] = QStringLiteral("%1 x %2").arg(s.width(), 0, 'f', 1).arg(s.height(), 0, 'f', 1);
+            return textResult(QString::fromUtf8(QJsonDocument(o).toJson()));
+        }
+        if (name == "pdf_extract_text") {
+            auto d = openDoc(inPath());
+            int maxChars = a.value("max_chars").toInt(200000);
+            QString out;
+            for (int p : pageList(*d)) {
+                out += QStringLiteral("--- page %1 ---\n").arg(p + 1) + d->pageText(p) + "\n";
+                if (out.size() > maxChars) {
+                    out.truncate(maxChars);
+                    out += QStringLiteral("\n[truncated]");
+                    break;
+                }
+            }
+            return textResult(out);
+        }
+        if (name == "pdf_search") {
+            auto d = openDoc(inPath());
+            QString q = str(a, "query");
+            if (q.isEmpty()) throw ToolError("empty query");
+            auto hits = d->search(q, a.value("match_case").toBool(), a.value("whole_word").toBool());
+            QString out = QStringLiteral("%1 matches\n").arg(hits.size());
+            int shown = 0;
+            for (const auto& h : hits) {
+                if (++shown > 200) break;
+                int from = std::max(0, h.charIndex - 40);
+                QString ctx = d->textRange(h.page, from, h.charCount + 80).simplified();
+                out += QStringLiteral("page %1: …%2…\n").arg(h.page + 1).arg(ctx);
+            }
+            return textResult(out);
+        }
+        if (name == "pdf_outline") {
+            auto d = openDoc(inPath());
+            QString out;
+            std::function<void(const QVector<OutlineNode>&, int)> walk = [&](const QVector<OutlineNode>& nodes, int depth) {
+                for (const auto& n : nodes) {
+                    out += QString(depth * 2, ' ') + n.title + (n.page >= 0 ? QStringLiteral("  (p. %1)").arg(n.page + 1) : QString()) + "\n";
+                    walk(n.children, depth + 1);
+                }
+            };
+            walk(d->outline(), 0);
+            return textResult(out.isEmpty() ? QStringLiteral("No bookmarks") : out);
+        }
+        if (name == "pdf_list_annotations") {
+            auto d = openDoc(inPath());
+            QString out;
+            for (int p : pageList(*d))
+                for (const auto& an : d->annotations(p)) {
+                    if (an.subtype == FPDF_ANNOT_LINK || an.subtype == FPDF_ANNOT_POPUP || an.subtype == FPDF_ANNOT_WIDGET) continue;
+                    out += QStringLiteral("page %1: %2%3%4\n").arg(p + 1).arg(annotSubtypeName(an.subtype))
+                               .arg(an.author.isEmpty() ? QString() : QStringLiteral(" [%1]").arg(an.author))
+                               .arg(an.contents.isEmpty() ? QString() : QStringLiteral(": ") + an.contents);
+                }
+            return textResult(out.isEmpty() ? QStringLiteral("No annotations") : out);
+        }
+        if (name == "pdf_render_page") {
+            auto d = openDoc(inPath());
+            int page = a.value("page").toInt(1) - 1;
+            if (page < 0 || page >= d->pageCount()) throw ToolError("page out of range");
+            int dpi = std::clamp(a.value("dpi").toInt(150), 18, 600);
+            QString out = outPath();
+            QImage img = d->render(page, dpi / 72.0, true);
+            if (img.isNull() || !img.save(out)) throw ToolError("render failed");
+            return textResult(QStringLiteral("Saved %1 (%2x%3)").arg(out).arg(img.width()).arg(img.height()));
+        }
+        if (name == "pdf_merge") {
+            QStringList files;
+            for (const QString& f : strList(a, "inputs")) {
+                bool ok;
+                QString err;
+                QString p = checkPath(f, false, &ok, &err);
+                if (!ok) throw ToolError(err);
+                files << p;
+            }
+            if (files.size() < 1) throw ToolError("no inputs");
+            QString err;
+            auto d = tools::mergeFiles(files, &err);
+            if (!d) throw ToolError(err);
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_extract_pages") {
+            auto d = openDoc(inPath());
+            auto sub = d->extractPages(pageList(*d));
+            if (!sub) throw ToolError("extraction failed");
+            return textResult(saveDoc(*sub, outPath()));
+        }
+        if (name == "pdf_split") {
+            auto d = openDoc(inPath());
+            QString dir = outDir();
+            QString base = QFileInfo(d->filePath()).completeBaseName();
+            QStringList files = a.value("by_bookmarks").toBool() ? splitByBookmarks(*d, dir, base)
+                                                                 : splitEvery(*d, std::max(1, a.value("every").toInt(1)), dir, base);
+            return textResult(QStringLiteral("%1 files:\n%2").arg(files.size()).arg(files.join('\n')));
+        }
+        if (name == "pdf_rotate") {
+            auto d = openDoc(inPath());
+            int angle = a.value("angle").toInt();
+            if (angle % 90 != 0) throw ToolError("angle must be a multiple of 90");
+            d->rotatePages(pageList(*d), angle / 90);
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_delete_pages") {
+            auto d = openDoc(inPath());
+            if (!d->deletePages(pageList(*d))) throw ToolError("cannot delete these pages (a PDF must keep at least one page)");
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_encrypt") {
+            QString in = inPath();
+            qpdftools::EncryptOptions o;
+            o.userPassword = str(a, "user_password");
+            o.ownerPassword = str(a, "owner_password");
+            if (o.ownerPassword.isEmpty()) throw ToolError("owner_password is required");
+            o.allowPrint = a.value("allow_print").toBool(true);
+            o.allowCopy = a.value("allow_copy").toBool(false);
+            o.allowModify = a.value("allow_modify").toBool(false);
+            o.allowAnnotate = a.value("allow_annotate").toBool(false);
+            o.allowFillForms = a.value("allow_fill_forms").toBool(true);
+            auto r = qpdftools::encrypt(readFile(in), str(a, "password").toUtf8(), o);
+            if (!r.ok()) throw ToolError(r.error);
+            return textResult(writeBytes(r.data, outPath()));
+        }
+        if (name == "pdf_decrypt") {
+            auto r = qpdftools::decrypt(readFile(inPath()), str(a, "password").toUtf8());
+            if (!r.ok()) throw ToolError(r.error);
+            return textResult(writeBytes(r.data, outPath()));
+        }
+        if (name == "pdf_compress") {
+            QString in = inPath();
+            QByteArray original = readFile(in);
+            auto d = openDoc(in);
+            int changed = 0;
+            int dpi = a.value("image_dpi").toInt(150);
+            if (dpi > 0) {
+                tools::CompressImagesOptions co;
+                co.maxDpi = dpi;
+                co.jpegQuality = std::clamp(a.value("jpeg_quality").toInt(70), 1, 100);
+                co.grayscale = a.value("grayscale").toBool();
+                changed = tools::compressImages(*d, co);
+            }
+            qpdftools::OptimizeOptions oo;
+            oo.linearize = a.value("linearize").toBool();
+            auto r = qpdftools::optimize(d->saveToBytes(), d->password(), oo);
+            if (!r.ok()) throw ToolError(r.error);
+            QByteArray best = r.data.size() < original.size() ? r.data : original;
+            QString msg = writeBytes(best, outPath());
+            return textResult(QStringLiteral("%1\nOriginal %2 bytes -> %3 bytes (%4 images recompressed)")
+                                  .arg(msg).arg(original.size()).arg(best.size()).arg(changed));
+        }
+        if (name == "pdf_watermark") {
+            auto d = openDoc(inPath());
+            tools::WatermarkOptions o;
+            o.text = str(a, "text");
+            if (o.text.isEmpty()) throw ToolError("text is required");
+            o.opacity = std::clamp(a.value("opacity").toDouble(0.25), 0.02, 1.0);
+            o.angle = a.value("angle").toDouble(45);
+            if (a.contains("color")) o.color = QColor(str(a, "color"));
+            if (!o.color.isValid()) o.color = QColor(200, 0, 0);
+            if (a.contains("pages")) o.pages = pageList(*d);
+            if (!tools::addWatermark(*d, o)) throw ToolError("watermark failed");
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_header_footer") {
+            auto d = openDoc(inPath());
+            tools::HeaderFooterOptions o;
+            o.headerLeft = str(a, "header_left");
+            o.headerCenter = str(a, "header_center");
+            o.headerRight = str(a, "header_right");
+            o.footerLeft = str(a, "footer_left");
+            o.footerCenter = str(a, "footer_center");
+            o.footerRight = str(a, "footer_right");
+            if ((o.headerLeft + o.headerCenter + o.headerRight + o.footerLeft + o.footerCenter + o.footerRight).isEmpty())
+                o.footerCenter = QStringLiteral("{page} / {pages}");
+            o.font.setPointSizeF(a.value("font_size").toDouble(10));
+            o.startNumber = a.value("start_number").toInt(1);
+            o.batesPrefix = str(a, "bates_prefix");
+            if (a.contains("pages")) o.pages = pageList(*d);
+            if (!tools::addHeaderFooter(*d, o)) throw ToolError("nothing was added");
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_set_metadata") {
+            QMap<QString, QString> info;
+            for (auto [k, key] : {std::pair{"title", "Title"}, {"author", "Author"}, {"subject", "Subject"}, {"keywords", "Keywords"}})
+                if (a.contains(k)) info[key] = str(a, k);
+            info["Producer"] = QStringLiteral("Yeria %1").arg(YERIA_VERSION);
+            auto r = qpdftools::setInfo(readFile(inPath()), str(a, "password").toUtf8(), info, false);
+            if (!r.ok()) throw ToolError(r.error);
+            return textResult(writeBytes(r.data, outPath()));
+        }
+        if (name == "pdf_sanitize") {
+            qpdftools::SanitizeOptions o;
+            o.removeEmbeddedFiles = a.value("remove_attachments").toBool();
+            o.removeMetadata = a.value("remove_metadata").toBool();
+            o.removeLinks = a.value("remove_links").toBool();
+            o.removeComments = a.value("remove_comments").toBool();
+            int removed = 0;
+            auto r = qpdftools::sanitize(readFile(inPath()), str(a, "password").toUtf8(), o, &removed);
+            if (!r.ok()) throw ToolError(r.error);
+            return textResult(writeBytes(r.data, outPath()) + QStringLiteral("\nRemoved %1 items").arg(removed));
+        }
+        if (name == "pdf_redact_text") {
+            auto d = openDoc(inPath());
+            QMap<int, QVector<QRectF>> marks;
+            int count = 0;
+            for (const QString& term : strList(a, "terms")) {
+                if (term.isEmpty()) continue;
+                for (const auto& h : d->search(term, a.value("match_case").toBool(), false)) {
+                    for (const QRectF& r : h.rects) marks[h.page] << r.adjusted(-0.5, -0.5, 0.5, 0.5);
+                    ++count;
+                }
+            }
+            if (marks.isEmpty()) return textResult(QStringLiteral("No occurrences found; nothing changed."));
+            RedactionResult rr;
+            applyRedactions(*d, marks, a.value("rasterize").toBool() ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &rr);
+            QString msg = saveDoc(*d, outPath());
+            return textResult(QStringLiteral("%1\nRedacted %2 occurrences on %3 pages (text objects removed: %4, images masked: %5)")
+                                  .arg(msg).arg(count).arg(marks.size()).arg(rr.removedText).arg(rr.maskedImages));
+        }
+        if (name == "pdf_ocr") {
+            auto d = openDoc(inPath());
+            QString err;
+            int words = 0;
+            if (!ocrDocument(*d, pageList(*d), str(a, "language"), 300, {}, &err, &words)) throw ToolError(err);
+            QString msg = saveDoc(*d, outPath());
+            return textResult(QStringLiteral("%1\nRecognized %2 words%3").arg(msg).arg(words).arg(err.isEmpty() ? QString() : "\n" + err));
+        }
+        if (name == "pdf_verify_signatures") {
+            auto list = verifySignatures(readFile(inPath()));
+            if (list.isEmpty()) return textResult(QStringLiteral("The document has no digital signatures."));
+            QString out;
+            for (const auto& s : list) {
+                out += QStringLiteral("#%1 %2\n  signer: %3 (issuer: %4)\n  time: %5%6\n  integrity: %7\n  trusted: %8%9\n  covers whole document: %10\n")
+                           .arg(s.index + 1).arg(s.fieldName, s.signerName, s.issuer)
+                           .arg(s.signingTime.toString(Qt::ISODate))
+                           .arg(s.hasTimestamp ? QStringLiteral(" (timestamp %1)").arg(s.timestampTime.toString(Qt::ISODate)) : QString())
+                           .arg(s.integrityOk ? "OK" : "FAILED " + s.error)
+                           .arg(s.certificateTrusted ? "yes" : "no")
+                           .arg(s.certificateProblem.isEmpty() ? QString() : " - " + s.certificateProblem)
+                           .arg(s.coversWholeDocument ? "yes" : "no (changes were made after signing)");
+            }
+            return textResult(out);
+        }
+        if (name == "images_to_pdf") {
+            QStringList files;
+            for (const QString& f : strList(a, "images")) {
+                bool ok;
+                QString err;
+                QString p = checkPath(f, false, &ok, &err);
+                if (!ok) throw ToolError(err);
+                files << p;
+            }
+            QString ps = str(a, "page_size", "fit").toLower();
+            QSizeF size = ps == "a4" ? QSizeF(595.28, 841.89) : ps == "letter" ? QSizeF(612, 792) : QSizeF();
+            QString err;
+            auto d = tools::imagesToPdf(files, size, size.isEmpty() ? 0 : 28, &err);
+            if (!d) throw ToolError(err.isEmpty() ? QStringLiteral("no images") : err);
+            return textResult(saveDoc(*d, outPath()));
+        }
+        if (name == "pdf_export_images") {
+            auto d = openDoc(inPath());
+            QString fmt = str(a, "format", "png").toLower();
+            if (!QStringList{"png", "jpg", "jpeg", "tiff", "webp", "bmp"}.contains(fmt)) throw ToolError("unsupported format");
+            QStringList files = exportPagesAsImages(*d, pageList(*d), outDir(), QFileInfo(d->filePath()).completeBaseName(), fmt,
+                                                    std::clamp(a.value("dpi").toInt(150), 18, 600));
+            return textResult(QStringLiteral("%1 files:\n%2").arg(files.size()).arg(files.join('\n')));
+        }
+        return textResult(QStringLiteral("Unknown tool: %1").arg(name), true);
+    } catch (const std::exception& e) {
+        return textResult(QString::fromUtf8(e.what()), true);
+    }
+}
+
+QJsonObject McpServer::handle(const QJsonObject& msg) {
+    const QString method = msg.value("method").toString();
+    const QJsonValue id = msg.value("id");
+    const bool isNotification = !msg.contains("id");
+    auto reply = [&](const QJsonObject& result) { return QJsonObject{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}}; };
+    auto error = [&](int code, const QString& m) {
+        return QJsonObject{{"jsonrpc", "2.0"}, {"id", id}, {"error", QJsonObject{{"code", code}, {"message", m}}}};
+    };
+    if (method == "initialize") {
+        QString requested = msg.value("params").toObject().value("protocolVersion").toString();
+        static const QStringList supported = {"2025-06-18", "2025-03-26", "2024-11-05"};
+        QString version = supported.contains(requested) ? requested : supported.first();
+        return reply({{"protocolVersion", version},
+                      {"capabilities", QJsonObject{{"tools", QJsonObject{{"listChanged", false}}}}},
+                      {"serverInfo", QJsonObject{{"name", "yeria"}, {"title", "Yeria PDF"}, {"version", YERIA_VERSION}}},
+                      {"instructions", "Yeria PDF tools. Use absolute paths. Outputs are new files; inputs are never modified."}});
+    }
+    if (method.startsWith("notifications/")) return {};
+    if (method == "ping") return reply({});
+    if (method == "tools/list") return reply({{"tools", toolList()}});
+    if (method == "tools/call") {
+        QJsonObject p = msg.value("params").toObject();
+        return reply(callTool(p.value("name").toString(), p.value("arguments").toObject()));
+    }
+    if (method == "resources/list") return reply({{"resources", QJsonArray()}});
+    if (method == "prompts/list") return reply({{"prompts", QJsonArray()}});
+    if (isNotification) return {};
+    return error(-32601, QStringLiteral("Method not found: %1").arg(method));
+}
+
+int McpServer::runStdio() {
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        QJsonParseError pe;
+        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(line), &pe);
+        auto send = [](const QJsonObject& o) {
+            QByteArray out = QJsonDocument(o).toJson(QJsonDocument::Compact);
+            out += '\n';
+            fwrite(out.constData(), 1, size_t(out.size()), stdout);
+            fflush(stdout);
+        };
+        if (pe.error != QJsonParseError::NoError) {
+            send({{"jsonrpc", "2.0"}, {"id", QJsonValue::Null}, {"error", QJsonObject{{"code", -32700}, {"message", "Parse error"}}}});
+            continue;
+        }
+        if (doc.isArray()) {  // batch
+            QJsonArray responses;
+            for (const auto& v : doc.array()) {
+                QJsonObject r = handle(v.toObject());
+                if (!r.isEmpty()) responses << r;
+            }
+            if (!responses.isEmpty()) {
+                QByteArray out = QJsonDocument(responses).toJson(QJsonDocument::Compact) + '\n';
+                fwrite(out.constData(), 1, size_t(out.size()), stdout);
+                fflush(stdout);
+            }
+            continue;
+        }
+        QJsonObject r = handle(doc.object());
+        if (!r.isEmpty()) send(r);
+    }
+    return 0;
+}
+
+}  // namespace yeria

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdf6e3"/>
+      <stop offset="1" stop-color="#f1e2bd"/>
+    </linearGradient>
+    <linearGradient id="roll" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6fd6"/>
+      <stop offset="0.5" stop-color="#1d4fa8"/>
+      <stop offset="1" stop-color="#143a7d"/>
+    </linearGradient>
+  </defs>
+  <rect x="52" y="40" width="152" height="176" rx="6" fill="url(#sheet)" stroke="#c9b27a" stroke-width="4"/>
+  <rect x="36" y="22" width="184" height="30" rx="15" fill="url(#roll)"/>
+  <rect x="36" y="204" width="184" height="30" rx="15" fill="url(#roll)"/>
+  <circle cx="36" cy="37" r="9" fill="#e8b33b"/><circle cx="220" cy="37" r="9" fill="#e8b33b"/>
+  <circle cx="36" cy="219" r="9" fill="#e8b33b"/><circle cx="220" cy="219" r="9" fill="#e8b33b"/>
+  <g stroke="#5b4a2a" stroke-width="8" stroke-linecap="round">
+    <line x1="80" y1="80" x2="176" y2="80"/>
+    <line x1="96" y1="108" x2="176" y2="108"/>
+    <line x1="80" y1="136" x2="176" y2="136"/>
+    <line x1="112" y1="164" x2="176" y2="164"/>
+  </g>
+  <path d="M70 186 q18 -22 36 0 t36 0" fill="none" stroke="#c0392b" stroke-width="6" stroke-linecap="round"/>
+</svg>

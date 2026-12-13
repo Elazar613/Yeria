@@ -1,0 +1,63 @@
+# יריעה · Yeria
+
+**עורך PDF חינמי בקוד פתוח לווינדוס — קל, מהיר, בעברית מלאה.**
+*A free, open-source PDF editor for Windows — lightweight, fast, fully localized (Hebrew, English, Russian).*
+
+![Yeria](docs/screenshots/hebrew-ui.png)
+
+---
+
+## עברית
+
+יריעה היא תוכנה לצפייה, עריכה, חתימה והגנה על קובצי PDF, כתובה ב-C++ ‏(Qt 6 + PDFium + qpdf) כדי לרוץ היטב גם על מחשבים חלשים.
+
+### יכולות
+- **צפייה**: גלילה רציפה, תצוגת ספר, התאמה לרוחב/לדף, תמונות ממוזערות, סימניות, חיפוש (כולל עברית), מצב כהה.
+- **טפסים**: מילוי שדות טופס, שיטוח טפסים.
+- **הערות**: הדגשה, קו תחתון, קו חוצה, פתקים, ציור חופשי, מלבנים, אליפסות, קווים וחצים, הוספת טקסט בכל שפה (כולל עברית מימין לשמאל), הוספת תמונות.
+- **דפים**: סיבוב, מחיקה, הוספה (דף ריק / מקובץ / מתמונות), חילוץ, גרירה לשינוי סדר, פיצול, איחוד קבצים, חיתוך, כמה דפים לגיליון, היפוך סדר.
+- **עריכת תוכן**: סימן מים, כותרות עליונות/תחתונות ומספרי עמודים, מספור בייטס, הזזה ומחיקה של אובייקטים בדף.
+- **אבטחה**: הצפנת AES-256 עם הרשאות, הסרת אבטחה, **השחרה אמיתית** (מחיקת התוכן ולא רק כיסוי בשחור), חיפוש והשחרה, ניקוי מסמך (JavaScript, קבצים מוטמעים, נתונים מוסתרים). קוד JavaScript במסמכים לעולם אינו מופעל, וקישורים נפתחים רק באישור.
+- **חתימה דיגיטלית**: חתימה גלויה או בלתי נראית בתקן PAdES, עם תעודות ממאגר ווינדוס (כולל כרטיס חכם וטוקן — ווינדוס מבקש את ה-PIN), קובצי PFX/P12 מוגני PIN, או מזהה דיגיטלי אישי שיריעה יוצרת ומצפינה ב-PIN שלכם. חתימה בכתב יד (ציור או תמונה), חותמת זמן מאושרת, אישור מסמך (DocMDP), ואימות חתימות מלא.
+- **זיהוי טקסט (OCR)**: בעזרת מנוע ה-OCR המובנה של ווינדוס (כולל עברית, אם חבילת השפה מותקנת) — הופך סריקות למסמכים שניתן לחפש ולהעתיק מהם.
+- **הקטנת קבצים**: דחיסת תמונות ומבנה.
+- **ייצוא**: לתמונות, לטקסט, ל-HTML, חילוץ תמונות וקבצים מצורפים.
+- **עוזר בינה מלאכותית מקומי** (Ollama): סיכום, הסבר ושאלות על המסמך — הכול על המחשב שלכם.
+- **שרת MCP**: עוזרי AI כמו Claude יכולים לעבוד עם קובצי PDF דרך יריעה, באופן מאובטח.
+
+### התקנה ובנייה
+ראו [docs/BUILDING.md](docs/BUILDING.md).
+
+---
+
+## English
+
+Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to run well on low-end PCs.
+
+### Features
+- **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
+- **Forms**: fill interactive forms, flatten.
+- **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.
+- **Pages**: rotate, delete, insert (blank / from file / from images), extract, drag-and-drop reorder, split, combine, crop, N-up, reverse.
+- **Content**: watermarks, headers/footers/page numbers, Bates numbering, move/delete page objects.
+- **Security**: AES-256 encryption & permissions, remove security, **true redaction** (content is removed, not just covered), search & redact, sanitize (JavaScript, embedded files, hidden metadata). Document JavaScript is never executed; links open only after confirmation.
+- **Digital signatures**: visible or invisible PAdES / PKCS#7 signatures using the Windows certificate store (smart cards and USB tokens — Windows asks for the PIN), PIN-protected PFX/P12 files, or a personal digital ID created by Yeria and encrypted with your PIN. Handwritten signature (draw or image), RFC 3161 trusted timestamps, certification (DocMDP), and full signature validation. Signing uses incremental updates, so existing signatures stay valid.
+- **OCR** with the built-in Windows OCR engine (no downloads) — adds an invisible searchable text layer.
+- **Reduce file size**: image downsampling/recompression, object streams.
+- **Export**: images, text, HTML, extract images and attachments.
+- **Local AI assistant** (Ollama): summarize, explain, ask about the document — stays on your PC.
+- **MCP server** (`yeria-cli mcp`): lets AI agents such as Claude Desktop / Claude Code work with PDFs, confined to folders you allow, never modifying originals, and never signing in your name.
+
+### Command line
+```
+yeria-cli list-tools
+yeria-cli pdf_info --path C:\docs\form.pdf
+yeria-cli pdf_merge --inputs "a.pdf;b.pdf" --output c.pdf
+yeria-cli mcp --root C:\Users\me\Documents
+```
+
+### Building
+See [docs/BUILDING.md](docs/BUILDING.md).
+
+### License
+GNU GPL v3 or later. Third-party components: PDFium (BSD-3-Clause), qpdf (Apache-2.0), Qt (LGPL-3.0), Tabler Icons (MIT).

@@ -1,0 +1,151 @@
+#include "ui/PreferencesDialog.h"
+
+#include "app/Settings.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSettings>
+#include <QSpinBox>
+#include <QStyleHints>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include <windows.h>
+#include <shlobj.h>
+
+namespace yeria {
+
+void applyTheme(const QString& theme) {
+    auto* hints = QGuiApplication::styleHints();
+    if (theme == QLatin1String("dark")) hints->setColorScheme(Qt::ColorScheme::Dark);
+    else if (theme == QLatin1String("light")) hints->setColorScheme(Qt::ColorScheme::Light);
+    else hints->unsetColorScheme();
+}
+
+PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
+    setWindowTitle(tr("Preferences"));
+    auto& s = Settings::instance();
+    auto* lay = new QVBoxLayout(this);
+
+    auto* gen = new QGroupBox(tr("General"), this);
+    auto* gf = new QFormLayout(gen);
+    m_lang = new QComboBox(gen);
+    m_lang->addItem(QStringLiteral("עברית"), "he");
+    m_lang->addItem(QStringLiteral("English"), "en");
+    m_lang->addItem(QStringLiteral("Русский"), "ru");
+    m_lang->setCurrentIndex(std::max(0, m_lang->findData(s.language())));
+    gf->addRow(tr("Language:"), m_lang);
+    m_theme = new QComboBox(gen);
+    m_theme->addItem(tr("Same as Windows"), "system");
+    m_theme->addItem(tr("Light"), "light");
+    m_theme->addItem(tr("Dark"), "dark");
+    m_theme->setCurrentIndex(std::max(0, m_theme->findData(s.theme())));
+    gf->addRow(tr("Theme:"), m_theme);
+    m_author = new QLineEdit(s.author(), gen);
+    gf->addRow(tr("Author name (for comments):"), m_author);
+    m_session = new QCheckBox(tr("Reopen documents from the last session"), gen);
+    m_session->setChecked(s.restoreSession());
+    gf->addRow(m_session);
+    auto* assoc = new QPushButton(tr("Make Yeria the default PDF app..."), gen);
+    gf->addRow(assoc);
+    connect(assoc, &QPushButton::clicked, this, [this] {
+        registerFileAssociation();
+        QMessageBox::information(this, windowTitle(), tr("Yeria was registered. Windows will now open the Default apps settings - "
+                                                         "choose Yeria for .pdf files."));
+        QDesktopServices::openUrl(QUrl("ms-settings:defaultapps"));
+    });
+    lay->addWidget(gen);
+
+    auto* view = new QGroupBox(tr("View"), this);
+    auto* vf = new QFormLayout(view);
+    m_zoom = new QComboBox(view);
+    m_zoom->addItem(tr("Fit width"), "fit-width");
+    m_zoom->addItem(tr("Fit page"), "fit-page");
+    m_zoom->addItem("75%", "75");
+    m_zoom->addItem("100%", "100");
+    m_zoom->addItem("125%", "125");
+    m_zoom->addItem("150%", "150");
+    m_zoom->setCurrentIndex(std::max(0, m_zoom->findData(s.defaultZoom())));
+    vf->addRow(tr("Default zoom:"), m_zoom);
+    m_forms = new QCheckBox(tr("Highlight form fields"), view);
+    m_forms->setChecked(s.highlightForms());
+    vf->addRow(m_forms);
+    m_cache = new QSpinBox(view);
+    m_cache->setRange(32, 4096);
+    m_cache->setSuffix(tr(" MB"));
+    m_cache->setValue(s.cacheMegabytes());
+    vf->addRow(tr("Page cache memory:"), m_cache);
+    lay->addWidget(view);
+
+    auto* sec = new QGroupBox(tr("Security"), this);
+    auto* sf = new QFormLayout(sec);
+    m_links = new QCheckBox(tr("Ask before opening web links from documents"), sec);
+    m_links->setChecked(s.confirmLinks());
+    sf->addRow(m_links);
+    auto* jsNote = new QLabel(tr("JavaScript in documents is never executed."), sec);
+    jsNote->setWordWrap(true);
+    sf->addRow(jsNote);
+    lay->addWidget(sec);
+
+    auto* ai = new QGroupBox(tr("Local AI assistant (Ollama)"), this);
+    auto* af = new QFormLayout(ai);
+    m_ollamaUrl = new QLineEdit(s.ollamaUrl(), ai);
+    m_ollamaUrl->setLayoutDirection(Qt::LeftToRight);
+    af->addRow(tr("Server address:"), m_ollamaUrl);
+    m_ollamaModel = new QLineEdit(s.ollamaModel(), ai);
+    m_ollamaModel->setPlaceholderText(tr("automatic"));
+    m_ollamaModel->setLayoutDirection(Qt::LeftToRight);
+    af->addRow(tr("Model:"), m_ollamaModel);
+    lay->addWidget(ai);
+
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    bb->button(QDialogButtonBox::Ok)->setText(tr("OK"));
+    bb->button(QDialogButtonBox::Cancel)->setText(tr("Cancel"));
+    connect(bb, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    lay->addWidget(bb);
+}
+
+void PreferencesDialog::accept() {
+    auto& s = Settings::instance();
+    QString lang = m_lang->currentData().toString();
+    m_languageChanged = lang != s.language();
+    s.setLanguage(lang);
+    s.setTheme(m_theme->currentData().toString());
+    applyTheme(s.theme());
+    s.setAuthor(m_author->text());
+    s.setRestoreSession(m_session->isChecked());
+    s.setDefaultZoom(m_zoom->currentData().toString());
+    s.setHighlightForms(m_forms->isChecked());
+    s.setCacheMegabytes(m_cache->value());
+    s.setConfirmLinks(m_links->isChecked());
+    s.setOllamaUrl(m_ollamaUrl->text().trimmed());
+    s.setOllamaModel(m_ollamaModel->text().trimmed());
+    QDialog::accept();
+}
+
+void PreferencesDialog::registerFileAssociation() {
+    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    QSettings cls("HKEY_CURRENT_USER\\Software\\Classes", QSettings::NativeFormat);
+    cls.setValue("Yeria.Document/.", QStringLiteral("PDF Document (Yeria)"));
+    cls.setValue("Yeria.Document/DefaultIcon/.", QStringLiteral("\"%1\",0").arg(exe));
+    cls.setValue("Yeria.Document/shell/open/command/.", QStringLiteral("\"%1\" \"%2\"").arg(exe, "%1"));
+    cls.setValue(".pdf/OpenWithProgids/Yeria.Document", QString());
+    cls.setValue("Applications/yeria.exe/shell/open/command/.", QStringLiteral("\"%1\" \"%2\"").arg(exe, "%1"));
+    cls.setValue("Applications/yeria.exe/SupportedTypes/.pdf", QString());
+    cls.sync();
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
+}  // namespace yeria

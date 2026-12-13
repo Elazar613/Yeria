@@ -1,0 +1,242 @@
+// Yeria - PDF document model (wraps PDFium).
+#pragma once
+
+#include <QColor>
+#include <QHash>
+#include <QImage>
+#include <QObject>
+#include <QPointF>
+#include <QRectF>
+#include <QSizeF>
+#include <QStringList>
+#include <QVector>
+
+#include <functional>
+#include <memory>
+
+#include <fpdf_formfill.h>
+#include <fpdf_text.h>
+#include <fpdfview.h>
+
+namespace yeria {
+
+// Geometry of a page. "View" coordinates are PDF points with a top-left
+// origin in the page's displayed orientation (after /Rotate).
+struct PageGeom {
+    QRectF box;    // effective crop box in PDF user space
+    int rot = 0;   // quarter turns clockwise (0..3)
+
+    QSizeF viewSize() const;
+    QPointF toView(QPointF pdf) const;
+    QPointF toPdf(QPointF view) const;
+    QRectF toView(const QRectF& pdfRect) const;
+    QRectF toPdf(const QRectF& viewRect) const;
+    // Affine matrix mapping a "stamp" coordinate system (origin bottom-left of
+    // viewRect, y up, upright in display) into PDF user space.
+    void stampMatrix(const QRectF& viewRect, double m[6]) const;
+};
+
+struct OutlineNode {
+    QString title;
+    int page = -1;
+    QVector<OutlineNode> children;
+};
+
+struct SearchHit {
+    int page = -1;
+    int charIndex = 0;
+    int charCount = 0;
+    QVector<QRectF> rects;  // view coordinates
+};
+
+struct AnnotInfo {
+    int index = -1;
+    int subtype = 0;
+    QRectF rect;  // view coordinates
+    QString contents;
+    QString author;
+    QString modified;
+    QColor color;
+};
+
+struct LinkInfo {
+    QRectF rect;  // view coordinates
+    int destPage = -1;
+    QString uri;
+};
+
+struct PageObjectInfo {
+    int index = -1;
+    int type = 0;  // FPDF_PAGEOBJ_*
+    QRectF rect;   // view coordinates
+};
+
+struct AttachmentInfo {
+    int index = -1;
+    QString name;
+    qint64 size = -1;
+};
+
+struct FormInfo;
+
+// Owns the PDFium handles. Shared with the render thread so that rendering
+// can safely finish even if the document is closed or reloaded meanwhile.
+class PdfCore {
+public:
+    ~PdfCore();
+    FPDF_DOCUMENT doc = nullptr;
+    FPDF_FORMHANDLE form = nullptr;
+    QByteArray data;  // must outlive doc
+    std::unique_ptr<FormInfo> formInfo;
+    QHash<int, FPDF_PAGE> pages;
+    QHash<int, FPDF_TEXTPAGE> textPages;
+    std::function<void(int)> onInvalidate;  // form repaint request (page index)
+    std::function<void()> onFormChange;
+
+    FPDF_PAGE page(int index);
+    FPDF_TEXTPAGE textPage(int index);
+    int indexOfPage(FPDF_PAGE p) const;
+    void closePage(int index);
+    void closeAllPages();
+    PageGeom geom(int index);
+    QImage render(int index, double scale, bool annots = true, bool forms = true, bool grayscale = false);
+    void setupForms();
+};
+
+class PdfDocument : public QObject {
+    Q_OBJECT
+public:
+    enum class OpenStatus { Ok, FileError, FormatError, PasswordRequired, SecurityError, Unknown };
+
+    static std::unique_ptr<PdfDocument> open(const QString& path, const QByteArray& password, OpenStatus* status);
+    static std::unique_ptr<PdfDocument> fromData(const QByteArray& data, const QByteArray& password, OpenStatus* status);
+    static std::unique_ptr<PdfDocument> createEmpty();
+    ~PdfDocument() override;
+
+    std::shared_ptr<PdfCore> core() const { return m_core; }
+    FPDF_DOCUMENT handle() const { return m_core->doc; }
+
+    QString filePath() const { return m_path; }
+    void setFilePath(const QString& p);
+    QString displayName() const;
+    QByteArray password() const { return m_password; }
+
+    // ---- information
+    int pageCount() const;
+    PageGeom pageGeom(int page) const;
+    QSizeF pageSize(int page) const { return pageGeom(page).viewSize(); }
+    QSizeF pageSizeQuick(int page) const;  // without loading the page (for layout)
+    int pageRotation(int page) const;
+    QString pageLabel(int page) const;
+    QString metadata(const QString& key) const;  // Title, Author, Subject, Keywords, Creator, Producer, CreationDate, ModDate
+    int fileVersion() const;
+    bool isEncrypted() const;
+    unsigned long permissions() const;
+    int securityRevision() const;
+    bool isTagged() const;
+    bool hasForm() const;
+    int formType() const;
+    QVector<OutlineNode> outline() const;
+    QVector<LinkInfo> links(int page) const;
+    QVector<AttachmentInfo> attachments() const;
+    QByteArray attachmentData(int index) const;
+    int signatureCount() const;
+
+    QImage render(int page, double scale, bool annots = true) const;
+
+    // ---- text
+    QString pageText(int page) const;
+    int charCount(int page) const;
+    int charIndexAt(int page, QPointF viewPos, double tolerance = 4.0) const;
+    QVector<QRectF> textRects(int page, int start, int count) const;
+    QString textRange(int page, int start, int count) const;
+    QVector<SearchHit> search(const QString& query, bool matchCase, bool wholeWord, int onlyPage = -1) const;
+
+    // ---- forms (view forwards input)
+    bool formMouseDown(int page, QPointF viewPos, int modifiers);
+    bool formMouseUp(int page, QPointF viewPos, int modifiers);
+    bool formMouseMove(int page, QPointF viewPos, int modifiers);
+    bool formDoubleClick(int page, QPointF viewPos, int modifiers);
+    bool formKeyDown(int page, int vkey, int modifiers);
+    bool formKeyUp(int page, int vkey, int modifiers);
+    bool formChar(int page, uint ch, int modifiers);
+    bool formHasFocus() const;
+    void formKillFocus();
+    int formFieldTypeAt(int page, QPointF viewPos) const;  // -1 none
+    void setFormHighlight(bool on);
+
+    // ---- annotations
+    QVector<AnnotInfo> annotations(int page) const;
+    int annotationAt(int page, QPointF viewPos) const;
+    bool addMarkup(int page, int subtype, const QVector<QRectF>& viewRects, const QColor& color, const QString& contents = {});
+    bool addInk(int page, const QVector<QVector<QPointF>>& strokes, const QColor& color, double width);
+    bool addShape(int page, int subtype, const QRectF& viewRect, const QColor& stroke, const QColor& fill, double width);
+    bool addNote(int page, QPointF viewPos, const QString& text, const QColor& color);
+    bool removeAnnotation(int page, int index);
+    bool setAnnotationContents(int page, int index, const QString& text);
+    bool setAnnotationColor(int page, int index, const QColor& color);
+    void setAuthor(const QString& a) { m_author = a; }
+    QString author() const { return m_author; }
+
+    // ---- page objects
+    QVector<PageObjectInfo> pageObjects(int page) const;
+    int pageObjectAt(int page, QPointF viewPos) const;
+    bool removePageObject(int page, int index);
+    bool translatePageObject(int page, int index, QPointF viewDelta);
+
+    // ---- structure (implemented in PageOps.cpp)
+    bool rotatePages(const QList<int>& pages, int quarterTurns);
+    bool deletePages(QList<int> pages);
+    bool insertBlankPage(int at, QSizeF sizePt);
+    bool importPages(const PdfDocument& src, const QList<int>& srcPages, int at);
+    bool movePages(QList<int> pages, int dest);
+    bool setCropBox(const QList<int>& pages, const QRectF& viewRect);
+    bool flattenPages(const QList<int>& pages);
+    bool addAttachment(const QString& name, const QByteArray& data);
+    bool removeAttachment(int index);
+    bool nUp(int cols, int rows, QSizeF sheetPt);
+    std::unique_ptr<PdfDocument> extractPages(const QList<int>& pages) const;
+
+    // ---- persistence and history
+    QByteArray saveToBytes(bool removeSecurity = false) const;
+    bool save(QString* error = nullptr);
+    bool saveAs(const QString& path, QString* error = nullptr);
+    bool isModified() const { return m_modified; }
+    void setModified(bool m);
+    bool reloadFromBytes(const QByteArray& data, const QByteArray& password = {});
+
+    void checkpoint(const QString& label);  // call before any modification
+    bool canUndo() const { return !m_undo.isEmpty(); }
+    bool canRedo() const { return !m_redo.isEmpty(); }
+    QString undoLabel() const { return m_undoLabels.isEmpty() ? QString() : m_undoLabels.last(); }
+    QString redoLabel() const { return m_redoLabels.isEmpty() ? QString() : m_redoLabels.last(); }
+    bool undo();
+    bool redo();
+
+    void notifyPageChanged(int page);  // content of one page changed
+    void notifyStructureChanged();     // page count/order/sizes changed
+
+signals:
+    void pageChanged(int page);
+    void structureChanged();
+    void modifiedChanged(bool modified);
+    void historyChanged();
+    void formInvalidated(int page);
+
+private:
+    PdfDocument() = default;
+    bool load(const QByteArray& data, const QByteArray& password, OpenStatus* status);
+    static OpenStatus statusFromError(unsigned long err);
+
+    std::shared_ptr<PdfCore> m_core;
+    QString m_path;
+    QByteArray m_password;
+    QString m_author;
+    bool m_modified = false;
+    QVector<QByteArray> m_undo, m_redo;
+    QStringList m_undoLabels, m_redoLabels;
+};
+
+QString annotSubtypeName(int subtype);
+
+}  // namespace yeria

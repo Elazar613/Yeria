@@ -1,0 +1,84 @@
+// Yeria - higher level editing tools built on PdfDocument + Stamper.
+#pragma once
+
+#include <QColor>
+#include <QFont>
+#include <QImage>
+#include <QList>
+#include <QRectF>
+#include <QString>
+#include <QStringList>
+
+#include <memory>
+
+namespace yeria {
+class PdfDocument;
+}
+
+namespace yeria::tools {
+
+struct TextStyle {
+    QFont font = QFont(QStringLiteral("Arial"), 12);
+    QColor color = Qt::black;
+    QColor background = Qt::transparent;
+    QColor border = Qt::transparent;
+    Qt::Alignment align = Qt::AlignLeading | Qt::AlignTop;
+    double opacity = 1.0;
+};
+
+bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& style);
+bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity = 1.0);
+bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow);
+
+struct WatermarkOptions {
+    QString text;
+    QImage image;  // used when text is empty
+    QFont font = QFont(QStringLiteral("Arial"), 72, QFont::Bold);
+    QColor color = QColor(200, 0, 0);
+    double opacity = 0.25;
+    double angle = 45.0;      // degrees counter-clockwise
+    double relativeSize = 0.6;  // fraction of page diagonal (text) or width (image)
+    bool behind = false;
+    QList<int> pages;  // empty = all
+};
+bool addWatermark(PdfDocument& doc, const WatermarkOptions& opt);
+
+struct HeaderFooterOptions {
+    QString headerLeft, headerCenter, headerRight;
+    QString footerLeft, footerCenter, footerRight;
+    QFont font = QFont(QStringLiteral("Arial"), 10);
+    QColor color = Qt::black;
+    double margin = 24.0;  // points from page edge
+    int startNumber = 1;
+    QString batesPrefix, batesSuffix;
+    int batesDigits = 6;
+    QList<int> pages;  // empty = all
+};
+// Tokens: {page} {pages} {date} {time} {file} {title} {bates}
+QString expandTokens(const QString& tmpl, int pageNumber, int pageTotal, const QString& fileName, const QString& title,
+                     const QString& bates);
+bool addHeaderFooter(PdfDocument& doc, const HeaderFooterOptions& opt);
+
+struct CompressImagesOptions {
+    int maxDpi = 150;
+    int jpegQuality = 70;
+    bool grayscale = false;
+};
+// Downsamples and re-encodes large images. Returns number of images changed, -1 on error.
+int compressImages(PdfDocument& doc, const CompressImagesOptions& opt);
+
+// Builds a new document from image files (one image per page).
+// pageSizePt empty => page size equals image size at its DPI (or 96 dpi).
+std::unique_ptr<PdfDocument> imagesToPdf(const QStringList& files, QSizeF pageSizePt, double marginPt, QString* error);
+
+// Builds a new document from plain text (any language, auto RTL).
+std::unique_ptr<PdfDocument> textToPdf(const QString& text, const QFont& font, QSizeF pageSizePt, double marginPt);
+
+// Merges files into a new document.
+std::unique_ptr<PdfDocument> mergeFiles(const QStringList& files, QString* error);
+
+// Parses a page range like "1-3, 5, 8-" (1-based) into 0-based indices.
+QList<int> parsePageRange(const QString& spec, int pageCount, bool* ok = nullptr);
+QString formatPageRange(QList<int> pages);
+
+}  // namespace yeria::tools

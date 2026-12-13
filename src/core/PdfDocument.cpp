@@ -1,0 +1,1098 @@
+#include "core/PdfDocument.h"
+
+#include "core/Pdfium.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QTimer>
+
+#include <fpdf_annot.h>
+#include <fpdf_attachment.h>
+#include <fpdf_catalog.h>
+#include <fpdf_doc.h>
+#include <fpdf_edit.h>
+#include <fpdf_fwlevent.h>
+#include <fpdf_save.h>
+#include <fpdf_signature.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace yeria {
+
+// ===================================================================== PageGeom
+QSizeF PageGeom::viewSize() const {
+    return (rot % 2) ? QSizeF(box.height(), box.width()) : box.size();
+}
+
+QPointF PageGeom::toView(QPointF p) const {
+    const double x0 = box.left(), y0 = box.top(), x1 = box.right(), y1 = box.bottom();
+    // NB: QRectF top()/bottom() here hold PDF y0 (min) / y1 (max)
+    switch (rot & 3) {
+    case 1: return {p.y() - y0, p.x() - x0};
+    case 2: return {x1 - p.x(), p.y() - y0};
+    case 3: return {y1 - p.y(), x1 - p.x()};
+    default: return {p.x() - x0, y1 - p.y()};
+    }
+}
+
+QPointF PageGeom::toPdf(QPointF v) const {
+    const double x0 = box.left(), y0 = box.top(), x1 = box.right(), y1 = box.bottom();
+    switch (rot & 3) {
+    case 1: return {v.y() + x0, v.x() + y0};
+    case 2: return {x1 - v.x(), v.y() + y0};
+    case 3: return {x1 - v.y(), y1 - v.x()};
+    default: return {v.x() + x0, y1 - v.y()};
+    }
+}
+
+QRectF PageGeom::toView(const QRectF& r) const {
+    QPointF a = toView(r.topLeft()), b = toView(r.bottomRight());
+    return QRectF(a, b).normalized();
+}
+
+QRectF PageGeom::toPdf(const QRectF& r) const {
+    QPointF a = toPdf(r.topLeft()), b = toPdf(r.bottomRight());
+    return QRectF(a, b).normalized();
+}
+
+void PageGeom::stampMatrix(const QRectF& vr, double m[6]) const {
+    QPointF p00 = toPdf(QPointF(vr.left(), vr.bottom()));
+    QPointF p10 = toPdf(QPointF(vr.left() + 1, vr.bottom()));
+    QPointF p01 = toPdf(QPointF(vr.left(), vr.bottom() - 1));
+    m[0] = p10.x() - p00.x();
+    m[1] = p10.y() - p00.y();
+    m[2] = p01.x() - p00.x();
+    m[3] = p01.y() - p00.y();
+    m[4] = p00.x();
+    m[5] = p00.y();
+}
+
+// ===================================================================== forms glue
+struct FormInfo : FPDF_FORMFILLINFO {
+    PdfCore* core = nullptr;
+};
+
+static PdfCore* coreOf(FPDF_FORMFILLINFO* p) { return static_cast<FormInfo*>(p)->core; }
+
+static void ffiInvalidate(FPDF_FORMFILLINFO* pThis, FPDF_PAGE page, double, double, double, double) {
+    PdfCore* c = coreOf(pThis);
+    int idx = c->indexOfPage(page);
+    if (idx >= 0 && c->onInvalidate) c->onInvalidate(idx);
+}
+static void ffiOutputSelectedRect(FPDF_FORMFILLINFO* pThis, FPDF_PAGE page, double l, double t, double r, double b) {
+    ffiInvalidate(pThis, page, l, t, r, b);
+}
+static void ffiSetCursor(FPDF_FORMFILLINFO*, int) {}
+static int ffiSetTimer(FPDF_FORMFILLINFO*, int, TimerCallback) { return 0; }
+static void ffiKillTimer(FPDF_FORMFILLINFO*, int) {}
+static FPDF_SYSTEMTIME ffiGetLocalTime(FPDF_FORMFILLINFO*) {
+    FPDF_SYSTEMTIME st{};
+    QDateTime now = QDateTime::currentDateTime();
+    st.wYear = now.date().year();
+    st.wMonth = now.date().month();
+    st.wDay = now.date().day();
+    st.wDayOfWeek = now.date().dayOfWeek() % 7;
+    st.wHour = now.time().hour();
+    st.wMinute = now.time().minute();
+    st.wSecond = now.time().second();
+    st.wMilliseconds = now.time().msec();
+    return st;
+}
+static void ffiOnChange(FPDF_FORMFILLINFO* pThis) {
+    PdfCore* c = coreOf(pThis);
+    if (c->onFormChange) c->onFormChange();
+}
+static FPDF_PAGE ffiGetPage(FPDF_FORMFILLINFO* pThis, FPDF_DOCUMENT, int index) { return coreOf(pThis)->page(index); }
+static FPDF_PAGE ffiGetCurrentPage(FPDF_FORMFILLINFO* pThis, FPDF_DOCUMENT) { return coreOf(pThis)->page(0); }
+static int ffiGetRotation(FPDF_FORMFILLINFO*, FPDF_PAGE) { return 0; }
+static void ffiExecuteNamedAction(FPDF_FORMFILLINFO*, FPDF_BYTESTRING) {}
+static void ffiSetTextFieldFocus(FPDF_FORMFILLINFO*, FPDF_WIDESTRING, FPDF_DWORD, FPDF_BOOL) {}
+static void ffiDoURIAction(FPDF_FORMFILLINFO*, FPDF_BYTESTRING) {}  // never open URLs from documents automatically
+static void ffiDoGoToAction(FPDF_FORMFILLINFO*, int, int, float*, int) {}
+
+// ===================================================================== PdfCore
+PdfCore::~PdfCore() {
+    YERIA_PDFIUM_LOCK;
+    closeAllPages();
+    if (form) {
+        FORM_DoDocumentAAction(form, FPDFDOC_AACTION_WC);
+        FPDFDOC_ExitFormFillEnvironment(form);
+        form = nullptr;
+    }
+    if (doc) {
+        FPDF_CloseDocument(doc);
+        doc = nullptr;
+    }
+}
+
+void PdfCore::setupForms() {
+    YERIA_PDFIUM_LOCK;
+    formInfo = std::make_unique<FormInfo>();
+    FPDF_FORMFILLINFO* fi = formInfo.get();
+    std::memset(static_cast<void*>(fi), 0, sizeof(FPDF_FORMFILLINFO));
+    formInfo->core = this;
+    fi->version = 1;
+    fi->FFI_Invalidate = ffiInvalidate;
+    fi->FFI_OutputSelectedRect = ffiOutputSelectedRect;
+    fi->FFI_SetCursor = ffiSetCursor;
+    fi->FFI_SetTimer = ffiSetTimer;
+    fi->FFI_KillTimer = ffiKillTimer;
+    fi->FFI_GetLocalTime = ffiGetLocalTime;
+    fi->FFI_OnChange = ffiOnChange;
+    fi->FFI_GetPage = ffiGetPage;
+    fi->FFI_GetCurrentPage = ffiGetCurrentPage;
+    fi->FFI_GetRotation = ffiGetRotation;
+    fi->FFI_ExecuteNamedAction = ffiExecuteNamedAction;
+    fi->FFI_SetTextFieldFocus = ffiSetTextFieldFocus;
+    fi->FFI_DoURIAction = ffiDoURIAction;
+    fi->FFI_DoGoToAction = ffiDoGoToAction;
+    form = FPDFDOC_InitFormFillEnvironment(doc, fi);
+    if (form) {
+        FPDF_SetFormFieldHighlightColor(form, 0, 0xFFE4DD);
+        FPDF_SetFormFieldHighlightAlpha(form, 90);
+        FORM_DoDocumentOpenAction(form);
+    }
+}
+
+FPDF_PAGE PdfCore::page(int index) {
+    YERIA_PDFIUM_LOCK;
+    auto it = pages.constFind(index);
+    if (it != pages.constEnd()) return it.value();
+    if (!doc || index < 0 || index >= FPDF_GetPageCount(doc)) return nullptr;
+    FPDF_PAGE p = FPDF_LoadPage(doc, index);
+    if (!p) return nullptr;
+    pages.insert(index, p);
+    if (form) {
+        FORM_OnAfterLoadPage(p, form);
+        FORM_DoPageAAction(p, form, FPDFPAGE_AACTION_OPEN);
+    }
+    return p;
+}
+
+FPDF_TEXTPAGE PdfCore::textPage(int index) {
+    YERIA_PDFIUM_LOCK;
+    auto it = textPages.constFind(index);
+    if (it != textPages.constEnd()) return it.value();
+    FPDF_PAGE p = page(index);
+    if (!p) return nullptr;
+    FPDF_TEXTPAGE tp = FPDFText_LoadPage(p);
+    if (tp) textPages.insert(index, tp);
+    return tp;
+}
+
+int PdfCore::indexOfPage(FPDF_PAGE p) const {
+    for (auto it = pages.constBegin(); it != pages.constEnd(); ++it)
+        if (it.value() == p) return it.key();
+    return -1;
+}
+
+void PdfCore::closePage(int index) {
+    YERIA_PDFIUM_LOCK;
+    if (auto tp = textPages.take(index)) FPDFText_ClosePage(tp);
+    if (auto p = pages.take(index)) {
+        if (form) {
+            FORM_DoPageAAction(p, form, FPDFPAGE_AACTION_CLOSE);
+            FORM_OnBeforeClosePage(p, form);
+        }
+        FPDF_ClosePage(p);
+    }
+}
+
+void PdfCore::closeAllPages() {
+    YERIA_PDFIUM_LOCK;
+    const auto keys = pages.keys();
+    for (int k : keys) closePage(k);
+    for (auto tp : std::as_const(textPages)) FPDFText_ClosePage(tp);
+    textPages.clear();
+}
+
+PageGeom PdfCore::geom(int index) {
+    YERIA_PDFIUM_LOCK;
+    PageGeom g;
+    FPDF_PAGE p = page(index);
+    if (!p) {
+        g.box = QRectF(0, 0, 612, 792);
+        return g;
+    }
+    FS_RECTF r{};
+    if (FPDF_GetPageBoundingBox(p, &r)) {
+        // store as (x0, y0) .. (x1, y1) with y0 < y1
+        double x0 = std::min(r.left, r.right), x1 = std::max(r.left, r.right);
+        double y0 = std::min(r.bottom, r.top), y1 = std::max(r.bottom, r.top);
+        g.box = QRectF(QPointF(x0, y0), QPointF(x1, y1));
+    } else {
+        g.box = QRectF(0, 0, FPDF_GetPageWidthF(p), FPDF_GetPageHeightF(p));
+    }
+    g.rot = FPDFPage_GetRotation(p) & 3;
+    return g;
+}
+
+QImage PdfCore::render(int index, double scale, bool annots, bool forms, bool grayscale) {
+    YERIA_PDFIUM_LOCK;
+    FPDF_PAGE p = page(index);
+    if (!p) return {};
+    QSizeF vs = geom(index).viewSize();
+    int w = std::max(1, int(std::lround(vs.width() * scale)));
+    int h = std::max(1, int(std::lround(vs.height() * scale)));
+    if (qint64(w) * h > 400LL * 1000 * 1000 / 4) return {};  // refuse absurd allocations
+    QImage img(w, h, QImage::Format_ARGB32_Premultiplied);
+    if (img.isNull()) return {};
+    img.fill(Qt::white);
+    FPDF_BITMAP bmp = FPDFBitmap_CreateEx(w, h, FPDFBitmap_BGRA, img.bits(), int(img.bytesPerLine()));
+    if (!bmp) return {};
+    int flags = FPDF_LCD_TEXT;
+    if (annots) flags |= FPDF_ANNOT;
+    if (grayscale) flags |= FPDF_GRAYSCALE;
+    FPDF_RenderPageBitmap(bmp, p, 0, 0, w, h, 0, flags);
+    if (forms && form) FPDF_FFLDraw(form, bmp, p, 0, 0, w, h, 0, flags);
+    FPDFBitmap_Destroy(bmp);
+    return img;
+}
+
+// ===================================================================== PdfDocument
+PdfDocument::OpenStatus PdfDocument::statusFromError(unsigned long err) {
+    switch (err) {
+    case FPDF_ERR_FILE: return OpenStatus::FileError;
+    case FPDF_ERR_FORMAT: return OpenStatus::FormatError;
+    case FPDF_ERR_PASSWORD: return OpenStatus::PasswordRequired;
+    case FPDF_ERR_SECURITY: return OpenStatus::SecurityError;
+    default: return OpenStatus::Unknown;
+    }
+}
+
+bool PdfDocument::load(const QByteArray& data, const QByteArray& password, OpenStatus* status) {
+    YERIA_PDFIUM_LOCK;
+    auto core = std::make_shared<PdfCore>();
+    core->data = data;
+    core->doc = FPDF_LoadMemDocument64(core->data.constData(), size_t(core->data.size()),
+                                       password.isEmpty() ? nullptr : password.constData());
+    if (!core->doc) {
+        if (status) *status = statusFromError(FPDF_GetLastError());
+        return false;
+    }
+    core->setupForms();
+    PdfCore* raw = core.get();
+    core->onInvalidate = [this, raw](int page) {
+        QMetaObject::invokeMethod(this, [this, raw, page] {
+            if (m_core.get() == raw) emit formInvalidated(page);
+        }, Qt::QueuedConnection);
+    };
+    core->onFormChange = [this, raw] {
+        QMetaObject::invokeMethod(this, [this, raw] {
+            if (m_core.get() == raw) setModified(true);
+        }, Qt::QueuedConnection);
+    };
+    m_core = core;
+    m_password = password;
+    if (status) *status = OpenStatus::Ok;
+    return true;
+}
+
+std::unique_ptr<PdfDocument> PdfDocument::open(const QString& path, const QByteArray& password, OpenStatus* status) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        if (status) *status = OpenStatus::FileError;
+        return nullptr;
+    }
+    QByteArray data = f.readAll();
+    auto d = fromData(data, password, status);
+    if (d) d->m_path = QFileInfo(path).absoluteFilePath();
+    return d;
+}
+
+std::unique_ptr<PdfDocument> PdfDocument::fromData(const QByteArray& data, const QByteArray& password, OpenStatus* status) {
+    initPdfium();
+    std::unique_ptr<PdfDocument> d(new PdfDocument);
+    if (!d->load(data, password, status)) return nullptr;
+    return d;
+}
+
+std::unique_ptr<PdfDocument> PdfDocument::createEmpty() {
+    initPdfium();
+    YERIA_PDFIUM_LOCK;
+    std::unique_ptr<PdfDocument> d(new PdfDocument);
+    d->m_core = std::make_shared<PdfCore>();
+    d->m_core->doc = FPDF_CreateNewDocument();
+    return d;
+}
+
+PdfDocument::~PdfDocument() {
+    YERIA_PDFIUM_LOCK;
+    if (m_core) {
+        m_core->onInvalidate = nullptr;
+        m_core->onFormChange = nullptr;
+    }
+    m_core.reset();
+}
+
+void PdfDocument::setFilePath(const QString& p) { m_path = p; }
+
+QString PdfDocument::displayName() const {
+    if (m_path.isEmpty()) {
+        QString t = metadata("Title");
+        return t.isEmpty() ? QCoreApplication::translate("PdfDocument", "Untitled") : t;
+    }
+    return QFileInfo(m_path).fileName();
+}
+
+int PdfDocument::pageCount() const {
+    YERIA_PDFIUM_LOCK;
+    return m_core && m_core->doc ? FPDF_GetPageCount(m_core->doc) : 0;
+}
+
+PageGeom PdfDocument::pageGeom(int page) const { return m_core->geom(page); }
+
+QSizeF PdfDocument::pageSizeQuick(int page) const {
+    YERIA_PDFIUM_LOCK;
+    auto it = m_core->pages.constFind(page);
+    if (it != m_core->pages.constEnd()) return m_core->geom(page).viewSize();
+    FS_SIZEF sz{};
+    if (FPDF_GetPageSizeByIndexF(m_core->doc, page, &sz)) return QSizeF(sz.width, sz.height);
+    return m_core->geom(page).viewSize();
+}
+
+int PdfDocument::pageRotation(int page) const { return pageGeom(page).rot; }
+
+QString PdfDocument::pageLabel(int page) const {
+    YERIA_PDFIUM_LOCK;
+    return readWideString([&](unsigned short* b, unsigned long n) { return FPDF_GetPageLabel(m_core->doc, page, b, n); });
+}
+
+QString PdfDocument::metadata(const QString& key) const {
+    YERIA_PDFIUM_LOCK;
+    QByteArray k = key.toLatin1();
+    return readWideString([&](unsigned short* b, unsigned long n) { return FPDF_GetMetaText(m_core->doc, k.constData(), b, n); });
+}
+
+int PdfDocument::fileVersion() const {
+    YERIA_PDFIUM_LOCK;
+    int v = 0;
+    FPDF_GetFileVersion(m_core->doc, &v);
+    return v;
+}
+
+bool PdfDocument::isEncrypted() const { return securityRevision() > 0; }
+
+unsigned long PdfDocument::permissions() const {
+    YERIA_PDFIUM_LOCK;
+    return FPDF_GetDocPermissions(m_core->doc);
+}
+
+int PdfDocument::securityRevision() const {
+    YERIA_PDFIUM_LOCK;
+    return FPDF_GetSecurityHandlerRevision(m_core->doc);
+}
+
+bool PdfDocument::isTagged() const {
+    YERIA_PDFIUM_LOCK;
+    return FPDFCatalog_IsTagged(m_core->doc);
+}
+
+bool PdfDocument::hasForm() const { return formType() != FORMTYPE_NONE; }
+
+int PdfDocument::formType() const {
+    YERIA_PDFIUM_LOCK;
+    return FPDF_GetFormType(m_core->doc);
+}
+
+static void readOutline(FPDF_DOCUMENT doc, FPDF_BOOKMARK parent, QVector<OutlineNode>& out, int depth, int& budget) {
+    if (depth > 64) return;
+    FPDF_BOOKMARK bm = FPDFBookmark_GetFirstChild(doc, parent);
+    while (bm && budget-- > 0) {
+        OutlineNode n;
+        n.title = readWideString([&](unsigned short* b, unsigned long len) { return FPDFBookmark_GetTitle(bm, b, len); });
+        FPDF_DEST dest = FPDFBookmark_GetDest(doc, bm);
+        if (!dest) {
+            FPDF_ACTION act = FPDFBookmark_GetAction(bm);
+            if (act && FPDFAction_GetType(act) == PDFACTION_GOTO) dest = FPDFAction_GetDest(doc, act);
+        }
+        if (dest) n.page = FPDFDest_GetDestPageIndex(doc, dest);
+        readOutline(doc, bm, n.children, depth + 1, budget);
+        out.push_back(std::move(n));
+        bm = FPDFBookmark_GetNextSibling(doc, bm);
+    }
+}
+
+QVector<OutlineNode> PdfDocument::outline() const {
+    YERIA_PDFIUM_LOCK;
+    QVector<OutlineNode> out;
+    int budget = 100000;  // protects against cyclic outlines
+    readOutline(m_core->doc, nullptr, out, 0, budget);
+    return out;
+}
+
+QVector<LinkInfo> PdfDocument::links(int pageIndex) const {
+    YERIA_PDFIUM_LOCK;
+    QVector<LinkInfo> out;
+    FPDF_PAGE p = m_core->page(pageIndex);
+    if (!p) return out;
+    PageGeom g = m_core->geom(pageIndex);
+    int pos = 0;
+    FPDF_LINK link = nullptr;
+    while (FPDFLink_Enumerate(p, &pos, &link)) {
+        LinkInfo li;
+        FS_RECTF r{};
+        if (!FPDFLink_GetAnnotRect(link, &r)) continue;
+        li.rect = g.toView(QRectF(QPointF(r.left, r.bottom), QPointF(r.right, r.top)).normalized());
+        FPDF_DEST dest = FPDFLink_GetDest(m_core->doc, link);
+        FPDF_ACTION act = FPDFLink_GetAction(link);
+        if (!dest && act && FPDFAction_GetType(act) == PDFACTION_GOTO) dest = FPDFAction_GetDest(m_core->doc, act);
+        if (dest) li.destPage = FPDFDest_GetDestPageIndex(m_core->doc, dest);
+        if (act && FPDFAction_GetType(act) == PDFACTION_URI) {
+            unsigned long n = FPDFAction_GetURIPath(m_core->doc, act, nullptr, 0);
+            if (n > 0) {
+                QByteArray b(int(n), 0);
+                FPDFAction_GetURIPath(m_core->doc, act, b.data(), n);
+                li.uri = QString::fromUtf8(b.constData());
+            }
+        }
+        out.push_back(li);
+    }
+    return out;
+}
+
+QVector<AttachmentInfo> PdfDocument::attachments() const {
+    YERIA_PDFIUM_LOCK;
+    QVector<AttachmentInfo> out;
+    int n = FPDFDoc_GetAttachmentCount(m_core->doc);
+    for (int i = 0; i < n; ++i) {
+        FPDF_ATTACHMENT a = FPDFDoc_GetAttachment(m_core->doc, i);
+        if (!a) continue;
+        AttachmentInfo ai;
+        ai.index = i;
+        ai.name = readWideString([&](unsigned short* b, unsigned long len) { return FPDFAttachment_GetName(a, b, len); });
+        unsigned long outLen = 0;
+        if (FPDFAttachment_GetFile(a, nullptr, 0, &outLen)) ai.size = qint64(outLen);
+        out.push_back(ai);
+    }
+    return out;
+}
+
+QByteArray PdfDocument::attachmentData(int index) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_ATTACHMENT a = FPDFDoc_GetAttachment(m_core->doc, index);
+    if (!a) return {};
+    unsigned long len = 0;
+    if (!FPDFAttachment_GetFile(a, nullptr, 0, &len)) return {};
+    QByteArray b(int(len), 0);
+    FPDFAttachment_GetFile(a, b.data(), len, &len);
+    return b;
+}
+
+int PdfDocument::signatureCount() const {
+    YERIA_PDFIUM_LOCK;
+    return FPDF_GetSignatureCount(m_core->doc);
+}
+
+QImage PdfDocument::render(int page, double scale, bool annots) const { return m_core->render(page, scale, annots, annots); }
+
+// ===================================================================== text
+QString PdfDocument::pageText(int page) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    if (!tp) return {};
+    int n = FPDFText_CountChars(tp);
+    return textRange(page, 0, n);
+}
+
+int PdfDocument::charCount(int page) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    return tp ? FPDFText_CountChars(tp) : 0;
+}
+
+int PdfDocument::charIndexAt(int page, QPointF viewPos, double tol) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    if (!tp) return -1;
+    QPointF p = m_core->geom(page).toPdf(viewPos);
+    return FPDFText_GetCharIndexAtPos(tp, p.x(), p.y(), tol, tol);
+}
+
+QVector<QRectF> PdfDocument::textRects(int page, int start, int count) const {
+    YERIA_PDFIUM_LOCK;
+    QVector<QRectF> out;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    if (!tp || count <= 0) return out;
+    PageGeom g = m_core->geom(page);
+    int n = FPDFText_CountRects(tp, start, count);
+    for (int i = 0; i < n; ++i) {
+        double l, t, r, b;
+        if (FPDFText_GetRect(tp, i, &l, &t, &r, &b))
+            out.push_back(g.toView(QRectF(QPointF(l, b), QPointF(r, t)).normalized()));
+    }
+    return out;
+}
+
+QString PdfDocument::textRange(int page, int start, int count) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    if (!tp || count <= 0) return {};
+    QVector<unsigned short> buf(count + 1, 0);
+    int got = FPDFText_GetText(tp, start, count, buf.data());
+    if (got <= 0) return {};
+    return fromUtf16Buffer(buf);
+}
+
+QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, bool wholeWord, int onlyPage) const {
+    YERIA_PDFIUM_LOCK;
+    QVector<SearchHit> hits;
+    if (query.isEmpty()) return hits;
+    unsigned long flags = (matchCase ? FPDF_MATCHCASE : 0) | (wholeWord ? FPDF_MATCHWHOLEWORD : 0);
+    int first = onlyPage >= 0 ? onlyPage : 0;
+    int last = onlyPage >= 0 ? onlyPage : pageCount() - 1;
+    for (int p = first; p <= last; ++p) {
+        FPDF_TEXTPAGE tp = m_core->textPage(p);
+        if (!tp) continue;
+        FPDF_SCHHANDLE sh = FPDFText_FindStart(tp, wide(query), flags, 0);
+        if (!sh) continue;
+        while (FPDFText_FindNext(sh)) {
+            SearchHit h;
+            h.page = p;
+            h.charIndex = FPDFText_GetSchResultIndex(sh);
+            h.charCount = FPDFText_GetSchCount(sh);
+            h.rects = textRects(p, h.charIndex, h.charCount);
+            hits.push_back(std::move(h));
+            if (hits.size() > 100000) break;
+        }
+        FPDFText_FindClose(sh);
+        // keep memory low on big documents: release text pages that are not displayed
+        if (onlyPage < 0 && m_core->textPages.size() > 32) m_core->closePage(p);
+    }
+    return hits;
+}
+
+// ===================================================================== forms
+bool PdfDocument::formMouseDown(int page, QPointF v, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    FPDF_PAGE p = m_core->page(page);
+    QPointF q = m_core->geom(page).toPdf(v);
+    FORM_OnMouseMove(m_core->form, p, mods, q.x(), q.y());
+    return FORM_OnLButtonDown(m_core->form, p, mods, q.x(), q.y());
+}
+
+bool PdfDocument::formMouseUp(int page, QPointF v, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    QPointF q = m_core->geom(page).toPdf(v);
+    return FORM_OnLButtonUp(m_core->form, m_core->page(page), mods, q.x(), q.y());
+}
+
+bool PdfDocument::formMouseMove(int page, QPointF v, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    QPointF q = m_core->geom(page).toPdf(v);
+    return FORM_OnMouseMove(m_core->form, m_core->page(page), mods, q.x(), q.y());
+}
+
+bool PdfDocument::formDoubleClick(int page, QPointF v, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    QPointF q = m_core->geom(page).toPdf(v);
+    return FORM_OnLButtonDoubleClick(m_core->form, m_core->page(page), mods, q.x(), q.y());
+}
+
+bool PdfDocument::formKeyDown(int page, int vkey, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    return FORM_OnKeyDown(m_core->form, m_core->page(page), vkey, mods);
+}
+
+bool PdfDocument::formKeyUp(int page, int vkey, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    return FORM_OnKeyUp(m_core->form, m_core->page(page), vkey, mods);
+}
+
+bool PdfDocument::formChar(int page, uint ch, int mods) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    return FORM_OnChar(m_core->form, m_core->page(page), int(ch), mods);
+}
+
+bool PdfDocument::formHasFocus() const {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    int pageIndex = -1;
+    FPDF_ANNOTATION a = nullptr;
+    bool has = FORM_GetFocusedAnnot(m_core->form, &pageIndex, &a) && a;
+    if (a) FPDFPage_CloseAnnot(a);
+    return has;
+}
+
+void PdfDocument::formKillFocus() {
+    YERIA_PDFIUM_LOCK;
+    if (m_core->form) FORM_ForceToKillFocus(m_core->form);
+}
+
+int PdfDocument::formFieldTypeAt(int page, QPointF v) const {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return -1;
+    QPointF q = m_core->geom(page).toPdf(v);
+    return FPDFPage_HasFormFieldAtPoint(m_core->form, m_core->page(page), q.x(), q.y());
+}
+
+void PdfDocument::setFormHighlight(bool on) {
+    YERIA_PDFIUM_LOCK;
+    if (m_core->form) FPDF_SetFormFieldHighlightAlpha(m_core->form, on ? 90 : 0);
+}
+
+// ===================================================================== annotations
+QString annotSubtypeName(int s) {
+    auto tr = [](const char* t) { return QCoreApplication::translate("Annotations", t); };
+    switch (s) {
+    case FPDF_ANNOT_TEXT: return tr("Note");
+    case FPDF_ANNOT_LINK: return tr("Link");
+    case FPDF_ANNOT_FREETEXT: return tr("Text box");
+    case FPDF_ANNOT_LINE: return tr("Line");
+    case FPDF_ANNOT_SQUARE: return tr("Rectangle");
+    case FPDF_ANNOT_CIRCLE: return tr("Ellipse");
+    case FPDF_ANNOT_POLYGON: return tr("Polygon");
+    case FPDF_ANNOT_POLYLINE: return tr("Polyline");
+    case FPDF_ANNOT_HIGHLIGHT: return tr("Highlight");
+    case FPDF_ANNOT_UNDERLINE: return tr("Underline");
+    case FPDF_ANNOT_SQUIGGLY: return tr("Squiggly");
+    case FPDF_ANNOT_STRIKEOUT: return tr("Strikeout");
+    case FPDF_ANNOT_STAMP: return tr("Stamp");
+    case FPDF_ANNOT_CARET: return tr("Caret");
+    case FPDF_ANNOT_INK: return tr("Freehand");
+    case FPDF_ANNOT_POPUP: return tr("Popup");
+    case FPDF_ANNOT_FILEATTACHMENT: return tr("File attachment");
+    case FPDF_ANNOT_WIDGET: return tr("Form field");
+    case FPDF_ANNOT_REDACT: return tr("Redaction mark");
+    default: return tr("Annotation");
+    }
+}
+
+static QString annotString(FPDF_ANNOTATION a, const char* key) {
+    return readWideString([&](unsigned short* b, unsigned long n) { return FPDFAnnot_GetStringValue(a, key, b, n); });
+}
+
+static QString pdfDateNow() {
+    QDateTime now = QDateTime::currentDateTime();
+    int off = now.offsetFromUtc() / 60;
+    QChar sign = off >= 0 ? QChar('+') : QChar('-');
+    off = std::abs(off);
+    return QStringLiteral("D:%1%2%3'%4'").arg(now.toString("yyyyMMddHHmmss")).arg(sign)
+        .arg(off / 60, 2, 10, QChar('0')).arg(off % 60, 2, 10, QChar('0'));
+}
+
+QVector<AnnotInfo> PdfDocument::annotations(int page) const {
+    YERIA_PDFIUM_LOCK;
+    QVector<AnnotInfo> out;
+    FPDF_PAGE p = m_core->page(page);
+    if (!p) return out;
+    PageGeom g = m_core->geom(page);
+    int n = FPDFPage_GetAnnotCount(p);
+    for (int i = 0; i < n; ++i) {
+        FPDF_ANNOTATION a = FPDFPage_GetAnnot(p, i);
+        if (!a) continue;
+        AnnotInfo ai;
+        ai.index = i;
+        ai.subtype = FPDFAnnot_GetSubtype(a);
+        FS_RECTF r{};
+        if (FPDFAnnot_GetRect(a, &r)) ai.rect = g.toView(QRectF(QPointF(r.left, r.bottom), QPointF(r.right, r.top)).normalized());
+        ai.contents = annotString(a, "Contents");
+        ai.author = annotString(a, "T");
+        ai.modified = annotString(a, "M");
+        unsigned int R = 0, G = 0, B = 0, A = 255;
+        if (FPDFAnnot_GetColor(a, FPDFANNOT_COLORTYPE_Color, &R, &G, &B, &A)) ai.color = QColor(R, G, B, A);
+        FPDFPage_CloseAnnot(a);
+        out.push_back(ai);
+    }
+    return out;
+}
+
+int PdfDocument::annotationAt(int page, QPointF v) const {
+    const auto list = annotations(page);
+    for (int i = list.size() - 1; i >= 0; --i) {
+        const auto& a = list[i];
+        if (a.subtype == FPDF_ANNOT_LINK || a.subtype == FPDF_ANNOT_WIDGET || a.subtype == FPDF_ANNOT_POPUP) continue;
+        if (a.rect.adjusted(-2, -2, 2, 2).contains(v)) return a.index;
+    }
+    return -1;
+}
+
+namespace {
+struct AnnotScope {
+    FPDF_ANNOTATION a;
+    explicit AnnotScope(FPDF_ANNOTATION x) : a(x) {}
+    ~AnnotScope() { if (a) FPDFPage_CloseAnnot(a); }
+};
+}  // namespace
+
+static void setCommon(FPDF_ANNOTATION a, const QString& author, const QColor& c) {
+    FPDFAnnot_SetColor(a, FPDFANNOT_COLORTYPE_Color, c.red(), c.green(), c.blue(), c.alpha());
+    if (!author.isEmpty()) FPDFAnnot_SetStringValue(a, "T", wide(author));
+    FPDFAnnot_SetStringValue(a, "M", wide(pdfDateNow()));
+    FPDFAnnot_SetFlags(a, FPDF_ANNOT_FLAG_PRINT);
+}
+
+static FS_RECTF toFsRect(const QRectF& pdf) {
+    FS_RECTF r;
+    r.left = float(pdf.left());
+    r.right = float(pdf.right());
+    r.bottom = float(pdf.top());
+    r.top = float(pdf.bottom());
+    return r;
+}
+
+bool PdfDocument::addMarkup(int page, int subtype, const QVector<QRectF>& viewRects, const QColor& color, const QString& contents) {
+    if (viewRects.isEmpty()) return false;
+    checkpoint(annotSubtypeName(subtype));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        PageGeom g = m_core->geom(page);
+        AnnotScope s(FPDFPage_CreateAnnot(p, subtype));
+        if (!s.a) return false;
+        QRectF bounds;
+        for (const QRectF& vr : viewRects) {
+            // quad points order: top-left, top-right, bottom-left, bottom-right (in display orientation)
+            QPointF tl = g.toPdf(vr.topLeft()), tr = g.toPdf(vr.topRight());
+            QPointF bl = g.toPdf(vr.bottomLeft()), br = g.toPdf(vr.bottomRight());
+            FS_QUADPOINTSF q{float(tl.x()), float(tl.y()), float(tr.x()), float(tr.y()),
+                             float(bl.x()), float(bl.y()), float(br.x()), float(br.y())};
+            FPDFAnnot_AppendAttachmentPoints(s.a, &q);
+            bounds = bounds.united(g.toPdf(vr));
+        }
+        FS_RECTF r = toFsRect(bounds);
+        FPDFAnnot_SetRect(s.a, &r);
+        setCommon(s.a, m_author, color);
+        if (!contents.isEmpty()) FPDFAnnot_SetStringValue(s.a, "Contents", wide(contents));
+    }
+    m_core->closePage(page);  // reload so PDFium generates the appearance stream
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::addInk(int page, const QVector<QVector<QPointF>>& strokes, const QColor& color, double width) {
+    if (strokes.isEmpty()) return false;
+    checkpoint(annotSubtypeName(FPDF_ANNOT_INK));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        PageGeom g = m_core->geom(page);
+        AnnotScope s(FPDFPage_CreateAnnot(p, FPDF_ANNOT_INK));
+        if (!s.a) return false;
+        QRectF bounds;
+        for (const auto& stroke : strokes) {
+            std::vector<FS_POINTF> pts;
+            pts.reserve(stroke.size());
+            for (QPointF v : stroke) {
+                QPointF q = g.toPdf(v);
+                pts.push_back({float(q.x()), float(q.y())});
+                bounds = bounds.isNull() ? QRectF(q, QSizeF(0.1, 0.1)) : bounds.united(QRectF(q, QSizeF(0.1, 0.1)));
+            }
+            if (!pts.empty()) FPDFAnnot_AddInkStroke(s.a, pts.data(), pts.size());
+        }
+        bounds.adjust(-width, -width, width, width);
+        FS_RECTF r = toFsRect(bounds);
+        FPDFAnnot_SetRect(s.a, &r);
+        FPDFAnnot_SetBorder(s.a, 0, 0, float(width));
+        setCommon(s.a, m_author, color);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::addShape(int page, int subtype, const QRectF& viewRect, const QColor& stroke, const QColor& fill, double width) {
+    checkpoint(annotSubtypeName(subtype));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        PageGeom g = m_core->geom(page);
+        AnnotScope s(FPDFPage_CreateAnnot(p, subtype));
+        if (!s.a) return false;
+        FS_RECTF r = toFsRect(g.toPdf(viewRect));
+        FPDFAnnot_SetRect(s.a, &r);
+        FPDFAnnot_SetBorder(s.a, 0, 0, float(width));
+        setCommon(s.a, m_author, stroke);
+        if (fill.isValid() && fill.alpha() > 0)
+            FPDFAnnot_SetColor(s.a, FPDFANNOT_COLORTYPE_InteriorColor, fill.red(), fill.green(), fill.blue(), fill.alpha());
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::addNote(int page, QPointF viewPos, const QString& text, const QColor& color) {
+    checkpoint(annotSubtypeName(FPDF_ANNOT_TEXT));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        PageGeom g = m_core->geom(page);
+        AnnotScope s(FPDFPage_CreateAnnot(p, FPDF_ANNOT_TEXT));
+        if (!s.a) return false;
+        FS_RECTF r = toFsRect(g.toPdf(QRectF(viewPos, QSizeF(20, 20))));
+        FPDFAnnot_SetRect(s.a, &r);
+        setCommon(s.a, m_author, color);
+        FPDFAnnot_SetStringValue(s.a, "Contents", wide(text));
+        FPDFAnnot_SetFlags(s.a, FPDF_ANNOT_FLAG_PRINT | FPDF_ANNOT_FLAG_NOZOOM | FPDF_ANNOT_FLAG_NOROTATE);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::removeAnnotation(int page, int index) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Delete annotation"));
+    bool ok;
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        ok = p && FPDFPage_RemoveAnnot(p, index);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return ok;
+}
+
+bool PdfDocument::setAnnotationContents(int page, int index, const QString& text) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Edit annotation"));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        AnnotScope s(FPDFPage_GetAnnot(p, index));
+        if (!s.a) return false;
+        FPDFAnnot_SetStringValue(s.a, "Contents", wide(text));
+        FPDFAnnot_SetStringValue(s.a, "M", wide(pdfDateNow()));
+    }
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::setAnnotationColor(int page, int index, const QColor& c) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Edit annotation"));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        AnnotScope s(FPDFPage_GetAnnot(p, index));
+        if (!s.a) return false;
+        FPDFAnnot_SetColor(s.a, FPDFANNOT_COLORTYPE_Color, c.red(), c.green(), c.blue(), c.alpha());
+        // drop the stale appearance so it is regenerated with the new color
+        FPDFAnnot_SetAP(s.a, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nullptr);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+// ===================================================================== page objects
+QVector<PageObjectInfo> PdfDocument::pageObjects(int page) const {
+    YERIA_PDFIUM_LOCK;
+    QVector<PageObjectInfo> out;
+    FPDF_PAGE p = m_core->page(page);
+    if (!p) return out;
+    PageGeom g = m_core->geom(page);
+    int n = FPDFPage_CountObjects(p);
+    out.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
+        float l, b, r, t;
+        if (!o || !FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) continue;
+        PageObjectInfo info;
+        info.index = i;
+        info.type = FPDFPageObj_GetType(o);
+        info.rect = g.toView(QRectF(QPointF(l, b), QPointF(r, t)).normalized());
+        out.push_back(info);
+    }
+    return out;
+}
+
+int PdfDocument::pageObjectAt(int page, QPointF v) const {
+    const auto objs = pageObjects(page);
+    QSizeF ps = pageSize(page);
+    int best = -1;
+    double bestArea = 1e18;
+    for (const auto& o : objs) {
+        if (!o.rect.adjusted(-1, -1, 1, 1).contains(v)) continue;
+        double area = o.rect.width() * o.rect.height();
+        // ignore page-sized backgrounds unless nothing else is there
+        if (area >= ps.width() * ps.height() * 0.95 && best >= 0) continue;
+        if (area <= bestArea) {
+            bestArea = area;
+            best = o.index;
+        }
+    }
+    return best;
+}
+
+bool PdfDocument::removePageObject(int page, int index) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Delete object"));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, index);
+        if (!o || !FPDFPage_RemoveObject(p, o)) return false;
+        FPDFPageObj_Destroy(o);
+        FPDFPage_GenerateContent(p);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+bool PdfDocument::translatePageObject(int page, int index, QPointF d) {
+    checkpoint(QCoreApplication::translate("PdfDocument", "Move object"));
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(page);
+        if (!p) return false;
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, index);
+        if (!o) return false;
+        PageGeom g = m_core->geom(page);
+        QPointF a = g.toPdf(QPointF(0, 0)), b = g.toPdf(d);
+        FPDFPageObj_Transform(o, 1, 0, 0, 1, b.x() - a.x(), b.y() - a.y());
+        FPDFPage_GenerateContent(p);
+    }
+    m_core->closePage(page);
+    notifyPageChanged(page);
+    return true;
+}
+
+// ===================================================================== persistence
+namespace {
+struct ByteWriter : FPDF_FILEWRITE {
+    QByteArray* out = nullptr;
+};
+int writeBlock(FPDF_FILEWRITE* self, const void* data, unsigned long size) {
+    static_cast<ByteWriter*>(self)->out->append(static_cast<const char*>(data), qsizetype(size));
+    return 1;
+}
+}  // namespace
+
+QByteArray PdfDocument::saveToBytes(bool removeSecurity) const {
+    YERIA_PDFIUM_LOCK;
+    if (m_core->form) FORM_ForceToKillFocus(m_core->form);
+    QByteArray out;
+    ByteWriter w;
+    w.version = 1;
+    w.WriteBlock = writeBlock;
+    w.out = &out;
+    // Signed documents must only be appended to (incremental update), otherwise
+    // the existing signatures would be destroyed.
+    FPDF_DWORD flags = FPDF_GetSignatureCount(m_core->doc) > 0 ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL;
+    if (removeSecurity) flags = FPDF_REMOVE_SECURITY;
+    if (!FPDF_SaveAsCopy(m_core->doc, &w, flags)) return {};
+    return out;
+}
+
+bool PdfDocument::save(QString* error) { return saveAs(m_path, error); }
+
+bool PdfDocument::saveAs(const QString& path, QString* error) {
+    if (path.isEmpty()) {
+        if (error) *error = QCoreApplication::translate("PdfDocument", "No file name");
+        return false;
+    }
+    QByteArray bytes = saveToBytes();
+    if (bytes.isEmpty()) {
+        if (error) *error = QCoreApplication::translate("PdfDocument", "PDF engine failed to serialize the document");
+        return false;
+    }
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+        if (error) *error = f.errorString();
+        return false;
+    }
+    m_path = QFileInfo(path).absoluteFilePath();
+    setModified(false);
+    return true;
+}
+
+void PdfDocument::setModified(bool m) {
+    if (m_modified == m) return;
+    m_modified = m;
+    emit modifiedChanged(m);
+}
+
+bool PdfDocument::reloadFromBytes(const QByteArray& data, const QByteArray& password) {
+    QByteArray pw = password.isEmpty() ? m_password : password;
+    auto old = m_core;
+    OpenStatus st;
+    if (!load(data, pw, &st)) {
+        m_core = old;
+        return false;
+    }
+    if (old) {
+        YERIA_PDFIUM_LOCK;
+        old->onInvalidate = nullptr;
+        old->onFormChange = nullptr;
+    }
+    emit structureChanged();
+    return true;
+}
+
+static constexpr int kMaxUndo = 30;
+static constexpr qint64 kMaxUndoBytes = 256LL * 1024 * 1024;
+
+void PdfDocument::checkpoint(const QString& label) {
+    QByteArray snap = saveToBytes();
+    if (snap.isEmpty()) return;
+    m_undo.push_back(snap);
+    m_undoLabels.push_back(label);
+    m_redo.clear();
+    m_redoLabels.clear();
+    qint64 total = 0;
+    for (const auto& b : std::as_const(m_undo)) total += b.size();
+    while (m_undo.size() > kMaxUndo || (total > kMaxUndoBytes && m_undo.size() > 1)) {
+        total -= m_undo.front().size();
+        m_undo.pop_front();
+        m_undoLabels.pop_front();
+    }
+    setModified(true);
+    emit historyChanged();
+}
+
+bool PdfDocument::undo() {
+    if (m_undo.isEmpty()) return false;
+    QByteArray cur = saveToBytes();
+    QByteArray prev = m_undo.takeLast();
+    QString label = m_undoLabels.takeLast();
+    if (!reloadFromBytes(prev)) return false;
+    m_redo.push_back(cur);
+    m_redoLabels.push_back(label);
+    setModified(true);
+    emit historyChanged();
+    return true;
+}
+
+bool PdfDocument::redo() {
+    if (m_redo.isEmpty()) return false;
+    QByteArray cur = saveToBytes();
+    QByteArray next = m_redo.takeLast();
+    QString label = m_redoLabels.takeLast();
+    if (!reloadFromBytes(next)) return false;
+    m_undo.push_back(cur);
+    m_undoLabels.push_back(label);
+    setModified(true);
+    emit historyChanged();
+    return true;
+}
+
+void PdfDocument::notifyPageChanged(int page) {
+    setModified(true);
+    emit pageChanged(page);
+}
+
+void PdfDocument::notifyStructureChanged() {
+    m_core->closeAllPages();
+    setModified(true);
+    emit structureChanged();
+}
+
+}  // namespace yeria

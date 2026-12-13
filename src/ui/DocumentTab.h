@@ -1,0 +1,144 @@
+// Yeria - one open document (view + sidebar + search).
+#pragma once
+
+#include "core/PdfDocument.h"
+#include "ui/PdfView.h"
+
+#include <QFutureWatcher>
+#include <QWidget>
+
+#include <memory>
+
+class QCheckBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QSplitter;
+class QTabWidget;
+class QToolButton;
+
+namespace yeria {
+
+class ThumbnailPanel;
+class OutlinePanel;
+class AnnotationPanel;
+class AttachmentPanel;
+class SignaturePanel;
+class AiAssistant;
+
+class DocumentTab : public QWidget {
+    Q_OBJECT
+public:
+    // Opens a file, asking for a password if needed. Returns null on failure/cancel.
+    static DocumentTab* openFile(const QString& path, QWidget* parent, QString* error);
+    static std::unique_ptr<PdfDocument> openDocument(const QString& path, QWidget* parent, QString* error);
+    DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent = nullptr);
+    ~DocumentTab() override;
+
+    PdfDocument* doc() const { return m_doc.get(); }
+    PdfView* view() const { return m_view; }
+    QString title() const;
+    bool maybeSave();
+    bool save();
+    bool saveAs();
+    bool saveCopy();
+    void reloadFromDisk();
+
+    void setSidebarVisible(bool on);
+    bool sidebarVisible() const;
+    void showSidebarPage(int index);
+
+public slots:
+    // search
+    void showSearch();
+    void findNext();
+    void findPrev();
+    // file
+    void print(const QList<int>& pages = {});
+    void exportImages();
+    void exportText();
+    void exportHtml();
+    void extractImagesAction();
+    void properties();
+    // pages
+    void rotateCurrent(int quarterTurns);
+    void rotatePagesDialog();
+    void deletePagesDialog();
+    void insertBlank(int at = -1);
+    void insertFromFile(int at = -1);
+    void insertFiles(const QStringList& files, int at);
+    void extractPagesDialog(const QList<int>& pages = {});
+    void splitDialog();
+    void cropDialog();
+    void nUp();
+    void flatten();
+    void reversePages();
+    // edit / content
+    void addWatermark();
+    void headerFooter();
+    void batesNumbering();
+    void compress();
+    void ocr();
+    // protect
+    void encrypt();
+    void decrypt();
+    void sanitize();
+    void applyRedactions();
+    void searchAndRedact();
+    void signInvisible();
+    void startSignature();
+    void verifySignatures();
+
+signals:
+    void titleChanged();
+    void statusMessage(const QString& msg);
+    void pageInfoChanged(int page, int count);
+    void zoomInfoChanged(double zoom);
+    void openDataRequested(const QByteArray& data, const QString& title);
+    void openFileRequested(const QString& path);
+    void stateChanged();  // undo/redo/selection availability
+
+private slots:
+    void onRequestTextBox(int page, QRectF rect);
+    void onRequestImage(int page, QRectF rect);
+    void onRequestNote(int page, QPointF pos);
+    void onRequestSignature(int page, QRectF rect);
+    void onRequestCrop(int page, QRectF rect);
+    void onRequestSnapshot(int page, QRectF rect);
+    void onAnnotationActivated(int page, int index);
+    void onContextMenu(int page, QPointF pos, QPoint global);
+    void runSearch();
+    void updateInfoBar();
+
+private:
+    bool ensureSavedForSigning();
+    bool applyBytes(const QByteArray& bytes, const QString& label, const QByteArray& newPassword = {});
+    bool checkPermission(unsigned long bit, const QString& what);
+    void sign(int page, const QRectF& rect);
+
+    std::unique_ptr<PdfDocument> m_doc;
+    PdfView* m_view;
+    QSplitter* m_splitter;
+    QTabWidget* m_sidebar;
+    ThumbnailPanel* m_thumbs;
+    OutlinePanel* m_outline;
+    AnnotationPanel* m_annots;
+    AttachmentPanel* m_attachments;
+    SignaturePanel* m_signatures;
+    AiAssistant* m_ai;
+
+    QWidget* m_searchBar;
+    QLineEdit* m_searchEdit;
+    QCheckBox *m_matchCase, *m_wholeWord;
+    QLabel* m_searchStatus;
+    QFutureWatcher<QVector<SearchHit>> m_searchWatcher;
+    QVector<SearchHit> m_hits;
+    int m_hitIndex = -1;
+    QString m_lastQuery;
+
+    QWidget* m_infoBar;
+    QLabel* m_infoText;
+    QPushButton *m_infoAction1, *m_infoAction2;
+};
+
+}  // namespace yeria

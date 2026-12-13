@@ -1,0 +1,443 @@
+#include "core/Tools.h"
+
+#include "core/PdfDocument.h"
+#include "core/Pdfium.h"
+#include "core/Stamper.h"
+
+#include <QBuffer>
+#include <QFontMetricsF>
+#include <QLocale>
+#include <QSet>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QImageWriter>
+#include <QPageSize>
+#include <QPdfWriter>
+#include <QRegularExpression>
+#include <QTextDocument>
+#include <QTextOption>
+#include <QtMath>
+
+#include <fpdf_edit.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace yeria::tools {
+
+static QString tr(const char* s) { return QCoreApplication::translate("Tools", s); }
+
+static Qt::LayoutDirection directionOf(const QString& text) {
+    return text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
+}
+
+bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& st) {
+    if (text.isEmpty()) return false;
+    StampItem it;
+    it.page = page;
+    it.viewRect = viewRect;
+    it.paint = [text, st](QPainter& p, const QSizeF& size) {
+        p.setOpacity(st.opacity);
+        QRectF r(QPointF(0, 0), size);
+        if (st.background.alpha() > 0) p.fillRect(r, st.background);
+        if (st.border.alpha() > 0) {
+            p.setPen(QPen(st.border, 0.75));
+            p.drawRect(r.adjusted(0.4, 0.4, -0.4, -0.4));
+        }
+        p.setLayoutDirection(directionOf(text));
+        p.setFont(stampFont(st.font, st.font.pointSizeF() > 0 ? st.font.pointSizeF() : 12));
+        p.setPen(st.color);
+        QTextOption opt(st.align);
+        opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        opt.setTextDirection(directionOf(text));
+        p.drawText(r.adjusted(2, 1, -2, -1), text, opt);
+    };
+    return applyStamps(doc, {it}, tr("Add text"));
+}
+
+bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity) {
+    if (image.isNull()) return false;
+    StampItem it;
+    it.page = page;
+    it.viewRect = viewRect;
+    it.paint = [image, opacity](QPainter& p, const QSizeF& size) {
+        p.setOpacity(opacity);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(QRectF(QPointF(0, 0), size), image);
+    };
+    return applyStamps(doc, {it}, tr("Add image"));
+}
+
+bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow) {
+    double pad = width * 4 + 6;
+    QRectF bounds = QRectF(a, b).normalized().adjusted(-pad, -pad, pad, pad);
+    QPointF la = a - bounds.topLeft(), lb = b - bounds.topLeft();
+    StampItem it;
+    it.page = page;
+    it.viewRect = bounds;
+    it.paint = [=](QPainter& p, const QSizeF&) {
+        QPen pen(color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        p.setPen(pen);
+        p.drawLine(la, lb);
+        if (arrow) {
+            double ang = std::atan2(lb.y() - la.y(), lb.x() - la.x());
+            double len = 6 + width * 3;
+            QPointF p1 = lb - QPointF(std::cos(ang - 0.45) * len, std::sin(ang - 0.45) * len);
+            QPointF p2 = lb - QPointF(std::cos(ang + 0.45) * len, std::sin(ang + 0.45) * len);
+            p.setBrush(color);
+            p.drawPolygon(QPolygonF({lb, p1, p2}));
+        }
+    };
+    return applyStamps(doc, {it}, arrow ? tr("Add arrow") : tr("Add line"));
+}
+
+static QList<int> allPagesIfEmpty(const QList<int>& pages, int count) {
+    if (!pages.isEmpty()) return pages;
+    QList<int> all;
+    for (int i = 0; i < count; ++i) all << i;
+    return all;
+}
+
+bool addWatermark(PdfDocument& doc, const WatermarkOptions& o) {
+    QVector<StampItem> items;
+    for (int pg : allPagesIfEmpty(o.pages, doc.pageCount())) {
+        StampItem it;
+        it.page = pg;
+        QSizeF ps = doc.pageSize(pg);
+        it.viewRect = QRectF(QPointF(0, 0), ps);
+        it.background = o.behind;
+        it.paint = [o](QPainter& p, const QSizeF& size) {
+            p.setOpacity(o.opacity);
+            p.translate(size.width() / 2, size.height() / 2);
+            p.rotate(-o.angle);
+            if (!o.text.isEmpty()) {
+                double diag = std::hypot(size.width(), size.height());
+                QFont f = o.font;
+                // measure at 100pt and scale so the text spans relativeSize of the diagonal
+                QFont probe = f;
+                probe.setPointSizeF(100);
+                QFontMetricsF fm(probe);
+                double w = std::max(1.0, fm.horizontalAdvance(o.text));
+                double pt = std::clamp(100.0 * diag * o.relativeSize / w, 6.0, 400.0);
+                p.setFont(stampFont(f, pt));
+                p.setPen(o.color);
+                p.setLayoutDirection(directionOf(o.text));
+                QRectF r(-diag, -pt, 2 * diag, 2 * pt);
+                p.drawText(r, Qt::AlignCenter, o.text);
+            } else if (!o.image.isNull()) {
+                double w = size.width() * o.relativeSize;
+                double h = w * o.image.height() / std::max(1, o.image.width());
+                p.setRenderHint(QPainter::SmoothPixmapTransform);
+                p.drawImage(QRectF(-w / 2, -h / 2, w, h), o.image);
+            }
+        };
+        items.push_back(std::move(it));
+    }
+    return applyStamps(doc, items, tr("Watermark"));
+}
+
+QString expandTokens(const QString& t, int n, int total, const QString& file, const QString& title, const QString& bates) {
+    QString s = t;
+    s.replace(QLatin1String("{page}"), QString::number(n));
+    s.replace(QLatin1String("{pages}"), QString::number(total));
+    s.replace(QLatin1String("{date}"), QLocale().toString(QDate::currentDate(), QLocale::ShortFormat));
+    s.replace(QLatin1String("{time}"), QLocale().toString(QTime::currentTime(), QLocale::ShortFormat));
+    s.replace(QLatin1String("{file}"), file);
+    s.replace(QLatin1String("{title}"), title);
+    s.replace(QLatin1String("{bates}"), bates);
+    return s;
+}
+
+bool addHeaderFooter(PdfDocument& doc, const HeaderFooterOptions& o) {
+    QVector<StampItem> items;
+    const QList<int> pages = allPagesIfEmpty(o.pages, doc.pageCount());
+    const int total = doc.pageCount();
+    const QString file = QFileInfo(doc.filePath()).completeBaseName();
+    const QString title = doc.metadata("Title");
+    int seq = 0;
+    for (int pg : pages) {
+        int number = o.startNumber + pg;
+        QString bates = o.batesPrefix + QStringLiteral("%1").arg(o.startNumber + seq, o.batesDigits, 10, QChar('0')) + o.batesSuffix;
+        ++seq;
+        auto ex = [&](const QString& s) { return expandTokens(s, number, total + o.startNumber - 1, file, title, bates); };
+        QStringList texts = {ex(o.headerLeft), ex(o.headerCenter), ex(o.headerRight),
+                             ex(o.footerLeft), ex(o.footerCenter), ex(o.footerRight)};
+        bool any = std::any_of(texts.begin(), texts.end(), [](const QString& s) { return !s.isEmpty(); });
+        if (!any) continue;
+        StampItem it;
+        it.page = pg;
+        it.viewRect = QRectF(QPointF(0, 0), doc.pageSize(pg));
+        it.paint = [o, texts](QPainter& p, const QSizeF& size) {
+            double pt = o.font.pointSizeF() > 0 ? o.font.pointSizeF() : 10;
+            p.setFont(stampFont(o.font, pt));
+            p.setPen(o.color);
+            double m = o.margin, lh = pt * 1.6;
+            QRectF header(m, m * 0.6, size.width() - 2 * m, lh);
+            QRectF footer(m, size.height() - m * 0.6 - lh, size.width() - 2 * m, lh);
+            const Qt::Alignment al[3] = {Qt::AlignLeft, Qt::AlignHCenter, Qt::AlignRight};
+            for (int i = 0; i < 6; ++i) {
+                if (texts[i].isEmpty()) continue;
+                QTextOption opt(Qt::Alignment(al[i % 3]) | Qt::AlignVCenter);
+                opt.setTextDirection(directionOf(texts[i]));
+                p.drawText(i < 3 ? header : footer, texts[i], opt);
+            }
+        };
+        items.push_back(std::move(it));
+    }
+    if (items.isEmpty()) return false;
+    return applyStamps(doc, items, tr("Header and footer"));
+}
+
+// ------------------------------------------------------------------ image compression
+namespace {
+struct MemAccess {
+    QByteArray data;
+    static int getBlock(void* param, unsigned long pos, unsigned char* buf, unsigned long size) {
+        auto* self = static_cast<MemAccess*>(param);
+        if (qint64(pos) + qint64(size) > qint64(self->data.size())) return 0;
+        std::memcpy(buf, self->data.constData() + pos, size);
+        return 1;
+    }
+};
+
+QImage bitmapToImage(FPDF_BITMAP bmp) {
+    if (!bmp) return {};
+    int w = FPDFBitmap_GetWidth(bmp), h = FPDFBitmap_GetHeight(bmp), stride = FPDFBitmap_GetStride(bmp);
+    int fmt = FPDFBitmap_GetFormat(bmp);
+    const uchar* src = static_cast<const uchar*>(FPDFBitmap_GetBuffer(bmp));
+    QImage out;
+    switch (fmt) {
+    case FPDFBitmap_Gray: out = QImage(src, w, h, stride, QImage::Format_Grayscale8).copy(); break;
+    case FPDFBitmap_BGR: {
+        out = QImage(w, h, QImage::Format_RGB32);
+        for (int y = 0; y < h; ++y) {
+            const uchar* s = src + y * stride;
+            QRgb* d = reinterpret_cast<QRgb*>(out.scanLine(y));
+            for (int x = 0; x < w; ++x) d[x] = qRgb(s[x * 3 + 2], s[x * 3 + 1], s[x * 3]);
+        }
+        break;
+    }
+    case FPDFBitmap_BGRx: out = QImage(src, w, h, stride, QImage::Format_RGB32).copy(); break;
+    case FPDFBitmap_BGRA: out = QImage(src, w, h, stride, QImage::Format_ARGB32).copy(); break;
+    default: break;
+    }
+    return out;
+}
+}  // namespace
+
+int compressImages(PdfDocument& doc, const CompressImagesOptions& o) {
+    doc.checkpoint(tr("Compress images"));
+    int changed = 0;
+    QSet<int> touched;
+    {
+        YERIA_PDFIUM_LOCK;
+        auto core = doc.core();
+        const int n = doc.pageCount();
+        for (int pg = 0; pg < n; ++pg) {
+            FPDF_PAGE page = core->page(pg);
+            if (!page) continue;
+            const int count = FPDFPage_CountObjects(page);
+            for (int i = 0; i < count; ++i) {
+                FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
+                if (!obj || FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_IMAGE) continue;
+                unsigned int pw = 0, ph = 0;
+                if (!FPDFImageObj_GetImagePixelSize(obj, &pw, &ph) || pw < 16 || ph < 16) continue;
+                float l, b, r, t;
+                if (!FPDFPageObj_GetBounds(obj, &l, &b, &r, &t)) continue;
+                double wIn = std::max(0.01, double(r - l) / 72.0), hIn = std::max(0.01, double(t - b) / 72.0);
+                double dpi = std::max(pw / wIn, ph / hIn);
+                if (dpi <= o.maxDpi * 1.15 && !o.grayscale) continue;
+                // skip images with transparency (soft masks would be lost)
+                FPDF_BITMAP rendered = FPDFImageObj_GetRenderedBitmap(core->doc, page, obj);
+                bool hasAlpha = false;
+                if (rendered) {
+                    QImage ri = bitmapToImage(rendered);
+                    FPDFBitmap_Destroy(rendered);
+                    if (ri.hasAlphaChannel()) {
+                        QImage a = ri.convertToFormat(QImage::Format_ARGB32);
+                        for (int y = 0; y < a.height() && !hasAlpha; y += 3) {
+                            const QRgb* line = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+                            for (int x = 0; x < a.width(); x += 3)
+                                if (qAlpha(line[x]) < 250) { hasAlpha = true; break; }
+                        }
+                    }
+                }
+                if (hasAlpha) continue;
+                FPDF_BITMAP bmp = FPDFImageObj_GetBitmap(obj);
+                QImage img = bitmapToImage(bmp);
+                if (bmp) FPDFBitmap_Destroy(bmp);
+                if (img.isNull()) continue;
+                double factor = std::min(1.0, o.maxDpi / dpi);
+                if (factor < 1.0)
+                    img = img.scaled(std::max(1, int(img.width() * factor)), std::max(1, int(img.height() * factor)),
+                                     Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                if (o.grayscale) img = img.convertToFormat(QImage::Format_Grayscale8);
+                else if (img.format() != QImage::Format_Grayscale8) img = img.convertToFormat(QImage::Format_RGB32);
+                MemAccess acc;
+                QBuffer buf(&acc.data);
+                buf.open(QIODevice::WriteOnly);
+                QImageWriter wr(&buf, "jpg");
+                wr.setQuality(o.jpegQuality);
+                wr.setOptimizedWrite(true);
+                if (!wr.write(img)) continue;
+                buf.close();
+                FPDF_FILEACCESS fa{};
+                fa.m_FileLen = (unsigned long)acc.data.size();
+                fa.m_GetBlock = &MemAccess::getBlock;
+                fa.m_Param = &acc;
+                FPDF_PAGE pages[1] = {page};
+                if (FPDFImageObj_LoadJpegFileInline(pages, 1, obj, &fa)) {
+                    ++changed;
+                    touched.insert(pg);
+                }
+            }
+            if (touched.contains(pg)) FPDFPage_GenerateContent(page);
+            core->closePage(pg);
+        }
+    }
+    for (int pg : std::as_const(touched)) doc.notifyPageChanged(pg);
+    return changed;
+}
+
+// ------------------------------------------------------------------ creation
+std::unique_ptr<PdfDocument> imagesToPdf(const QStringList& files, QSizeF pageSizePt, double marginPt, QString* error) {
+    QByteArray out;
+    QBuffer buf(&out);
+    buf.open(QIODevice::WriteOnly);
+    QPdfWriter w(&buf);
+    w.setResolution(300);
+    w.setCreator(QStringLiteral("Yeria"));
+    QPainter p;
+    bool first = true;
+    for (const QString& f : files) {
+        QImageReader rd(f);
+        rd.setAutoTransform(true);
+        QImage img = rd.read();
+        if (img.isNull()) {
+            if (error) *error = tr("Cannot read image: %1").arg(f);
+            continue;
+        }
+        QSizeF ps = pageSizePt;
+        if (ps.isEmpty()) {
+            double dx = img.dotsPerMeterX() > 0 ? img.dotsPerMeterX() * 0.0254 : 96;
+            double dy = img.dotsPerMeterY() > 0 ? img.dotsPerMeterY() * 0.0254 : 96;
+            ps = QSizeF(img.width() * 72.0 / dx + 2 * marginPt, img.height() * 72.0 / dy + 2 * marginPt);
+        }
+        w.setPageSize(QPageSize(ps, QPageSize::Point, QString(), QPageSize::ExactMatch));
+        w.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout::Point);
+        if (first) {
+            if (!p.begin(&w)) return nullptr;
+            first = false;
+        } else {
+            w.newPage();
+        }
+        double k = 300.0 / 72.0;
+        QRectF area(marginPt * k, marginPt * k, (ps.width() - 2 * marginPt) * k, (ps.height() - 2 * marginPt) * k);
+        QSizeF s = QSizeF(img.size()).scaled(area.size(), Qt::KeepAspectRatio);
+        QRectF target(area.center() - QPointF(s.width() / 2, s.height() / 2), s);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(target, img);
+    }
+    if (first) return nullptr;
+    p.end();
+    PdfDocument::OpenStatus st;
+    return PdfDocument::fromData(out, {}, &st);
+}
+
+std::unique_ptr<PdfDocument> textToPdf(const QString& text, const QFont& font, QSizeF pageSizePt, double marginPt) {
+    QByteArray out;
+    QBuffer buf(&out);
+    buf.open(QIODevice::WriteOnly);
+    QPdfWriter w(&buf);
+    w.setCreator(QStringLiteral("Yeria"));
+    w.setPageSize(QPageSize(pageSizePt, QPageSize::Point, QString(), QPageSize::ExactMatch));
+    w.setPageMargins(QMarginsF(marginPt, marginPt, marginPt, marginPt), QPageLayout::Point);
+    QTextDocument td;
+    td.setDefaultFont(font);
+    QTextOption opt = td.defaultTextOption();
+    opt.setTextDirection(directionOf(text));
+    opt.setAlignment(text.isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft);
+    td.setDefaultTextOption(opt);
+    td.setPlainText(text);
+    td.print(&w);
+    buf.close();
+    PdfDocument::OpenStatus st;
+    return PdfDocument::fromData(out, {}, &st);
+}
+
+std::unique_ptr<PdfDocument> mergeFiles(const QStringList& files, QString* error) {
+    auto out = PdfDocument::createEmpty();
+    for (const QString& f : files) {
+        PdfDocument::OpenStatus st;
+        auto src = PdfDocument::open(f, {}, &st);
+        if (!src) {
+            if (error) *error = tr("Cannot open %1").arg(f);
+            return nullptr;
+        }
+        QList<int> all;
+        for (int i = 0; i < src->pageCount(); ++i) all << i;
+        out->importPages(*src, all, out->pageCount());
+    }
+    out->setModified(true);
+    return out;
+}
+
+// ------------------------------------------------------------------ page ranges
+QList<int> parsePageRange(const QString& specIn, int count, bool* ok) {
+    QList<int> out;
+    bool good = true;
+    QString spec = specIn.trimmed().toLower();
+    if (spec.isEmpty() || spec == QLatin1String("all")) {
+        for (int i = 0; i < count; ++i) out << i;
+        if (ok) *ok = true;
+        return out;
+    }
+    if (spec == QLatin1String("odd") || spec == QLatin1String("even")) {
+        for (int i = (spec == QLatin1String("odd") ? 0 : 1); i < count; i += 2) out << i;
+        if (ok) *ok = true;
+        return out;
+    }
+    static const QRegularExpression sep(QStringLiteral("[,;\\s]+"));
+    for (const QString& partRaw : spec.split(sep, Qt::SkipEmptyParts)) {
+        QString part = partRaw;
+        part.replace(QLatin1String("last"), QString::number(count));
+        int dash = part.indexOf('-');
+        bool a = true, b = true;
+        int from, to;
+        if (dash < 0) {
+            from = to = part.toInt(&a);
+        } else {
+            QString l = part.left(dash), r = part.mid(dash + 1);
+            from = l.isEmpty() ? 1 : l.toInt(&a);
+            to = r.isEmpty() ? count : r.toInt(&b);
+        }
+        if (!a || !b || from < 1 || to < 1 || from > count || to > count) {
+            good = false;
+            continue;
+        }
+        if (from <= to)
+            for (int i = from; i <= to; ++i) out << i - 1;
+        else
+            for (int i = from; i >= to; --i) out << i - 1;
+    }
+    if (ok) *ok = good && !out.isEmpty();
+    return out;
+}
+
+QString formatPageRange(QList<int> pages) {
+    std::sort(pages.begin(), pages.end());
+    pages.erase(std::unique(pages.begin(), pages.end()), pages.end());
+    QStringList parts;
+    for (int i = 0; i < pages.size();) {
+        int j = i;
+        while (j + 1 < pages.size() && pages[j + 1] == pages[j] + 1) ++j;
+        parts << (i == j ? QString::number(pages[i] + 1) : QStringLiteral("%1-%2").arg(pages[i] + 1).arg(pages[j] + 1));
+        i = j + 1;
+    }
+    return parts.join(QStringLiteral(", "));
+}
+
+}  // namespace yeria::tools

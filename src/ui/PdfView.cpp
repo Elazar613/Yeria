@@ -1,0 +1,1050 @@
+﻿#include "ui/PdfView.h"
+
+#include "app/Settings.h"
+#include "core/RenderWorker.h"
+#include "core/Tools.h"
+
+#include <QApplication>
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScrollBar>
+#include <QStyle>
+#include <QUrl>
+
+#include <fpdf_annot.h>
+#include <fpdf_fwlevent.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace yeria {
+
+static constexpr int kMargin = 14;
+static constexpr int kGap = 14;
+static const double kZoomSteps[] = {0.1, 0.125, 0.25, 0.333, 0.5, 0.667, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.4, 8.0};
+
+PdfView::PdfView(QWidget* parent) : QAbstractScrollArea(parent) {
+    setFrameShape(QFrame::NoFrame);
+    viewport()->setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_OpaquePaintEvent);
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_InputMethodEnabled);
+    horizontalScrollBar()->setSingleStep(24);
+    verticalScrollBar()->setSingleStep(32);
+    m_renderTimer.setSingleShot(true);
+    m_renderTimer.setInterval(15);
+    connect(&m_renderTimer, &QTimer::timeout, this, &PdfView::requestRenders);
+    connect(RenderWorker::instance(), &RenderWorker::rendered, this, &PdfView::onRendered, Qt::QueuedConnection);
+    m_color = Settings::instance().annotationColor();
+    m_strokeWidth = Settings::instance().strokeWidth();
+}
+
+PdfView::~PdfView() { RenderWorker::instance()->clear(quintptr(this)); }
+
+void PdfView::setDocument(PdfDocument* doc) {
+    if (m_doc) disconnect(m_doc, nullptr, this, nullptr);
+    m_doc = doc;
+    m_cache.clear();
+    m_links.clear();
+    m_hits.clear();
+    m_redactions.clear();
+    clearSelection();
+    if (m_doc) {
+        connect(m_doc, &PdfDocument::structureChanged, this, &PdfView::onStructureChanged);
+        connect(m_doc, &PdfDocument::pageChanged, this, &PdfView::onPageChanged);
+        connect(m_doc, &PdfDocument::formInvalidated, this, &PdfView::onPageChanged);
+        m_doc->setFormHighlight(Settings::instance().highlightForms());
+    }
+    QString dz = Settings::instance().defaultZoom();
+    if (dz == QLatin1String("fit-page")) m_zoomMode = ZoomMode::FitPage;
+    else if (dz == QLatin1String("fit-width")) m_zoomMode = ZoomMode::FitWidth;
+    else {
+        m_zoomMode = ZoomMode::Custom;
+        m_zoom = std::clamp(dz.toDouble() / 100.0, 0.1, 8.0);
+        if (m_zoom <= 0) m_zoom = 1.0;
+    }
+    m_currentPage = 0;
+    relayout(false);
+    verticalScrollBar()->setValue(0);
+    viewport()->update();
+}
+
+// ------------------------------------------------------------------ geometry
+double PdfView::pxPerPt() const { return m_zoom * logicalDpiX() / 72.0; }
+double PdfView::renderScale() const { return pxPerPt() * devicePixelRatioF(); }
+
+int PdfView::scrollX() const {
+    const QScrollBar* h = horizontalScrollBar();
+    return isRightToLeft() ? h->maximum() - h->value() : h->value();
+}
+int PdfView::scrollY() const { return verticalScrollBar()->value(); }
+
+void PdfView::fitZoom() {
+    if (!m_doc || m_pageSizes.isEmpty() || m_zoomMode == ZoomMode::Custom) return;
+    const double dpiK = logicalDpiX() / 72.0;
+    QSizeF ref = m_pageSizes.value(std::clamp(m_currentPage, 0, int(m_pageSizes.size()) - 1));
+    double maxW = 0;
+    for (const auto& s : std::as_const(m_pageSizes)) maxW = std::max(maxW, s.width());
+    double w = (m_layout == LayoutMode::Facing ? 2 * maxW + kGap / dpiK : maxW);
+    int sbw = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    double availW = std::max(50, viewport()->width() - 2 * kMargin - (verticalScrollBar()->isVisible() ? 0 : sbw));
+    double availH = std::max(50, viewport()->height() - 2 * kMargin);
+    double z = availW / (w * dpiK);
+    if (m_zoomMode == ZoomMode::FitPage) {
+        double rw = m_layout == LayoutMode::Facing ? 2 * ref.width() : ref.width();
+        z = std::min(availW / (rw * dpiK), availH / (ref.height() * dpiK));
+    }
+    z = std::clamp(z, 0.05, 8.0);
+    if (std::abs(z - m_zoom) > 1e-4) {
+        m_zoom = z;
+        emit zoomChanged(m_zoom);
+    }
+}
+
+void PdfView::relayout(bool keepPosition) {
+    // remember position (page + offset within it)
+    int anchorPage = m_currentPage;
+    double anchorFrac = 0;
+    if (keepPosition && anchorPage >= 0 && anchorPage < m_pageRects.size()) {
+        const QRectF& r = m_pageRects[anchorPage];
+        anchorFrac = r.height() > 0 ? (scrollY() + kMargin - r.top()) / r.height() : 0;
+    }
+    m_pageSizes.clear();
+    m_pageRects.clear();
+    if (!m_doc) {
+        m_contentSize = QSize();
+        verticalScrollBar()->setRange(0, 0);
+        horizontalScrollBar()->setRange(0, 0);
+        return;
+    }
+    const int n = m_doc->pageCount();
+    m_pageSizes.reserve(n);
+    for (int i = 0; i < n; ++i) m_pageSizes << m_doc->pageSizeQuick(i);
+    fitZoom();
+    const double k = pxPerPt();
+    double y = kMargin, maxW = 0;
+    m_pageRects.resize(n);
+    if (m_layout == LayoutMode::Facing) {
+        for (int i = 0; i < n; i += 2) {
+            QSizeF a = m_pageSizes[i] * k;
+            QSizeF b = i + 1 < n ? m_pageSizes[i + 1] * k : QSizeF(0, 0);
+            double rowH = std::max(a.height(), b.height());
+            bool rtl = isRightToLeft();
+            double total = a.width() + (b.width() > 0 ? kGap + b.width() : 0);
+            maxW = std::max(maxW, total);
+            // x positions are relative; centered later
+            if (!rtl) {
+                m_pageRects[i] = QRectF(0, y, a.width(), a.height());
+                if (i + 1 < n) m_pageRects[i + 1] = QRectF(a.width() + kGap, y, b.width(), b.height());
+            } else {
+                if (i + 1 < n) m_pageRects[i + 1] = QRectF(0, y, b.width(), b.height());
+                m_pageRects[i] = QRectF(b.width() > 0 ? b.width() + kGap : 0, y, a.width(), a.height());
+            }
+            y += rowH + kGap;
+        }
+    } else {
+        for (int i = 0; i < n; ++i) {
+            QSizeF s = m_pageSizes[i] * k;
+            m_pageRects[i] = QRectF(0, y, s.width(), s.height());
+            maxW = std::max(maxW, s.width());
+            y += s.height() + kGap;
+        }
+    }
+    // center every row inside the content width
+    const double contentW = maxW + 2 * kMargin;
+    if (m_layout == LayoutMode::Facing) {
+        for (int i = 0; i < n; i += 2) {
+            double rowL = m_pageRects[i].left(), rowR = m_pageRects[i].right();
+            if (i + 1 < n) {
+                rowL = std::min(rowL, m_pageRects[i + 1].left());
+                rowR = std::max(rowR, m_pageRects[i + 1].right());
+            }
+            double dx = (contentW - (rowR - rowL)) / 2 - rowL;
+            m_pageRects[i].translate(dx, 0);
+            if (i + 1 < n) m_pageRects[i + 1].translate(dx, 0);
+        }
+    } else {
+        for (auto& r : m_pageRects) r.moveLeft((contentW - r.width()) / 2);
+    }
+    m_contentSize = QSize(int(std::ceil(contentW)), int(std::ceil(y - kGap + kMargin)));
+    QSize vp = viewport()->size();
+    verticalScrollBar()->setPageStep(vp.height());
+    horizontalScrollBar()->setPageStep(vp.width());
+    verticalScrollBar()->setRange(0, std::max(0, m_contentSize.height() - vp.height()));
+    horizontalScrollBar()->setRange(0, std::max(0, m_contentSize.width() - vp.width()));
+    if (keepPosition && anchorPage >= 0 && anchorPage < n) {
+        const QRectF& r = m_pageRects[anchorPage];
+        verticalScrollBar()->setValue(int(r.top() + anchorFrac * r.height() - kMargin));
+    }
+    m_links.clear();
+    m_renderTimer.start();
+}
+
+QRectF PdfView::pageRectViewport(int page) const {
+    if (page < 0 || page >= m_pageRects.size()) return {};
+    QRectF r = m_pageRects[page];
+    double offX = std::max(0, (viewport()->width() - m_contentSize.width()) / 2);
+    return r.translated(offX - scrollX(), -scrollY());
+}
+
+QPointF PdfView::toViewport(int page, QPointF pt) const {
+    QRectF r = pageRectViewport(page);
+    return r.topLeft() + pt * pxPerPt();
+}
+
+QRectF PdfView::toViewport(int page, const QRectF& ptRect) const {
+    return QRectF(toViewport(page, ptRect.topLeft()), ptRect.size() * pxPerPt());
+}
+
+int PdfView::pageAtViewport(QPoint p, QPointF* ptOut, bool clamp) const {
+    int best = -1;
+    double bestDist = 1e18;
+    for (int i : visiblePages()) {
+        QRectF r = pageRectViewport(i);
+        if (r.contains(p)) {
+            best = i;
+            bestDist = 0;
+            break;
+        }
+        if (clamp) {
+            double dy = p.y() < r.top() ? r.top() - p.y() : (p.y() > r.bottom() ? p.y() - r.bottom() : 0);
+            double dx = p.x() < r.left() ? r.left() - p.x() : (p.x() > r.right() ? p.x() - r.right() : 0);
+            double d = dx + dy;
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        }
+    }
+    if (best >= 0 && ptOut) {
+        QRectF r = pageRectViewport(best);
+        QPointF pt = (QPointF(p) - r.topLeft()) / pxPerPt();
+        if (clamp) {
+            pt.setX(std::clamp(pt.x(), 0.0, m_pageSizes[best].width()));
+            pt.setY(std::clamp(pt.y(), 0.0, m_pageSizes[best].height()));
+        }
+        *ptOut = pt;
+    }
+    return best;
+}
+
+QList<int> PdfView::visiblePages() const {
+    QList<int> out;
+    if (m_pageRects.isEmpty()) return out;
+    const double top = scrollY(), bottom = top + viewport()->height();
+    // binary search first row intersecting
+    auto it = std::lower_bound(m_pageRects.begin(), m_pageRects.end(), top,
+                               [](const QRectF& r, double v) { return r.bottom() < v; });
+    int i = std::max(0, int(it - m_pageRects.begin()) - 1);
+    for (; i < m_pageRects.size(); ++i) {
+        const QRectF& r = m_pageRects[i];
+        if (r.top() > bottom) {
+            if (m_layout != LayoutMode::Facing || (i % 2 == 0)) break;
+            continue;
+        }
+        if (r.bottom() >= top) out << i;
+    }
+    return out;
+}
+
+// ------------------------------------------------------------------ navigation / zoom
+void PdfView::goToPage(int page, double yPt) {
+    if (!m_doc || m_pageRects.isEmpty()) return;
+    page = std::clamp(page, 0, int(m_pageRects.size()) - 1);
+    const QRectF& r = m_pageRects[page];
+    double y = r.top() - kMargin;
+    if (yPt >= 0) y = r.top() + yPt * pxPerPt() - viewport()->height() / 3.0;
+    verticalScrollBar()->setValue(int(y));
+    if (m_currentPage != page) {
+        m_currentPage = page;
+        emit currentPageChanged(page);
+    }
+    viewport()->update();
+}
+
+void PdfView::nextPage() { goToPage(m_currentPage + (m_layout == LayoutMode::Facing ? 2 : 1)); }
+void PdfView::prevPage() { goToPage(m_currentPage - (m_layout == LayoutMode::Facing ? 2 : 1)); }
+
+void PdfView::setZoom(double z, QPoint anchor) {
+    z = std::clamp(z, 0.05, 8.0);
+    if (anchor.x() < 0) anchor = viewport()->rect().center();
+    QPointF pt;
+    int page = pageAtViewport(anchor, &pt, true);
+    m_zoomMode = ZoomMode::Custom;
+    m_zoom = z;
+    relayout(false);
+    if (page >= 0) {
+        QRectF r = m_pageRects[page];
+        double offX = std::max(0, (viewport()->width() - m_contentSize.width()) / 2);
+        double cx = r.left() + pt.x() * pxPerPt() + offX - anchor.x();
+        double cy = r.top() + pt.y() * pxPerPt() - anchor.y();
+        verticalScrollBar()->setValue(int(cy));
+        int hx = int(cx);
+        horizontalScrollBar()->setValue(isRightToLeft() ? horizontalScrollBar()->maximum() - hx : hx);
+    }
+    emit zoomChanged(m_zoom);
+    viewport()->update();
+}
+
+void PdfView::setZoomMode(ZoomMode m) {
+    m_zoomMode = m;
+    relayout(true);
+    emit zoomChanged(m_zoom);
+    viewport()->update();
+}
+
+void PdfView::zoomIn() {
+    for (double s : kZoomSteps)
+        if (s > m_zoom + 1e-3) return setZoom(s);
+}
+
+void PdfView::zoomOut() {
+    for (int i = int(std::size(kZoomSteps)) - 1; i >= 0; --i)
+        if (kZoomSteps[i] < m_zoom - 1e-3) return setZoom(kZoomSteps[i]);
+}
+
+void PdfView::setLayoutMode(LayoutMode m) {
+    m_layout = m;
+    relayout(true);
+    viewport()->update();
+}
+
+void PdfView::setTool(Tool t) {
+    if (m_tool == t) return;
+    m_tool = t;
+    m_rubber = QRect();
+    m_inkStroke.clear();
+    m_selObj = -1;
+    if (t != Tool::Select && t != Tool::Highlight && t != Tool::Underline && t != Tool::Strikeout) clearSelection();
+    updateCursor(viewport()->mapFromGlobal(QCursor::pos()));
+    emit toolChanged(t);
+    viewport()->update();
+}
+
+void PdfView::refresh() {
+    m_cache.clear();
+    m_links.clear();
+    relayout(true);
+    viewport()->update();
+}
+
+// ------------------------------------------------------------------ search / selection
+void PdfView::setSearchHits(const QVector<SearchHit>& hits, int current) {
+    m_hits = hits;
+    setCurrentHit(current);
+}
+
+void PdfView::setCurrentHit(int index) {
+    m_currentHit = index;
+    if (index >= 0 && index < m_hits.size()) {
+        const SearchHit& h = m_hits[index];
+        QRectF r = h.rects.isEmpty() ? QRectF() : h.rects.first();
+        QRectF vr = toViewport(h.page, r);
+        if (!viewport()->rect().contains(vr.toRect())) goToPage(h.page, r.top());
+        if (m_currentPage != h.page) {
+            m_currentPage = h.page;
+            emit currentPageChanged(h.page);
+        }
+    }
+    viewport()->update();
+}
+
+QString PdfView::selectedText() const {
+    if (!hasSelection() || !m_doc) return {};
+    int a = std::min(m_selStart, m_selEnd), b = std::max(m_selStart, m_selEnd);
+    return m_doc->textRange(m_selPage, a, b - a + 1);
+}
+
+QVector<QRectF> PdfView::selectionRects() const {
+    if (!hasSelection() || !m_doc) return {};
+    int a = std::min(m_selStart, m_selEnd), b = std::max(m_selStart, m_selEnd);
+    return m_doc->textRects(m_selPage, a, b - a + 1);
+}
+
+void PdfView::clearSelection() {
+    bool had = hasSelection();
+    m_selPage = m_selStart = m_selEnd = -1;
+    if (had) emit selectionChanged();
+    viewport()->update();
+}
+
+void PdfView::selectAllOnPage() {
+    if (!m_doc) return;
+    int n = m_doc->charCount(m_currentPage);
+    if (n <= 0) return;
+    m_selPage = m_currentPage;
+    m_selStart = 0;
+    m_selEnd = n - 1;
+    emit selectionChanged();
+    viewport()->update();
+}
+
+void PdfView::copySelection() {
+    if (!hasSelection()) return;
+    if (m_doc && !(m_doc->permissions() & (1 << 4)) && m_doc->isEncrypted()) {
+        emit statusMessage(tr("The document's author does not allow copying text."));
+        return;
+    }
+    QApplication::clipboard()->setText(selectedText());
+    emit statusMessage(tr("Text copied"));
+}
+
+void PdfView::addRedactionMarks(const QMap<int, QVector<QRectF>>& marks) {
+    for (auto it = marks.cbegin(); it != marks.cend(); ++it) m_redactions[it.key()] += it.value();
+    emit redactionMarksChanged();
+    viewport()->update();
+}
+
+void PdfView::clearRedactionMarks() {
+    m_redactions.clear();
+    emit redactionMarksChanged();
+    viewport()->update();
+}
+
+int PdfView::selectedAnnotation(int* page) const {
+    if (page) *page = m_selAnnotPage;
+    return m_selAnnot;
+}
+
+void PdfView::deleteSelected() {
+    if (!m_doc) return;
+    if (m_selAnnot >= 0) {
+        int p = m_selAnnotPage, i = m_selAnnot;
+        m_selAnnot = m_selAnnotPage = -1;
+        m_doc->removeAnnotation(p, i);
+    } else if (m_selObj >= 0) {
+        int p = m_selObjPage, i = m_selObj;
+        m_selObj = m_selObjPage = -1;
+        m_doc->removePageObject(p, i);
+    }
+    viewport()->update();
+}
+
+// ------------------------------------------------------------------ rendering
+void PdfView::requestRenders() {
+    if (!m_doc) return;
+    RenderWorker* w = RenderWorker::instance();
+    w->clear(quintptr(this));
+    QList<int> vis = visiblePages();
+    const double scale = renderScale();
+    QList<int> want = vis;
+    if (!vis.isEmpty()) {  // prefetch neighbours
+        if (vis.first() > 0) want.prepend(vis.first() - 1);
+        if (vis.last() + 1 < m_pageRects.size()) want.prepend(vis.last() + 1);
+    }
+    // the last request is rendered first: queue neighbours first, the centre page last
+    std::stable_sort(vis.begin(), vis.end(), [this](int a, int b) {
+        return std::abs(a - m_currentPage) > std::abs(b - m_currentPage);
+    });
+    QList<int> ordered;
+    for (int p : want)
+        if (!vis.contains(p)) ordered << p;
+    ordered += vis;
+    for (int p : ordered) {
+        auto it = m_cache.constFind(p);
+        if (it != m_cache.constEnd() && std::abs(it->scale - scale) < 1e-3) continue;
+        double s = scale;
+        // cap huge renders (weak machines): at most ~40 MP per page
+        QSizeF px = m_pageSizes[p] * s;
+        double mp = px.width() * px.height() / 1e6;
+        if (mp > 40) s *= std::sqrt(40 / mp);
+        if (it != m_cache.constEnd() && std::abs(it->scale - s) < 1e-3) continue;
+        w->request({quintptr(this), m_doc->core(), p, s, true});
+    }
+    evictCache();
+}
+
+void PdfView::evictCache() {
+    const qint64 limit = qint64(Settings::instance().cacheMegabytes()) * 1024 * 1024;
+    qint64 total = 0;
+    for (const auto& e : std::as_const(m_cache)) total += e.image.sizeInBytes();
+    if (total <= limit) return;
+    QList<int> keys = m_cache.keys();
+    std::sort(keys.begin(), keys.end(), [this](int a, int b) { return std::abs(a - m_currentPage) > std::abs(b - m_currentPage); });
+    QList<int> vis = visiblePages();
+    for (int k : keys) {
+        if (total <= limit) break;
+        if (vis.contains(k)) continue;
+        total -= m_cache[k].image.sizeInBytes();
+        m_cache.remove(k);
+    }
+}
+
+void PdfView::onRendered(quintptr client, const void* core, int page, double scale, const QImage& img) {
+    if (client != quintptr(this) || !m_doc || core != m_doc->core().get() || img.isNull()) return;
+    m_cache[page] = {img, scale};
+    QRectF r = pageRectViewport(page);
+    if (r.intersects(viewport()->rect())) viewport()->update(r.toAlignedRect().adjusted(-2, -2, 2, 2));
+}
+
+void PdfView::onStructureChanged() {
+    m_cache.clear();
+    m_links.clear();
+    m_selAnnot = m_selObj = -1;
+    clearSelection();
+    relayout(true);
+    if (m_currentPage >= m_pageRects.size()) m_currentPage = std::max(0, int(m_pageRects.size()) - 1);
+    viewport()->update();
+}
+
+void PdfView::onPageChanged(int page) {
+    // keep the stale image visible until the new one arrives (no flicker)
+    if (m_cache.contains(page)) m_cache[page].scale = -1;
+    m_links.remove(page);
+    if (page < m_pageSizes.size() && m_doc) {
+        QSizeF s = m_doc->pageSizeQuick(page);
+        if (s != m_pageSizes[page]) {
+            relayout(true);
+            return;
+        }
+    }
+    m_renderTimer.start();
+    viewport()->update();
+}
+
+void PdfView::paintEvent(QPaintEvent* e) {
+    QPainter p(viewport());
+    const QPalette& pal = palette();
+    QColor bg = pal.color(QPalette::Window).darker(pal.color(QPalette::Window).lightness() > 128 ? 112 : 80);
+    p.fillRect(e->rect(), bg);
+    if (!m_doc) return;
+    const double scale = renderScale();
+    bool needRender = false;
+    for (int i : visiblePages()) {
+        QRectF r = pageRectViewport(i);
+        if (!r.intersects(e->rect())) continue;
+        // shadow + white page
+        p.fillRect(r.translated(2, 3), QColor(0, 0, 0, 50));
+        p.fillRect(r, Qt::white);
+        auto it = m_cache.constFind(i);
+        if (it != m_cache.constEnd()) {
+            p.setRenderHint(QPainter::SmoothPixmapTransform, std::abs(it->scale - scale) > 1e-3);
+            p.drawImage(r, it->image);
+            if (std::abs(it->scale - scale) > 1e-3) needRender = true;
+        } else {
+            needRender = true;
+        }
+        p.setPen(QPen(QColor(0, 0, 0, 60), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(r.adjusted(-0.5, -0.5, 0.5, 0.5));
+
+        // search hits
+        for (int h = 0; h < m_hits.size(); ++h) {
+            if (m_hits[h].page != i) continue;
+            QColor c = h == m_currentHit ? QColor(255, 140, 0, 130) : QColor(255, 230, 0, 100);
+            for (const QRectF& hr : m_hits[h].rects) p.fillRect(toViewport(i, hr), c);
+        }
+        // text selection
+        if (m_selPage == i && hasSelection()) {
+            QColor sc = pal.color(QPalette::Highlight);
+            sc.setAlpha(90);
+            for (const QRectF& sr : selectionRects()) p.fillRect(toViewport(i, sr), sc);
+        }
+        // redaction marks
+        if (m_redactions.contains(i)) {
+            for (const QRectF& rr : m_redactions[i]) {
+                QRectF vr = toViewport(i, rr);
+                p.fillRect(vr, QBrush(QColor(220, 0, 0, 60), Qt::BDiagPattern));
+                p.setPen(QPen(QColor(220, 0, 0), 1.5));
+                p.drawRect(vr);
+            }
+        }
+        // selected annotation / object
+        if (m_selAnnotPage == i && m_selAnnot >= 0) {
+            for (const auto& a : m_doc->annotations(i))
+                if (a.index == m_selAnnot) {
+                    p.setPen(QPen(pal.color(QPalette::Highlight), 1.5, Qt::DashLine));
+                    p.drawRect(toViewport(i, a.rect).adjusted(-3, -3, 3, 3));
+                }
+        }
+        if (m_selObjPage == i && m_selObj >= 0) {
+            p.setPen(QPen(QColor(0, 120, 215), 1.5, Qt::DashLine));
+            p.drawRect(toViewport(i, m_selObjRect.translated(m_objDrag)).adjusted(-2, -2, 2, 2));
+        }
+    }
+    // in-progress ink
+    if (m_inkPage >= 0 && m_inkStroke.size() > 1) {
+        QPainterPath path(toViewport(m_inkPage, m_inkStroke.first()));
+        for (int k = 1; k < m_inkStroke.size(); ++k) path.lineTo(toViewport(m_inkPage, m_inkStroke[k]));
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(m_color, std::max(1.0, m_strokeWidth * pxPerPt()), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(path);
+    }
+    // rubber band
+    if (!m_rubber.isNull()) {
+        p.setRenderHint(QPainter::Antialiasing);
+        QColor c = m_tool == Tool::Redact ? QColor(220, 0, 0) : pal.color(QPalette::Highlight);
+        p.setPen(QPen(c, 1.5, Qt::DashLine));
+        QColor fill = c;
+        fill.setAlpha(40);
+        p.setBrush(fill);
+        if (m_tool == Tool::Ellipse) p.drawEllipse(m_rubber);
+        else if (m_tool == Tool::Line || m_tool == Tool::Arrow) {
+            p.setPen(QPen(m_color, std::max(1.0, m_strokeWidth * pxPerPt())));
+            p.drawLine(m_pressPos, m_lastPos);
+        } else p.drawRect(m_rubber);
+    }
+    if (needRender) m_renderTimer.start();
+}
+
+void PdfView::resizeEvent(QResizeEvent* e) {
+    QAbstractScrollArea::resizeEvent(e);
+    relayout(true);
+}
+
+void PdfView::scrollContentsBy(int, int) {
+    updateCurrentPage();
+    m_renderTimer.start();
+    viewport()->update();
+}
+
+void PdfView::updateCurrentPage() {
+    if (m_pageRects.isEmpty()) return;
+    const double mid = scrollY() + viewport()->height() / 2.0;
+    int best = m_currentPage;
+    for (int i : visiblePages()) {
+        const QRectF& r = m_pageRects[i];
+        if (r.top() - kGap <= mid && r.bottom() + kGap >= mid) {
+            best = i;
+            break;
+        }
+    }
+    if (scrollY() <= 0) best = 0;
+    if (scrollY() >= verticalScrollBar()->maximum() && verticalScrollBar()->maximum() > 0) best = int(m_pageRects.size()) - 1;
+    if (best != m_currentPage) {
+        m_currentPage = best;
+        emit currentPageChanged(best);
+    }
+}
+
+void PdfView::changeEvent(QEvent* e) {
+    QAbstractScrollArea::changeEvent(e);
+    if (e->type() == QEvent::LayoutDirectionChange || e->type() == QEvent::PaletteChange) relayout(true);
+}
+
+bool PdfView::viewportEvent(QEvent* e) {
+    if (e->type() == QEvent::Leave) emit statusMessage(QString());
+    return QAbstractScrollArea::viewportEvent(e);
+}
+
+// ------------------------------------------------------------------ input
+const QVector<LinkInfo>& PdfView::linksFor(int page) {
+    auto it = m_links.find(page);
+    if (it == m_links.end()) it = m_links.insert(page, m_doc->links(page));
+    return it.value();
+}
+
+int PdfView::formModifiers(Qt::KeyboardModifiers m) const {
+    int f = 0;
+    if (m & Qt::ShiftModifier) f |= FWL_EVENTFLAG_ShiftKey;
+    if (m & Qt::ControlModifier) f |= FWL_EVENTFLAG_ControlKey;
+    if (m & Qt::AltModifier) f |= FWL_EVENTFLAG_AltKey;
+    return f;
+}
+
+void PdfView::updateCursor(QPoint pos) {
+    if (!m_doc) {
+        viewport()->unsetCursor();
+        return;
+    }
+    QPointF pt;
+    int page = pageAtViewport(pos, &pt);
+    Qt::CursorShape shape = Qt::ArrowCursor;
+    switch (m_tool) {
+    case Tool::Hand: shape = m_dragging ? Qt::ClosedHandCursor : Qt::OpenHandCursor; break;
+    case Tool::Select:
+    case Tool::Highlight:
+    case Tool::Underline:
+    case Tool::Strikeout: shape = Qt::IBeamCursor; break;
+    case Tool::EditObjects: shape = Qt::ArrowCursor; break;
+    default: shape = Qt::CrossCursor; break;
+    }
+    if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
+        int ft = m_doc->formFieldTypeAt(page, pt);
+        if (ft > 0) shape = (ft == FPDF_FORMFIELD_TEXTFIELD || ft == FPDF_FORMFIELD_COMBOBOX) ? Qt::IBeamCursor : Qt::PointingHandCursor;
+        for (const auto& l : linksFor(page))
+            if (l.rect.contains(pt)) {
+                shape = Qt::PointingHandCursor;
+                emit statusMessage(l.uri.isEmpty() ? tr("Go to page %1").arg(l.destPage + 1) : l.uri);
+            }
+    }
+    viewport()->setCursor(shape);
+}
+
+void PdfView::mousePressEvent(QMouseEvent* e) {
+    setFocus();
+    if (!m_doc) return;
+    QPoint pos = e->position().toPoint();
+    m_pressPos = m_lastPos = pos;
+    m_pressPage = pageAtViewport(pos, &m_pressPt, false);
+    if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && m_tool == Tool::Hand && m_pressPage < 0)) {
+        m_dragging = true;
+        viewport()->setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+    if (e->button() != Qt::LeftButton) return;
+
+    // forms + links get priority in Hand/Select
+    if (m_pressPage >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
+        if (m_doc->formFieldTypeAt(m_pressPage, m_pressPt) > 0) {
+            m_formCapture = true;
+            m_formPage = m_pressPage;
+            m_doc->formMouseDown(m_pressPage, m_pressPt, formModifiers(e->modifiers()));
+            return;
+        }
+        if (m_doc->formHasFocus()) m_doc->formKillFocus();
+        int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
+        if (ai >= 0) {
+            m_selAnnotPage = m_pressPage;
+            m_selAnnot = ai;
+            viewport()->update();
+            return;
+        }
+        if (m_selAnnot >= 0) {
+            m_selAnnot = m_selAnnotPage = -1;
+            viewport()->update();
+        }
+    }
+
+    switch (m_tool) {
+    case Tool::Hand: m_dragging = true; viewport()->setCursor(Qt::ClosedHandCursor); break;
+    case Tool::Select:
+    case Tool::Highlight:
+    case Tool::Underline:
+    case Tool::Strikeout: {
+        clearSelection();
+        if (m_pressPage >= 0) {
+            int ci = m_doc->charIndexAt(m_pressPage, m_pressPt, 6.0);
+            if (ci >= 0) {
+                m_selPage = m_pressPage;
+                m_selStart = m_selEnd = ci;
+            } else if (m_tool != Tool::Select) {
+                m_rubber = QRect(pos, pos);  // area highlight for scanned pages
+            }
+        }
+        break;
+    }
+    case Tool::Ink:
+        if (m_pressPage >= 0) {
+            m_inkPage = m_pressPage;
+            m_inkStroke = {m_pressPt};
+        }
+        break;
+    case Tool::Note:
+        if (m_pressPage >= 0) emit requestNote(m_pressPage, m_pressPt);
+        break;
+    case Tool::EditObjects: {
+        if (m_pressPage >= 0) {
+            int oi = m_doc->pageObjectAt(m_pressPage, m_pressPt);
+            m_selObjPage = oi >= 0 ? m_pressPage : -1;
+            m_selObj = oi;
+            m_objDrag = QPointF();
+            if (oi >= 0)
+                for (const auto& o : m_doc->pageObjects(m_pressPage))
+                    if (o.index == oi) m_selObjRect = o.rect;
+            viewport()->update();
+        }
+        break;
+    }
+    default:
+        if (m_pressPage >= 0) m_rubber = QRect(pos, pos);
+        break;
+    }
+}
+
+void PdfView::mouseMoveEvent(QMouseEvent* e) {
+    if (!m_doc) return;
+    QPoint pos = e->position().toPoint();
+    QPoint delta = pos - m_lastPos;
+    m_lastPos = pos;
+    if (m_dragging) {
+        verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
+        horizontalScrollBar()->setValue(horizontalScrollBar()->value() + (isRightToLeft() ? delta.x() : -delta.x()));
+        return;
+    }
+    if (m_formCapture) {
+        QPointF pt = (QPointF(pos) - pageRectViewport(m_formPage).topLeft()) / pxPerPt();
+        m_doc->formMouseMove(m_formPage, pt, formModifiers(e->modifiers()) | FWL_EVENTFLAG_LeftButtonDown);
+        return;
+    }
+    if (!(e->buttons() & Qt::LeftButton)) {
+        QPointF pt;
+        int page = pageAtViewport(pos, &pt);
+        if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) m_doc->formMouseMove(page, pt, formModifiers(e->modifiers()));
+        updateCursor(pos);
+        return;
+    }
+    if (m_selPage >= 0 && (m_tool == Tool::Select || m_tool == Tool::Highlight || m_tool == Tool::Underline || m_tool == Tool::Strikeout)) {
+        QPointF pt = (QPointF(pos) - pageRectViewport(m_selPage).topLeft()) / pxPerPt();
+        int ci = m_doc->charIndexAt(m_selPage, pt, 12.0);
+        if (ci >= 0 && ci != m_selEnd) {
+            m_selEnd = ci;
+            emit selectionChanged();
+            viewport()->update();
+        }
+        return;
+    }
+    if (m_tool == Tool::Ink && m_inkPage >= 0) {
+        QPointF pt = (QPointF(pos) - pageRectViewport(m_inkPage).topLeft()) / pxPerPt();
+        if (m_inkStroke.isEmpty() || QLineF(m_inkStroke.last(), pt).length() * pxPerPt() > 1.5) m_inkStroke << pt;
+        viewport()->update();
+        return;
+    }
+    if (m_tool == Tool::EditObjects && m_selObj >= 0) {
+        m_objDrag = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
+        viewport()->update();
+        return;
+    }
+    if (!m_rubber.isNull() || (m_pressPage >= 0 && m_tool != Tool::Hand && m_tool != Tool::Select)) {
+        m_rubber = QRect(m_pressPos, pos).normalized();
+        viewport()->update();
+    }
+}
+
+void PdfView::finishRubberBand(QPoint endPos) {
+    QRect band = QRect(m_pressPos, endPos).normalized();
+    m_rubber = QRect();
+    viewport()->update();
+    if (m_pressPage < 0) return;
+    QRectF pr = pageRectViewport(m_pressPage);
+    QRectF r = QRectF(band).intersected(pr);
+    QRectF pt((r.topLeft() - pr.topLeft()) / pxPerPt(), r.size() / pxPerPt());
+    const bool tiny = band.width() < 4 && band.height() < 4;
+    switch (m_tool) {
+    case Tool::Rect:
+    case Tool::Ellipse:
+        if (!tiny) m_doc->addShape(m_pressPage, m_tool == Tool::Rect ? FPDF_ANNOT_SQUARE : FPDF_ANNOT_CIRCLE, pt, m_color, QColor(), m_strokeWidth);
+        break;
+    case Tool::Line:
+    case Tool::Arrow: {
+        QPointF a = m_pressPt;
+        QPointF b = (QPointF(endPos) - pr.topLeft()) / pxPerPt();
+        if (QLineF(a, b).length() > 3) tools::addLine(*m_doc, m_pressPage, a, b, m_color, m_strokeWidth, m_tool == Tool::Arrow);
+        break;
+    }
+    case Tool::TextBox:
+        if (tiny) pt = QRectF(m_pressPt, QSizeF(200, 40));
+        emit requestTextBox(m_pressPage, pt);
+        break;
+    case Tool::Image:
+        if (tiny) pt = QRectF(m_pressPt, QSizeF(150, 150));
+        emit requestImage(m_pressPage, pt);
+        break;
+    case Tool::Signature:
+        if (tiny) pt = QRectF(m_pressPt - QPointF(90, 30), QSizeF(180, 60));
+        emit requestSignature(m_pressPage, pt);
+        break;
+    case Tool::Redact:
+        if (!tiny) {
+            m_redactions[m_pressPage] << pt;
+            emit redactionMarksChanged();
+        }
+        break;
+    case Tool::Crop:
+        if (!tiny) emit requestCrop(m_pressPage, pt);
+        break;
+    case Tool::Snapshot:
+        if (!tiny) emit requestSnapshot(m_pressPage, pt);
+        break;
+    case Tool::Highlight:
+    case Tool::Underline:
+    case Tool::Strikeout:
+        if (!tiny) {
+            int st = m_tool == Tool::Highlight ? FPDF_ANNOT_HIGHLIGHT : m_tool == Tool::Underline ? FPDF_ANNOT_UNDERLINE : FPDF_ANNOT_STRIKEOUT;
+            m_doc->addMarkup(m_pressPage, st, {pt}, m_color);
+        }
+        break;
+    default: break;
+    }
+}
+
+void PdfView::mouseReleaseEvent(QMouseEvent* e) {
+    if (!m_doc) return;
+    QPoint pos = e->position().toPoint();
+    if (m_dragging) {
+        m_dragging = false;
+        updateCursor(pos);
+        return;
+    }
+    if (m_formCapture) {
+        QPointF pt = (QPointF(pos) - pageRectViewport(m_formPage).topLeft()) / pxPerPt();
+        m_doc->formMouseUp(m_formPage, pt, formModifiers(e->modifiers()));
+        m_formCapture = false;
+        return;
+    }
+    if (e->button() != Qt::LeftButton) return;
+
+    // link activation (click without drag)
+    if ((m_tool == Tool::Hand || m_tool == Tool::Select) && m_pressPage >= 0 && (pos - m_pressPos).manhattanLength() < 4 && !hasSelection()) {
+        for (const auto& l : linksFor(m_pressPage)) {
+            if (!l.rect.contains(m_pressPt)) continue;
+            if (l.destPage >= 0) {
+                goToPage(l.destPage);
+            } else if (!l.uri.isEmpty()) {
+                QUrl url(l.uri);
+                const QString scheme = url.scheme().toLower();
+                if (scheme != "http" && scheme != "https" && scheme != "mailto") {
+                    QMessageBox::warning(this, tr("Blocked link"), tr("For your security, links of type \"%1\" are not opened.").arg(scheme));
+                } else if (!Settings::instance().confirmLinks() ||
+                           QMessageBox::question(this, tr("Open link"), tr("The document wants to open:\n%1\n\nOpen it in your browser?").arg(l.uri)) ==
+                               QMessageBox::Yes) {
+                    QDesktopServices::openUrl(url);
+                }
+            }
+            return;
+        }
+    }
+
+    switch (m_tool) {
+    case Tool::Highlight:
+    case Tool::Underline:
+    case Tool::Strikeout:
+        if (hasSelection()) {
+            int st = m_tool == Tool::Highlight ? FPDF_ANNOT_HIGHLIGHT : m_tool == Tool::Underline ? FPDF_ANNOT_UNDERLINE : FPDF_ANNOT_STRIKEOUT;
+            QVector<QRectF> rects = selectionRects();
+            int page = m_selPage;
+            clearSelection();
+            m_doc->addMarkup(page, st, rects, m_color);
+        } else if (!m_rubber.isNull()) {
+            finishRubberBand(pos);
+        }
+        break;
+    case Tool::Ink:
+        if (m_inkPage >= 0 && m_inkStroke.size() > 1) m_doc->addInk(m_inkPage, {m_inkStroke}, m_color, m_strokeWidth);
+        m_inkStroke.clear();
+        m_inkPage = -1;
+        viewport()->update();
+        break;
+    case Tool::EditObjects:
+        if (m_selObj >= 0 && m_objDrag.manhattanLength() > 0.5) {
+            int p = m_selObjPage, i = m_selObj;
+            QPointF d = m_objDrag;
+            m_objDrag = QPointF();
+            m_selObjRect.translate(d);
+            m_doc->translatePageObject(p, i, d);
+        }
+        break;
+    case Tool::Hand:
+    case Tool::Select:
+    case Tool::Note: break;
+    default: finishRubberBand(pos); break;
+    }
+}
+
+void PdfView::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (!m_doc) return;
+    QPointF pt;
+    int page = pageAtViewport(e->position().toPoint(), &pt);
+    if (page < 0) return;
+    if (m_doc->formFieldTypeAt(page, pt) > 0) {
+        m_doc->formDoubleClick(page, pt, formModifiers(e->modifiers()));
+        return;
+    }
+    int ai = m_doc->annotationAt(page, pt);
+    if (ai >= 0) {
+        emit annotationActivated(page, ai);
+        return;
+    }
+    if (m_tool == Tool::Select || m_tool == Tool::Hand) {  // select word
+        int ci = m_doc->charIndexAt(page, pt, 4.0);
+        if (ci < 0) return;
+        QString text = m_doc->pageText(page);
+        int a = ci, b = ci;
+        auto isWord = [&](int i) { return i >= 0 && i < text.size() && (text[i].isLetterOrNumber() || text[i] == '\''); };
+        while (isWord(a - 1)) --a;
+        while (isWord(b + 1)) ++b;
+        m_selPage = page;
+        m_selStart = a;
+        m_selEnd = b;
+        emit selectionChanged();
+        viewport()->update();
+    }
+}
+
+void PdfView::wheelEvent(QWheelEvent* e) {
+    if (e->modifiers() & Qt::ControlModifier) {
+        double steps = e->angleDelta().y() / 120.0;
+        if (steps == 0) return;
+        setZoom(m_zoom * std::pow(1.15, steps), e->position().toPoint());
+        return;
+    }
+    QAbstractScrollArea::wheelEvent(e);
+}
+
+void PdfView::keyPressEvent(QKeyEvent* e) {
+    if (m_doc && m_doc->formHasFocus()) {
+        int page = m_formPage >= 0 ? m_formPage : m_currentPage;
+        int vk = int(e->nativeVirtualKey());
+        if (e->key() == Qt::Key_Escape) {
+            m_doc->formKillFocus();
+            return;
+        }
+        bool handled = vk ? m_doc->formKeyDown(page, vk, formModifiers(e->modifiers())) : false;
+        const QString text = e->text();
+        if (!text.isEmpty() && !(e->modifiers() & Qt::ControlModifier)) {
+            for (QChar ch : text)
+                if (ch.unicode() >= 32 || ch == '\r' || ch == '\t' || ch == '\b') {
+                    if (ch == '\b') continue;  // backspace handled by key down
+                    m_doc->formChar(page, ch.unicode(), formModifiers(e->modifiers()));
+                }
+            handled = true;
+        }
+        if (handled || vk) return;
+    }
+    switch (e->key()) {
+    case Qt::Key_PageDown:
+    case Qt::Key_Space:
+        verticalScrollBar()->triggerAction(QAbstractSlider::SliderPageStepAdd);
+        return;
+    case Qt::Key_PageUp:
+        verticalScrollBar()->triggerAction(QAbstractSlider::SliderPageStepSub);
+        return;
+    case Qt::Key_Home:
+        goToPage(0);
+        return;
+    case Qt::Key_End: goToPage(int(m_pageRects.size()) - 1); return;
+    case Qt::Key_Delete:
+        deleteSelected();
+        return;
+    case Qt::Key_Escape:
+        clearSelection();
+        m_rubber = QRect();
+        m_selAnnot = m_selObj = -1;
+        if (m_tool != Tool::Hand) setTool(Tool::Hand);
+        viewport()->update();
+        return;
+    default: break;
+    }
+    if (e->matches(QKeySequence::Copy)) {
+        copySelection();
+        return;
+    }
+    QAbstractScrollArea::keyPressEvent(e);
+}
+
+void PdfView::keyReleaseEvent(QKeyEvent* e) {
+    if (m_doc && m_doc->formHasFocus() && e->nativeVirtualKey()) {
+        m_doc->formKeyUp(m_formPage >= 0 ? m_formPage : m_currentPage, int(e->nativeVirtualKey()), formModifiers(e->modifiers()));
+        return;
+    }
+    QAbstractScrollArea::keyReleaseEvent(e);
+}
+
+void PdfView::contextMenuEvent(QContextMenuEvent* e) {
+    if (!m_doc) return;
+    QPointF pt;
+    int page = pageAtViewport(e->pos(), &pt);
+    int ai = page >= 0 ? m_doc->annotationAt(page, pt) : -1;
+    if (ai >= 0) {
+        m_selAnnotPage = page;
+        m_selAnnot = ai;
+        viewport()->update();
+    }
+    emit contextMenuRequestedAt(page, pt, e->globalPos());
+}
+
+}  // namespace yeria

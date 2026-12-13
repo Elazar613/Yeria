@@ -1,0 +1,176 @@
+// Yeria - page view widget.
+#pragma once
+
+#include "core/PdfDocument.h"
+
+#include <QAbstractScrollArea>
+#include <QHash>
+#include <QImage>
+#include <QMap>
+#include <QPointer>
+#include <QTimer>
+
+namespace yeria {
+
+class PdfView : public QAbstractScrollArea {
+    Q_OBJECT
+public:
+    enum class Tool {
+        Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
+        Image, Signature, Redact, EditObjects, Crop, Snapshot
+    };
+    Q_ENUM(Tool)
+    enum class ZoomMode { Custom, FitWidth, FitPage };
+    enum class LayoutMode { Continuous, Facing, Single };
+
+    explicit PdfView(QWidget* parent = nullptr);
+    ~PdfView() override;
+
+    void setDocument(PdfDocument* doc);
+    PdfDocument* document() const { return m_doc; }
+
+    int currentPage() const { return m_currentPage; }
+    void goToPage(int page, double yPt = -1);
+    void nextPage();
+    void prevPage();
+
+    double zoom() const { return m_zoom; }
+    void setZoom(double z, QPoint anchor = QPoint(-1, -1));
+    ZoomMode zoomMode() const { return m_zoomMode; }
+    void setZoomMode(ZoomMode m);
+    void zoomIn();
+    void zoomOut();
+    LayoutMode layoutMode() const { return m_layout; }
+    void setLayoutMode(LayoutMode m);
+
+    Tool tool() const { return m_tool; }
+    void setTool(Tool t);
+    QColor color() const { return m_color; }
+    void setColor(const QColor& c) { m_color = c; }
+    double strokeWidth() const { return m_strokeWidth; }
+    void setStrokeWidth(double w) { m_strokeWidth = w; }
+
+    void setSearchHits(const QVector<SearchHit>& hits, int current);
+    void setCurrentHit(int index);
+
+    bool hasSelection() const { return m_selPage >= 0 && m_selEnd != m_selStart; }
+    QString selectedText() const;
+    int selectionPage() const { return m_selPage; }
+    QVector<QRectF> selectionRects() const;
+    void clearSelection();
+    void selectAllOnPage();
+    void copySelection();
+
+    QMap<int, QVector<QRectF>> redactionMarks() const { return m_redactions; }
+    void addRedactionMarks(const QMap<int, QVector<QRectF>>& marks);
+    void clearRedactionMarks();
+
+    int selectedAnnotation(int* page) const;
+    void deleteSelected();
+    void refresh();  // drop cache and repaint
+
+signals:
+    void currentPageChanged(int page);
+    void zoomChanged(double zoom);
+    void selectionChanged();
+    void toolChanged(Tool t);
+    void requestNote(int page, QPointF pos);
+    void requestTextBox(int page, QRectF rect);
+    void requestImage(int page, QRectF rect);
+    void requestSignature(int page, QRectF rect);
+    void requestCrop(int page, QRectF rect);
+    void requestSnapshot(int page, QRectF rect);
+    void annotationActivated(int page, int index);
+    void redactionMarksChanged();
+    void statusMessage(const QString& msg);
+    void contextMenuRequestedAt(int page, QPointF pos, QPoint globalPos);
+
+protected:
+    void paintEvent(QPaintEvent* e) override;
+    void resizeEvent(QResizeEvent* e) override;
+    void scrollContentsBy(int dx, int dy) override;
+    void mousePressEvent(QMouseEvent* e) override;
+    void mouseMoveEvent(QMouseEvent* e) override;
+    void mouseReleaseEvent(QMouseEvent* e) override;
+    void mouseDoubleClickEvent(QMouseEvent* e) override;
+    void wheelEvent(QWheelEvent* e) override;
+    void keyPressEvent(QKeyEvent* e) override;
+    void keyReleaseEvent(QKeyEvent* e) override;
+    void contextMenuEvent(QContextMenuEvent* e) override;
+    void changeEvent(QEvent* e) override;
+    bool viewportEvent(QEvent* e) override;
+
+private slots:
+    void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img);
+    void onStructureChanged();
+    void onPageChanged(int page);
+
+private:
+    struct CacheEntry {
+        QImage image;
+        double scale = 0;
+    };
+    void relayout(bool keepPosition = true);
+    double pxPerPt() const;
+    double renderScale() const;
+    int scrollX() const;
+    int scrollY() const;
+    QRectF pageRectViewport(int page) const;      // in viewport pixels
+    int pageAtViewport(QPoint p, QPointF* ptOut = nullptr, bool clamp = false) const;
+    QPointF toViewport(int page, QPointF pt) const;
+    QRectF toViewport(int page, const QRectF& ptRect) const;
+    QList<int> visiblePages() const;
+    void requestRenders();
+    void evictCache();
+    void updateCurrentPage();
+    void updateCursor(QPoint pos);
+    void fitZoom();
+    const QVector<LinkInfo>& linksFor(int page);
+    int formModifiers(Qt::KeyboardModifiers m) const;
+    void finishRubberBand(QPoint endPos);
+
+    QPointer<PdfDocument> m_doc;
+    QVector<QSizeF> m_pageSizes;  // points
+    QVector<QRectF> m_pageRects;  // content coordinates (px) at current zoom
+    QSize m_contentSize;
+    double m_zoom = 1.0;
+    ZoomMode m_zoomMode = ZoomMode::FitWidth;
+    LayoutMode m_layout = LayoutMode::Continuous;
+    int m_currentPage = 0;
+    QHash<int, CacheEntry> m_cache;
+    QHash<int, QVector<LinkInfo>> m_links;
+    QTimer m_renderTimer;
+
+    Tool m_tool = Tool::Hand;
+    QColor m_color = QColor(255, 220, 0);
+    double m_strokeWidth = 2.0;
+
+    // interaction state
+    bool m_dragging = false;
+    QPoint m_pressPos, m_lastPos;
+    int m_pressPage = -1;
+    QPointF m_pressPt;
+    bool m_formCapture = false;
+    int m_formPage = -1;
+    QRect m_rubber;
+    QVector<QPointF> m_inkStroke;  // page points
+    int m_inkPage = -1;
+
+    // text selection
+    int m_selPage = -1;
+    int m_selStart = -1, m_selEnd = -1;
+
+    // search
+    QVector<SearchHit> m_hits;
+    int m_currentHit = -1;
+
+    // annotation / object selection
+    int m_selAnnotPage = -1, m_selAnnot = -1;
+    int m_selObjPage = -1, m_selObj = -1;
+    QRectF m_selObjRect;
+    QPointF m_objDrag;
+
+    QMap<int, QVector<QRectF>> m_redactions;
+};
+
+}  // namespace yeria
