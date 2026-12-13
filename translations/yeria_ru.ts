@@ -1599,6 +1599,14 @@ Continue?</source>
         <source>Field "%1" deleted</source>
         <translation>Поле «%1» удалено</translation>
     </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
+    </message>
+    <message>
+        <source>Text box formatting...</source>
+        <translation>Оформление текстового блока...</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3306,6 +3314,10 @@ Open it in your browser?</source>
         <source>Text changed and re-wrapped to the paragraph width.</source>
         <translation>Текст изменён и заново разбит на строки по ширине абзаца.</translation>
     </message>
+    <message>
+        <source>Type the text. Enter starts a new line; Esc or a click outside the box finishes.</source>
+        <translation>Введите текст. Enter — новая строка; Esc или щелчок вне блока завершает ввод.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PreferencesDialog</name>
@@ -4120,6 +4132,83 @@ Open it in your browser?</source>
     <message>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::TextBoxEditor</name>
+    <message>
+        <source>Text box</source>
+        <translation>Текстовое поле</translation>
+    </message>
+    <message>
+        <source>Text formatting</source>
+        <translation>Оформление текста</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Шрифт</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Размер текста</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <comment>bold</comment>
+        <translation>Ж</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Жирный</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <comment>italic</comment>
+        <translation>К</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Курсив</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>Цвет текста</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Dark blue</source>
+        <translation>Тёмно-синий</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёный</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Оранжевый</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>Серый</translation>
+    </message>
+    <message>
+        <source>More colours...</source>
+        <translation>Другие цвета...</translation>
     </message>
 </context>
 <context>

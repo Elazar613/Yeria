@@ -87,6 +87,7 @@ qt_add_executable(yeria WIN32
     src/ui/MainWindow.cpp
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
+    src/ui/TextBoxEditor.cpp
     src/ui/CompareWindow.cpp
     src/ui/FolderSearchDialog.cpp
     src/ui/DocumentTab.cpp

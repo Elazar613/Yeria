@@ -3,6 +3,7 @@
 #include "app/Settings.h"
 #include "core/RenderWorker.h"
 #include "core/Tools.h"
+#include "ui/TextBoxEditor.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -322,6 +323,7 @@ void PdfView::setLayoutMode(LayoutMode m) {
 void PdfView::setTool(Tool t) {
     if (m_tool == t) return;
     if (m_textEditor) endTextEdit(true);
+    finishTextBox();
     m_tool = t;
     m_rubber = QRect();
     m_inkStroke.clear();
@@ -609,8 +611,43 @@ void PdfView::onPageChanged(int page) {
     viewport()->update();
 }
 
+void PdfView::beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style) {
+    finishTextBox();
+    if (!m_doc || page < 0) return;
+    m_selAnnot = m_selAnnotPage = -1;
+    auto* ed = new TextBoxEditor(viewport(), page, replaceIndex, box, newBox, text, style, m_doc->pageSize(page), this);
+    m_boxEditor = ed;
+    connect(ed, &TextBoxEditor::changed, this, [this] { viewport()->update(); });
+    connect(ed, &TextBoxEditor::finished, this, [this] { QTimer::singleShot(0, this, &PdfView::finishTextBox); });
+    viewport()->update();
+    ed->place([this, page](const QRectF& r) { return toViewport(page, r); }, pxPerPt());
+    ed->focus();
+    emit statusMessage(tr("Type the text. Enter starts a new line; Esc or a click outside the box finishes."));
+}
+
+void PdfView::finishTextBox() {
+    TextBoxEditor* ed = m_boxEditor;
+    if (!ed) return;
+    m_boxEditor = nullptr;
+    const int page = ed->page(), replace = ed->replaceIndex();
+    const QRectF rect = ed->boxRect();
+    const QString text = ed->text();
+    const QString style = tools::encodeTextStyle(ed->style());
+    const bool unchanged = replace >= 0 && text == m_doc->annotations(page).value(replace).contents &&
+                           style == m_doc->annotations(page).value(replace).layer && std::abs(rect.height() - ed->originalRect().height()) < 0.5;
+    const bool empty = text.trimmed().isEmpty() && replace < 0;
+    delete ed;
+    setFocus();
+    viewport()->update();
+    if (!unchanged && !empty) emit textBoxCommitted(page, replace, rect, text, style);
+}
+
 void PdfView::paintEvent(QPaintEvent* e) {
     placeTextEditor();  // keeps an open text editor on its line while scrolling and zooming
+    if (m_boxEditor) {
+        const int pg = m_boxEditor->page();
+        m_boxEditor->place([this, pg](const QRectF& r) { return toViewport(pg, r); }, pxPerPt());
+    }
     QPainter p(viewport());
     const QPalette& pal = palette();
     QColor bg = pal.color(QPalette::Window).darker(pal.color(QPalette::Window).lightness() > 128 ? 112 : 80);
@@ -656,6 +693,9 @@ void PdfView::paintEvent(QPaintEvent* e) {
             QColor c = h == m_currentHit ? QColor(255, 140, 0, 130) : QColor(255, 230, 0, 100);
             for (const QRectF& hr : m_hits[h].rects) p.fillRect(toViewport(i, hr), c);
         }
+        // a text box being typed in: its old drawing is hidden under the editor
+        if (m_boxEditor && m_boxEditor->page() == i && !m_boxEditor->originalRect().isNull())
+            p.fillRect(toViewport(i, m_boxEditor->originalRect()).adjusted(-1, -1, 1, 1), m_pageColors == kColorsDark ? QColor(28, 28, 28) : m_pageColors == kColorsSepia ? QColor(245, 236, 214) : QColor(Qt::white));
         // comparison marks
         for (const Mark& mk : std::as_const(m_marks)) {
             if (mk.page != i) continue;
@@ -857,6 +897,19 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() != Qt::LeftButton) return;
+    // a click outside the text box being typed in finishes it (and with the text tool starts the next one)
+    if (m_boxEditor) {
+        finishTextBox();
+        if (m_tool != Tool::TextBox) return;
+    }
+    // the text tool on a text box that is already there: type in it
+    if (m_tool == Tool::TextBox && m_pressPage >= 0) {
+        const int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
+        if (ai >= 0 && !m_doc->annotations(m_pressPage).value(ai).layer.isEmpty()) {
+            emit annotationActivated(m_pressPage, ai);
+            return;
+        }
+    }
 
     // forms + links get priority in Hand/Select
     if (m_pressPage >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
@@ -1081,7 +1134,17 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
     if (!(e->buttons() & Qt::LeftButton)) {
         QPointF pt;
         int page = pageAtViewport(pos, &pt);
-        if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) m_doc->formMouseMove(page, pt, formModifiers(e->modifiers()));
+        if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select)) {
+            // only form fields hear the mouse: over other annotations PDFium would open its own
+            // yellow comment pop-up
+            if (m_doc->formFieldTypeAt(page, pt) > 0) {
+                m_doc->formMouseMove(page, pt, formModifiers(e->modifiers()));
+                m_formHoverPage = page;
+            } else if (m_formHoverPage >= 0) {  // left the field: let it know
+                m_doc->formMouseMove(m_formHoverPage, QPointF(-1000, -1000), formModifiers(e->modifiers()));
+                m_formHoverPage = -1;
+            }
+        }
         updateCursor(pos);
         return;
     }

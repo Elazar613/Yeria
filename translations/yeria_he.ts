@@ -1583,6 +1583,14 @@ Continue?</source>
         <source>Field "%1" deleted</source>
         <translation>השדה "%1" נמחק</translation>
     </message>
+    <message>
+        <source>Edit text</source>
+        <translation>עריכת טקסט</translation>
+    </message>
+    <message>
+        <source>Text box formatting...</source>
+        <translation>עיצוב תיבת הטקסט...</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3285,6 +3293,10 @@ Open it in your browser?</source>
         <source>Text changed and re-wrapped to the paragraph width.</source>
         <translation>הטקסט שונה וסודר מחדש ברוחב הפסקה.</translation>
     </message>
+    <message>
+        <source>Type the text. Enter starts a new line; Esc or a click outside the box finishes.</source>
+        <translation>מקלידים את הטקסט. Enter מתחיל שורה חדשה; Esc או לחיצה מחוץ לתיבה מסיימים.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PreferencesDialog</name>
@@ -4098,6 +4110,83 @@ Open it in your browser?</source>
     <message>
         <source>Save</source>
         <translation>שמירה</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::TextBoxEditor</name>
+    <message>
+        <source>Text box</source>
+        <translation>תיבת טקסט</translation>
+    </message>
+    <message>
+        <source>Text formatting</source>
+        <translation>עיצוב הטקסט</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>גופן</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>גודל הטקסט</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <comment>bold</comment>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>מודגש</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <comment>italic</comment>
+        <translation>I</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>נטוי</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>צבע הטקסט</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>שחור</translation>
+    </message>
+    <message>
+        <source>Dark blue</source>
+        <translation>כחול כהה</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>כתום</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>סגול</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>אפור</translation>
+    </message>
+    <message>
+        <source>More colours...</source>
+        <translation>צבעים נוספים...</translation>
     </message>
 </context>
 <context>

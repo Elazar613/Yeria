@@ -252,6 +252,7 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::formFieldClicked, this, &DocumentTab::onFormFieldClicked);
     connect(m_view, &PdfView::annotationActivated, this, &DocumentTab::onAnnotationActivated);
     connect(m_view, &PdfView::annotationGeometryRequested, this, &DocumentTab::onAnnotationGeometry);
+    connect(m_view, &PdfView::textBoxCommitted, this, &DocumentTab::onTextBoxCommitted);
     connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
     connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
     connect(m_thumbs, &ThumbnailPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
@@ -1073,25 +1074,44 @@ void DocumentTab::verifySignatures() {
 // ------------------------------------------------------------------ view requests
 void DocumentTab::onRequestTextBox(int page, QRectF rect) {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
-    TextBoxDialog d(this);
-    if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
-    tools::TextStyle st = d.style();
-    const QString text = d.text();
-    const QSizeF pageSize = m_doc->pageSize(page);
-    // a click (no box drawn): the box fits the text, starting where the click was (for
-    // right-to-left text the click is its right edge)
-    if (rect.size() == QSizeF(200, 40)) {
-        const bool rtl = text.isRightToLeft();
-        const double room = std::max(60.0, rtl ? rect.left() - 10 : pageSize.width() - rect.left() - 10);
-        QSizeF size = tools::textBoxSize(text, st);
-        if (size.width() > room) size = tools::textBoxSize(text, st, room);
-        rect = QRectF(QPointF(rtl ? rect.left() - size.width() : rect.left(), rect.top()), size);
-    } else {
-        rect.setHeight(std::max(rect.height(), tools::textBoxSize(text, st, rect.width()).height()));
+    // the look of the last text box, so a form is filled in one style
+    tools::TextStyle st;
+    tools::decodeTextStyle(Settings::instance().raw().value(QStringLiteral("textbox/style")).toString(), &st);
+    st.background = Qt::transparent;
+    st.border = Qt::transparent;
+    // a click (no box drawn): the box grows with the text from where the click was
+    const bool clicked = rect.size() == QSizeF(200, 40);
+    m_view->beginTextBox(page, clicked ? QRectF(rect.topLeft(), QSizeF()) : rect, true, -1, QString(), st);
+}
+
+void DocumentTab::onTextBoxCommitted(int page, int replaceIndex, QRectF rect, QString text, QString style) {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    if (text.trimmed().isEmpty()) {  // everything was deleted: the box goes
+        if (replaceIndex >= 0) m_doc->removeAnnotation(page, replaceIndex);
+        return;
     }
-    const int index = tools::addTextBox(*m_doc, page, rect, text, st);
-    m_view->setTool(PdfView::Tool::Hand);
-    if (index >= 0) m_view->selectAnnotation(page, index);
+    tools::TextStyle st;
+    tools::decodeTextStyle(style, &st);
+    Settings::instance().raw().setValue(QStringLiteral("textbox/style"), style);
+    const int index = tools::addTextBox(*m_doc, page, rect, text, st, replaceIndex);
+    if (index >= 0 && m_view->tool() != PdfView::Tool::TextBox) m_view->selectAnnotation(page, index);
+}
+
+void DocumentTab::textBoxFormatting(int page, int index) {
+    AnnotInfo info;
+    for (const auto& a : m_doc->annotations(page))
+        if (a.index == index) info = a;
+    tools::TextStyle st;
+    if (info.index < 0 || !tools::decodeTextStyle(info.layer, &st)) return;
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    TextBoxDialog d(this);
+    d.setContent(info.contents, st);
+    if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
+    const tools::TextStyle ns = d.style();
+    QRectF rect = info.rect;
+    rect.setHeight(tools::textBoxSize(d.text(), ns, rect.width()).height());
+    const int again = tools::addTextBox(*m_doc, page, rect, d.text(), ns, index);
+    m_view->selectAnnotation(page, again);
 }
 
 void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
@@ -1234,16 +1254,9 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
         if (a.index == index) info = a;
     if (info.index < 0) return;
     tools::TextStyle st;
-    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {  // a text box: edit its text and look
-        if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
-        TextBoxDialog d(this);
-        d.setContent(info.contents, st);
-        if (d.exec() != QDialog::Accepted || d.text().isEmpty()) return;
-        const tools::TextStyle ns = d.style();
-        QRectF rect = info.rect;
-        rect.setHeight(tools::textBoxSize(d.text(), ns, rect.width()).height());
-        const int again = tools::addTextBox(*m_doc, page, rect, d.text(), ns, index);
-        m_view->selectAnnotation(page, again);
+    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {  // a text box: type in it, on the page
+        if (!checkPermission(kPermModify, tr("edit the document"))) return;
+        m_view->beginTextBox(page, info.rect, false, index, info.contents, st);
         return;
     }
     bool ok;
@@ -1257,7 +1270,13 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
     int annotPage = -1;
     int annot = m_view->selectedAnnotation(&annotPage);
     if (annot >= 0 && annotPage == page) {
-        m.addAction(Icons::get("pencil"), tr("Edit comment..."), this, [=, this] { onAnnotationActivated(page, annot); });
+        const bool textBox = !m_doc->annotations(page).value(annot).layer.isEmpty();
+        if (textBox) {
+            m.addAction(Icons::get("pencil"), tr("Edit text"), this, [=, this] { onAnnotationActivated(page, annot); });
+            m.addAction(Icons::get("typography"), tr("Text box formatting..."), this, [=, this] { textBoxFormatting(page, annot); });
+        } else {
+            m.addAction(Icons::get("pencil"), tr("Edit comment..."), this, [=, this] { onAnnotationActivated(page, annot); });
+        }
         m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
             QColor c = QColorDialog::getColor(m_view->color(), this);
             if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);

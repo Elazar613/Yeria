@@ -3,6 +3,7 @@
 
 #include "core/PdfDocument.h"
 #include "core/TextEdit.h"
+#include "core/Tools.h"
 
 #include <QAbstractScrollArea>
 #include <QHash>
@@ -82,6 +83,11 @@ public:
     void clearRedactionMarks();
 
     int selectedAnnotation(int* page) const;
+    // typing straight into a text box on the page (see TextBoxEditor); `box` is the clicked point
+    // (empty size), the drawn box, or an existing box (newBox false, replaceIndex its annotation)
+    void beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style);
+    void finishTextBox();
+    bool textBoxOpen() const { return !m_boxEditor.isNull(); }
     void selectAnnotation(int page, int index);
     void deleteSelected();
     void refresh();  // drop cache and repaint
@@ -100,6 +106,8 @@ signals:
     void requestFormField(int page, QRectF rect);                 // a box was drawn with the form tool
     void formFieldClicked(int page, QPointF pos, QPoint globalPos);  // a click with the form tool
     void annotationActivated(int page, int index);
+    // typing in a text box ended: add it (replaceIndex -1) or replace that box; empty text removes it
+    void textBoxCommitted(int page, int replaceIndex, QRectF rect, QString text, QString style);
     // a text box, shape or note was moved or resized (view coordinates of its new place)
     void annotationGeometryRequested(int page, int index, QRectF rect);
     void redactionMarksChanged();
@@ -222,6 +230,8 @@ private:
     void endTextEdit(bool commit);
     void placeTextEditor();
     QPointer<QPlainTextEdit> m_textEditor;
+    QPointer<class TextBoxEditor> m_boxEditor;
+    int m_formHoverPage = -1;  // the page whose form field the mouse is over
     textedit::Paragraph m_editPara;
 };
 

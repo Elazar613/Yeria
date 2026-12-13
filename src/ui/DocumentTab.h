@@ -114,6 +114,8 @@ private slots:
     bool confirmFormEditOnSigned();
     void onAnnotationActivated(int page, int index);
     void onAnnotationGeometry(int page, int index, QRectF rect);
+    void onTextBoxCommitted(int page, int replaceIndex, QRectF rect, QString text, QString style);
+    void textBoxFormatting(int page, int index);  // the full text box dialog
     void onContextMenu(int page, QPointF pos, QPoint global);
     void runSearch();
     void updateInfoBar();
