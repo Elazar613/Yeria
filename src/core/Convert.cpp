@@ -25,7 +25,7 @@
 
 namespace yeria::convert {
 
-static QString tr(const char* s) { return QCoreApplication::translate("Convert", s); }
+static QString tr(const char* s) { return QCoreApplication::translate("yeria::convert", s); }
 
 static QString xml(const QString& s) {
     QString out = s.toHtmlEscaped();

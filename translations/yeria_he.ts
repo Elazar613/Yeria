@@ -1,6 +1,16 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="he" sourcelanguage="en">
 <context>
+    <name>Compare</name>
+    <message numerus="yes">
+        <source>%n change(s): </source>
+        <translation>
+            <numerusform>%n שינויים: </numerusform>
+            <numerusform>%n שינויים: </numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>PdfDocument</name>
     <message>
         <source>Untitled</source>
@@ -524,6 +534,192 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>yeria::CompareWindow</name>
+    <message>
+        <source>This kind of file cannot be compared: %1</source>
+        <translation>אי אפשר להשוות קובץ מהסוג הזה: %1</translation>
+    </message>
+    <message>
+        <source>Converting "%1" to PDF...</source>
+        <translation>ממיר את "%1" ל-PDF...</translation>
+    </message>
+    <message>
+        <source>Compare two versions</source>
+        <translation>השוואת שתי גרסאות</translation>
+    </message>
+    <message>
+        <source>Choose the older and the newer version of the document. Yeria shows what was added, deleted and changed in the text.</source>
+        <translation>בוחרים את הגרסה הקודמת ואת הגרסה החדשה של המסמך. יריעה תראה מה נוסף, מה נמחק ומה שונה בטקסט.</translation>
+    </message>
+    <message>
+        <source>Documents (*.pdf *.doc *.docx *.rtf *.odt);;PDF files (*.pdf);;All files (*)</source>
+        <translation>מסמכים (*.pdf *.doc *.docx *.rtf *.odt);;קובצי PDF (*.pdf);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>&amp;Older version:</source>
+        <translation>הגרסה ה&amp;קודמת:</translation>
+    </message>
+    <message>
+        <source>&amp;Newer version:</source>
+        <translation>הגרסה ה&amp;חדשה:</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>בחירה...</translation>
+    </message>
+    <message>
+        <source>Choose the file: %1</source>
+        <translation>בחירת הקובץ: %1</translation>
+    </message>
+    <message>
+        <source>Choose a file</source>
+        <translation>בחירת קובץ</translation>
+    </message>
+    <message>
+        <source>Ignore capital and small letters</source>
+        <translation>להתעלם מאותיות גדולות וקטנות (באנגלית)</translation>
+    </message>
+    <message>
+        <source>Ignore punctuation</source>
+        <translation>להתעלם מסימני פיסוק</translation>
+    </message>
+    <message>
+        <source>&amp;Compare</source>
+        <translation>&amp;השוואה</translation>
+    </message>
+    <message>
+        <source>Choose two existing files.</source>
+        <translation>צריך לבחור שני קבצים קיימים.</translation>
+    </message>
+    <message>
+        <source>Choose two different files.</source>
+        <translation>צריך לבחור שני קבצים שונים.</translation>
+    </message>
+    <message>
+        <source>Comparing the documents...</source>
+        <translation>משווה את המסמכים...</translation>
+    </message>
+    <message>
+        <source>There is no text in these documents to compare. If they are scans, use Tools &gt; Recognize text (OCR) on both first.</source>
+        <translation>אין במסמכים האלה טקסט להשוואה. אם הם סרוקים, צריך קודם להפעיל על שניהם את כלים ואז זיהוי טקסט.</translation>
+    </message>
+    <message>
+        <source>Comparison: %1 and %2</source>
+        <translation>השוואה: %1 ו-%2</translation>
+    </message>
+    <message>
+        <source>No differences in the text.</source>
+        <translation>אין הבדלים בטקסט.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s)</source>
+        <translation>
+            <numerusform>%n שינויים</numerusform>
+            <numerusform>%n שינויים</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 added, %2 deleted, %3 changed</source>
+        <translation>%1 נוספו, %2 נמחקו, %3 שונו</translation>
+    </message>
+    <message>
+        <source>&amp;Previous change</source>
+        <translation>השינוי ה&amp;קודם</translation>
+    </message>
+    <message>
+        <source>Ne&amp;xt change</source>
+        <translation>השינוי ה&amp;בא</translation>
+    </message>
+    <message>
+        <source>Previous change (Shift+F8)</source>
+        <translation>השינוי הקודם (Shift+F8)</translation>
+    </message>
+    <message>
+        <source>Next change (F8)</source>
+        <translation>השינוי הבא (F8)</translation>
+    </message>
+    <message>
+        <source>&amp;Mark the changes in a copy...</source>
+        <translation>&amp;סימון השינויים בעותק...</translation>
+    </message>
+    <message>
+        <source>Saves a copy of the newer version with every change marked and explained in a comment</source>
+        <translation>שומר עותק של הגרסה החדשה שבו כל שינוי מסומן ומוסבר בהערה</translation>
+    </message>
+    <message>
+        <source>Save a &amp;report...</source>
+        <translation>שמירת &amp;דוח...</translation>
+    </message>
+    <message>
+        <source>The older version has %1 pages and the newer one %2.</source>
+        <translation>בגרסה הקודמת יש %1 דפים ובחדשה %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>שינויים</translation>
+    </message>
+    <message>
+        <source>Page %1 (in the older: page %2)</source>
+        <translation>עמוד %1 (בגרסה הקודמת: עמוד %2)</translation>
+    </message>
+    <message>
+        <source>The text of the two versions is the same.</source>
+        <translation>הטקסט של שתי הגרסאות זהה.</translation>
+    </message>
+    <message>
+        <source>Older: %1</source>
+        <translation>הקודמת: %1</translation>
+    </message>
+    <message>
+        <source>Newer: %1</source>
+        <translation>החדשה: %1</translation>
+    </message>
+    <message>
+        <source>Save the marked copy</source>
+        <translation>שמירת העותק המסומן</translation>
+    </message>
+    <message>
+        <source>%1 - changes.pdf</source>
+        <translation>%1 - שינויים.pdf</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>קובצי PDF (*.pdf)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s) marked. Saved to:
+%1</source>
+        <translation>
+            <numerusform>סומנו %n שינויים. נשמר ב:
+%1</numerusform>
+            <numerusform>סומנו %n שינויים. נשמר ב:
+%1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open the copy</source>
+        <translation>פתיחת העותק</translation>
+    </message>
+    <message>
+        <source>Save a report</source>
+        <translation>שמירת דוח</translation>
+    </message>
+    <message>
+        <source>Comparison report.txt</source>
+        <translation>דוח השוואה.txt</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>קובצי טקסט (*.txt)</translation>
+    </message>
+    <message>
+        <source>Saved to:
+%1</source>
+        <translation>נשמר ב:
+%1</translation>
+    </message>
+</context>
+<context>
     <name>yeria::CompressDialog</name>
     <message>
         <source>Reduce file size</source>
@@ -790,7 +986,7 @@ Remove the security (with the owner password) to make changes.</source>
     </message>
     <message>
         <source>PDF files (*.pdf)</source>
-        <translation>קובצי PDF ‏(*.pdf)</translation>
+        <translation>קובצי PDF (*.pdf)</translation>
     </message>
     <message>
         <source>Save a copy</source>
@@ -1635,6 +1831,140 @@ Continue?</source>
     <message>
         <source>Please enter at least one item.</source>
         <translation>נא להזין לפחות פריט אחד.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::FolderSearchDialog</name>
+    <message>
+        <source>Search in a folder</source>
+        <translation>חיפוש בתיקייה</translation>
+    </message>
+    <message>
+        <source>&amp;Folder:</source>
+        <translation>&amp;תיקייה:</translation>
+    </message>
+    <message>
+        <source>C&amp;hoose...</source>
+        <translation>&amp;בחירה...</translation>
+    </message>
+    <message>
+        <source>Choose the folder</source>
+        <translation>בחירת התיקייה</translation>
+    </message>
+    <message>
+        <source>&amp;Words to find:</source>
+        <translation>&amp;מה לחפש:</translation>
+    </message>
+    <message>
+        <source>&amp;Search</source>
+        <translation>&amp;חיפוש</translation>
+    </message>
+    <message>
+        <source>Include su&amp;bfolders</source>
+        <translation>כולל תיקיות &amp;משנה</translation>
+    </message>
+    <message>
+        <source>Match &amp;case</source>
+        <translation>התאמת &amp;אותיות גדולות וקטנות</translation>
+    </message>
+    <message>
+        <source>&amp;Whole words only</source>
+        <translation>מילים &amp;שלמות בלבד</translation>
+    </message>
+    <message>
+        <source>Also &amp;Word, Excel and PowerPoint files</source>
+        <translation>גם קובצי &amp;Word, Excel ו-PowerPoint</translation>
+    </message>
+    <message>
+        <source>Files are searched without opening them. Choose a result to open the file at that page.</source>
+        <translation>החיפוש עובר על הקבצים בלי לפתוח אותם. בחירה בתוצאה (לחיצה כפולה או Enter) פותחת את הקובץ בעמוד הזה.</translation>
+    </message>
+    <message>
+        <source>Search results</source>
+        <translation>תוצאות החיפוש</translation>
+    </message>
+    <message>
+        <source>This folder does not exist. Choose a folder.</source>
+        <translation>התיקייה הזו לא קיימת. צריך לבחור תיקייה.</translation>
+    </message>
+    <message>
+        <source>Type the words to find.</source>
+        <translation>צריך לכתוב מה לחפש.</translation>
+    </message>
+    <message>
+        <source>&amp;Stop</source>
+        <translation>&amp;עצירה</translation>
+    </message>
+    <message>
+        <source>Looking for files...</source>
+        <translation>מחפש קבצים...</translation>
+    </message>
+    <message>
+        <source>Stopping...</source>
+        <translation>עוצר...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n match(es))</source>
+        <translation>
+            <numerusform>%1 (%n תוצאות)</numerusform>
+            <numerusform>%1 (%n תוצאות)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>Searching: %1 of %2 files</source>
+        <translation>מחפש: %1 מתוך %2 קבצים</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) searched</source>
+        <translation>
+            <numerusform>נבדקו %n קבצים</numerusform>
+            <numerusform>נבדקו %n קבצים</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>nothing found yet</source>
+        <translation>עדיין לא נמצא כלום</translation>
+    </message>
+    <message numerus="yes">
+        <source>found in %n file(s)</source>
+        <translation>
+            <numerusform>נמצא ב-%n קבצים</numerusform>
+            <numerusform>נמצא ב-%n קבצים</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n match(es)</source>
+        <translation>
+            <numerusform>%n תוצאות</numerusform>
+            <numerusform>%n תוצאות</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) could not be read (protected with a password or damaged)</source>
+        <translation>
+            <numerusform>%n קבצים לא נקראו (מוגנים בסיסמה או פגומים)</numerusform>
+            <numerusform>%n קבצים לא נקראו (מוגנים בסיסמה או פגומים)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Stopped.</source>
+        <translation>החיפוש נעצר.</translation>
+    </message>
+    <message>
+        <source>There are no documents in this folder.</source>
+        <translation>אין מסמכים בתיקייה הזו.</translation>
+    </message>
+    <message>
+        <source>“%1” was not found.</source>
+        <translation>"%1" לא נמצא.</translation>
+    </message>
+    <message>
+        <source>Scanned documents without text cannot be searched; use Tools &gt; Recognize text (OCR) on them first.</source>
+        <translation>אי אפשר לחפש במסמכים סרוקים בלי טקסט. צריך קודם להפעיל עליהם את כלים ואז זיהוי טקסט.</translation>
     </message>
 </context>
 <context>
@@ -2498,7 +2828,7 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     </message>
     <message>
         <source>PDF files (*.pdf)</source>
-        <translation>קובצי PDF ‏(*.pdf)</translation>
+        <translation>קובצי PDF (*.pdf)</translation>
     </message>
     <message>
         <source>Open a file</source>
@@ -2675,6 +3005,38 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>No tables were found in this document, so its text was put in one column. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
         <translation>לא נמצאו טבלאות במסמך, ולכן הטקסט שלו הוכנס לעמודה אחת. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.</translation>
+    </message>
+    <message>
+        <source>Search in a &amp;folder...</source>
+        <translation>חיפוש ב&amp;תיקייה...</translation>
+    </message>
+    <message>
+        <source>Find words in all the documents of a folder, without opening them</source>
+        <translation>חיפוש מילים בכל המסמכים שבתיקייה, בלי לפתוח אותם</translation>
+    </message>
+    <message>
+        <source>&amp;Compare two versions...</source>
+        <translation>&amp;השוואת שתי גרסאות...</translation>
+    </message>
+    <message>
+        <source>Show what was added, deleted and changed between two versions of a document</source>
+        <translation>מראה מה נוסף, מה נמחק ומה שונה בין שתי גרסאות של מסמך</translation>
+    </message>
+    <message>
+        <source>Compare two versions</source>
+        <translation>השוואת שתי גרסאות</translation>
+    </message>
+    <message>
+        <source>What was added, deleted or changed</source>
+        <translation>מה נוסף, נמחק או שונה</translation>
+    </message>
+    <message>
+        <source>Search in a folder</source>
+        <translation>חיפוש בתיקייה</translation>
+    </message>
+    <message>
+        <source>Find a word in all the documents of a folder</source>
+        <translation>מציאת מילה בכל המסמכים שבתיקייה</translation>
     </message>
 </context>
 <context>
@@ -3830,6 +4192,53 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>הוספת סימן מים</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::compare</name>
+    <message>
+        <source>Added: “%1”</source>
+        <translation>נוסף: "%1"</translation>
+    </message>
+    <message>
+        <source>Deleted: “%1”</source>
+        <translation>נמחק: "%1"</translation>
+    </message>
+    <message>
+        <source>Changed: “%1” to “%2”</source>
+        <translation>שונה: "%1" ל-"%2"</translation>
+    </message>
+    <message>
+        <source>Comparison of %1 (older) and %2 (newer)</source>
+        <translation>השוואה בין %1 (הקודם) ל-%2 (החדש)</translation>
+    </message>
+    <message>
+        <source>The text of the two documents is the same.</source>
+        <translation>הטקסט של שני המסמכים זהה.</translation>
+    </message>
+    <message>
+        <source>%1 added, %2 deleted, %3 changed</source>
+        <translation>%1 נוספו, %2 נמחקו, %3 שונו</translation>
+    </message>
+    <message>
+        <source>Pages: %1 in the older, %2 in the newer</source>
+        <translation>דפים: %1 בקודם, %2 בחדש</translation>
+    </message>
+    <message>
+        <source>Page %1 (older page %2): </source>
+        <translation>עמוד %1 (בקודם עמוד %2): </translation>
+    </message>
+    <message>
+        <source>Comparison</source>
+        <translation>השוואה</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>נוסף</translation>
+    </message>
+    <message>
+        <source>Changed. It was: “%1”</source>
+        <translation>שונה. היה כתוב: "%1"</translation>
     </message>
 </context>
 <context>

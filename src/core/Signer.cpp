@@ -31,7 +31,11 @@
 
 namespace yeria {
 
-static QString tr(const char* s) { return QCoreApplication::translate("Signer", s); }
+// translations are filed under the namespace, or the class for its methods
+static QString tr(const char* s) {
+    const QString t = QCoreApplication::translate("yeria", s);
+    return t != QLatin1String(s) ? t : QCoreApplication::translate("yeria::Certificate", s);
+}
 
 static constexpr DWORD kEnc = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING;
 

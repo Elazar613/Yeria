@@ -14,6 +14,11 @@ class PdfDocument;
 
 namespace layout {
 
+struct WordBox {
+    QString text;  // logical order
+    QRectF rect;   // view coordinates
+};
+
 struct Line {
     QString text;  // logical order
     QRectF rect;   // view coordinates (points, top-left origin)
@@ -22,6 +27,7 @@ struct Line {
     bool bold = false;
     bool italic = false;
     bool rtl = false;
+    QVector<WordBox> words;  // in reading order
 };
 
 struct TableCell {
@@ -64,6 +70,12 @@ struct Options {
 
 // Analyzes the given pages (all when empty).
 QVector<Page> analyze(PdfDocument& doc, const QList<int>& pages = {}, const Options& opt = {});
+
+// The words of a page in reading order (lines top to bottom, Hebrew lines right to left),
+// each with its place on the page. Used to compare documents.
+QVector<WordBox> pageWords(PdfDocument& doc, int page);
+// The lines of a page in reading order (no tables or blocks).
+QVector<Line> pageLines(PdfDocument& doc, int page);
 
 // The most common font size of running text (for deciding what a heading is).
 double bodySize(const QVector<Page>& pages);

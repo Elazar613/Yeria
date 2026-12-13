@@ -46,6 +46,7 @@ int main(int argc, char* argv[]) {
     QApplication::setWindowIcon(Icons::appIcon());
 
     // yeria [--new-window] [--find "text"] [--zoom percent] [file ...]
+    //       [--compare <older> <newer>] [--search-folder <folder> ["words"]]
     //       [--import <pdf> [--name <title>] [--sign]]   (a PDF made by the Word add-in: opened as a
     //                                                    new document, the temporary file is removed)
     QStringList files;
@@ -66,6 +67,15 @@ int main(int argc, char* argv[]) {
             files << QStringLiteral("yeria-import:%1\t%2\t%3").arg(path, name, sign ? QStringLiteral("sign") : QString());
         }
         else if (a == "--zoom" && i + 1 < args.size()) zoomPercent = args[++i].toDouble();
+        else if (a == "--compare" && i + 2 < args.size()) {
+            const QString older = QFileInfo(args[i + 1]).absoluteFilePath(), newer = QFileInfo(args[i + 2]).absoluteFilePath();
+            i += 2;
+            files << QStringLiteral("yeria-compare:%1\t%2").arg(older, newer);
+        } else if (a == "--search-folder" && i + 1 < args.size()) {
+            const QString folder = QFileInfo(args[++i]).absoluteFilePath();
+            const QString words = i + 1 < args.size() && !args[i + 1].startsWith("--") ? args[++i] : QString();
+            files << QStringLiteral("yeria-search:%1\t%2").arg(folder, words);
+        }
         else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
     }
     if (!app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;

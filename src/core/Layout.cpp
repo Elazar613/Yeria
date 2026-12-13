@@ -150,6 +150,7 @@ QVector<Line> sidewaysLines(QVector<Glyph> gs, const PageGeom& geom) {
         l.baseline = l.rect.top() + sizeSum / col.size();
         l.size = sizeSum / col.size();
         l.bold = bold * 2 > col.size();
+        for (const QString& w : l.text.split(' ', Qt::SkipEmptyParts)) l.words.push_back({w, l.rect});
         lines.push_back(l);
     }
     return lines;
@@ -193,17 +194,29 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             double prevRight = -1e9, sizeSum = 0, boldW = 0, italicW = 0, count = 0;
             QRectF pdf;
             QHash<int, int> sizes;
+            QVector<QPair<QString, QRectF>> vwords;  // visual words with their boxes (PDF space)
+            bool wordOpen = false;
             for (int m = k; m < e; ++m) {
                 const Glyph& g = row[m];
                 if (g.space) {
                     if (!visual.isEmpty() && !visual.endsWith(' ')) visual += ' ';
                     prevRight = std::max(prevRight, g.right);
+                    wordOpen = false;
                     continue;
                 }
                 // a new word, or a gap far wider than any letter spacing
                 const bool newWord = m > k && (row[m - 1].word != g.word || g.left - prevRight > 0.6 * g.size);
                 if (!visual.isEmpty() && !visual.endsWith(' ') && newWord) visual += ' ';
                 visual += g.s;
+                {
+                    const QRectF gr(QPointF(g.left, g.bottom), QPointF(g.right, g.top));
+                    if (!wordOpen || newWord) vwords.push_back({g.s, gr});
+                    else {
+                        vwords.last().first += g.s;
+                        vwords.last().second = vwords.last().second.united(gr);
+                    }
+                    wordOpen = true;
+                }
                 prevRight = std::max(prevRight, g.right);
                 const QRectF gr(QPointF(g.left, g.bottom), QPointF(g.right, g.top));
                 pdf = pdf.isNull() ? gr : pdf.united(gr);
@@ -232,6 +245,19 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             l.size = bestKey / 2.0;
             l.bold = boldW > count / 2;
             l.italic = italicW > count / 2;
+            // words in reading order, each matched to its box
+            QVector<QString> vlogical;
+            for (const auto& vw : std::as_const(vwords)) vlogical << textedit::visualToLogical(vw.first, textedit::visualLineIsRtl(vw.first)).simplified();
+            QVector<bool> usedWord(vwords.size(), false);
+            for (const QString& w : l.text.split(' ', Qt::SkipEmptyParts)) {
+                int found = -1;
+                for (int n = 0; n < vwords.size() && found < 0; ++n) {
+                    const int idx = l.rtl ? vwords.size() - 1 - n : n;
+                    if (!usedWord[idx] && vlogical[idx] == w) found = idx;
+                }
+                if (found >= 0) usedWord[found] = true;
+                l.words.push_back({w, found >= 0 ? geom.toView(vwords[found].second) : l.rect});
+            }
             lines.push_back(l);
         }
     }
@@ -799,6 +825,24 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 b.level = 3;
             if (b.level) b.kind = Block::Kind::Heading;
         }
+    return out;
+}
+
+QVector<Line> pageLines(PdfDocument& doc, int pg) {
+    YERIA_PDFIUM_LOCK;
+    auto core = doc.core();
+    FPDF_TEXTPAGE tp = core->textPage(pg);
+    if (!tp) return {};
+    return buildLines(glyphs(tp), core->geom(pg));
+}
+
+QVector<WordBox> pageWords(PdfDocument& doc, int pg) {
+    QVector<WordBox> out;
+    YERIA_PDFIUM_LOCK;
+    auto core = doc.core();
+    FPDF_TEXTPAGE tp = core->textPage(pg);
+    if (!tp) return out;
+    for (const Line& l : buildLines(glyphs(tp), core->geom(pg))) out += l.words;
     return out;
 }
 

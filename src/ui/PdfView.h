@@ -59,6 +59,15 @@ public:
 
     void setSearchHits(const QVector<SearchHit>& hits, int current);
     void setCurrentHit(int index);
+    // coloured marks (document comparison); the marks of the current group are outlined
+    struct Mark {
+        int page = 0;
+        QRectF rect;  // view coordinates (points)
+        QColor color;
+        int group = -1;
+    };
+    void setMarks(const QVector<Mark>& marks);
+    void setCurrentMarkGroup(int group);
 
     bool hasSelection() const { return m_selPage >= 0 && m_selEnd != m_selStart; }
     QString selectedText() const;
@@ -182,6 +191,8 @@ private:
 
     // search
     QVector<SearchHit> m_hits;
+    QVector<Mark> m_marks;
+    int m_currentMarkGroup = -1;
     int m_currentHit = -1;
 
     // annotation / object selection

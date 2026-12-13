@@ -14,7 +14,7 @@ namespace yeria::wordaddin {
 static const char* kClsid = "{01FA2BB8-15A1-4501-A2CF-29B765BB9085}";
 static const char* kProgId = "Yeria.WordAddin";
 
-static QString tr(const char* s) { return QCoreApplication::translate("WordAddin", s); }
+static QString tr(const char* s) { return QCoreApplication::translate("yeria::wordaddin", s); }
 
 static QString winwordPath() {
     for (const char* key : {"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Winword.exe",

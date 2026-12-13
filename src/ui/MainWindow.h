@@ -41,6 +41,9 @@ private slots:
     // conversion
     void convertPdfToWord();
     void convertPdfToExcel();
+    void compareDocuments();
+    void searchInFolder();
+    void openSearchResult(const QString& path, int page, const QString& query);
     void convertPdfToMarkdown();
     void createPdfFromOffice();
     void convertFilesToMarkdown();
@@ -75,6 +78,7 @@ private:
     QStackedWidget* m_stack;
     QWidget* m_welcome;
     class HomePage* m_home = nullptr;
+    QPointer<class FolderSearchDialog> m_folderSearch;
     QToolBar* m_mainToolbar = nullptr;
     QMenu* m_scaleMenu = nullptr;
     QMenu* m_recentMenu = nullptr;

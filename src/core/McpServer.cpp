@@ -1,6 +1,8 @@
 #include "core/McpServer.h"
 
+#include "core/Compare.h"
 #include "core/Convert.h"
+#include "core/FolderSearch.h"
 
 #include "core/Exporter.h"
 #include "core/Ocr.h"
@@ -134,6 +136,23 @@ QJsonArray McpServer::toolList() const {
                  "A table that continues over several pages stays on one sheet.",
                  {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
                  {"path", "output"}, false);
+    t << toolDef("pdf_compare", "Compare two versions",
+                 "Compare the text of two versions of a PDF word by word (Hebrew and other right-to-left text included). "
+                 "Returns every change (added, deleted, changed) with its page. Optionally saves a copy of the newer version "
+                 "with the changes highlighted and explained in comments.",
+                 {{"path", prop("string", "The older version (PDF)")}, {"newer", prop("string", "The newer version (PDF)")},
+                  {"password", password}, {"ignore_case", prop("boolean", "Ignore capital and small letters")},
+                  {"ignore_punctuation", prop("boolean", "Ignore punctuation")},
+                  {"output", prop("string", "Optional: where to save the newer version with the changes marked")}, {"overwrite", overwrite}},
+                 {"path", "newer"}, true);
+    t << toolDef("search_folder", "Search a folder",
+                 "Find words in every document of a folder (PDF, and Word/Excel/PowerPoint/text files) without opening them one by one. "
+                 "Returns the files, pages and the text around each match.",
+                 {{"folder", prop("string", "Folder to search")}, {"query", prop("string", "Words to find")},
+                  {"subfolders", prop("boolean", "Include subfolders (default true)")}, {"match_case", prop("boolean", "Case sensitive")},
+                  {"whole_word", prop("boolean", "Whole words only")}, {"office_files", prop("boolean", "Also Word, Excel, PowerPoint and text files (default true)")},
+                  {"max_results", prop("integer", "Stop after this many matches (default 500)")}},
+                 {"folder", "query"}, true);
     t << toolDef("office_to_pdf", "Office file to PDF",
                  "Convert a Word, Excel or PowerPoint file (doc, docx, rtf, odt, xls, xlsx, csv, ppt, pptx ...) to PDF using the "
                  "installed Microsoft Office (or LibreOffice).",
@@ -344,6 +363,56 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             int tables = 0;
             if (!convert::pdfToXlsx(*d, out, &err, a.contains("pages") ? pageList(*d) : QList<int>(), &tables)) throw ToolError(err);
             return textResult(QStringLiteral("Saved %1 (%2 tables)").arg(out).arg(tables));
+        }
+        if (name == "pdf_compare") {
+            auto older = openDoc(inPath());
+            const QString newerPath = str(a, "newer");
+            if (newerPath.isEmpty() || !QFileInfo(newerPath).isFile()) throw ToolError("newer: file not found");
+            PdfDocument::OpenStatus st;
+            auto newer = PdfDocument::open(newerPath, str(a, "password").toUtf8(), &st);
+            if (!newer) throw ToolError("cannot open the newer version");
+            compare::Options opt;
+            opt.ignoreCase = a.value("ignore_case").toBool();
+            opt.ignorePunctuation = a.value("ignore_punctuation").toBool();
+            const compare::Result r = compare::compare(*older, *newer, opt);
+            QString text = compare::report(r, QFileInfo(inPath()).fileName(), QFileInfo(newerPath).fileName());
+            if (a.contains("output")) {
+                const QString out = outPath();
+                compare::markChanges(*newer, r);
+                QString err;
+                if (!newer->saveAs(out, &err)) throw ToolError(err);
+                text += QStringLiteral("\nSaved the marked copy to %1").arg(out);
+            }
+            return textResult(text);
+        }
+        if (name == "search_folder") {
+            const QString folder = str(a, "folder");
+            const QString query = str(a, "query");
+            if (!QFileInfo(folder).isDir()) throw ToolError("folder not found");
+            if (query.trimmed().isEmpty()) throw ToolError("empty query");
+            foldersearch::Options opt;
+            opt.subfolders = a.value("subfolders").toBool(true);
+            opt.matchCase = a.value("match_case").toBool();
+            opt.wholeWord = a.value("whole_word").toBool();
+            opt.officeFiles = a.value("office_files").toBool(true);
+            const int maxResults = a.value("max_results").toInt(500);
+            QString out;
+            int total = 0, files = 0;
+            const QStringList list = foldersearch::files(folder, opt);
+            for (const QString& f : list) {
+                const foldersearch::FileResult r = foldersearch::searchFile(f, query, opt, maxResults);
+                if (r.hits.isEmpty()) continue;
+                ++files;
+                out += QStringLiteral("## %1\n").arg(QDir::toNativeSeparators(f));
+                for (const foldersearch::Hit& h : r.hits) {
+                    if (total >= maxResults) break;
+                    ++total;
+                    out += h.page >= 0 ? QStringLiteral("- page %1: %2\n").arg(h.page + 1).arg(h.context) : QStringLiteral("- %1\n").arg(h.context);
+                }
+                if (total >= maxResults) break;
+            }
+            out.prepend(QStringLiteral("%1 matches in %2 of %3 files\n\n").arg(total).arg(files).arg(list.size()));
+            return textResult(out);
         }
         if (name == "office_to_pdf") {
             const QString in = inPath();

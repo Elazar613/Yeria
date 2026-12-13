@@ -15,7 +15,7 @@
 
 namespace yeria {
 
-static QString tr(const char* s) { return QCoreApplication::translate("PageOps", s); }
+static QString tr(const char* s) { return QCoreApplication::translate("yeria::PdfDocument", s); }
 
 namespace {
 struct Writer : FPDF_FILEWRITE {

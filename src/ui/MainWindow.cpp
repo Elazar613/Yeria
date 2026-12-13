@@ -10,7 +10,9 @@
 #include "core/Pdfium.h"
 #include "core/Signer.h"
 #include "core/Tools.h"
+#include "ui/CompareWindow.h"
 #include "ui/Dialogs.h"
+#include "ui/FolderSearchDialog.h"
 #include "ui/DocumentTab.h"
 #include "ui/HomePage.h"
 #include "ui/PreferencesDialog.h"
@@ -438,7 +440,10 @@ void MainWindow::createMenus() {
     onTab(findNext, [](DocumentTab* t) { t->findNext(); });
     QAction* findPrev = act({}, tr("Find previous"), QKeySequence::FindPrevious);
     onTab(findPrev, [](DocumentTab* t) { t->findPrev(); });
-    edit->addActions({find, findNext, findPrev});
+    QAction* findFolder = act("folder-search", tr("Search in a &folder..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
+    findFolder->setToolTip(tr("Find words in all the documents of a folder, without opening them"));
+    connect(findFolder, &QAction::triggered, this, &MainWindow::searchInFolder);
+    edit->addActions({find, findNext, findPrev, findFolder});
     edit->addSeparator();
     QAction* editObj = m_toolActions[int(PdfView::Tool::EditObjects)];
     edit->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
@@ -638,6 +643,11 @@ void MainWindow::createMenus() {
 
     // ---- Tools
     QMenu* tools = menuBar()->addMenu(tr("&Tools"));
+    QAction* compareAct = act("git-compare", tr("&Compare two versions..."));
+    compareAct->setToolTip(tr("Show what was added, deleted and changed between two versions of a document"));
+    connect(compareAct, &QAction::triggered, this, &MainWindow::compareDocuments);
+    tools->addAction(compareAct);
+    tools->addSeparator();
     QAction* ocr = act("text-recognition", tr("Recognize text (OCR)..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     onTab(ocr, [](DocumentTab* t) { t->ocr(); });
     QAction* comp = act("file-zip", tr("Reduce file size..."));
@@ -713,6 +723,8 @@ void MainWindow::createWelcome() {
         {"file-import", convert, tr("Word or Excel to PDF"), tr("Also PowerPoint, through your Office"), [this] { createPdfFromOffice(); }},
         {"photo", convert, tr("Pictures to PDF"), tr("Scans and photos become one PDF"), [this] { createFromImages(); }},
         {"file-description", convert, tr("To Markdown"), tr("Text for AI tools and websites"), [this] { convertFilesToMarkdown(); }},
+        {"git-compare", tools, tr("Compare two versions"), tr("What was added, deleted or changed"), [this] { compareDocuments(); }},
+        {"folder-search", view, tr("Search in a folder"), tr("Find a word in all the documents of a folder"), [this] { searchInFolder(); }},
         {"files", pages, tr("Combine files"), tr("Several files into one PDF"), [this] { combineFiles(); }},
         {"scissors", pages, tr("Split or extract pages"), tr("Take pages out into a new file"),
          [this] { runOnPdf(tr("Split or extract pages"), [](DocumentTab* t) { t->splitDialog(); }); }},
@@ -887,6 +899,18 @@ void MainWindow::openFiles(const QStringList& files) {
             importFromAddin(f.mid(13));
             continue;
         }
+        if (f.startsWith(QLatin1String("yeria-compare:"))) {  // yeria --compare old new
+            const QStringList p = f.mid(14).split('\t');
+            if (p.size() == 2) CompareWindow::compareFiles(this, p[0], p[1]);
+            continue;
+        }
+        if (f.startsWith(QLatin1String("yeria-search:"))) {  // yeria --search-folder folder [words]
+            const QStringList p = f.mid(13).split('\t');
+            searchInFolder();
+            m_folderSearch->setFolder(p.value(0));
+            if (!p.value(1).isEmpty()) m_folderSearch->search(p.value(1));
+            continue;
+        }
         QString abs = QFileInfo(f).absoluteFilePath();
         QString ext = QFileInfo(f).suffix().toLower();
         if (ext != "pdf" && QStringList{"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"}.contains(ext)) {
@@ -1000,6 +1024,38 @@ void MainWindow::convertPdfToExcel() {
                                  tr("No tables were found in this document, so its text was put in one column. "
                                     "If it is a scan, use Tools > Recognize text (OCR) first."));
     offerToOpen(this, tr("Convert to Excel"), path);
+}
+
+void MainWindow::compareDocuments() {
+    DocumentTab* t = currentTab();
+    CompareWindow::start(this, t && !t->doc()->filePath().isEmpty() ? t->doc()->filePath() : QString());
+}
+
+void MainWindow::searchInFolder() {
+    if (!m_folderSearch) {
+        m_folderSearch = new FolderSearchDialog(this);
+        m_folderSearch->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_folderSearch, &FolderSearchDialog::openRequested, this, &MainWindow::openSearchResult);
+        if (DocumentTab* t = currentTab(); t && !t->doc()->filePath().isEmpty()) m_folderSearch->setFolder(QFileInfo(t->doc()->filePath()).absolutePath());
+    }
+    m_folderSearch->show();
+    m_folderSearch->raise();
+    m_folderSearch->activateWindow();
+}
+
+void MainWindow::openSearchResult(const QString& path, int page, const QString& query) {
+    if (QFileInfo(path).suffix().compare(QLatin1String("pdf"), Qt::CaseInsensitive) != 0) {
+        // Word, Excel and PowerPoint files open in their own program
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+        return;
+    }
+    openFiles({path});
+    DocumentTab* t = currentTab();
+    if (!t || QFileInfo(t->doc()->filePath()) != QFileInfo(path)) return;
+    raise();
+    activateWindow();
+    t->searchFor(query);
+    if (page >= 0) t->view()->goToPage(page);
 }
 
 void MainWindow::convertPdfToMarkdown() {

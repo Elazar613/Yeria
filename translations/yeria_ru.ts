@@ -1,6 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ru" sourcelanguage="en">
 <context>
+    <name>Compare</name>
+    <message numerus="yes">
+        <source>%n change(s): </source>
+        <translation>
+            <numerusform>Изменений: %n. </numerusform>
+            <numerusform>Изменений: %n. </numerusform>
+            <numerusform>Изменений: %n. </numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>PdfDocument</name>
     <message>
         <source>Untitled</source>
@@ -521,6 +532,195 @@ Enter the password to open it:</source>
     <message>
         <source>Choose color</source>
         <translation>Выбор цвета</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CompareWindow</name>
+    <message>
+        <source>This kind of file cannot be compared: %1</source>
+        <translation>Этот тип файла нельзя сравнить: %1</translation>
+    </message>
+    <message>
+        <source>Converting "%1" to PDF...</source>
+        <translation>Преобразование «%1» в PDF...</translation>
+    </message>
+    <message>
+        <source>Compare two versions</source>
+        <translation>Сравнение двух версий</translation>
+    </message>
+    <message>
+        <source>Choose the older and the newer version of the document. Yeria shows what was added, deleted and changed in the text.</source>
+        <translation>Выберите старую и новую версии документа. Yeria покажет, что добавлено, удалено и изменено в тексте.</translation>
+    </message>
+    <message>
+        <source>Documents (*.pdf *.doc *.docx *.rtf *.odt);;PDF files (*.pdf);;All files (*)</source>
+        <translation>Документы (*.pdf *.doc *.docx *.rtf *.odt);;Файлы PDF (*.pdf);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>&amp;Older version:</source>
+        <translation>&amp;Старая версия:</translation>
+    </message>
+    <message>
+        <source>&amp;Newer version:</source>
+        <translation>&amp;Новая версия:</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>Выбрать...</translation>
+    </message>
+    <message>
+        <source>Choose the file: %1</source>
+        <translation>Выбрать файл: %1</translation>
+    </message>
+    <message>
+        <source>Choose a file</source>
+        <translation>Выбор файла</translation>
+    </message>
+    <message>
+        <source>Ignore capital and small letters</source>
+        <translation>Не различать прописные и строчные буквы</translation>
+    </message>
+    <message>
+        <source>Ignore punctuation</source>
+        <translation>Не учитывать знаки препинания</translation>
+    </message>
+    <message>
+        <source>&amp;Compare</source>
+        <translation>&amp;Сравнить</translation>
+    </message>
+    <message>
+        <source>Choose two existing files.</source>
+        <translation>Выберите два существующих файла.</translation>
+    </message>
+    <message>
+        <source>Choose two different files.</source>
+        <translation>Выберите два разных файла.</translation>
+    </message>
+    <message>
+        <source>Comparing the documents...</source>
+        <translation>Сравнение документов...</translation>
+    </message>
+    <message>
+        <source>There is no text in these documents to compare. If they are scans, use Tools &gt; Recognize text (OCR) on both first.</source>
+        <translation>В этих документах нет текста для сравнения. Если это сканы, сначала выполните для обоих Инструменты &gt; Распознать текст (OCR).</translation>
+    </message>
+    <message>
+        <source>Comparison: %1 and %2</source>
+        <translation>Сравнение: %1 и %2</translation>
+    </message>
+    <message>
+        <source>No differences in the text.</source>
+        <translation>Различий в тексте нет.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s)</source>
+        <translation>
+            <numerusform>Изменений: %n</numerusform>
+            <numerusform>Изменений: %n</numerusform>
+            <numerusform>Изменений: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 added, %2 deleted, %3 changed</source>
+        <translation>добавлено %1, удалено %2, изменено %3</translation>
+    </message>
+    <message>
+        <source>&amp;Previous change</source>
+        <translation>&amp;Предыдущее изменение</translation>
+    </message>
+    <message>
+        <source>Ne&amp;xt change</source>
+        <translation>С&amp;ледующее изменение</translation>
+    </message>
+    <message>
+        <source>Previous change (Shift+F8)</source>
+        <translation>Предыдущее изменение (Shift+F8)</translation>
+    </message>
+    <message>
+        <source>Next change (F8)</source>
+        <translation>Следующее изменение (F8)</translation>
+    </message>
+    <message>
+        <source>&amp;Mark the changes in a copy...</source>
+        <translation>&amp;Отметить изменения в копии...</translation>
+    </message>
+    <message>
+        <source>Saves a copy of the newer version with every change marked and explained in a comment</source>
+        <translation>Сохраняет копию новой версии, где каждое изменение отмечено и пояснено в комментарии</translation>
+    </message>
+    <message>
+        <source>Save a &amp;report...</source>
+        <translation>Сохранить &amp;отчёт...</translation>
+    </message>
+    <message>
+        <source>The older version has %1 pages and the newer one %2.</source>
+        <translation>В старой версии %1 стр., в новой %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Изменения</translation>
+    </message>
+    <message>
+        <source>Page %1 (in the older: page %2)</source>
+        <translation>Страница %1 (в старой версии: страница %2)</translation>
+    </message>
+    <message>
+        <source>The text of the two versions is the same.</source>
+        <translation>Текст двух версий совпадает.</translation>
+    </message>
+    <message>
+        <source>Older: %1</source>
+        <translation>Старая: %1</translation>
+    </message>
+    <message>
+        <source>Newer: %1</source>
+        <translation>Новая: %1</translation>
+    </message>
+    <message>
+        <source>Save the marked copy</source>
+        <translation>Сохранить отмеченную копию</translation>
+    </message>
+    <message>
+        <source>%1 - changes.pdf</source>
+        <translation>%1 - изменения.pdf</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>Файлы PDF (*.pdf)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s) marked. Saved to:
+%1</source>
+        <translation>
+            <numerusform>Отмечено изменений: %n. Сохранено в:
+%1</numerusform>
+            <numerusform>Отмечено изменений: %n. Сохранено в:
+%1</numerusform>
+            <numerusform>Отмечено изменений: %n. Сохранено в:
+%1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open the copy</source>
+        <translation>Открыть копию</translation>
+    </message>
+    <message>
+        <source>Save a report</source>
+        <translation>Сохранить отчёт</translation>
+    </message>
+    <message>
+        <source>Comparison report.txt</source>
+        <translation>Отчёт о сравнении.txt</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>Текстовые файлы (*.txt)</translation>
+    </message>
+    <message>
+        <source>Saved to:
+%1</source>
+        <translation>Сохранено в:
+%1</translation>
     </message>
 </context>
 <context>
@@ -1650,6 +1850,145 @@ Continue?</source>
     </message>
 </context>
 <context>
+    <name>yeria::FolderSearchDialog</name>
+    <message>
+        <source>Search in a folder</source>
+        <translation>Поиск в папке</translation>
+    </message>
+    <message>
+        <source>&amp;Folder:</source>
+        <translation>&amp;Папка:</translation>
+    </message>
+    <message>
+        <source>C&amp;hoose...</source>
+        <translation>В&amp;ыбрать...</translation>
+    </message>
+    <message>
+        <source>Choose the folder</source>
+        <translation>Выбрать папку</translation>
+    </message>
+    <message>
+        <source>&amp;Words to find:</source>
+        <translation>&amp;Что искать:</translation>
+    </message>
+    <message>
+        <source>&amp;Search</source>
+        <translation>&amp;Найти</translation>
+    </message>
+    <message>
+        <source>Include su&amp;bfolders</source>
+        <translation>Включая &amp;вложенные папки</translation>
+    </message>
+    <message>
+        <source>Match &amp;case</source>
+        <translation>Учитывать &amp;регистр</translation>
+    </message>
+    <message>
+        <source>&amp;Whole words only</source>
+        <translation>Только &amp;целые слова</translation>
+    </message>
+    <message>
+        <source>Also &amp;Word, Excel and PowerPoint files</source>
+        <translation>Также файлы &amp;Word, Excel и PowerPoint</translation>
+    </message>
+    <message>
+        <source>Files are searched without opening them. Choose a result to open the file at that page.</source>
+        <translation>Файлы просматриваются без открытия. Выберите результат, чтобы открыть файл на этой странице.</translation>
+    </message>
+    <message>
+        <source>Search results</source>
+        <translation>Результаты поиска</translation>
+    </message>
+    <message>
+        <source>This folder does not exist. Choose a folder.</source>
+        <translation>Такой папки нет. Выберите папку.</translation>
+    </message>
+    <message>
+        <source>Type the words to find.</source>
+        <translation>Введите, что искать.</translation>
+    </message>
+    <message>
+        <source>&amp;Stop</source>
+        <translation>&amp;Остановить</translation>
+    </message>
+    <message>
+        <source>Looking for files...</source>
+        <translation>Поиск файлов...</translation>
+    </message>
+    <message>
+        <source>Stopping...</source>
+        <translation>Остановка...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n match(es))</source>
+        <translation>
+            <numerusform>%1 (совпадений: %n)</numerusform>
+            <numerusform>%1 (совпадений: %n)</numerusform>
+            <numerusform>%1 (совпадений: %n)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Searching: %1 of %2 files</source>
+        <translation>Поиск: %1 из %2 файлов</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) searched</source>
+        <translation>
+            <numerusform>Просмотрено файлов: %n</numerusform>
+            <numerusform>Просмотрено файлов: %n</numerusform>
+            <numerusform>Просмотрено файлов: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>nothing found yet</source>
+        <translation>пока ничего не найдено</translation>
+    </message>
+    <message numerus="yes">
+        <source>found in %n file(s)</source>
+        <translation>
+            <numerusform>найдено в файлах: %n</numerusform>
+            <numerusform>найдено в файлах: %n</numerusform>
+            <numerusform>найдено в файлах: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n match(es)</source>
+        <translation>
+            <numerusform>совпадений: %n</numerusform>
+            <numerusform>совпадений: %n</numerusform>
+            <numerusform>совпадений: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) could not be read (protected with a password or damaged)</source>
+        <translation>
+            <numerusform>не удалось прочитать файлов: %n (защищены паролем или повреждены)</numerusform>
+            <numerusform>не удалось прочитать файлов: %n (защищены паролем или повреждены)</numerusform>
+            <numerusform>не удалось прочитать файлов: %n (защищены паролем или повреждены)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Stopped.</source>
+        <translation>Остановлено.</translation>
+    </message>
+    <message>
+        <source>There are no documents in this folder.</source>
+        <translation>В этой папке нет документов.</translation>
+    </message>
+    <message>
+        <source>“%1” was not found.</source>
+        <translation>«%1» не найдено.</translation>
+    </message>
+    <message>
+        <source>Scanned documents without text cannot be searched; use Tools &gt; Recognize text (OCR) on them first.</source>
+        <translation>В сканах без текста искать нельзя; сначала выполните Инструменты &gt; Распознать текст (OCR).</translation>
+    </message>
+</context>
+<context>
     <name>yeria::HeaderFooterDialog</name>
     <message>
         <source>Bates numbering</source>
@@ -2687,6 +3026,38 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>No tables were found in this document, so its text was put in one column. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
         <translation>Таблицы в документе не найдены, поэтому текст помещён в один столбец. Если это скан, сначала выполните Инструменты &gt; Распознать текст (OCR).</translation>
+    </message>
+    <message>
+        <source>Search in a &amp;folder...</source>
+        <translation>Поиск в &amp;папке...</translation>
+    </message>
+    <message>
+        <source>Find words in all the documents of a folder, without opening them</source>
+        <translation>Найти слова во всех документах папки, не открывая их</translation>
+    </message>
+    <message>
+        <source>&amp;Compare two versions...</source>
+        <translation>&amp;Сравнить две версии...</translation>
+    </message>
+    <message>
+        <source>Show what was added, deleted and changed between two versions of a document</source>
+        <translation>Показывает, что добавлено, удалено и изменено между двумя версиями документа</translation>
+    </message>
+    <message>
+        <source>Compare two versions</source>
+        <translation>Сравнение двух версий</translation>
+    </message>
+    <message>
+        <source>What was added, deleted or changed</source>
+        <translation>Что добавлено, удалено или изменено</translation>
+    </message>
+    <message>
+        <source>Search in a folder</source>
+        <translation>Поиск в папке</translation>
+    </message>
+    <message>
+        <source>Find a word in all the documents of a folder</source>
+        <translation>Найти слово во всех документах папки</translation>
     </message>
 </context>
 <context>
@@ -3843,6 +4214,53 @@ Open it in your browser?</source>
     <message>
         <source>Add watermark</source>
         <translation>Добавить водяной знак</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::compare</name>
+    <message>
+        <source>Added: “%1”</source>
+        <translation>Добавлено: «%1»</translation>
+    </message>
+    <message>
+        <source>Deleted: “%1”</source>
+        <translation>Удалено: «%1»</translation>
+    </message>
+    <message>
+        <source>Changed: “%1” to “%2”</source>
+        <translation>Изменено: «%1» на «%2»</translation>
+    </message>
+    <message>
+        <source>Comparison of %1 (older) and %2 (newer)</source>
+        <translation>Сравнение %1 (старая версия) и %2 (новая)</translation>
+    </message>
+    <message>
+        <source>The text of the two documents is the same.</source>
+        <translation>Текст двух документов совпадает.</translation>
+    </message>
+    <message>
+        <source>%1 added, %2 deleted, %3 changed</source>
+        <translation>добавлено %1, удалено %2, изменено %3</translation>
+    </message>
+    <message>
+        <source>Pages: %1 in the older, %2 in the newer</source>
+        <translation>Страниц: %1 в старой, %2 в новой</translation>
+    </message>
+    <message>
+        <source>Page %1 (older page %2): </source>
+        <translation>Страница %1 (в старой %2): </translation>
+    </message>
+    <message>
+        <source>Comparison</source>
+        <translation>Сравнение</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Добавлено</translation>
+    </message>
+    <message>
+        <source>Changed. It was: “%1”</source>
+        <translation>Изменено. Было: «%1»</translation>
     </message>
 </context>
 <context>

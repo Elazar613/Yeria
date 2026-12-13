@@ -341,6 +341,16 @@ void PdfView::refresh() {
 }
 
 // ------------------------------------------------------------------ search / selection
+void PdfView::setMarks(const QVector<Mark>& marks) {
+    m_marks = marks;
+    viewport()->update();
+}
+
+void PdfView::setCurrentMarkGroup(int group) {
+    m_currentMarkGroup = group;
+    viewport()->update();
+}
+
 void PdfView::setSearchHits(const QVector<SearchHit>& hits, int current) {
     m_hits = hits;
     setCurrentHit(current);
@@ -610,6 +620,19 @@ void PdfView::paintEvent(QPaintEvent* e) {
             if (m_hits[h].page != i) continue;
             QColor c = h == m_currentHit ? QColor(255, 140, 0, 130) : QColor(255, 230, 0, 100);
             for (const QRectF& hr : m_hits[h].rects) p.fillRect(toViewport(i, hr), c);
+        }
+        // comparison marks
+        for (const Mark& mk : std::as_const(m_marks)) {
+            if (mk.page != i) continue;
+            const QRectF vr = toViewport(i, mk.rect);
+            p.fillRect(vr, mk.color);
+            if (mk.group == m_currentMarkGroup) {
+                QColor edge = mk.color;
+                edge.setAlpha(255);
+                p.setPen(QPen(edge.darker(170), 2.5));
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(vr.adjusted(-3, -3, 3, 3));
+            }
         }
         // text selection
         if (m_selPage == i && hasSelection()) {

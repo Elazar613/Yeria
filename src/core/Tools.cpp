@@ -28,7 +28,7 @@
 
 namespace yeria::tools {
 
-static QString tr(const char* s) { return QCoreApplication::translate("Tools", s); }
+static QString tr(const char* s) { return QCoreApplication::translate("yeria::tools", s); }
 
 static Qt::LayoutDirection directionOf(const QString& text) {
     return text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;

@@ -1,6 +1,8 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Compare.h"
 #include "core/Convert.h"
+#include "core/FolderSearch.h"
 #include "core/Exporter.h"
 #include "core/Layout.h"
 #include "core/McpServer.h"
@@ -570,6 +572,83 @@ int main(int argc, char** argv) {
             check(xmd.contains(QStringLiteral("## Budget")) && xmd.contains(QStringLiteral("| פריט | סכום |")) && xmd.contains(QStringLiteral("| נייר | 120.5 |")),
                   "Excel to Markdown table " + cerr);
         }
+    }
+
+    // ---- compare two versions
+    {
+        const QString v1 = QStringLiteral("דוח ישיבת הנהלה\n\nבישיבה הוחלט לאשר את התקציב לשנה הבאה בסך 120,000 שקלים. "
+                                          "המנהל יציג את התוכנית בפגישה הבאה ביום שלישי.\n\nThe meeting ended at five o'clock.");
+        const QString v2 = QStringLiteral("דוח ישיבת הנהלה\n\nבישיבה הוחלט לאשר את התקציב לשנה הבאה בסך 150,000 שקלים. "
+                                          "המנהל יציג את התוכנית המעודכנת בפגישה הבאה ביום שלישי.\n\nThe meeting ended at five o'clock.");
+        auto d1 = tools::textToPdf(v1, QFont("Arial", 12), QSizeF(595, 842), 72);
+        auto d2 = tools::textToPdf(v2, QFont("Arial", 12), QSizeF(595, 842), 72);
+        check(d1 && d2, "create two versions");
+        if (d1 && d2) {
+            d1->saveAs(out.filePath("compare-v1.pdf"));
+            d2->saveAs(out.filePath("compare-v2.pdf"));
+            const compare::Result same = compare::compare(*d1, *d1);
+            check(same.changes.isEmpty() && same.oldWords.size() > 20, QStringLiteral("a document equals itself (%1 words)").arg(same.oldWords.size()));
+            const compare::Result r = compare::compare(*d1, *d2);
+            bool amount = false, added = false, english = false, placed = false;
+            for (const auto& c : r.changes) {
+                printf("  change: %s\n", compare::describe(c).toUtf8().constData());
+                if (c.kind == compare::Change::Kind::Replaced && c.oldText == QStringLiteral("120,000") && c.newText == QStringLiteral("150,000")) {
+                    amount = true;
+                    placed = !c.newRects.value(0).isEmpty() && !c.oldRects.value(0).isEmpty();
+                }
+                if (c.kind == compare::Change::Kind::Inserted && c.newText == QStringLiteral("המעודכנת")) added = true;
+                if (c.oldText.contains(QStringLiteral("meeting")) || c.newText.contains(QStringLiteral("meeting"))) english = true;
+            }
+            check(r.changes.size() == 2, QStringLiteral("two changes found (%1)").arg(r.changes.size()));
+            check(amount && placed, "the changed amount, marked on both versions");
+            check(added, "the added word");
+            check(!english, "unchanged English text is not a change");
+            const int marks = compare::markChanges(*d2, r);
+            QString err;
+            check(marks == 2 && d2->saveAs(out.filePath("compare-marked.pdf"), &err), QStringLiteral("marked copy (%1 marks) %2").arg(marks).arg(err));
+            auto marked = PdfDocument::open(out.filePath("compare-marked.pdf"), {}, &st);
+            check(marked && marked->annotations(0).size() == 2, "the marked copy has the comments");
+            const QString rep = compare::report(r, "v1.pdf", "v2.pdf");
+            check(rep.contains(QStringLiteral("150,000")), "comparison report");
+        }
+    }
+
+    // ---- search in a folder
+    {
+        QDir fdir(out.filePath("folder-search"));
+        fdir.removeRecursively();
+        QDir().mkpath(fdir.filePath("sub"));
+        QFile::copy(out.filePath("compare-v1.pdf"), fdir.filePath("minutes.pdf"));
+        QFile::copy(out.filePath("convert-src.pdf"), fdir.filePath("sub/list.pdf"));
+        QFile::copy(out.filePath("convert.docx"), fdir.filePath("sub/list.docx"));
+        {
+            qpdftools::EncryptOptions leo;
+            leo.userPassword = "1234";
+            leo.ownerPassword = "owner";
+            auto le = qpdftools::encrypt(readAll(out.filePath("compare-v2.pdf")), {}, leo);
+            QFile lf(fdir.filePath("locked.pdf"));
+            if (le.ok() && lf.open(QIODevice::WriteOnly)) lf.write(le.data);
+        }
+        foldersearch::Options fo;
+        const QStringList files = foldersearch::files(fdir.path(), fo);
+        check(files.size() >= 3, QStringLiteral("files in the folder: %1").arg(files.size()));
+        int pdfHits = 0, docxHits = 0, budget = 0;
+        bool locked = false;
+        for (const QString& f : files) {
+            const auto r = foldersearch::searchFile(f, QStringLiteral("פריט"), fo);
+            if (f.endsWith("list.pdf")) pdfHits = r.hits.size();
+            if (f.endsWith("list.docx")) docxHits = r.hits.size();
+            if (f.endsWith("locked.pdf")) locked = r.status == foldersearch::FileResult::Status::Locked;
+            budget += foldersearch::searchFile(f, QStringLiteral("התקציב"), fo).hits.size();
+            if (f.endsWith("list.pdf") && !r.hits.isEmpty())
+                check(r.hits.first().page == 0 && r.hits.first().context.mid(r.hits.first().at, r.hits.first().length) == QStringLiteral("פריט"),
+                      "match with its page and context: " + r.hits.first().context);
+        }
+        check(pdfHits == 2 && docxHits == 2, QStringLiteral("word found in a PDF in a subfolder (%1) and in a Word file (%2)").arg(pdfHits).arg(docxHits));
+        check(budget == 1, QStringLiteral("another word found only where it is (%1)").arg(budget));
+        check(locked, "a file with a password is reported, not searched");
+        fo.subfolders = false;
+        check(foldersearch::files(fdir.path(), fo).size() == files.size() - 2, "without subfolders");
     }
 
     RenderWorker::shutdown();

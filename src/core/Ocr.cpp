@@ -31,7 +31,7 @@ using namespace winrt;
 using namespace winrt::Windows::Media::Ocr;
 using namespace winrt::Windows::Graphics::Imaging;
 
-static QString tr(const char* s) { return QCoreApplication::translate("Ocr", s); }
+static QString tr(const char* s) { return QCoreApplication::translate("yeria", s); }
 
 namespace {
 // Runs fn on a worker thread with an MTA apartment (WinRT .get() is not allowed on STA threads).
