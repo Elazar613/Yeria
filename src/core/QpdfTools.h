@@ -4,8 +4,10 @@
 
 #include <QByteArray>
 #include <QMap>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 namespace yeria::qpdftools {
 
@@ -53,6 +55,40 @@ Result optimize(const QByteArray& in, const QByteArray& password, const Optimize
 Result setInfo(const QByteArray& in, const QByteArray& password, const QMap<QString, QString>& info, bool removeXmp);
 Result sanitize(const QByteArray& in, const QByteArray& password, const SanitizeOptions& opt, int* removedCount = nullptr);
 Result repair(const QByteArray& in, const QByteArray& password);
+
+// ---- form building (AcroForm fields)
+enum class FieldKind { Text, CheckBox, Radio, ComboBox, ListBox };
+
+struct FieldSpec {
+    FieldKind kind = FieldKind::Text;
+    int page = 0;
+    QRectF rect;          // PDF user space (llx, lly, width, height with y up)
+    int rotation = 0;     // page /Rotate in degrees, so the field content stays upright
+    QString name;         // field name; a radio button joins the group with this name
+    QString tooltip;
+    QString value;        // text: default text; check box / radio: "1" = on
+    QString exportValue;  // check box / radio "on" value
+    QStringList options;  // combo / list box
+    bool multiline = false;
+    bool editable = false;  // combo box accepts typed text
+    bool required = false;
+    bool readOnly = false;
+    int maxLength = 0;
+    double fontSize = 0;    // 0 = auto
+    int alignment = 0;      // 0 left, 1 centre, 2 right
+};
+
+struct FieldInfo {
+    QString name;
+    FieldKind kind = FieldKind::Text;
+    int page = -1;
+    QRectF rect;  // PDF user space
+};
+
+Result addField(const QByteArray& in, const QByteArray& password, const FieldSpec& spec);
+// Removes the widget at `pdfPoint` on `page` (and its field when no widget is left).
+Result removeFieldAt(const QByteArray& in, const QByteArray& password, int page, QPointF pdfPoint, QString* removedName = nullptr);
+QVector<FieldInfo> listFields(const QByteArray& in, const QByteArray& password);
 
 // Document information dictionary (Title, Author ...)
 QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password, QString* error = nullptr);

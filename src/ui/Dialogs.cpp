@@ -840,4 +840,158 @@ void showAbout(QWidget* parent) {
     box.exec();
 }
 
+// ===================================================================== FieldDialog
+FieldDialog::FieldDialog(qpdftools::FieldKind kind, const QStringList& existing, QWidget* parent)
+    : QDialog(parent), m_existing(existing) {
+    using qpdftools::FieldKind;
+    setWindowTitle(tr("Form field"));
+    auto* lay = new QVBoxLayout(this);
+    m_form = new QFormLayout;
+    m_kind = new QComboBox(this);
+    m_kind->addItem(Icons::get("typography"), tr("Text field"), int(FieldKind::Text));
+    m_kind->addItem(Icons::get("square-check"), tr("Check box"), int(FieldKind::CheckBox));
+    m_kind->addItem(Icons::get("circle"), tr("Radio button"), int(FieldKind::Radio));
+    m_kind->addItem(Icons::get("chevron-down"), tr("Drop-down list"), int(FieldKind::ComboBox));
+    m_kind->addItem(Icons::get("list-numbers"), tr("List box"), int(FieldKind::ListBox));
+    m_kind->setCurrentIndex(m_kind->findData(int(kind)));
+    m_form->addRow(tr("Type:"), m_kind);
+    m_name = new QLineEdit(this);
+    m_form->addRow(tr("Name:"), m_name);
+    m_tooltip = new QLineEdit(this);
+    m_tooltip->setPlaceholderText(tr("Shown when the mouse is over the field"));
+    m_form->addRow(tr("Tooltip:"), m_tooltip);
+    m_value = new QLineEdit(this);
+    m_form->addRow(tr("Default value:"), m_value);
+    m_options = new QPlainTextEdit(this);
+    m_options->setPlaceholderText(tr("One item per line"));
+    m_options->setFixedHeight(fontMetrics().lineSpacing() * 5 + 12);
+    m_form->addRow(tr("Items:"), m_options);
+    m_export = new QLineEdit(this);
+    m_export->setPlaceholderText(tr("For example: Yes"));
+    m_form->addRow(tr("Value when selected:"), m_export);
+    m_checked = new QCheckBox(tr("Selected by default"), this);
+    m_form->addRow(QString(), m_checked);
+    m_multiline = new QCheckBox(tr("Multiple lines"), this);
+    m_form->addRow(QString(), m_multiline);
+    m_editable = new QCheckBox(tr("Allow typing a value that is not in the list"), this);
+    m_form->addRow(QString(), m_editable);
+    m_maxLen = new QSpinBox(this);
+    m_maxLen->setRange(0, 10000);
+    m_maxLen->setSpecialValueText(tr("No limit"));
+    m_form->addRow(tr("Maximum length:"), m_maxLen);
+    m_fontSize = new QSpinBox(this);
+    m_fontSize->setRange(0, 72);
+    m_fontSize->setSpecialValueText(tr("Automatic"));
+    m_form->addRow(tr("Font size:"), m_fontSize);
+    m_align = new QComboBox(this);
+    m_align->addItem(tr("Right"), 2);
+    m_align->addItem(tr("Centre"), 1);
+    m_align->addItem(tr("Left"), 0);
+    m_align->setCurrentIndex(QApplication::layoutDirection() == Qt::RightToLeft ? 0 : 2);
+    m_form->addRow(tr("Alignment:"), m_align);
+    m_required = new QCheckBox(tr("Required"), this);
+    m_readOnly = new QCheckBox(tr("Read only"), this);
+    auto* flags = new QHBoxLayout;
+    flags->addWidget(m_required);
+    flags->addWidget(m_readOnly);
+    flags->addStretch();
+    m_form->addRow(QString(), flags);
+    lay->addLayout(m_form);
+    auto* hint = new QLabel(tr("Radio buttons with the same name form a group: only one of them can be selected."), this);
+    hint->setObjectName("radioHint");
+    hint->setWordWrap(true);
+    lay->addWidget(hint);
+    lay->addWidget(okCancel(this, tr("Add field")));
+    setMinimumWidth(fontMetrics().averageCharWidth() * 55);
+
+    // existing radio groups can be joined by name
+    for (const QString& n : existing)
+        if (n.startsWith(QLatin1String("radio:"))) m_radioGroups << n.mid(6);
+    m_existing.removeIf([](const QString& n) { return n.startsWith(QLatin1String("radio:")); });
+
+    connect(m_name, &QLineEdit::textEdited, this, [this] { m_nameEdited = true; });
+    connect(m_kind, &QComboBox::currentIndexChanged, this, [this] {
+        if (!m_nameEdited) m_name->setText(suggestName());
+        updateRows();
+    });
+    m_name->setText(suggestName());
+    updateRows();
+    m_name->selectAll();
+    m_name->setFocus();
+}
+
+QString FieldDialog::suggestName() const {
+    using qpdftools::FieldKind;
+    const auto k = FieldKind(m_kind->currentData().toInt());
+    if (k == FieldKind::Radio && !m_radioGroups.isEmpty()) return m_radioGroups.last();  // usually: add to the same group
+    const QString base = k == FieldKind::Text       ? QStringLiteral("Text")
+                         : k == FieldKind::CheckBox ? QStringLiteral("CheckBox")
+                         : k == FieldKind::Radio    ? QStringLiteral("Group")
+                         : k == FieldKind::ComboBox ? QStringLiteral("Dropdown")
+                                                    : QStringLiteral("List");
+    for (int i = 1;; ++i) {
+        QString n = base + QString::number(i);
+        if (!m_existing.contains(n) && !m_radioGroups.contains(n)) return n;
+    }
+}
+
+void FieldDialog::updateRows() {
+    using qpdftools::FieldKind;
+    const auto k = FieldKind(m_kind->currentData().toInt());
+    const bool text = k == FieldKind::Text, choice = k == FieldKind::ComboBox || k == FieldKind::ListBox,
+               button = k == FieldKind::CheckBox || k == FieldKind::Radio;
+    m_form->setRowVisible(m_value, text || choice);
+    m_form->setRowVisible(m_options, choice);
+    m_form->setRowVisible(m_export, button);
+    m_form->setRowVisible(m_checked, button);
+    m_form->setRowVisible(m_multiline, text);
+    m_form->setRowVisible(m_editable, k == FieldKind::ComboBox);
+    m_form->setRowVisible(m_maxLen, text);
+    m_form->setRowVisible(m_fontSize, text || choice);
+    m_form->setRowVisible(m_align, text || choice);
+    if (auto* h = findChild<QLabel*>("radioHint")) h->setVisible(k == FieldKind::Radio);
+    adjustSize();
+}
+
+void FieldDialog::accept() {
+    using qpdftools::FieldKind;
+    const QString n = m_name->text().trimmed();
+    const auto k = FieldKind(m_kind->currentData().toInt());
+    if (n.isEmpty() || n.contains('.')) {
+        QMessageBox::warning(this, windowTitle(), tr("Please enter a field name (without dots)."));
+        return;
+    }
+    if (m_existing.contains(n) || (k != FieldKind::Radio && m_radioGroups.contains(n))) {
+        QMessageBox::warning(this, windowTitle(), tr("A field named \"%1\" already exists. Please choose another name.").arg(n));
+        return;
+    }
+    if ((k == FieldKind::ComboBox || k == FieldKind::ListBox) && spec().options.isEmpty()) {
+        QMessageBox::warning(this, windowTitle(), tr("Please enter at least one item."));
+        return;
+    }
+    QDialog::accept();
+}
+
+qpdftools::FieldSpec FieldDialog::spec() const {
+    qpdftools::FieldSpec s;
+    s.kind = qpdftools::FieldKind(m_kind->currentData().toInt());
+    s.name = m_name->text().trimmed();
+    s.tooltip = m_tooltip->text().trimmed();
+    const bool button = s.kind == qpdftools::FieldKind::CheckBox || s.kind == qpdftools::FieldKind::Radio;
+    s.value = button ? (m_checked->isChecked() ? QStringLiteral("1") : QString()) : m_value->text();
+    s.exportValue = m_export->text().trimmed();
+    for (const QString& l : m_options->toPlainText().split('\n')) {
+        QString t = l.trimmed();
+        if (!t.isEmpty()) s.options << t;
+    }
+    s.multiline = m_multiline->isChecked();
+    s.editable = m_editable->isChecked();
+    s.required = m_required->isChecked();
+    s.readOnly = m_readOnly->isChecked();
+    s.maxLength = m_maxLen->value();
+    s.fontSize = m_fontSize->value();
+    s.alignment = m_align->currentData().toInt();
+    return s;
+}
+
 }  // namespace yeria

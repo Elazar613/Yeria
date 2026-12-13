@@ -19,6 +19,7 @@ class QFontComboBox;
 class QToolButton;
 class QLabel;
 class QVBoxLayout;
+class QFormLayout;
 
 namespace yeria {
 class PdfDocument;
@@ -224,6 +225,26 @@ private:
     QComboBox* m_size;
     QSpinBox* m_count;
     QSizeF m_current;
+};
+
+// Properties of a new form field (type, name, options ...)
+class FieldDialog : public QDialog {
+    Q_OBJECT
+public:
+    FieldDialog(qpdftools::FieldKind kind, const QStringList& existingNames, QWidget* parent = nullptr);
+    qpdftools::FieldSpec spec() const;  // without page / rect
+    void accept() override;
+private:
+    void updateRows();
+    QString suggestName() const;
+    QStringList m_existing, m_radioGroups;
+    QFormLayout* m_form;
+    QComboBox *m_kind, *m_align;
+    QLineEdit *m_name, *m_tooltip, *m_value, *m_export;
+    QPlainTextEdit* m_options;
+    QCheckBox *m_checked, *m_multiline, *m_editable, *m_required, *m_readOnly;
+    QSpinBox *m_maxLen, *m_fontSize;
+    bool m_nameEdited = false;
 };
 
 QSizeF paperSize(const QString& id);  // "A4", "A3", "A5", "Letter", "Legal"

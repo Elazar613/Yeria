@@ -161,6 +161,8 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
     toolAction(PdfView::Tool::Crop, "crop", tr("Crop"));
     toolAction(PdfView::Tool::Snapshot, "scan", tr("Snapshot"));
+    toolAction(PdfView::Tool::FormField, "forms", tr("Add form field"))
+        ->setToolTip(tr("Add form field: draw a box on the page. Click a field to delete it."));
     m_toolActions[int(PdfView::Tool::Hand)]->setChecked(true);
 }
 
@@ -490,6 +492,14 @@ void MainWindow::createMenus() {
     QAction* list = act("message", tr("Comments list"));
     onTab(list, [](DocumentTab* t) { t->showSidebarPage(2); });
     comment->addAction(list);
+
+    // ---- Forms
+    QMenu* forms = menuBar()->addMenu(tr("F&orms"));
+    forms->addAction(m_toolActions[int(PdfView::Tool::FormField)]);
+    forms->addSeparator();
+    QAction* flForms = act("layers-intersect", tr("Flatten forms and comments..."));
+    onTab(flForms, [](DocumentTab* t) { t->flatten(); });
+    forms->addAction(flForms);
 
     // ---- Protect
     QMenu* protect = menuBar()->addMenu(tr("P&rotect"));

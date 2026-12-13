@@ -1344,6 +1344,50 @@ For example: names, ID numbers, phone numbers:</source>
         <source>Delete page %1?</source>
         <translation>Удалить страницу %1?</translation>
     </message>
+    <message>
+        <source>Form field</source>
+        <translation>Поле формы</translation>
+    </message>
+    <message>
+        <source>This document is signed. Changing its form fields will invalidate the existing signatures.
+
+Continue?</source>
+        <translation>Этот документ подписан. Изменение полей формы сделает существующие подписи недействительными.
+
+Продолжить?</translation>
+    </message>
+    <message>
+        <source>add form fields</source>
+        <translation>добавлять поля формы</translation>
+    </message>
+    <message>
+        <source>Add form field</source>
+        <translation>Добавить поле формы</translation>
+    </message>
+    <message>
+        <source>Field "%1" added. Draw another box to add more fields.</source>
+        <translation>Поле «%1» добавлено. Нарисуйте ещё одну рамку, чтобы добавить другие поля.</translation>
+    </message>
+    <message>
+        <source>Add a field here...</source>
+        <translation>Добавить поле здесь...</translation>
+    </message>
+    <message>
+        <source>Delete field "%1"</source>
+        <translation>Удалить поле «%1»</translation>
+    </message>
+    <message>
+        <source>delete form fields</source>
+        <translation>удалять поля формы</translation>
+    </message>
+    <message>
+        <source>Delete form field</source>
+        <translation>Удаление поля формы</translation>
+    </message>
+    <message>
+        <source>Field "%1" deleted</source>
+        <translation>Поле «%1» удалено</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -1461,6 +1505,141 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Export</source>
         <translation>Экспорт</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::FieldDialog</name>
+    <message>
+        <source>Form field</source>
+        <translation>Поле формы</translation>
+    </message>
+    <message>
+        <source>Text field</source>
+        <translation>Текстовое поле</translation>
+    </message>
+    <message>
+        <source>Check box</source>
+        <translation>Флажок</translation>
+    </message>
+    <message>
+        <source>Radio button</source>
+        <translation>Переключатель</translation>
+    </message>
+    <message>
+        <source>Drop-down list</source>
+        <translation>Раскрывающийся список</translation>
+    </message>
+    <message>
+        <source>List box</source>
+        <translation>Список</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>Тип:</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Имя:</translation>
+    </message>
+    <message>
+        <source>Shown when the mouse is over the field</source>
+        <translation>Показывается при наведении мыши на поле</translation>
+    </message>
+    <message>
+        <source>Tooltip:</source>
+        <translation>Подсказка:</translation>
+    </message>
+    <message>
+        <source>Default value:</source>
+        <translation>Значение по умолчанию:</translation>
+    </message>
+    <message>
+        <source>One item per line</source>
+        <translation>По одному элементу в строке</translation>
+    </message>
+    <message>
+        <source>Items:</source>
+        <translation>Элементы:</translation>
+    </message>
+    <message>
+        <source>For example: Yes</source>
+        <translation>Например: Yes</translation>
+    </message>
+    <message>
+        <source>Value when selected:</source>
+        <translation>Значение при выборе:</translation>
+    </message>
+    <message>
+        <source>Selected by default</source>
+        <translation>Выбрано по умолчанию</translation>
+    </message>
+    <message>
+        <source>Multiple lines</source>
+        <translation>Несколько строк</translation>
+    </message>
+    <message>
+        <source>Allow typing a value that is not in the list</source>
+        <translation>Разрешить ввод значения, которого нет в списке</translation>
+    </message>
+    <message>
+        <source>No limit</source>
+        <translation>Без ограничения</translation>
+    </message>
+    <message>
+        <source>Maximum length:</source>
+        <translation>Максимальная длина:</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Font size:</source>
+        <translation>Размер шрифта:</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Справа</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Слева</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>Выравнивание:</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Обязательное</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>Только чтение</translation>
+    </message>
+    <message>
+        <source>Radio buttons with the same name form a group: only one of them can be selected.</source>
+        <translation>Переключатели с одинаковым именем образуют группу: выбрать можно только один из них.</translation>
+    </message>
+    <message>
+        <source>Add field</source>
+        <translation>Добавить поле</translation>
+    </message>
+    <message>
+        <source>Please enter a field name (without dots).</source>
+        <translation>Введите имя поля (без точек).</translation>
+    </message>
+    <message>
+        <source>A field named "%1" already exists. Please choose another name.</source>
+        <translation>Поле с именем «%1» уже существует. Выберите другое имя.</translation>
+    </message>
+    <message>
+        <source>Please enter at least one item.</source>
+        <translation>Введите хотя бы один элемент.</translation>
     </message>
 </context>
 <context>
@@ -2136,6 +2315,18 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Done. Restart Claude Desktop to use Yeria.</source>
         <translation>Готово. Перезапустите Claude Desktop, чтобы использовать Yeria.</translation>
+    </message>
+    <message>
+        <source>Add form field</source>
+        <translation>Добавить поле формы</translation>
+    </message>
+    <message>
+        <source>Add form field: draw a box on the page. Click a field to delete it.</source>
+        <translation>Добавить поле формы: нарисуйте рамку на странице. Щелчок по полю позволяет удалить его.</translation>
+    </message>
+    <message>
+        <source>F&amp;orms</source>
+        <translation>Ф&amp;ормы</translation>
     </message>
 </context>
 <context>

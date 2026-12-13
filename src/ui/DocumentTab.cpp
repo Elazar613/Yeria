@@ -239,6 +239,8 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::requestSignature, this, &DocumentTab::onRequestSignature);
     connect(m_view, &PdfView::requestCrop, this, &DocumentTab::onRequestCrop);
     connect(m_view, &PdfView::requestSnapshot, this, &DocumentTab::onRequestSnapshot);
+    connect(m_view, &PdfView::requestFormField, this, &DocumentTab::onRequestFormField);
+    connect(m_view, &PdfView::formFieldClicked, this, &DocumentTab::onFormFieldClicked);
     connect(m_view, &PdfView::annotationActivated, this, &DocumentTab::onAnnotationActivated);
     connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
     connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
@@ -1073,6 +1075,66 @@ void DocumentTab::onRequestNote(int page, QPointF pos) {
 void DocumentTab::onRequestSignature(int page, QRectF rect) {
     if (rect.width() < 30 || rect.height() < 15) rect = QRectF(rect.topLeft(), QSizeF(180, 60));
     sign(page, rect);
+}
+
+// ------------------------------------------------------------------ form building
+bool DocumentTab::confirmFormEditOnSigned() {
+    if (m_doc->signatureCount() == 0) return true;
+    return QMessageBox::warning(this, tr("Form field"),
+                                tr("This document is signed. Changing its form fields will invalidate the existing signatures.\n\nContinue?"),
+                                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+
+void DocumentTab::onRequestFormField(int page, QRectF rect) {
+    if (!checkPermission(kPermModify, tr("add form fields")) || !confirmFormEditOnSigned()) return;
+    const QByteArray bytes = m_doc->saveToBytes();
+    QStringList names;
+    for (const auto& f : qpdftools::listFields(bytes, m_doc->password()))
+        names << (f.kind == qpdftools::FieldKind::Radio ? QStringLiteral("radio:") + f.name : f.name);
+    auto& raw = Settings::instance().raw();
+    FieldDialog d(qpdftools::FieldKind(raw.value("forms/lastKind", 0).toInt()), names, this);
+    if (d.exec() != QDialog::Accepted) return;
+    qpdftools::FieldSpec s = d.spec();
+    raw.setValue("forms/lastKind", int(s.kind));
+    // a click without dragging, or a tiny box: use a sensible default size
+    if (rect.width() < 8 || rect.height() < 8) {
+        const bool box = s.kind == qpdftools::FieldKind::CheckBox || s.kind == qpdftools::FieldKind::Radio;
+        const QSizeF size = box ? QSizeF(14, 14) : s.kind == qpdftools::FieldKind::ListBox ? QSizeF(150, 60)
+                                                 : s.multiline ? QSizeF(200, 60) : QSizeF(150, 20);
+        rect = QRectF(rect.topLeft(), size);
+    }
+    s.page = page;
+    s.rect = m_doc->pageGeom(page).toPdf(rect);
+    s.rotation = m_doc->pageRotation(page) * 90;
+    auto r = qpdftools::addField(bytes, m_doc->password(), s);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Form field"), r.error);
+        return;
+    }
+    if (applyBytes(r.data, tr("Add form field"))) emit statusMessage(tr("Field \"%1\" added. Draw another box to add more fields.").arg(s.name));
+}
+
+void DocumentTab::onFormFieldClicked(int page, QPointF pos, QPoint globalPos) {
+    const QByteArray bytes = m_doc->saveToBytes();
+    const QPointF pdfPt = m_doc->pageGeom(page).toPdf(pos);
+    QString name;
+    for (const auto& f : qpdftools::listFields(bytes, m_doc->password()))
+        if (f.page == page && f.rect.contains(pdfPt)) name = f.name;
+    QMenu menu(this);
+    if (name.isEmpty()) {
+        QAction* add = menu.addAction(Icons::get("forms"), tr("Add a field here..."));
+        if (menu.exec(globalPos) == add) onRequestFormField(page, QRectF(pos, QSizeF()));
+        return;
+    }
+    QAction* del = menu.addAction(Icons::get("trash"), tr("Delete field \"%1\"").arg(name));
+    if (menu.exec(globalPos) != del) return;
+    if (!checkPermission(kPermModify, tr("delete form fields")) || !confirmFormEditOnSigned()) return;
+    auto r = qpdftools::removeFieldAt(bytes, m_doc->password(), page, pdfPt);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Form field"), r.error);
+        return;
+    }
+    if (applyBytes(r.data, tr("Delete form field"))) emit statusMessage(tr("Field \"%1\" deleted").arg(name));
 }
 
 void DocumentTab::onRequestCrop(int page, QRectF rect) {

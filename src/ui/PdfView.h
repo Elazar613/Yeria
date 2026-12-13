@@ -17,7 +17,7 @@ class PdfView : public QAbstractScrollArea {
 public:
     enum class Tool {
         Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
-        Image, Signature, Redact, EditObjects, Crop, Snapshot
+        Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField
     };
     Q_ENUM(Tool)
     enum class ZoomMode { Custom, FitWidth, FitPage };
@@ -80,6 +80,8 @@ signals:
     void requestSignature(int page, QRectF rect);
     void requestCrop(int page, QRectF rect);
     void requestSnapshot(int page, QRectF rect);
+    void requestFormField(int page, QRectF rect);                 // a box was drawn with the form tool
+    void formFieldClicked(int page, QPointF pos, QPoint globalPos);  // a click with the form tool
     void annotationActivated(int page, int index);
     void redactionMarksChanged();
     void statusMessage(const QString& msg);

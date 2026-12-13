@@ -13,7 +13,7 @@
 
 ### יכולות
 - **צפייה**: גלילה רציפה, תצוגת ספר, התאמה לרוחב/לדף, תמונות ממוזערות, סימניות, חיפוש (כולל עברית), מצב כהה.
-- **טפסים**: מילוי שדות טופס, שיטוח טפסים.
+- **טפסים**: מילוי טפסים, יצירת טפסים חדשים (שדות טקסט, תיבות סימון, לחצני בחירה, רשימות נפתחות ותיבות רשימה) ושיטוח טפסים.
 - **הערות**: הדגשה, קו תחתון, קו חוצה, פתקים, ציור חופשי, מלבנים, אליפסות, קווים וחצים, הוספת טקסט בכל שפה (כולל עברית מימין לשמאל), הוספת תמונות.
 - **דפים**: סיבוב, מחיקה, הוספה (דף ריק / מקובץ / מתמונות), חילוץ, גרירה לשינוי סדר, פיצול, איחוד קבצים, חיתוך, כמה דפים לגיליון, היפוך סדר.
 - **עריכת תוכן**: סימן מים, כותרות עליונות/תחתונות ומספרי עמודים, מספור בייטס, הזזה ומחיקה של אובייקטים בדף.
@@ -36,7 +36,7 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 
 ### Features
 - **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
-- **Forms**: fill interactive forms, flatten.
+- **Forms**: fill interactive forms, create new ones (text fields, check boxes, radio buttons, drop-down lists, list boxes), flatten.
 - **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.
 - **Pages**: rotate, delete, insert (blank / from file / from images), extract, drag-and-drop reorder, split, combine, crop, N-up, reverse.
 - **Content**: watermarks, headers/footers/page numbers, Bates numbering, move/delete page objects.

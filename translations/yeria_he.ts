@@ -1332,6 +1332,50 @@ For example: names, ID numbers, phone numbers:</source>
         <source>Delete page %1?</source>
         <translation>למחוק את דף %1?</translation>
     </message>
+    <message>
+        <source>Form field</source>
+        <translation>שדה טופס</translation>
+    </message>
+    <message>
+        <source>This document is signed. Changing its form fields will invalidate the existing signatures.
+
+Continue?</source>
+        <translation>המסמך הזה חתום. שינוי שדות הטופס יבטל את החתימות הקיימות.
+
+להמשיך?</translation>
+    </message>
+    <message>
+        <source>add form fields</source>
+        <translation>להוסיף שדות טופס</translation>
+    </message>
+    <message>
+        <source>Add form field</source>
+        <translation>הוספת שדה טופס</translation>
+    </message>
+    <message>
+        <source>Field "%1" added. Draw another box to add more fields.</source>
+        <translation>השדה "%1" נוסף. אפשר לצייר מסגרת נוספת כדי להוסיף עוד שדות.</translation>
+    </message>
+    <message>
+        <source>Add a field here...</source>
+        <translation>הוספת שדה כאן...</translation>
+    </message>
+    <message>
+        <source>Delete field "%1"</source>
+        <translation>מחיקת השדה "%1"</translation>
+    </message>
+    <message>
+        <source>delete form fields</source>
+        <translation>למחוק שדות טופס</translation>
+    </message>
+    <message>
+        <source>Delete form field</source>
+        <translation>מחיקת שדה טופס</translation>
+    </message>
+    <message>
+        <source>Field "%1" deleted</source>
+        <translation>השדה "%1" נמחק</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -1449,6 +1493,141 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Export</source>
         <translation>ייצוא</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::FieldDialog</name>
+    <message>
+        <source>Form field</source>
+        <translation>שדה טופס</translation>
+    </message>
+    <message>
+        <source>Text field</source>
+        <translation>שדה טקסט</translation>
+    </message>
+    <message>
+        <source>Check box</source>
+        <translation>תיבת סימון</translation>
+    </message>
+    <message>
+        <source>Radio button</source>
+        <translation>לחצן בחירה</translation>
+    </message>
+    <message>
+        <source>Drop-down list</source>
+        <translation>רשימה נפתחת</translation>
+    </message>
+    <message>
+        <source>List box</source>
+        <translation>תיבת רשימה</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>סוג:</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>שם:</translation>
+    </message>
+    <message>
+        <source>Shown when the mouse is over the field</source>
+        <translation>מוצג כשהעכבר מעל השדה</translation>
+    </message>
+    <message>
+        <source>Tooltip:</source>
+        <translation>טקסט עזרה:</translation>
+    </message>
+    <message>
+        <source>Default value:</source>
+        <translation>ערך ברירת מחדל:</translation>
+    </message>
+    <message>
+        <source>One item per line</source>
+        <translation>פריט אחד בכל שורה</translation>
+    </message>
+    <message>
+        <source>Items:</source>
+        <translation>פריטים:</translation>
+    </message>
+    <message>
+        <source>For example: Yes</source>
+        <translation>לדוגמה: Yes</translation>
+    </message>
+    <message>
+        <source>Value when selected:</source>
+        <translation>ערך כשמסומן:</translation>
+    </message>
+    <message>
+        <source>Selected by default</source>
+        <translation>מסומן כברירת מחדל</translation>
+    </message>
+    <message>
+        <source>Multiple lines</source>
+        <translation>כמה שורות</translation>
+    </message>
+    <message>
+        <source>Allow typing a value that is not in the list</source>
+        <translation>לאפשר להקליד ערך שלא נמצא ברשימה</translation>
+    </message>
+    <message>
+        <source>No limit</source>
+        <translation>ללא הגבלה</translation>
+    </message>
+    <message>
+        <source>Maximum length:</source>
+        <translation>אורך מרבי:</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>אוטומטי</translation>
+    </message>
+    <message>
+        <source>Font size:</source>
+        <translation>גודל גופן:</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>ימין</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>מרכז</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>שמאל</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>יישור:</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>שדה חובה</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>לקריאה בלבד</translation>
+    </message>
+    <message>
+        <source>Radio buttons with the same name form a group: only one of them can be selected.</source>
+        <translation>לחצני בחירה עם אותו שם הם קבוצה אחת: אפשר לבחור רק אחד מהם.</translation>
+    </message>
+    <message>
+        <source>Add field</source>
+        <translation>הוספת שדה</translation>
+    </message>
+    <message>
+        <source>Please enter a field name (without dots).</source>
+        <translation>נא להזין שם לשדה (בלי נקודות).</translation>
+    </message>
+    <message>
+        <source>A field named "%1" already exists. Please choose another name.</source>
+        <translation>כבר קיים שדה בשם "%1". נא לבחור שם אחר.</translation>
+    </message>
+    <message>
+        <source>Please enter at least one item.</source>
+        <translation>נא להזין לפחות פריט אחד.</translation>
     </message>
 </context>
 <context>
@@ -2124,6 +2303,18 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Done. Restart Claude Desktop to use Yeria.</source>
         <translation>בוצע. הפעילו מחדש את Claude Desktop כדי להשתמש ביריעה.</translation>
+    </message>
+    <message>
+        <source>Add form field</source>
+        <translation>הוספת שדה טופס</translation>
+    </message>
+    <message>
+        <source>Add form field: draw a box on the page. Click a field to delete it.</source>
+        <translation>הוספת שדה טופס: מציירים מסגרת על הדף. לחיצה על שדה קיים מאפשרת למחוק אותו.</translation>
+    </message>
+    <message>
+        <source>F&amp;orms</source>
+        <translation>&amp;טפסים</translation>
     </message>
 </context>
 <context>

@@ -5,12 +5,18 @@
 #include <qpdf/DLL.h>
 #include <qpdf/Pl_Flate.hh>
 #include <qpdf/QPDF.hh>
+#include <qpdf/QPDFAcroFormDocumentHelper.hh>
+#include <qpdf/QPDFAnnotationObjectHelper.hh>
+#include <qpdf/QPDFFormFieldObjectHelper.hh>
 #include <qpdf/QPDFExc.hh>
 #include <qpdf/QPDFObjectHandle.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFWriter.hh>
 
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <functional>
 #include <memory>
 
@@ -120,6 +126,362 @@ Result setInfo(const QByteArray& in, const QByteArray& password, const QMap<QStr
         QPDFWriter w(*pdf);
         w.setOutputMemory();
         r.data = writeOut(w);
+        collectWarnings(*pdf, r);
+    });
+}
+
+// ===================================================================== form building
+namespace {
+
+constexpr int kFfReadOnly = 1 << 0, kFfRequired = 1 << 1, kFfMultiline = 1 << 12, kFfNoToggleToOff = 1 << 14,
+              kFfRadio = 1 << 15, kFfCombo = 1 << 17, kFfEdit = 1 << 18;
+
+std::string num(double v) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.3f", v);
+    std::string s(b);
+    while (!s.empty() && s.back() == '0') s.pop_back();
+    if (!s.empty() && s.back() == '.') s.pop_back();
+    return s.empty() || s == "-" ? "0" : s;
+}
+
+QPDFObjectHandle text(const QString& s) { return QPDFObjectHandle::newUnicodeString(utf8(s)); }
+
+QPDFObjectHandle fontDict(const char* base) {
+    auto f = QPDFObjectHandle::newDictionary();
+    f.replaceKey("/Type", QPDFObjectHandle::newName("/Font"));
+    f.replaceKey("/Subtype", QPDFObjectHandle::newName("/Type1"));
+    f.replaceKey("/BaseFont", QPDFObjectHandle::newName(base));
+    if (std::string(base) != "/ZapfDingbats") f.replaceKey("/Encoding", QPDFObjectHandle::newName("/WinAnsiEncoding"));
+    return f;
+}
+
+// Makes sure the document has an /AcroForm with default resources (Helvetica and ZapfDingbats).
+QPDFObjectHandle ensureAcroForm(QPDF& pdf) {
+    QPDFObjectHandle root = pdf.getRoot();
+    QPDFObjectHandle af = root.getKey("/AcroForm");
+    if (!af.isDictionary()) {
+        af = pdf.makeIndirectObject(QPDFObjectHandle::newDictionary());
+        root.replaceKey("/AcroForm", af);
+    }
+    if (!af.getKey("/Fields").isArray()) af.replaceKey("/Fields", QPDFObjectHandle::newArray());
+    QPDFObjectHandle dr = af.getKey("/DR");
+    if (!dr.isDictionary()) {
+        dr = QPDFObjectHandle::newDictionary();
+        af.replaceKey("/DR", dr);
+    }
+    QPDFObjectHandle fonts = dr.getKey("/Font");
+    if (!fonts.isDictionary()) {
+        fonts = QPDFObjectHandle::newDictionary();
+        dr.replaceKey("/Font", fonts);
+    }
+    if (!fonts.hasKey("/Helv")) fonts.replaceKey("/Helv", pdf.makeIndirectObject(fontDict("/Helvetica")));
+    if (!fonts.hasKey("/ZaDb")) fonts.replaceKey("/ZaDb", pdf.makeIndirectObject(fontDict("/ZapfDingbats")));
+    if (!af.getKey("/DA").isString()) af.replaceKey("/DA", QPDFObjectHandle::newString("/Helv 0 Tf 0 g"));
+    return af;
+}
+
+// Width/height of the field's content box: swapped on pages turned by 90/270 degrees.
+void boxSize(const FieldSpec& s, double& w, double& h) {
+    w = s.rect.width();
+    h = s.rect.height();
+    if (s.rotation % 180 != 0) std::swap(w, h);
+}
+
+std::string matrixFor(const FieldSpec& s) {
+    // /Matrix that turns the upright content box onto the rotated page (PDF 12.5.5)
+    double w, h;
+    boxSize(s, w, h);
+    switch (((s.rotation % 360) + 360) % 360) {
+    case 90: return "[0 1 -1 0 " + num(h) + " 0]";
+    case 180: return "[-1 0 0 -1 " + num(w) + " " + num(h) + "]";
+    case 270: return "[0 -1 1 0 0 " + num(w) + "]";
+    default: return "[1 0 0 1 0 0]";
+    }
+}
+
+QPDFObjectHandle formXObject(QPDF& pdf, const FieldSpec& s, const std::string& content, bool zapf) {
+    double w, h;
+    boxSize(s, w, h);
+    QPDFObjectHandle dict = QPDFObjectHandle::parse("<< /Type /XObject /Subtype /Form /BBox [0 0 " + num(w) + " " + num(h) +
+                                                    "] /Matrix " + matrixFor(s) + " >>");
+    const char* key = zapf ? "/ZaDb" : "/Helv";
+    auto fonts = QPDFObjectHandle::newDictionary();
+    fonts.replaceKey(key, pdf.getRoot().getKey("/AcroForm").getKey("/DR").getKey("/Font").getKey(key));
+    auto res = QPDFObjectHandle::newDictionary();
+    res.replaceKey("/Font", fonts);
+    dict.replaceKey("/Resources", res);
+    QPDFObjectHandle st = QPDFObjectHandle::newStream(&pdf, content);
+    st.replaceDict(dict);
+    return st;
+}
+
+std::string frame(const FieldSpec& s, bool round) {
+    double w, h;
+    boxSize(s, w, h);
+    if (round) {  // circle for radio buttons (4 Bezier arcs)
+        double r = std::min(w, h) / 2 - 0.5, cx = w / 2, cy = h / 2, k = r * 0.5523;
+        auto P = [&](double x, double y) { return num(cx + x) + " " + num(cy + y) + " "; };
+        return "1 g 0.4 G 1 w " + P(r, 0) + "m " + P(r, k) + P(k, r) + P(0, r) + "c " + P(-k, r) + P(-r, k) + P(-r, 0) + "c " +
+               P(-r, -k) + P(-k, -r) + P(0, -r) + "c " + P(k, -r) + P(r, -k) + P(r, 0) + "c b\n";
+    }
+    return "1 g 0.4 G 1 w 0.5 0.5 " + num(w - 1) + " " + num(h - 1) + " re b\n";
+}
+
+QPDFObjectHandle mk(const FieldSpec& s, const char* caption) {
+    std::string m = "<< /BC [0.4 0.4 0.4] /BG [1 1 1]";
+    if (s.rotation % 360) m += " /R " + std::to_string(((s.rotation % 360) + 360) % 360);
+    if (caption) m += std::string(" /CA (") + caption + ")";
+    return QPDFObjectHandle::parse(m + " >>");
+}
+
+std::string nameToken(const QString& s) {
+    std::string out = "/";
+    for (unsigned char c : utf8(s.isEmpty() ? QStringLiteral("Yes") : s)) {
+        if (c > 32 && c < 127 && !std::strchr("()<>[]{}/%#", c)) out += char(c);
+        else {
+            char b[4];
+            std::snprintf(b, sizeof b, "#%02X", c);
+            out += b;
+        }
+    }
+    return out;
+}
+
+bool isLatin1(const QString& s) {
+    for (QChar c : s)
+        if (c.unicode() > 0xFF) return false;
+    return true;
+}
+
+}  // namespace
+
+Result addField(const QByteArray& in, const QByteArray& password, const FieldSpec& s) {
+    return guarded([&](Result& r) {
+        auto pdf = openPdf(in, password);
+        auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        if (s.page < 0 || s.page >= int(pages.size())) throw std::runtime_error("Invalid page");
+        QPDFObjectHandle pageObj = pages[size_t(s.page)].getObjectHandle();
+        QPDFObjectHandle af = ensureAcroForm(*pdf);
+        QPDFObjectHandle fields = af.getKey("/Fields");
+
+        const QRectF& rc = s.rect;
+        auto widget = QPDFObjectHandle::newDictionary();
+        widget.replaceKey("/Type", QPDFObjectHandle::newName("/Annot"));
+        widget.replaceKey("/Subtype", QPDFObjectHandle::newName("/Widget"));
+        widget.replaceKey("/Rect", QPDFObjectHandle::parse("[" + num(rc.left()) + " " + num(rc.top()) + " " + num(rc.right()) + " " +
+                                                             num(rc.bottom()) + "]"));
+        widget.replaceKey("/F", QPDFObjectHandle::newInteger(4));  // print
+        widget.replaceKey("/P", pageObj);
+        widget.replaceKey("/BS", QPDFObjectHandle::parse("<< /W 1 /S /S >>"));
+        if (!s.tooltip.isEmpty()) widget.replaceKey("/TU", text(s.tooltip));
+
+        int ff = (s.readOnly ? kFfReadOnly : 0) | (s.required ? kFfRequired : 0);
+        double w, h;
+        boxSize(s, w, h);
+        const std::string fs = s.fontSize > 0 ? num(s.fontSize) : "0";
+        QPDFObjectHandle field = widget;  // a field with a single widget is one merged dictionary
+        bool isTopLevel = true;
+        bool needAppearances = false;
+
+        switch (s.kind) {
+        case FieldKind::Text:
+        case FieldKind::ComboBox:
+        case FieldKind::ListBox: {
+            const bool isText = s.kind == FieldKind::Text;
+            widget.replaceKey("/FT", QPDFObjectHandle::newName(isText ? "/Tx" : "/Ch"));
+            widget.replaceKey("/DA", QPDFObjectHandle::newString("/Helv " + fs + " Tf 0 g"));
+            widget.replaceKey("/MK", mk(s, nullptr));
+            if (s.alignment) widget.replaceKey("/Q", QPDFObjectHandle::newInteger(s.alignment));
+            if (isText) {
+                if (s.multiline) ff |= kFfMultiline;
+                if (s.maxLength > 0) widget.replaceKey("/MaxLen", QPDFObjectHandle::newInteger(s.maxLength));
+            } else {
+                if (s.kind == FieldKind::ComboBox) ff |= kFfCombo | (s.editable ? kFfEdit : 0);
+                auto opt = QPDFObjectHandle::newArray();
+                for (const QString& o : s.options) opt.appendItem(text(o));
+                widget.replaceKey("/Opt", opt);
+            }
+            if (!s.value.isEmpty()) {
+                widget.replaceKey("/V", text(s.value));
+                widget.replaceKey("/DV", text(s.value));
+            }
+            // an empty, framed appearance; qpdf fills in the value where it can
+            auto ap = QPDFObjectHandle::newDictionary();
+            ap.replaceKey("/N", formXObject(*pdf, s, frame(s, false) + "/Tx BMC\nEMC\n", false));
+            widget.replaceKey("/AP", ap);
+            break;
+        }
+        case FieldKind::CheckBox: {
+            const std::string on = nameToken(s.exportValue);
+            widget.replaceKey("/FT", QPDFObjectHandle::newName("/Btn"));
+            widget.replaceKey("/DA", QPDFObjectHandle::newString("/ZaDb 0 Tf 0 g"));
+            widget.replaceKey("/MK", mk(s, "4"));
+            const double size = s.fontSize > 0 ? s.fontSize : std::min(w, h) * 0.8;
+            const std::string mark = "q BT 0 g /ZaDb " + num(size) + " Tf " + num((w - size * 0.846) / 2) + " " +
+                                     num((h - size * 0.7) / 2 + size * 0.05) + " Td (4) Tj ET Q\n";
+            auto n = QPDFObjectHandle::newDictionary();
+            n.replaceKey(on, formXObject(*pdf, s, frame(s, false) + mark, true));
+            n.replaceKey("/Off", formXObject(*pdf, s, frame(s, false), true));
+            auto ap = QPDFObjectHandle::newDictionary();
+            ap.replaceKey("/N", n);
+            widget.replaceKey("/AP", ap);
+            const bool checked = s.value == "1";
+            widget.replaceKey("/V", QPDFObjectHandle::newName(checked ? on : "/Off"));
+            widget.replaceKey("/AS", QPDFObjectHandle::newName(checked ? on : "/Off"));
+            break;
+        }
+        case FieldKind::Radio: {
+            // find an existing radio group with this name, or create one
+            QPDFObjectHandle group;
+            for (int i = 0; i < fields.getArrayNItems(); ++i) {
+                QPDFObjectHandle f = fields.getArrayItem(i);
+                if (f.isDictionary() && f.getKey("/T").isString() && f.getKey("/T").getUTF8Value() == utf8(s.name) &&
+                    f.getKey("/Kids").isArray() && (f.getKey("/Ff").isInteger() ? f.getKey("/Ff").getIntValue() : 0) & kFfRadio) {
+                    group = f;
+                    break;
+                }
+            }
+            if (!group.isInitialized()) {
+                group = pdf->makeIndirectObject(QPDFObjectHandle::newDictionary());
+                group.replaceKey("/FT", QPDFObjectHandle::newName("/Btn"));
+                group.replaceKey("/T", text(s.name));
+                group.replaceKey("/Ff", QPDFObjectHandle::newInteger(kFfRadio | kFfNoToggleToOff | ff));
+                group.replaceKey("/Kids", QPDFObjectHandle::newArray());
+                group.replaceKey("/V", QPDFObjectHandle::newName("/Off"));
+                group.replaceKey("/DA", QPDFObjectHandle::newString("/ZaDb 0 Tf 0 g"));
+                if (!s.tooltip.isEmpty()) group.replaceKey("/TU", text(s.tooltip));
+                fields.appendItem(group);
+            }
+            QString ev = s.exportValue;
+            if (ev.isEmpty()) ev = QStringLiteral("Choice%1").arg(group.getKey("/Kids").getArrayNItems() + 1);
+            const std::string on = nameToken(ev);
+            widget.replaceKey("/MK", mk(s, "l"));
+            widget.replaceKey("/DA", QPDFObjectHandle::newString("/ZaDb 0 Tf 0 g"));
+            const double d = std::min(w, h) * 0.45;
+            const std::string dot = "q BT 0 g /ZaDb " + num(d) + " Tf " + num((w - d * 0.791) / 2) + " " + num((h - d * 0.71) / 2) +
+                                    " Td (l) Tj ET Q\n";
+            auto n = QPDFObjectHandle::newDictionary();
+            n.replaceKey(on, formXObject(*pdf, s, frame(s, true) + dot, true));
+            n.replaceKey("/Off", formXObject(*pdf, s, frame(s, true), true));
+            auto ap = QPDFObjectHandle::newDictionary();
+            ap.replaceKey("/N", n);
+            widget.replaceKey("/AP", ap);
+            widget.replaceKey("/Parent", group);
+            const bool checked = s.value == "1";
+            widget.replaceKey("/AS", QPDFObjectHandle::newName(checked ? on : "/Off"));
+            if (checked) {  // only one button of the group can be on
+                group.replaceKey("/V", QPDFObjectHandle::newName(on));
+                QPDFObjectHandle kids = group.getKey("/Kids");
+                for (int i = 0; i < kids.getArrayNItems(); ++i) kids.getArrayItem(i).replaceKey("/AS", QPDFObjectHandle::newName("/Off"));
+            }
+            isTopLevel = false;  // the widget is a kid, not a top-level field
+            QPDFObjectHandle wref = pdf->makeIndirectObject(widget);
+            group.getKey("/Kids").appendItem(wref);
+            widget = wref;
+            break;
+        }
+        }
+        if (isTopLevel) {
+            field.replaceKey("/T", text(s.name));
+            if (ff) field.replaceKey("/Ff", QPDFObjectHandle::newInteger(ff));
+            widget = pdf->makeIndirectObject(field);
+            fields.appendItem(widget);
+        }
+        QPDFObjectHandle annots = pageObj.getKey("/Annots");
+        if (!annots.isArray()) {
+            annots = QPDFObjectHandle::newArray();
+            pageObj.replaceKey("/Annots", annots);
+        }
+        annots.appendItem(widget);
+
+        if ((s.kind == FieldKind::Text || s.kind == FieldKind::ComboBox || s.kind == FieldKind::ListBox) && !s.value.isEmpty()) {
+            if (isLatin1(s.value)) {
+                QPDFFormFieldObjectHelper ffh(widget);
+                QPDFAnnotationObjectHelper aoh(widget);
+                ffh.generateAppearance(aoh);
+            } else {
+                needAppearances = true;  // let the viewer draw text qpdf cannot encode (e.g. Hebrew)
+            }
+        }
+        if (needAppearances) af.replaceKey("/NeedAppearances", QPDFObjectHandle::newBool(true));
+
+        QPDFWriter wr(*pdf);
+        wr.setOutputMemory();
+        r.data = writeOut(wr);
+        collectWarnings(*pdf, r);
+    });
+}
+
+static FieldKind kindOf(QPDFFormFieldObjectHelper& f) {
+    const std::string ft = f.getFieldType();
+    const int flags = f.getFlags();
+    if (ft == "/Btn") return (flags & kFfRadio) ? FieldKind::Radio : FieldKind::CheckBox;
+    if (ft == "/Ch") return (flags & kFfCombo) ? FieldKind::ComboBox : FieldKind::ListBox;
+    return FieldKind::Text;
+}
+
+static QRectF rectOf(QPDFObjectHandle annot) {
+    QPDFObjectHandle a = annot.getKey("/Rect");
+    if (!a.isArray() || a.getArrayNItems() != 4) return {};
+    double v[4];
+    for (int i = 0; i < 4; ++i) {
+        QPDFObjectHandle n = a.getArrayItem(i);
+        v[i] = n.isNumber() ? n.getNumericValue() : 0;
+    }
+    return QRectF(QPointF(std::min(v[0], v[2]), std::min(v[1], v[3])), QPointF(std::max(v[0], v[2]), std::max(v[1], v[3])));
+}
+
+QVector<FieldInfo> listFields(const QByteArray& in, const QByteArray& password) {
+    QVector<FieldInfo> out;
+    try {
+        auto pdf = openPdf(in, password);
+        QPDFAcroFormDocumentHelper afdh(*pdf);
+        auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        for (size_t p = 0; p < pages.size(); ++p) {
+            for (auto& w : afdh.getWidgetAnnotationsForPage(pages[p])) {
+                QPDFFormFieldObjectHelper f = afdh.getFieldForAnnotation(w);
+                out.push_back({QString::fromStdString(f.getFullyQualifiedName()), kindOf(f), int(p), rectOf(w.getObjectHandle())});
+            }
+        }
+    } catch (const std::exception&) {
+    }
+    return out;
+}
+
+Result removeFieldAt(const QByteArray& in, const QByteArray& password, int page, QPointF pt, QString* removedName) {
+    return guarded([&](Result& r) {
+        auto pdf = openPdf(in, password);
+        QPDFAcroFormDocumentHelper afdh(*pdf);
+        auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        if (page < 0 || page >= int(pages.size())) throw std::runtime_error("Invalid page");
+        QPDFObjectHandle hit;
+        for (auto& w : afdh.getWidgetAnnotationsForPage(pages[size_t(page)]))
+            if (rectOf(w.getObjectHandle()).contains(pt)) hit = w.getObjectHandle();  // topmost wins
+        if (!hit.isInitialized()) throw std::runtime_error("There is no form field here.");
+        QPDFFormFieldObjectHelper field = afdh.getFieldForAnnotation(QPDFAnnotationObjectHelper(hit));
+        if (removedName) *removedName = QString::fromStdString(field.getFullyQualifiedName());
+
+        // remove the widget from the page
+        QPDFObjectHandle pageObj = pages[size_t(page)].getObjectHandle();
+        QPDFObjectHandle annots = pageObj.getKey("/Annots");
+        if (annots.isArray())
+            for (int i = annots.getArrayNItems() - 1; i >= 0; --i)
+                if (annots.getArrayItem(i).isSameObjectAs(hit)) annots.eraseItem(i);
+        // remove it from its parent's kids, and drop fields that become empty
+        QPDFObjectHandle node = hit;
+        for (;;) {
+            QPDFObjectHandle parent = node.getKey("/Parent");
+            QPDFObjectHandle list = parent.isDictionary() ? parent.getKey("/Kids") : pdf->getRoot().getKey("/AcroForm").getKey("/Fields");
+            if (list.isArray())
+                for (int i = list.getArrayNItems() - 1; i >= 0; --i)
+                    if (list.getArrayItem(i).isSameObjectAs(node)) list.eraseItem(i);
+            if (!parent.isDictionary() || (list.isArray() && list.getArrayNItems() > 0)) break;
+            node = parent;
+        }
+        QPDFWriter wr(*pdf);
+        wr.setOutputMemory();
+        r.data = writeOut(wr);
         collectWarnings(*pdf, r);
     });
 }

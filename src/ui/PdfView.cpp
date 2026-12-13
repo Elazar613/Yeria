@@ -922,6 +922,10 @@ void PdfView::finishRubberBand(QPoint endPos) {
     case Tool::Snapshot:
         if (!tiny) emit requestSnapshot(m_pressPage, pt);
         break;
+    case Tool::FormField:
+        if (tiny) emit formFieldClicked(m_pressPage, m_pressPt, viewport()->mapToGlobal(endPos));
+        else emit requestFormField(m_pressPage, pt);
+        break;
     case Tool::Highlight:
     case Tool::Underline:
     case Tool::Strikeout:

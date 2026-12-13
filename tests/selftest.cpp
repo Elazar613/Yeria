@@ -260,6 +260,73 @@ int main(int argc, char** argv) {
     QJsonObject over = mcp.callTool("pdf_rotate", {{"path", out.filePath("edited.pdf")}, {"angle", 90}, {"output", out.filePath("edited.pdf")}});
     check(over["isError"].toBool(), "MCP refuses to overwrite without permission");
 
+    // ---- form building
+    {
+        using qpdftools::FieldKind;
+        auto base = PdfDocument::open(in, {}, &st);
+        QByteArray bytes = base->saveToBytes();
+        auto add = [&](FieldKind k, const QString& name, QRectF r, const QString& value, QStringList opts = {}) {
+            qpdftools::FieldSpec s;
+            s.kind = k;
+            s.page = 0;
+            s.rect = r;
+            s.name = name;
+            s.value = value;
+            s.options = opts;
+            s.alignment = 2;
+            auto res = qpdftools::addField(bytes, {}, s);
+            check(res.ok(), "add form field " + name + " " + res.error);
+            if (res.ok()) bytes = res.data;
+        };
+        add(FieldKind::Text, "Name", QRectF(300, 700, 200, 22), "Hello");
+        add(FieldKind::Text, QStringLiteral("שם"), QRectF(300, 670, 200, 22), QStringLiteral("שלום"));
+        add(FieldKind::CheckBox, "Agree", QRectF(300, 640, 16, 16), "1");
+        add(FieldKind::Radio, "Gender", QRectF(300, 610, 16, 16), "1");
+        add(FieldKind::Radio, "Gender", QRectF(330, 610, 16, 16), "");
+        add(FieldKind::ComboBox, "City", QRectF(300, 580, 150, 22), "", {QStringLiteral("ירושלים"), "Haifa"});
+        add(FieldKind::ListBox, "Items", QRectF(300, 500, 150, 60), "", {"One", "Two", "Three"});
+        auto fields = qpdftools::listFields(bytes, {});
+        check(fields.size() == 7, QStringLiteral("form widgets listed: %1").arg(fields.size()));
+        int radios = 0;
+        for (const auto& f : fields) radios += f.kind == FieldKind::Radio && f.name == "Gender";
+        check(radios == 2, "two radio buttons share one group");
+
+        auto fd = PdfDocument::fromData(bytes, {}, &st);
+        check(fd != nullptr, "reopen document with new fields");
+        if (fd) {
+            QSet<int> types;
+            {
+                YERIA_PDFIUM_LOCK;
+                auto core = fd->core();
+                FPDF_PAGE pg = core->page(0);
+                for (int i = 0; i < FPDFPage_GetAnnotCount(pg); ++i) {
+                    FPDF_ANNOTATION a = FPDFPage_GetAnnot(pg, i);
+                    if (FPDFAnnot_GetSubtype(a) == FPDF_ANNOT_WIDGET) types.insert(FPDFAnnot_GetFormFieldType(core->form, a));
+                    FPDFPage_CloseAnnot(a);
+                }
+            }
+            check(types.contains(FPDF_FORMFIELD_TEXTFIELD) && types.contains(FPDF_FORMFIELD_CHECKBOX) &&
+                      types.contains(FPDF_FORMFIELD_RADIOBUTTON) && types.contains(FPDF_FORMFIELD_COMBOBOX) &&
+                      types.contains(FPDF_FORMFIELD_LISTBOX),
+                  QStringLiteral("PDFium sees all field types (%1 kinds)").arg(types.size()));
+            // the checked box draws a check mark
+            QImage pg = fd->render(0, 2.0, true);
+            PageGeom g = fd->pageGeom(0);
+            QRect box = QRectF(g.toView(QRectF(302, 642, 12, 12)).topLeft() * 2, g.toView(QRectF(302, 642, 12, 12)).size() * 2).toRect();
+            int dark = 0;
+            for (int y = box.top(); y <= box.bottom(); ++y)
+                for (int x = box.left(); x <= box.right(); ++x)
+                    if (qGray(pg.pixel(x, y)) < 100) ++dark;
+            check(dark > 10, QStringLiteral("check box appearance is drawn (%1 dark px)").arg(dark));
+            check(fd->saveAs(out.filePath("forms.pdf"), &err), "save forms.pdf " + err);
+        }
+        QString removed;
+        auto rm = qpdftools::removeFieldAt(bytes, {}, 0, QPointF(308, 648), &removed);
+        check(rm.ok() && removed == "Agree" && qpdftools::listFields(rm.data, {}).size() == 6, "delete a form field: " + removed);
+        auto rm2 = qpdftools::removeFieldAt(rm.data, {}, 0, QPointF(338, 618), &removed);
+        check(rm2.ok() && qpdftools::listFields(rm2.data, {}).size() == 5, "delete one radio button, keep its group");
+    }
+
     RenderWorker::shutdown();
     printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);
     return g_fail ? 1 : 0;

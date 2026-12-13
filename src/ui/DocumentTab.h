@@ -106,6 +106,9 @@ private slots:
     void onRequestSignature(int page, QRectF rect);
     void onRequestCrop(int page, QRectF rect);
     void onRequestSnapshot(int page, QRectF rect);
+    void onRequestFormField(int page, QRectF rect);
+    void onFormFieldClicked(int page, QPointF pos, QPoint globalPos);
+    bool confirmFormEditOnSigned();
     void onAnnotationActivated(int page, int index);
     void onContextMenu(int page, QPointF pos, QPoint global);
     void runSearch();
