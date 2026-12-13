@@ -11,7 +11,7 @@
 #include <QPointer>
 #include <QTimer>
 
-class QLineEdit;
+class QPlainTextEdit;
 
 namespace yeria {
 
@@ -189,11 +189,11 @@ private:
     QMap<int, QVector<QRectF>> m_redactions;
 
     // in-place text editing (Tool::EditText)
-    void beginTextEdit(const textedit::TextLine& line);
+    void beginTextEdit(const textedit::Paragraph& para);
     void endTextEdit(bool commit);
     void placeTextEditor();
-    QPointer<QLineEdit> m_textEditor;
-    textedit::TextLine m_editLine;
+    QPointer<QPlainTextEdit> m_textEditor;
+    textedit::Paragraph m_editPara;
 };
 
 }  // namespace yeria

@@ -2,21 +2,21 @@
 
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
+#include "core/QpdfTools.h"
 #include "core/Stamper.h"
 
 #include <QCoreApplication>
 #include <QFontDatabase>
-#include <QFile>
 #include <QFontMetricsF>
-#include <QRawFont>
-#include <QSettings>
 #include <QImage>
 #include <QSet>
 #include <QTextBoundaryFinder>
 #include <QTextOption>
 
 #include <fpdf_edit.h>
+#include <fpdf_ppo.h>
 #include <fpdf_text.h>
+#include <fpdf_transformpage.h>
 
 #include <algorithm>
 #include <cmath>
@@ -140,7 +140,7 @@ QString objText(FPDF_PAGEOBJECT o, FPDF_TEXTPAGE tp) {
         .replace(QChar(0x00AD), QChar('-'));  // PDFium reports some hyphens as soft hyphens
 }
 
-QVector<TextObj> textObjects(FPDF_PAGE p, FPDF_TEXTPAGE tp) {
+QVector<TextObj> textObjects(FPDF_PAGE p, FPDF_TEXTPAGE tp, bool withText = true) {
     QVector<TextObj> out;
     const int n = FPDFPage_CountObjects(p);
     for (int i = 0; i < n; ++i) {
@@ -160,7 +160,7 @@ QVector<TextObj> textObjects(FPDF_PAGE p, FPDF_TEXTPAGE tp) {
         unsigned R = 0, G = 0, B = 0, A = 255;
         FPDFPageObj_GetFillColor(o, &R, &G, &B, &A);
         t.rgba = (R << 24) | (G << 16) | (B << 8) | A;
-        t.text = objText(o, tp);
+        if (withText) t.text = objText(o, tp);
         out.push_back(t);
     }
     return out;
@@ -180,7 +180,7 @@ QString fontFamily(FPDF_FONT f) {
 
 }  // namespace
 
-TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos) {
+TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
     TextLine line;
     YERIA_PDFIUM_LOCK;
     auto core = doc.core();
@@ -188,12 +188,14 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos) {
     FPDF_TEXTPAGE tp = core->textPage(page);
     if (!p || !tp) return line;
     const PageGeom g = core->geom(page);
-    const QVector<TextObj> objs = textObjects(p, tp);
+    QVector<TextObj> objs = textObjects(p, tp, false);  // text is read only where needed (it is the slow part)
     int hit = -1;
     double bestArea = 1e18;
     for (int i = 0; i < objs.size(); ++i) {
         QRectF v = g.toView(objs[i].pdf);
-        if (!v.adjusted(-1.5, -1.5, 1.5, 1.5).contains(viewPos) || objs[i].text.trimmed().isEmpty()) continue;
+        if (!v.adjusted(-1.5, -1.5, 1.5, 1.5).contains(viewPos)) continue;
+        objs[i].text = objText(objs[i].obj, tp);
+        if (objs[i].text.trimmed().isEmpty()) continue;
         double area = v.width() * v.height();
         if (area < bestArea) {
             bestArea = area;
@@ -207,7 +209,9 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos) {
     QVector<const TextObj*> same;
     for (const TextObj& t : objs) {
         if (&t != &h && !(upright(h.m) && upright(t.m))) continue;
-        if (t.font != h.font || std::abs(t.size - h.size) > 0.05 || t.rgba != h.rgba || std::abs(t.m.f - h.m.f) > 0.5) continue;
+        if (std::abs(t.m.f - h.m.f) > 0.5) continue;
+        if (anyFont ? std::abs(t.size - h.size) > 0.25 * h.size : (t.font != h.font || std::abs(t.size - h.size) > 0.05 || t.rgba != h.rgba))
+            continue;
         same.push_back(&t);
     }
     std::sort(same.begin(), same.end(), [](const TextObj* a, const TextObj* b) { return a->pdf.left() < b->pdf.left(); });
@@ -220,7 +224,8 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos) {
     QString visual;
     QRectF pdfRect;
     for (int i = first; i <= last; ++i) {
-        const TextObj* t = same[i];
+        TextObj* t = const_cast<TextObj*>(same[i]);
+        if (t->text.isEmpty()) t->text = objText(t->obj, tp);
         if (i > first) {
             const double gap = t->pdf.left() - same[i - 1]->pdf.right();
             if (gap > h.size * 0.25 && !visual.endsWith(' ') && !t->text.startsWith(' ')) visual += ' ';
@@ -277,6 +282,7 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos) {
     line.rtl = visualLineIsRtl(visual);
     line.text = reorder(visual, line.rtl).trimmed();
     line.viewRect = g.toView(pdfRect);
+    line.baselineY = g.toView(QPointF(h.m.e, h.m.f)).y();
     line.fontSize = h.size;
     line.color = QColor(int(h.rgba >> 24), int((h.rgba >> 16) & 255), int((h.rgba >> 8) & 255));
     line.fontFamily = fontFamily(h.font);
@@ -390,12 +396,35 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
     }
 }
 
-// Text that is drawn letter by letter (no joining or mark placement needed).
+// The installed font closest to the line's own font.
+QFont similarFont(const TextLine& line) {
+    QFont font(QFontDatabase::hasFamily(line.fontFamily) ? line.fontFamily
+               : line.serif                               ? QStringLiteral("Times New Roman")
+                                                          : QStringLiteral("Arial"));
+    font.setBold(line.bold);
+    font.setItalic(line.italic);
+    return font;
+}
+
+// Font metrics in points (a 72 dpi device: one pixel per point).
+QFontMetricsF pointMetrics(QFont font, double size) {
+    static QImage probe = [] {
+        QImage img(1, 1, QImage::Format_ARGB32);
+        img.setDotsPerMeterX(int(std::lround(72 / 0.0254)));
+        img.setDotsPerMeterY(int(std::lround(72 / 0.0254)));
+        return img;
+    }();
+    font.setPointSizeF(size);
+    return QFontMetricsF(font, &probe);
+}
+
+// Text drawn letter by letter (no joining or mark placement), so it can be stored as plain text.
 bool simpleScript(const QString& s) {
     for (QChar c : s) {
         if (c.isMark()) return false;
         switch (c.script()) {
         case QChar::Script_Common:
+        case QChar::Script_Inherited:
         case QChar::Script_Latin:
         case QChar::Script_Hebrew:
         case QChar::Script_Cyrillic:
@@ -406,69 +435,149 @@ bool simpleScript(const QString& s) {
     return true;
 }
 
-// The font file of an installed family (TrueType/OpenType, not collections), from the registry.
-QByteArray installedFontFile(const QString& family, bool bold, bool italic) {
-    static QHash<QString, QByteArray> cache;
-    const QString key = family + (bold ? "|b" : "|") + (italic ? "i" : "");
-    if (cache.contains(key)) return cache.value(key);
-    QByteArray data;
-    const QString style = bold && italic ? QStringLiteral(" Bold Italic") : bold ? QStringLiteral(" Bold") : italic ? QStringLiteral(" Italic") : QString();
-    const QString fontsDir = qEnvironmentVariable("WINDIR", QStringLiteral("C:\\Windows")) + QStringLiteral("\\Fonts\\");
-    for (const char* hive : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}) {
-        QSettings reg(QString::fromLatin1(hive) + QStringLiteral("\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts"), QSettings::NativeFormat);
-        for (const QString& name : {family + style + " (TrueType)", family + style + " (OpenType)", family + style}) {
-            QString file = reg.value(name).toString();
-            if (file.isEmpty() || file.endsWith(QLatin1String(".ttc"), Qt::CaseInsensitive)) continue;
-            if (!file.contains(':')) file = fontsDir + file;
-            QFile f(file);
-            if (f.size() > 0 && f.size() < 40 * 1024 * 1024 && f.open(QIODevice::ReadOnly)) data = f.readAll();
-            if (!data.isEmpty()) break;
-        }
-        if (!data.isEmpty()) break;
+// Typesets with Qt (bidi, shaping; only the letters used are embedded) into a scratch PDF and
+// puts the result on the page: as ordinary, editable text when `editable`, else as a drawing.
+// `remove` are the objects being replaced. The caller has taken the undo checkpoint.
+bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVector<int>& remove, bool editable) {
+    // fresh font names: PDFium matches fonts by name when it writes the page
+    const QByteArray tmp = qpdftools::uniqueFontNames(paintToPdf({item}));
+    if (tmp.isEmpty()) return false;
+    YERIA_PDFIUM_LOCK;
+    auto core = doc.core();
+    FPDF_DOCUMENT src = FPDF_LoadMemDocument64(tmp.constData(), size_t(tmp.size()), nullptr);
+    if (!src) return false;
+    const int scratch = FPDF_GetPageCount(core->doc);
+    const bool imported = FPDF_ImportPages(core->doc, src, "1", scratch);
+    FPDF_CloseDocument(src);
+    if (!imported) return false;
+    FPDF_PAGE sp = FPDF_LoadPage(core->doc, scratch);
+    FPDF_PAGE target = core->page(page);
+    if (!sp || !target) {
+        if (sp) FPDF_ClosePage(sp);
+        FPDFPage_Delete(core->doc, scratch);
+        return false;
     }
-    cache.insert(key, data);
-    return data;
+    double m[6];
+    core->geom(page).stampMatrix(item.viewRect, m);
+    removeObjects(target, remove);
+    if (editable) {
+        // New text objects in the typeset font. (Objects moved over as they are would keep the
+        // scratch page's font resource names, which can collide with the page's own fonts.)
+        // Each object's letters in drawing order = sorted by position on the scratch page.
+        QHash<FPDF_PAGEOBJECT, QVector<QPair<double, QString>>> glyphs;
+        QHash<FPDF_PAGEOBJECT, double> baselines;
+        FPDF_TEXTPAGE stp = FPDFText_LoadPage(sp);
+        const int nc = stp ? FPDFText_CountChars(stp) : 0;
+        for (int i = 0; i < nc; ++i) {
+            if (FPDFText_IsGenerated(stp, i) == 1) continue;
+            FPDF_PAGEOBJECT o = FPDFText_GetTextObject(stp, i);
+            const QChar c(ushort(FPDFText_GetUnicode(stp, i)));
+            double x, y;  // the origin: spaces have no box
+            if (!o || c.unicode() < 32 || !FPDFText_GetCharOrigin(stp, i, &x, &y)) continue;
+            glyphs[o].push_back({x, QString(c)});
+            baselines[o] = y;
+            if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
+                fprintf(stderr, "  glyph obj=%p x=%.2f c=%s gen=%d\n", static_cast<void*>(o), x, QString(c).toUtf8().constData(), FPDFText_IsGenerated(stp, i));
+        }
+        if (stp) FPDFText_ClosePage(stp);
+        const int n = FPDFPage_CountObjects(sp);
+        for (int i = 0; i < n; ++i) {
+            FPDF_PAGEOBJECT o = FPDFPage_GetObject(sp, i);
+            if (FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT || !glyphs.contains(o)) continue;
+            auto g = glyphs.value(o);
+            std::sort(g.begin(), g.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            const WordStyle st = styleOf(o);
+            const double scaleX = std::sqrt(double(st.m.a) * st.m.a + double(st.m.b) * st.m.b);
+            const double em = st.fs * scaleX;
+            // Qt positions glyphs itself (word gaps, kerning). A new piece starts wherever a glyph
+            // is not where the font's advance would put it, so those positions are kept.
+            auto flush = [&](const QString& text, double x0) {
+                if (text.isEmpty()) return;
+                FPDF_PAGEOBJECT nobj = FPDFPageObj_CreateTextObj(core->doc, st.font, st.fs);
+                if (!nobj) return;
+                std::u16string w = wide(text);
+                FPDFText_SetText(nobj, reinterpret_cast<FPDF_WIDESTRING>(w.c_str()));
+                FS_MATRIX wm = st.m;
+                wm.e = float(x0);
+                wm.f = float(baselines.value(o, st.m.f));
+                FPDFPageObj_SetMatrix(nobj, &wm);
+                FPDFPageObj_SetFillColor(nobj, st.R, st.G, st.B, st.A);
+                FPDFPageObj_Transform(nobj, m[0], m[1], m[2], m[3], m[4], m[5]);
+                FPDFPage_InsertObject(target, nobj);
+            };
+            QString piece;
+            double x0 = 0, expect = 0;
+            for (const auto& gl : g) {
+                if (!piece.isEmpty() && std::abs(gl.first - expect) > 0.05 * em) {
+                    flush(piece, x0);
+                    piece.clear();
+                }
+                if (piece.isEmpty()) x0 = gl.first;
+                piece += gl.second;
+                float adv = 0;
+                expect = gl.first + (FPDFFont_GetGlyphWidth(st.font, gl.second[0].unicode(), st.fs, &adv) ? adv * scaleX : 0.5 * em);
+            }
+            flush(piece, x0);
+        }
+        FPDF_ClosePage(sp);
+        FPDFPage_Delete(core->doc, scratch);
+    } else {
+        // Shaped scripts (Arabic, vowel points ...): placed as a drawing, exactly as Qt shaped it.
+        FPDF_ClosePage(sp);
+        FPDFPage_Delete(core->doc, scratch);
+        FPDF_DOCUMENT src2 = FPDF_LoadMemDocument64(tmp.constData(), size_t(tmp.size()), nullptr);
+        FPDF_XOBJECT xo = src2 ? FPDF_NewXObjectFromPage(core->doc, src2, 0) : nullptr;
+        if (FPDF_PAGEOBJECT fo = xo ? FPDF_NewFormObjectFromXObject(xo) : nullptr) {
+            FPDFPageObj_Transform(fo, m[0], m[1], m[2], m[3], m[4], m[5]);
+            FPDFPage_InsertObject(target, fo);
+        }
+        if (xo) FPDF_CloseXObject(xo);
+        if (src2) FPDF_CloseDocument(src2);
+    }
+    FPDFPage_GenerateContent(target);
+    core->closePage(page);
+    return true;
 }
 
-// An installed font that has every letter of `text`, closest to the line's own font.
-struct FontChoice {
-    QString family, key;
-    bool bold = false, italic = false;
-    QByteArray data;
-};
-
-FontChoice chooseFont(const TextLine& line, const QString& text) {
-    QStringList families;
-    if (!line.fontFamily.isEmpty()) families << line.fontFamily;
-    families << (line.serif ? QStringLiteral("Times New Roman") : QStringLiteral("Arial"));
-    families << (line.serif ? QStringLiteral("Arial") : QStringLiteral("Times New Roman"));
-    for (const QString& fam : families) {
-        for (bool styled : {true, false}) {
-            if (!styled && !line.bold && !line.italic) continue;
-            const bool b = styled && line.bold, i = styled && line.italic;
-            QFont qf(fam);
-            qf.setBold(b);
-            qf.setItalic(i);
-            QRawFont raw = QRawFont::fromFont(qf);
-            if (!raw.isValid() || raw.familyName().compare(fam, Qt::CaseInsensitive) != 0) continue;
-            bool covers = true;
-            for (QChar c : text)
-                if (c != ' ' && !raw.supportsCharacter(c)) covers = false;
-            if (!covers) continue;
-            FontChoice fc{fam, fam + (b ? "|b" : "|") + (i ? "i" : ""), b, i, installedFontFile(fam, b, i)};
-            if (!fc.data.isEmpty()) return fc;
-        }
-    }
-    return {};
+// Paints lines of text (logical order), one per baseline, `spacing` apart.
+StampItem typesetItem(int page, const QStringList& lines, const QFont& font, double size, const QColor& color, bool rtl,
+                      double left, double width, double firstBaseline, double spacing, bool alignRight) {
+    const QFontMetricsF fm = pointMetrics(font, size);
+    StampItem it;
+    it.page = page;
+    it.viewRect = QRectF(left, firstBaseline - fm.ascent(), width, (lines.size() - 1) * spacing + fm.ascent() + fm.descent());
+    const double lineH = fm.ascent() + fm.descent();
+    it.paint = [lines, font, size, color, rtl, spacing, lineH, alignRight](QPainter& p, const QSizeF& sz) {
+        p.setFont(stampFont(font, size));
+        p.setPen(color);
+        p.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+        // absolute: Qt would otherwise swap left and right in right-to-left text
+        QTextOption opt(Qt::AlignTop | Qt::AlignAbsolute | (alignRight ? Qt::AlignRight : Qt::AlignLeft));
+        opt.setUseDesignMetrics(true);  // exact (fractional) advances
+        opt.setWrapMode(QTextOption::NoWrap);
+        opt.setTextDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+        for (int i = 0; i < lines.size(); ++i) p.drawText(QRectF(0, i * spacing, sz.width(), lineH), lines[i], opt);
+    };
+    return it;
 }
 
-// Embeds the chosen font into the document (once per document).
-FPDF_FONT loadFont(PdfCore& core, const FontChoice& fc) {
-    if (FPDF_FONT f = core.editFonts.value(fc.key)) return f;
-    FPDF_FONT f = FPDFText_LoadFont(core.doc, reinterpret_cast<const uint8_t*>(fc.data.constData()), uint32_t(fc.data.size()),
-                                    FPDF_FONT_TRUETYPE, /*cid=*/1);
-    if (f) core.editFonts.insert(fc.key, f);
-    return f;
+// Greedy line breaking at spaces; "\n" starts a new line.
+QStringList wrapText(const QString& text, const QFontMetricsF& fm, double width) {
+    QStringList out;
+    for (const QString& para : text.split('\n')) {
+        QString cur;
+        for (const QString& w : para.split(' ', Qt::SkipEmptyParts)) {
+            const QString cand = cur.isEmpty() ? w : cur + ' ' + w;
+            if (!cur.isEmpty() && fm.horizontalAdvance(cand) > width) {
+                out << cur;
+                cur = w;
+            } else {
+                cur = cand;
+            }
+        }
+        out << cur;
+    }
+    return out;
 }
 
 }  // namespace
@@ -505,71 +614,120 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
         return EditResult::SameFont;
     }
 
-    // ---- 2. real text in a similar installed font (stays editable)
-    if (simpleScript(newText)) {
-        const FontChoice fc = chooseFont(line, newText);
-        if (!fc.data.isEmpty()) {
-            doc.checkpoint(tr("Edit text"));  // before embedding the font, so undo leaves no trace of it
-            YERIA_PDFIUM_LOCK;
-            FPDF_PAGE p = core->page(line.page);
-            WordStyle st = styleOf(FPDFPage_GetObject(p, line.objects.first()));
-            st.font = loadFont(*core, fc);
-            if (!st.font) return EditResult::Failed;
-            placeWords(doc.handle(), p, st, visual, line, oldPdf);
-            FPDFPage_GenerateContent(p);
-            core->closePage(line.page);
-            doc.notifyPageChanged(line.page);
-            return EditResult::NewFont;
+    // ---- 2. typeset with a similar installed font (only the letters used are embedded)
+    const QFont font = similarFont(line);
+    const QFontMetricsF fm = pointMetrics(font, line.fontSize);
+    const double width = fm.horizontalAdvance(newText) + 2;
+    const double left = line.rtl ? line.viewRect.right() - width + 1 : line.viewRect.left() - 1;
+    doc.checkpoint(tr("Edit text"));
+    if (!placeTypeset(doc, line.page,
+                      typesetItem(line.page, {newText}, font, line.fontSize, line.color, line.rtl, left, width, line.baselineY, 0, line.rtl),
+                      line.objects, simpleScript(newText)))
+        return EditResult::Failed;
+    doc.notifyPageChanged(line.page);
+    return EditResult::NewFont;
+}
+
+// ===================================================================== paragraphs
+Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
+    Paragraph para;
+    TextLine first = lineAt(doc, page, viewPos, true);
+    if (!first.valid()) return para;
+    const double size = first.fontSize;
+    // a line of the same block at height y: probed at several points along the reference line
+    // (a short last line, or a narrow letter at the edge, would be missed by a single probe)
+    auto probe = [&](const TextLine& ref, double y) {
+        static const double fr[] = {0.98, 0.9, 0.75, 0.5, 0.25, 0.1, 0.02};
+        for (double f : fr) {
+            const double x = ref.rtl ? ref.viewRect.left() + ref.viewRect.width() * f : ref.viewRect.right() - ref.viewRect.width() * f;
+            TextLine n = lineAt(doc, page, QPointF(x, y), true);
+            if (n.valid() && n.objects != ref.objects) return n;
+        }
+        return TextLine();
+    };
+    auto sameBlock = [&](const TextLine& b) {
+        if (!b.valid() || std::abs(b.fontSize - size) > size * 0.15) return false;
+        // aligned on either side (right-aligned, left-aligned or justified text)
+        return std::abs(b.viewRect.right() - first.viewRect.right()) < size * 3 || std::abs(b.viewRect.left() - first.viewRect.left()) < size * 3;
+    };
+    // the line spacing: the nearest line below (or above) in the same block
+    double spacing = 0;
+    for (int dir : {1, -1}) {
+        for (double d = size * 0.9; d <= size * 2.2 && spacing == 0; d += size * 0.15) {
+            TextLine n = probe(first, first.baselineY - size * 0.3 + dir * d);
+            if (sameBlock(n)) spacing = std::abs(n.baselineY - first.baselineY);
+        }
+        if (spacing > 0) break;
+    }
+    if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
+        fprintf(stderr, "paragraphAt: baseline=%.1f size=%.1f rtl=%d spacing=%.1f\n", first.baselineY, size, int(first.rtl), spacing);
+    QVector<TextLine> lines{first};
+    if (spacing >= size * 0.9) {
+        for (int dir : {-1, 1}) {
+            TextLine cur = first;
+            for (int k = 0; k < 80; ++k) {
+                TextLine n = probe(cur, cur.baselineY - size * 0.3 + dir * spacing);
+                if (!sameBlock(n) || std::abs(std::abs(n.baselineY - cur.baselineY) - spacing) > spacing * 0.15) break;
+                if (dir < 0) lines.prepend(n);
+                else lines.append(n);
+                cur = n;
+            }
         }
     }
+    para.lines = lines;
+    para.rtl = first.rtl;
+    para.lineSpacing = lines.size() > 1 ? spacing : size * 1.2;
+    QStringList texts;
+    for (const TextLine& l : lines) {
+        texts << l.text;
+        para.viewRect = para.viewRect.isNull() ? l.viewRect : para.viewRect.united(l.viewRect);
+    }
+    para.text = texts.join(' ');
+    // alignment: which edge the lines share (all but the last line, which is usually short)
+    para.alignRight = para.rtl;
+    if (lines.size() >= 2) {
+        double l0 = 1e9, l1 = -1e9, r0 = 1e9, r1 = -1e9;
+        for (int i = 0; i + 1 < lines.size() || i == 0; ++i) {
+            l0 = std::min(l0, lines[i].viewRect.left());
+            l1 = std::max(l1, lines[i].viewRect.left());
+            r0 = std::min(r0, lines[i].viewRect.right());
+            r1 = std::max(r1, lines[i].viewRect.right());
+        }
+        const bool leftEven = l1 - l0 < size * 0.5, rightEven = r1 - r0 < size * 0.5;
+        if (leftEven && !rightEven) para.alignRight = false;
+        else if (rightEven && !leftEven) para.alignRight = true;
+    }
+    return para;
+}
 
-    // ---- 3. scripts that need shaping (Arabic, vowel points ...): drawn by Qt, which shapes them
-    QFont font(QFontDatabase::hasFamily(line.fontFamily) ? line.fontFamily
-               : line.serif                               ? QStringLiteral("Times New Roman")
-                                                          : QStringLiteral("Arial"));
-    font.setBold(line.bold);
-    font.setItalic(line.italic);
-    QImage probe(1, 1, QImage::Format_ARGB32);  // a 72 dpi device: one pixel per point
-    probe.setDotsPerMeterX(int(72 / 0.0254));
-    probe.setDotsPerMeterY(int(72 / 0.0254));
-    QFont measure = font;
-    measure.setPointSizeF(line.fontSize);
-    QFontMetricsF fm(measure, &probe);
-    const double width = fm.horizontalAdvance(newText) + 2;
-    double baseline;
-    {
+EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newTextIn) {
+    if (!para.valid()) return EditResult::Failed;
+    QString newText = newTextIn;
+    newText.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    if (para.lines.size() == 1 && !newText.contains('\n')) return replaceLine(doc, para.lines.first(), newText);
+    if (newText.trimmed() == para.text) return EditResult::SameFont;
+    const TextLine& first = para.lines.first();
+    const QFont font = similarFont(first);
+    const QFontMetricsF fm = pointMetrics(font, first.fontSize);
+    const double width = para.viewRect.width();
+    QStringList lines = wrapText(newText.trimmed(), fm, width * 0.98);
+    QVector<int> remove;
+    for (const TextLine& l : para.lines) remove += l.objects;
+    doc.checkpoint(QCoreApplication::translate("TextEdit", "Edit text"));
+    if (lines.join(QString()).trimmed().isEmpty()) {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = core->page(line.page);
-        FPDF_PAGEOBJECT first = FPDFPage_GetObject(p, line.objects.first());
-        FS_MATRIX m{};
-        FPDFPageObj_GetMatrix(first, &m);
-        baseline = core->geom(line.page).toView(QPointF(m.e, m.f)).y();
-    }
-    const double left = line.rtl ? line.viewRect.right() - width + 1 : line.viewRect.left() - 1;
-    StampItem it;
-    it.page = line.page;
-    it.viewRect = QRectF(left, baseline - fm.ascent(), width, fm.ascent() + fm.descent());
-    const double size = line.fontSize;
-    const QColor color = line.color;
-    const bool rtl = line.rtl;
-    it.paint = [newText, font, size, color, rtl](QPainter& p, const QSizeF& sz) {
-        p.setFont(stampFont(font, size));
-        p.setPen(color);
-        p.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
-        QTextOption opt(Qt::AlignTop | (rtl ? Qt::AlignRight : Qt::AlignLeft));
-        opt.setWrapMode(QTextOption::NoWrap);
-        opt.setTextDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
-        p.drawText(QRectF(QPointF(0, 0), sz), newText, opt);
-    };
-    if (!applyStamps(doc, {it}, tr("Edit text"))) return EditResult::Failed;
-    {
-        YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = core->page(line.page);
-        removeObjects(p, line.objects);
+        auto core = doc.core();
+        FPDF_PAGE p = core->page(para.page());
+        removeObjects(p, remove);
         FPDFPage_GenerateContent(p);
-        core->closePage(line.page);
+        core->closePage(para.page());
+    } else if (!placeTypeset(doc, para.page(),
+                             typesetItem(para.page(), lines, font, first.fontSize, first.color, para.rtl, para.viewRect.left() - 1, width + 2,
+                                         first.baselineY, para.lineSpacing, para.alignRight),
+                             remove, simpleScript(newText))) {
+        return EditResult::Failed;
     }
-    doc.notifyPageChanged(line.page);
+    doc.notifyPageChanged(para.page());
     return EditResult::NewFont;
 }
 

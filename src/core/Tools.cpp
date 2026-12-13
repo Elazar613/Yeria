@@ -51,6 +51,7 @@ bool addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QStrin
         p.setFont(stampFont(st.font, st.font.pointSizeF() > 0 ? st.font.pointSizeF() : 12));
         p.setPen(st.color);
         QTextOption opt(st.align);
+        opt.setUseDesignMetrics(true);
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         opt.setTextDirection(directionOf(text));
         p.drawText(r.adjusted(2, 1, -2, -1), text, opt);
@@ -181,6 +182,7 @@ bool addHeaderFooter(PdfDocument& doc, const HeaderFooterOptions& o) {
             for (int i = 0; i < 6; ++i) {
                 if (texts[i].isEmpty()) continue;
                 QTextOption opt(Qt::Alignment(al[i % 3]) | Qt::AlignVCenter);
+                opt.setUseDesignMetrics(true);
                 opt.setTextDirection(directionOf(texts[i]));
                 p.drawText(i < 3 ? header : footer, texts[i], opt);
             }
@@ -359,7 +361,7 @@ std::unique_ptr<PdfDocument> textToPdf(const QString& text, const QFont& font, Q
     td.setDefaultFont(font);
     QTextOption opt = td.defaultTextOption();
     opt.setTextDirection(directionOf(text));
-    opt.setAlignment(text.isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft);
+    opt.setAlignment(Qt::AlignAbsolute | (text.isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
     td.setDefaultTextOption(opt);
     td.setPlainText(text);
     td.print(&w);

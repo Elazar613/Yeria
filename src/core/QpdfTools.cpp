@@ -14,6 +14,8 @@
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFWriter.hh>
 
+#include <QRandomGenerator>
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -484,6 +486,33 @@ Result removeFieldAt(const QByteArray& in, const QByteArray& password, int page,
         r.data = writeOut(wr);
         collectWarnings(*pdf, r);
     });
+}
+
+QByteArray uniqueFontNames(const QByteArray& in) {
+    try {
+        auto pdf = openPdf(in, {});
+        std::string tag;
+        for (int i = 0; i < 6; ++i) tag += char('A' + QRandomGenerator::global()->bounded(26));
+        auto retag = [&](QPDFObjectHandle dict, const char* key) {
+            QPDFObjectHandle n = dict.getKey(key);
+            if (!n.isName()) return;
+            std::string name = n.getName().substr(1);
+            if (name.size() > 7 && name[6] == '+') name = name.substr(7);
+            dict.replaceKey(key, QPDFObjectHandle::newName("/" + tag + "+" + name));
+        };
+        for (QPDFObjectHandle o : pdf->getAllObjects()) {
+            if (!o.isDictionary()) continue;
+            QPDFObjectHandle type = o.getKey("/Type");
+            if (type.isName() && type.getName() == "/Font") retag(o, "/BaseFont");
+            else if (type.isName() && type.getName() == "/FontDescriptor") retag(o, "/FontName");
+        }
+        QPDFWriter w(*pdf);
+        w.setOutputMemory();
+        QByteArray out = writeOut(w);
+        return out.isEmpty() ? in : out;
+    } catch (const std::exception&) {
+        return in;
+    }
 }
 
 QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password, QString* error) {

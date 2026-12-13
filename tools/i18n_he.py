@@ -726,4 +726,6 @@ HE = {
 "Text changed": "הטקסט שונה",
 "Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.": "הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן השורה נכתבה מחדש בגופן דומה.",
 "This text could not be changed.": "לא ניתן לשנות את הטקסט הזה.",
+"Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.": "עורכים את הפסקה ולוחצים Enter (\u200fShift+Enter מתחיל שורה חדשה). \u200fEsc מבטל.",
+"Text changed and re-wrapped to the paragraph width.": "הטקסט שונה וסודר מחדש ברוחב הפסקה.",
 }

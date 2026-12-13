@@ -25,8 +25,11 @@ struct StampItem {
 
 // The paint callback works in points, but QPdfWriter converts font point sizes
 // with its device resolution; use stampFont() to get a font of `pt` points.
+// Hinting is off: hinted advances are whole device pixels, which at this scale means whole
+// points, and spaces and letter spacing would come out visibly wrong.
 inline QFont stampFont(QFont f, double pt) {
     f.setPointSizeF(pt / 10.0);
+    f.setHintingPreference(QFont::PreferNoHinting);
     return f;
 }
 

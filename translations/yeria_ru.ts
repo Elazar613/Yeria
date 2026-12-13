@@ -107,6 +107,13 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>TextEdit</name>
+    <message>
+        <source>Edit text</source>
+        <translation>Редактировать текст</translation>
+    </message>
+</context>
+<context>
     <name>yeria</name>
     <message>
         <source>Note</source>
@@ -2570,6 +2577,14 @@ Open it in your browser?</source>
     <message>
         <source>This text could not be changed.</source>
         <translation>Не удалось изменить этот текст.</translation>
+    </message>
+    <message>
+        <source>Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.</source>
+        <translation>Измените абзац и нажмите Enter (Shift+Enter — новая строка). Esc — отмена.</translation>
+    </message>
+    <message>
+        <source>Text changed and re-wrapped to the paragraph width.</source>
+        <translation>Текст изменён и заново разбит на строки по ширине абзаца.</translation>
     </message>
 </context>
 <context>

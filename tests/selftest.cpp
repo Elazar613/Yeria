@@ -360,13 +360,60 @@ int main(int argc, char** argv) {
                 check(ed->pageText(line2.page).contains(QStringLiteral("ZQX")), "redrawn text is extractable");
                 TextLine line3 = lineAt(*ed, hits.first().page, hr.center());
                 check(line3.valid() && line3.text.contains(QStringLiteral("ZQX")), "a line in the new font can be edited again: " + line3.text.left(50));
+                check(line3.text == t2, "the edited line reads back exactly as typed: [" + line3.text + "]");
                 if (line3.valid()) check(replaceLine(*ed, line3, line3.text + QStringLiteral(" OK")) != EditResult::Failed, "edit it again");
             }
             check(ed->saveAs(out.filePath("textedit.pdf"), &err), "save textedit.pdf " + err);
-            check(QFileInfo(out.filePath("textedit.pdf")).size() < QFileInfo(in).size() + 3 * 1024 * 1024,
+            check(QFileInfo(out.filePath("textedit.pdf")).size() < QFileInfo(in).size() + 150 * 1024,
                   QStringLiteral("file size after editing: %1 KB").arg(QFileInfo(out.filePath("textedit.pdf")).size() / 1024));
             check(ed->undo() && ed->undo() && ed->undo(), "undo text edits");
             check(ed->pageText(hits.first().page) == PdfDocument::open(in, {}, &st)->pageText(hits.first().page), "undo restores the original text");
+
+            // Arabic needs letter joining: it is typeset by Qt and must stay editable
+            TextLine al = lineAt(*ed, hits.first().page, hr.center());
+            if (al.valid()) {
+                check(replaceLine(*ed, al, al.text + QStringLiteral(" مرحبا ARB")) == EditResult::NewFont, "edit with Arabic text");
+                check(ed->pageText(hits.first().page).contains(QStringLiteral("ARB")), "Arabic line text is extractable");
+            }
+        }
+    }
+
+    // ---- editing a whole paragraph
+    {
+        using namespace textedit;
+        QString body;
+        for (int i = 0; i < 6; ++i) body += QStringLiteral("זוהי פסקה ארוכה בעברית שנועדה לבדוק עריכה של כמה שורות יחד. ");
+        body += QStringLiteral("סוף.\n\nשורה נפרדת אחרי הפסקה.");
+        auto pd = tools::textToPdf(body, QFont("Arial", 12), QSizeF(595, 842), 72);
+        check(pd != nullptr, "create a paragraph document");
+        if (pd) {
+            auto first = pd->search(QStringLiteral("זוהי"), false, false);
+            check(!first.isEmpty(), "find the paragraph");
+            if (!first.isEmpty()) {
+                const QPointF at = first.first().rects.first().center();
+                Paragraph para = paragraphAt(*pd, 0, at);
+                pd->saveAs(out.filePath("paragraph-orig.pdf"));
+                check(para.lines.size() >= 3, QStringLiteral("paragraph found: %1 lines").arg(para.lines.size()));
+                check(para.rtl && para.text.startsWith(QStringLiteral("זוהי פסקה")) && para.text.endsWith(QStringLiteral("סוף.")),
+                      "paragraph text in reading order: " + para.text.left(30) + " ... " + para.text.right(20));
+                check(!para.text.contains(QStringLiteral("נפרדת")), "the separate line is not part of the paragraph");
+                QString t;
+                for (int i = 0; i < 4; ++i) t += QStringLiteral("טקסט חדש לגמרי שמחליף את הפסקה ונשבר לשורות מחדש. ");
+                check(replaceParagraph(*pd, para, t.trimmed()) == EditResult::NewFont, "replace the paragraph");
+                const QString pt = pd->pageText(0);
+                check(pt.contains(QStringLiteral("לגמרי")) && !pt.contains(QStringLiteral("שנועדה")), "new paragraph text replaced the old one");
+                check(pt.contains(QStringLiteral("נפרדת")), "the separate line is untouched");
+                auto again = pd->search(QStringLiteral("טקסט"), false, false);
+                if (!again.isEmpty()) {
+                    Paragraph p2 = paragraphAt(*pd, 0, again.first().rects.first().center());
+                    QString a = p2.text, b = t.trimmed();
+                    a.remove(' ');
+                    b.remove(' ');
+                    check(p2.lines.size() >= 2 && a == b, QStringLiteral("the new paragraph can be edited again (%1 lines)").arg(p2.lines.size()));
+                    check(p2.alignRight && para.alignRight, "Hebrew paragraph stays right-aligned");
+                }
+                check(pd->saveAs(out.filePath("paragraph.pdf"), &err), "save paragraph.pdf " + err);
+            }
         }
     }
 

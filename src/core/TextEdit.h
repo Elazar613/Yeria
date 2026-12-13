@@ -22,6 +22,7 @@ struct TextLine {
     QVector<int> objects;  // page object indices, left to right
     QString text;          // logical (reading) order
     QRectF viewRect;       // view coordinates (points)
+    double baselineY = 0;  // view coordinates
     double fontSize = 12;  // effective size in points
     QColor color = Qt::black;
     bool rtl = false;
@@ -32,13 +33,32 @@ struct TextLine {
     bool valid() const { return page >= 0 && !objects.isEmpty(); }
 };
 
+// Consecutive lines of one paragraph (same size, even line spacing, aligned on the reading side).
+struct Paragraph {
+    QVector<TextLine> lines;  // top to bottom
+    QString text;             // logical order, lines joined with spaces
+    QRectF viewRect;
+    double lineSpacing = 0;   // baseline to baseline (points)
+    bool rtl = false;
+    bool alignRight = false;  // lines share their right edge (else their left edge)
+    bool valid() const { return !lines.isEmpty(); }
+    int page() const { return lines.isEmpty() ? -1 : lines.first().page; }
+};
+
 enum class EditResult { Failed, SameFont, NewFont };
 
-// The editable line under `viewPos`, or an invalid line.
-TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos);
+// The editable line under `viewPos`, or an invalid line. With anyFont, words in other fonts
+// on the same baseline (bold, italic ...) belong to the line too.
+TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont = false);
+
+// The paragraph around `viewPos` (a single line when the text around it is not a paragraph).
+Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos);
 
 // Replaces the line's text (logical order) as one undoable step.
 EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& newText);
+
+// Replaces a paragraph, re-wrapping the text to the paragraph's width ("\n" = new line).
+EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText);
 
 // Bidi helpers for text stored in visual order (as PDF text objects are).
 // `rtlBase` is the paragraph direction; the conversion is its own inverse.

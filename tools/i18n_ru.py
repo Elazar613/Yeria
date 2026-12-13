@@ -726,4 +726,6 @@ RU = {
 "Text changed": "Текст изменён",
 "Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.": "Текст изменён. В шрифте документа нет всех этих букв, поэтому строка набрана похожим шрифтом.",
 "This text could not be changed.": "Не удалось изменить этот текст.",
+"Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.": "Измените абзац и нажмите Enter (Shift+Enter — новая строка). Esc — отмена.",
+"Text changed and re-wrapped to the paragraph width.": "Текст изменён и заново разбит на строки по ширине абзаца.",
 }

@@ -119,8 +119,6 @@ static void ffiDoGoToAction(FPDF_FORMFILLINFO*, int, int, float*, int) {}
 PdfCore::~PdfCore() {
     YERIA_PDFIUM_LOCK;
     closeAllPages();
-    for (FPDF_FONT f : std::as_const(editFonts)) FPDFFont_Close(f);
-    editFonts.clear();
     if (form) {
         FORM_DoDocumentAAction(form, FPDFDOC_AACTION_WC);
         FPDFDOC_ExitFormFillEnvironment(form);

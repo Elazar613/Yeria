@@ -90,6 +90,10 @@ Result addField(const QByteArray& in, const QByteArray& password, const FieldSpe
 Result removeFieldAt(const QByteArray& in, const QByteArray& password, int page, QPointF pdfPoint, QString* removedName = nullptr);
 QVector<FieldInfo> listFields(const QByteArray& in, const QByteArray& password);
 
+// Gives every font a new subset tag ("ABCDEF+Name"), so fonts copied into another document
+// cannot be mistaken for fonts of the same name already there. Returns the input on failure.
+QByteArray uniqueFontNames(const QByteArray& in);
+
 // Document information dictionary (Title, Author ...)
 QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password, QString* error = nullptr);
 
