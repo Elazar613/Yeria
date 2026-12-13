@@ -1,6 +1,7 @@
 #include "ui/MainWindow.h"
 
 #include "core/Convert.h"
+#include "core/RenderWorker.h"
 #include "core/WordAddin.h"
 #include "ui/PdfView.h"
 
@@ -18,6 +19,8 @@
 #include <QHash>
 #include <cstdio>
 #include <QApplication>
+#include <cmath>
+#include <QSlider>
 #include <QDateTime>
 #include <QtConcurrent>
 #include <QProgressDialog>
@@ -102,7 +105,43 @@ MainWindow::MainWindow() {
     m_pageLabel = new QLabel(this);
     m_zoomLabel = new QLabel(this);
     statusBar()->addPermanentWidget(m_pageLabel);
+    // zoom: large buttons and a slider, easy to hit (also with a shaky hand)
+    m_zoomOutBtn = new QToolButton(this);
+    m_zoomInBtn = new QToolButton(this);
+    m_zoomOutBtn->setText(QStringLiteral("\u2212"));
+    m_zoomInBtn->setText(QStringLiteral("+"));
+    m_zoomOutBtn->setAccessibleName(tr("Zoom out"));
+    m_zoomInBtn->setAccessibleName(tr("Zoom in"));
+    m_zoomOutBtn->setToolTip(tr("Zoom out (Ctrl+minus)"));
+    m_zoomInBtn->setToolTip(tr("Zoom in (Ctrl+plus)"));
+    for (QToolButton* b : {m_zoomOutBtn, m_zoomInBtn}) {
+        QFont f = b->font();
+        f.setBold(true);
+        f.setPointSizeF(f.pointSizeF() * 1.3);
+        b->setFont(f);
+        b->setMinimumSize(30, 24);
+        b->setAutoRaise(true);
+    }
+    m_zoomSlider = new QSlider(Qt::Horizontal, this);
+    m_zoomSlider->setRange(0, 1000);
+    m_zoomSlider->setFixedWidth(160);
+    m_zoomSlider->setAccessibleName(tr("Zoom"));
+    m_zoomSlider->setToolTip(tr("Zoom (Ctrl+mouse wheel)"));
+    statusBar()->addPermanentWidget(m_zoomOutBtn);
+    statusBar()->addPermanentWidget(m_zoomSlider);
+    statusBar()->addPermanentWidget(m_zoomInBtn);
     statusBar()->addPermanentWidget(m_zoomLabel);
+    m_zoomLabel->setMinimumWidth(m_zoomLabel->fontMetrics().horizontalAdvance(QStringLiteral("8888%")));
+    connect(m_zoomOutBtn, &QToolButton::clicked, this, [this] {
+        if (DocumentTab* t = currentTab()) t->view()->zoomOut();
+    });
+    connect(m_zoomInBtn, &QToolButton::clicked, this, [this] {
+        if (DocumentTab* t = currentTab()) t->view()->zoomIn();
+    });
+    // the slider is logarithmic: 10% .. 800%
+    connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int v) {
+        if (DocumentTab* t = currentTab()) t->view()->setZoom(0.1 * std::pow(80.0, v / 1000.0));
+    });
 
     if (!restoreGeometry(Settings::instance().windowGeometry())) resize(1200, 820);
     restoreState(Settings::instance().windowState());
@@ -457,6 +496,29 @@ void MainWindow::createMenus() {
     QAction* full = act("arrows-maximize", tr("Full screen"), QKeySequence::FullScreen);
     connect(full, &QAction::triggered, this, [this] { isFullScreen() ? showNormal() : showFullScreen(); });
     view->addAction(full);
+    m_reading = act("book", tr("Reading view (large text)"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R));
+    m_reading->setCheckable(true);
+    m_reading->setToolTip(tr("Reading view: the text in large letters that fit the window, without sideways scrolling"));
+    onTab(m_reading, [this](DocumentTab* t) { t->setReadingView(m_reading->isChecked()); });
+    view->addSeparator();
+    view->addAction(m_reading);
+    QMenu* colors = view->addMenu(Icons::get("droplet"), tr("Page colours"));
+    {
+        auto* group = new QActionGroup(colors);
+        const int current = Settings::instance().raw().value("view/pageColors", 0).toInt();
+        for (auto [mode, name] : {std::pair<int, QString>{kColorsNormal, tr("Normal")}, {kColorsDark, tr("Dark (light text on black)")},
+                                  {kColorsSepia, tr("Warm (easier on the eyes)")}}) {
+            QAction* a = colors->addAction(name);
+            a->setCheckable(true);
+            a->setChecked(mode == current);
+            group->addAction(a);
+            connect(a, &QAction::triggered, this, [this, mode] {
+                Settings::instance().raw().setValue("view/pageColors", mode);
+                for (int i = 0; i < m_tabs->count(); ++i)
+                    if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i))) t->setPageColors(mode);
+            });
+        }
+    }
     QMenu* theme = view->addMenu(Icons::get("palette"), tr("Theme"));
     auto* themeGroup = new QActionGroup(this);
     for (auto [id, name] : {std::pair<const char*, QString>{"system", tr("Same as Windows")}, {"light", tr("Light")}, {"dark", tr("Dark")}}) {
@@ -706,6 +768,7 @@ void MainWindow::updateActions() {
         setWindowTitle(QStringLiteral("Yeria"));
         m_pageLabel->clear();
         m_zoomLabel->clear();
+        if (m_reading) m_reading->setChecked(false);
         m_pageCountLabel->clear();
         return;
     }
@@ -726,6 +789,11 @@ void MainWindow::updateActions() {
     m_pageLabel->setText(tr("Page %1 of %2").arg(page + 1).arg(count));
     QString z = QStringLiteral("%1%").arg(qRound(t->view()->zoom() * 100));
     m_zoomLabel->setText(z);
+    {
+        QSignalBlocker b(m_zoomSlider);
+        m_zoomSlider->setValue(int(std::lround(1000 * std::log(t->view()->zoom() / 0.1) / std::log(80.0))));
+    }
+    if (m_reading) m_reading->setChecked(t->readingView());
     if (!m_zoomCombo->hasFocus()) m_zoomCombo->setEditText(z);
     if (QAction* a = m_toolActions.value(int(t->view()->tool()))) a->setChecked(true);
     m_sidebar->setChecked(t->sidebarVisible());
@@ -742,6 +810,7 @@ void MainWindow::onTabChanged() {
 }
 
 void MainWindow::addTab(DocumentTab* tab) {
+    tab->setPageColors(Settings::instance().raw().value("view/pageColors", 0).toInt());
     int idx = m_tabs->addTab(tab, Icons::get("file"), tab->title());
     m_tabs->setTabToolTip(idx, QDir::toNativeSeparators(tab->doc()->filePath()));
     m_tabs->setCurrentIndex(idx);

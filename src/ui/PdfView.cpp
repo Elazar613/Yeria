@@ -17,6 +17,8 @@
 #include <QScrollBar>
 #include <QStyle>
 #include <QUrl>
+#include <windows.h>
+#include <QVariantAnimation>
 
 #include <fpdf_annot.h>
 #include <fpdf_fwlevent.h>
@@ -457,7 +459,7 @@ void PdfView::requestRenders() {
         const double s = tiled ? baseScale(p) : scale;
         auto it = m_cache.constFind(p);
         if (it != m_cache.constEnd() && std::abs(it->scale - s) < 1e-3) continue;
-        w->request({quintptr(this), m_doc->core(), p, s, true});
+        w->request({quintptr(this), m_doc->core(), p, s, true, QRect(), m_pageColors});
     }
     for (int p : std::as_const(vis)) {
         if (!isTiled(p, scale)) {
@@ -468,7 +470,7 @@ void PdfView::requestRenders() {
         if (it != m_detail.constEnd() && !it->stale && std::abs(it->scale - scale) < 1e-3
             && it->clip.contains(neededClip(p, scale, 0)))
             continue;
-        w->request({quintptr(this), m_doc->core(), p, scale, true, neededClip(p, scale, 0.5)});
+        w->request({quintptr(this), m_doc->core(), p, scale, true, neededClip(p, scale, 0.5), m_pageColors});
     }
     for (auto it = m_detail.begin(); it != m_detail.end();) {  // detail is only kept for visible pages
         if (!vis.contains(it.key())) it = m_detail.erase(it);
@@ -1162,7 +1164,49 @@ void PdfView::wheelEvent(QWheelEvent* e) {
         setZoom(m_zoom * std::pow(1.15, steps), e->position().toPoint());
         return;
     }
+    // A mouse wheel glides instead of jumping; touchpads (pixel deltas) already scroll smoothly.
+    if (e->pixelDelta().isNull() && e->angleDelta().y() != 0 && !(e->modifiers() & Qt::ShiftModifier)) {
+        const int notch = std::max(48, viewport()->height() / 7);
+        smoothScrollBy(int(std::lround(-e->angleDelta().y() / 120.0 * notch)));
+        e->accept();
+        return;
+    }
     QAbstractScrollArea::wheelEvent(e);
+}
+
+static bool animationsEnabled() {
+    BOOL on = TRUE;  // Windows: Settings > Accessibility > Visual effects > Animation effects
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
+    return on;
+}
+
+void PdfView::smoothScrollBy(int dy) {
+    QScrollBar* sb = verticalScrollBar();
+    const bool running = m_scrollAnim && m_scrollAnim->state() == QAbstractAnimation::Running;
+    m_scrollTarget = std::clamp((running ? m_scrollTarget : sb->value()) + dy, sb->minimum(), sb->maximum());
+    if (!animationsEnabled()) {
+        sb->setValue(m_scrollTarget);
+        return;
+    }
+    if (!m_scrollAnim) {
+        m_scrollAnim = new QVariantAnimation(this);
+        m_scrollAnim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(m_scrollAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) { verticalScrollBar()->setValue(v.toInt()); });
+    }
+    m_scrollAnim->stop();
+    m_scrollAnim->setDuration(180);
+    m_scrollAnim->setStartValue(sb->value());
+    m_scrollAnim->setEndValue(m_scrollTarget);
+    m_scrollAnim->start();
+}
+
+void PdfView::setPageColors(int mode) {
+    if (mode == m_pageColors) return;
+    m_pageColors = mode;
+    m_cache.clear();
+    m_detail.clear();
+    m_renderTimer.start();
+    viewport()->update();
 }
 
 void PdfView::keyPressEvent(QKeyEvent* e) {
@@ -1185,14 +1229,30 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         }
         if (handled || vk) return;
     }
+    const int screenStep = std::max(40, viewport()->height() - 48);  // keep a little of the previous screen in view
+    const int lineStep = std::max(40, viewport()->height() / 12);
     switch (e->key()) {
     case Qt::Key_PageDown:
+        smoothScrollBy(screenStep);
+        return;
     case Qt::Key_Space:
-        verticalScrollBar()->triggerAction(QAbstractSlider::SliderPageStepAdd);
+        smoothScrollBy((e->modifiers() & Qt::ShiftModifier) ? -screenStep : screenStep);
         return;
     case Qt::Key_PageUp:
-        verticalScrollBar()->triggerAction(QAbstractSlider::SliderPageStepSub);
+        smoothScrollBy(-screenStep);
         return;
+    case Qt::Key_Down:
+        if (!(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+            smoothScrollBy(lineStep);
+            return;
+        }
+        break;
+    case Qt::Key_Up:
+        if (!(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+            smoothScrollBy(-lineStep);
+            return;
+        }
+        break;
     case Qt::Key_Home:
         goToPage(0);
         return;

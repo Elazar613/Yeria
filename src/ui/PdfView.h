@@ -11,6 +11,8 @@
 #include <QPointer>
 #include <QTimer>
 
+class QVariantAnimation;
+
 class QPlainTextEdit;
 
 namespace yeria {
@@ -43,6 +45,8 @@ public:
     void setZoomMode(ZoomMode m);
     void zoomIn();
     void zoomOut();
+    void setPageColors(int mode);  // PageColors (core/RenderWorker.h)
+    int pageColors() const { return m_pageColors; }
     LayoutMode layoutMode() const { return m_layout; }
     void setLayoutMode(LayoutMode m);
 
@@ -189,6 +193,12 @@ private:
     QMap<int, QVector<QRectF>> m_redactions;
 
     // in-place text editing (Tool::EditText)
+    // smooth scrolling
+    void smoothScrollBy(int dy);
+    QVariantAnimation* m_scrollAnim = nullptr;
+    int m_scrollTarget = 0;
+    int m_pageColors = 0;
+
     void beginTextEdit(const textedit::Paragraph& para);
     void endTextEdit(bool commit);
     void placeTextEditor();

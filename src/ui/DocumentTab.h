@@ -51,6 +51,9 @@ public:
 public slots:
     // search
     void showSearch();
+    void setReadingView(bool on);
+    bool readingView() const;
+    void setPageColors(int mode);
     void searchFor(const QString& text);  // open the search bar and run the query
     void findNext();
     void findPrev();
@@ -122,6 +125,7 @@ private:
 
     std::unique_ptr<PdfDocument> m_doc;
     PdfView* m_view;
+    class ReaderView* m_reader = nullptr;
     QSplitter* m_splitter;
     QTabWidget* m_sidebar;
     ThumbnailPanel* m_thumbs;

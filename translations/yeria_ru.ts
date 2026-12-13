@@ -2620,6 +2620,46 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Make a scanned page searchable</source>
         <translation>Чтобы в скане можно было искать</translation>
     </message>
+    <message>
+        <source>Zoom out (Ctrl+minus)</source>
+        <translation>Уменьшить (Ctrl+минус)</translation>
+    </message>
+    <message>
+        <source>Zoom in (Ctrl+plus)</source>
+        <translation>Увеличить (Ctrl+плюс)</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Масштаб</translation>
+    </message>
+    <message>
+        <source>Zoom (Ctrl+mouse wheel)</source>
+        <translation>Масштаб (Ctrl+колесо мыши)</translation>
+    </message>
+    <message>
+        <source>Reading view (large text)</source>
+        <translation>Режим чтения (крупный текст)</translation>
+    </message>
+    <message>
+        <source>Reading view: the text in large letters that fit the window, without sideways scrolling</source>
+        <translation>Режим чтения: текст крупными буквами по ширине окна, без горизонтальной прокрутки</translation>
+    </message>
+    <message>
+        <source>Page colours</source>
+        <translation>Цвета страницы</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Обычные</translation>
+    </message>
+    <message>
+        <source>Dark (light text on black)</source>
+        <translation>Тёмные (светлый текст на чёрном)</translation>
+    </message>
+    <message>
+        <source>Warm (easier on the eyes)</source>
+        <translation>Тёплые (легче для глаз)</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3120,6 +3160,61 @@ Open it in your browser?</source>
     <message>
         <source>Remove XMP metadata</source>
         <translation>Удалить метаданные XMP</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ReaderView</name>
+    <message>
+        <source>&lt;b&gt;Reading view&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Режим чтения&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>A-</source>
+        <translation>А-</translation>
+    </message>
+    <message>
+        <source>A+</source>
+        <translation>А+</translation>
+    </message>
+    <message>
+        <source>Smaller text (Ctrl+minus)</source>
+        <translation>Мельче (Ctrl+минус)</translation>
+    </message>
+    <message>
+        <source>Larger text (Ctrl+plus)</source>
+        <translation>Крупнее (Ctrl+плюс)</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>Мельче</translation>
+    </message>
+    <message>
+        <source>Larger text</source>
+        <translation>Крупнее</translation>
+    </message>
+    <message>
+        <source>Back to the pages</source>
+        <translation>Вернуться к страницам</translation>
+    </message>
+    <message>
+        <source>Document text</source>
+        <translation>Текст документа</translation>
+    </message>
+    <message>
+        <source>Text size %1</source>
+        <translation>Размер текста %1</translation>
+    </message>
+    <message>
+        <source>Preparing the text...</source>
+        <translation>Подготовка текста...</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>This document has no text to show. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
+        <translation>В документе нет текста. Если это скан, сначала выполните Инструменты &gt; Распознать текст (OCR).</translation>
     </message>
 </context>
 <context>

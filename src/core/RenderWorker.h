@@ -22,7 +22,12 @@ struct RenderJob {
     double scale = 1.0;
     bool annots = true;
     QRect clip;  // device pixels at `scale`; empty = whole page
+    int colors = 0;  // PageColors: 0 normal, 1 dark, 2 sepia
 };
+
+// Eye-comfort page colours, applied to a rendered page.
+enum PageColors { kColorsNormal = 0, kColorsDark = 1, kColorsSepia = 2 };
+void applyPageColors(QImage& img, int mode);
 
 class RenderWorker : public QThread {
     Q_OBJECT

@@ -2608,6 +2608,46 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Make a scanned page searchable</source>
         <translation>כך שאפשר לחפש ולהעתיק מדף סרוק</translation>
     </message>
+    <message>
+        <source>Zoom out (Ctrl+minus)</source>
+        <translation>הקטנה (Ctrl ומינוס)</translation>
+    </message>
+    <message>
+        <source>Zoom in (Ctrl+plus)</source>
+        <translation>הגדלה (Ctrl ופלוס)</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>זום</translation>
+    </message>
+    <message>
+        <source>Zoom (Ctrl+mouse wheel)</source>
+        <translation>זום (Ctrl וגלגלת העכבר)</translation>
+    </message>
+    <message>
+        <source>Reading view (large text)</source>
+        <translation>תצוגת קריאה (טקסט גדול)</translation>
+    </message>
+    <message>
+        <source>Reading view: the text in large letters that fit the window, without sideways scrolling</source>
+        <translation>תצוגת קריאה: הטקסט באותיות גדולות שמתאימות את עצמן לחלון, בלי גלילה לצדדים</translation>
+    </message>
+    <message>
+        <source>Page colours</source>
+        <translation>צבעי הדף</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>רגיל</translation>
+    </message>
+    <message>
+        <source>Dark (light text on black)</source>
+        <translation>כהה (טקסט בהיר על רקע שחור)</translation>
+    </message>
+    <message>
+        <source>Warm (easier on the eyes)</source>
+        <translation>חמים (נעים יותר לעיניים)</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3108,6 +3148,61 @@ Open it in your browser?</source>
     <message>
         <source>Remove XMP metadata</source>
         <translation>הסרת נתוני XMP</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ReaderView</name>
+    <message>
+        <source>&lt;b&gt;Reading view&lt;/b&gt;</source>
+        <translation>&lt;b&gt;תצוגת קריאה&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>A-</source>
+        <translation>א-</translation>
+    </message>
+    <message>
+        <source>A+</source>
+        <translation>א+</translation>
+    </message>
+    <message>
+        <source>Smaller text (Ctrl+minus)</source>
+        <translation>טקסט קטן יותר (Ctrl ומינוס)</translation>
+    </message>
+    <message>
+        <source>Larger text (Ctrl+plus)</source>
+        <translation>טקסט גדול יותר (Ctrl ופלוס)</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>טקסט קטן יותר</translation>
+    </message>
+    <message>
+        <source>Larger text</source>
+        <translation>טקסט גדול יותר</translation>
+    </message>
+    <message>
+        <source>Back to the pages</source>
+        <translation>חזרה לתצוגת הדפים</translation>
+    </message>
+    <message>
+        <source>Document text</source>
+        <translation>הטקסט של המסמך</translation>
+    </message>
+    <message>
+        <source>Text size %1</source>
+        <translation>גודל טקסט %1</translation>
+    </message>
+    <message>
+        <source>Preparing the text...</source>
+        <translation>מכין את הטקסט...</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>This document has no text to show. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
+        <translation>אין במסמך הזה טקסט להצגה. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.</translation>
     </message>
 </context>
 <context>

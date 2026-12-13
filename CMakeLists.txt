@@ -84,6 +84,7 @@ qt_add_executable(yeria WIN32
     src/app/Icons.cpp
     src/ui/MainWindow.cpp
     src/ui/HomePage.cpp
+    src/ui/ReaderView.cpp
     src/ui/DocumentTab.cpp
     src/ui/PdfView.cpp
     src/ui/Panels.cpp

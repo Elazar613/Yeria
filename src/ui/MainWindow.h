@@ -1,4 +1,4 @@
-﻿// Yeria - main window.
+// Yeria - main window.
 #pragma once
 
 #include "ui/PdfView.h"
@@ -16,6 +16,7 @@ class QSpinBox;
 class QStackedWidget;
 class QTabWidget;
 class QToolButton;
+class QSlider;
 class QListWidget;
 
 namespace yeria {
@@ -86,6 +87,9 @@ private:
     QList<QAction*> m_docActions;  // enabled only with a document
 
     QAction *m_undo, *m_redo, *m_save, *m_sidebar, *m_facing, *m_continuous;
+    QAction* m_reading = nullptr;
+    QSlider* m_zoomSlider = nullptr;
+    QToolButton *m_zoomOutBtn = nullptr, *m_zoomInBtn = nullptr;
 };
 
 }  // namespace yeria

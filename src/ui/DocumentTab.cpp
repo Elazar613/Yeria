@@ -10,6 +10,7 @@
 #include "core/Tools.h"
 #include "ui/AiAssistant.h"
 #include "ui/Dialogs.h"
+#include "ui/ReaderView.h"
 #include "ui/Panels.h"
 #include "ui/SignDialog.h"
 
@@ -193,6 +194,14 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     m_splitter->addWidget(m_sidebar);
     m_splitter->addWidget(m_view);
     m_splitter->setStretchFactor(1, 1);
+    m_reader = new ReaderView(m_splitter);
+    m_reader->hide();
+    m_splitter->addWidget(m_reader);
+    m_splitter->setStretchFactor(2, 1);
+    connect(m_reader, &ReaderView::closeRequested, this, [this] {
+        setReadingView(false);
+        emit stateChanged();
+    });
     m_splitter->setCollapsible(1, false);
     m_sidebar->tabBar()->setUsesScrollButtons(false);
     m_sidebar->tabBar()->setExpanding(true);
@@ -281,6 +290,36 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
 
 DocumentTab::~DocumentTab() {
     m_searchWatcher.waitForFinished();
+    if (m_reader) m_reader->stop();
+}
+
+// ------------------------------------------------------------------ reading view / page colours
+void DocumentTab::setReadingView(bool on) {
+    if (on == readingView()) return;
+    // the two views share one place in the splitter: hand over the width
+    QList<int> sizes = m_splitter->sizes();  // sidebar, pages, reading view
+    const int width = sizes.value(1) + sizes.value(2);
+    if (on) {
+        m_reader->setPageColors(m_view->pageColors());
+        m_reader->load(m_doc.get(), m_view->currentPage());
+        m_view->hide();
+        m_reader->show();
+        m_splitter->setSizes({sizes.value(0), 0, width});
+    } else {
+        const int page = m_reader->currentPage();
+        m_reader->hide();
+        m_view->show();
+        m_splitter->setSizes({sizes.value(0), width, 0});
+        m_view->goToPage(page);
+        m_view->setFocus();
+    }
+}
+
+bool DocumentTab::readingView() const { return m_reader && m_reader->isVisible(); }
+
+void DocumentTab::setPageColors(int mode) {
+    m_view->setPageColors(mode);
+    m_reader->setPageColors(mode);
 }
 
 QString DocumentTab::title() const { return m_doc->displayName() + (m_doc->isModified() ? QStringLiteral(" *") : QString()); }
