@@ -594,9 +594,11 @@ void MainWindow::createMenus() {
     QMenu* conv = menuBar()->addMenu(tr("Con&vert"));
     QAction* toWord = act("file-text", tr("PDF to Word (.docx)..."));
     onTab(toWord, [this](DocumentTab*) { convertPdfToWord(); });
+    QAction* toExcel = act("table-export", tr("PDF tables to Excel (.xlsx)..."));
+    onTab(toExcel, [this](DocumentTab*) { convertPdfToExcel(); });
     QAction* toMd = act("file-description", tr("PDF to Markdown (.md)..."));
     onTab(toMd, [this](DocumentTab*) { convertPdfToMarkdown(); });
-    conv->addActions({toWord, toMd});
+    conv->addActions({toWord, toExcel, toMd});
     conv->addSeparator();
     QAction* fromOffice = act("file-import", tr("Create PDF from Word, Excel or PowerPoint..."));
     connect(fromOffice, &QAction::triggered, this, &MainWindow::createPdfFromOffice);
@@ -706,6 +708,8 @@ void MainWindow::createWelcome() {
          [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Hand); t->startSignature(); }); }},
         {"file-text", convert, tr("PDF to Word"), tr("An editable Word document"),
          [this] { runOnPdf(tr("PDF to Word"), [this](DocumentTab*) { convertPdfToWord(); }); }},
+        {"table-export", convert, tr("PDF tables to Excel"), tr("Tables become a spreadsheet you can calculate with"),
+         [this] { runOnPdf(tr("PDF tables to Excel"), [this](DocumentTab*) { convertPdfToExcel(); }); }},
         {"file-import", convert, tr("Word or Excel to PDF"), tr("Also PowerPoint, through your Office"), [this] { createPdfFromOffice(); }},
         {"photo", convert, tr("Pictures to PDF"), tr("Scans and photos become one PDF"), [this] { createFromImages(); }},
         {"file-description", convert, tr("To Markdown"), tr("Text for AI tools and websites"), [this] { convertFilesToMarkdown(); }},
@@ -976,6 +980,26 @@ void MainWindow::convertPdfToWord() {
         return;
     }
     offerToOpen(this, tr("Convert to Word"), path);
+}
+
+void MainWindow::convertPdfToExcel() {
+    DocumentTab* t = currentTab();
+    if (!t) return;
+    const QString path = saveTarget(this, tr("Convert to Excel"), t, QStringLiteral(".xlsx"), tr("Excel workbooks (*.xlsx)"));
+    if (path.isEmpty()) return;
+    QString err;
+    int tables = 0;
+    PdfDocument* doc = t->doc();
+    const bool ok = runBusy(this, tr("Converting to Excel..."), [&] { return convert::pdfToXlsx(*doc, path, &err, {}, &tables); });
+    if (!ok) {
+        QMessageBox::warning(this, tr("Convert to Excel"), err);
+        return;
+    }
+    if (tables == 0)
+        QMessageBox::information(this, tr("Convert to Excel"),
+                                 tr("No tables were found in this document, so its text was put in one column. "
+                                    "If it is a scan, use Tools > Recognize text (OCR) first."));
+    offerToOpen(this, tr("Convert to Excel"), path);
 }
 
 void MainWindow::convertPdfToMarkdown() {

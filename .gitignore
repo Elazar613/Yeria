@@ -7,3 +7,4 @@ build.log
 .vs/
 __pycache__/
 tr.log
+/addin32.*

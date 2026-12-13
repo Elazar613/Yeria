@@ -2648,6 +2648,34 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Warm (easier on the eyes)</source>
         <translation>חמים (נעים יותר לעיניים)</translation>
     </message>
+    <message>
+        <source>PDF tables to Excel (.xlsx)...</source>
+        <translation>טבלאות מ-PDF ל-Excel (.xlsx)...</translation>
+    </message>
+    <message>
+        <source>PDF tables to Excel</source>
+        <translation>טבלאות מ-PDF ל-Excel</translation>
+    </message>
+    <message>
+        <source>Tables become a spreadsheet you can calculate with</source>
+        <translation>הטבלאות הופכות לגיליון שאפשר לחשב בו</translation>
+    </message>
+    <message>
+        <source>Convert to Excel</source>
+        <translation>המרה ל-Excel</translation>
+    </message>
+    <message>
+        <source>Excel workbooks (*.xlsx)</source>
+        <translation>חוברות Excel (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>Converting to Excel...</source>
+        <translation>ממיר ל-Excel...</translation>
+    </message>
+    <message>
+        <source>No tables were found in this document, so its text was put in one column. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
+        <translation>לא נמצאו טבלאות במסמך, ולכן הטקסט שלו הוכנס לעמודה אחת. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3857,6 +3885,14 @@ Open it in your browser?</source>
     <message>
         <source>LibreOffice could not convert the file.</source>
         <translation>LibreOffice לא הצליח להמיר את הקובץ.</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>טקסט</translation>
+    </message>
+    <message>
+        <source>Table %1</source>
+        <translation>טבלה %1</translation>
     </message>
 </context>
 <context>

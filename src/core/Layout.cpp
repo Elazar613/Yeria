@@ -6,6 +6,7 @@
 
 #include <QHash>
 #include <QRegularExpression>
+#include <QTransform>
 
 #include <fpdf_edit.h>
 #include <fpdf_text.h>
@@ -13,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <numeric>
 
 namespace yeria::layout {
 
@@ -26,6 +29,7 @@ struct Glyph {
     double size = 0;
     bool bold = false, italic = false;
     bool space = false;
+    int turn = 0;  // text running upwards (1) or downwards (-1), as in a sideways label
     int word = 0;  // words as PDFium's text layer separates them (it knows the glyph advances)
 };
 
@@ -91,8 +95,10 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp) {
         if (FPDFText_GetMatrix(tp, i, &m)) {
             const double scale = std::sqrt(std::abs(double(m.a) * m.d - double(m.b) * m.c));
             if (scale > 0) g.size *= scale;
+            if (std::abs(m.b) > 2 * std::abs(m.a)) g.turn = m.b > 0 ? 1 : -1;
         }
-        if (g.size > (g.top - g.bottom) * 3 || g.size < (g.top - g.bottom) * 0.3) g.size = (g.top - g.bottom) / 1.15;
+        const double across = g.turn ? g.right - g.left : g.top - g.bottom;  // the box size across the line
+        if (g.size > across * 3 || g.size < across * 0.3) g.size = across / 1.15;
         int flags = 0;
         const unsigned long len = FPDFText_GetFontInfo(tp, i, name, sizeof name, &flags);
         const QString fontName = len > 1 ? QString::fromUtf8(name) : QString();
@@ -100,15 +106,67 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp) {
                  fontName.contains(QLatin1String("Black"), Qt::CaseInsensitive);
         g.italic = (flags & (1 << 6)) || fontName.contains(QLatin1String("Italic"), Qt::CaseInsensitive) ||
                    fontName.contains(QLatin1String("Oblique"), Qt::CaseInsensitive);
-        if (g.size <= 0) g.size = std::max(1.0, g.top - g.bottom);
+        if (g.size <= 0) g.size = std::max(1.0, across);
         out.push_back(g);
     }
     return out;
 }
 
+// Sideways text (labels along a page edge or a table side): letters in one column, read along it.
+QVector<Line> sidewaysLines(QVector<Glyph> gs, const PageGeom& geom) {
+    QVector<Line> lines;
+    std::sort(gs.begin(), gs.end(), [](const Glyph& a, const Glyph& b) {
+        if (a.turn != b.turn) return a.turn < b.turn;
+        return (a.left + a.right) < (b.left + b.right);
+    });
+    int i = 0;
+    while (i < gs.size()) {
+        const double x0 = (gs[i].left + gs[i].right) / 2;
+        int j = i + 1;
+        while (j < gs.size() && gs[j].turn == gs[i].turn && std::abs((gs[j].left + gs[j].right) / 2 - x0) < 0.4 * std::max(gs[i].size, gs[j].size)) ++j;
+        QVector<Glyph> col(gs.begin() + i, gs.begin() + j);
+        const int turn = gs[i].turn;
+        i = j;
+        // along the line: upwards text starts at the bottom
+        std::sort(col.begin(), col.end(), [turn](const Glyph& a, const Glyph& b) { return turn > 0 ? a.bottom < b.bottom : a.top > b.top; });
+        QString visual;
+        QRectF pdf;
+        double sizeSum = 0;
+        int bold = 0;
+        for (int k = 0; k < col.size(); ++k) {
+            const Glyph& g = col[k];
+            if (k > 0 && col[k - 1].word != g.word && !visual.endsWith(' ')) visual += ' ';
+            visual += g.s;
+            const QRectF gr(QPointF(g.left, g.bottom), QPointF(g.right, g.top));
+            pdf = pdf.isNull() ? gr : pdf.united(gr);
+            sizeSum += g.size;
+            bold += g.bold;
+        }
+        Line l;
+        l.rtl = textedit::visualLineIsRtl(visual);
+        l.text = textedit::visualToLogical(visual, l.rtl).simplified();
+        if (l.text.isEmpty()) continue;
+        l.rect = geom.toView(pdf);
+        l.baseline = l.rect.top() + sizeSum / col.size();
+        l.size = sizeSum / col.size();
+        l.bold = bold * 2 > col.size();
+        lines.push_back(l);
+    }
+    return lines;
+}
+
 // Glyphs on one baseline, left to right, split where a wide gap separates columns.
 QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
     QVector<Line> lines;
+    {
+        QVector<Glyph> sideways;
+        for (int k = gs.size() - 1; k >= 0; --k)
+            if (gs[k].turn) {
+                sideways.push_back(gs[k]);
+                gs.remove(k);
+            }
+        if (!sideways.isEmpty()) lines = sidewaysLines(sideways, geom);
+    }
     std::sort(gs.begin(), gs.end(), [](const Glyph& a, const Glyph& b) { return a.baseline > b.baseline; });
     int i = 0;
     while (i < gs.size()) {
@@ -239,6 +297,438 @@ QVector<Block> buildBlocks(const QVector<Line>& lines) {
     return blocks;
 }
 
+// ===================================================================== tables
+// A table drawn with lines: the lines are collected from the page drawing, joined into grids,
+// and the text inside each cell becomes that cell's text. A table without lines is found from
+// the text itself: several rows whose pieces line up in the same columns.
+
+struct Rule {
+    double at = 0;  // view space: y of a horizontal line, x of a vertical one
+    double from = 0, to = 0;
+};
+
+bool visiblePaint(unsigned r, unsigned g, unsigned b, unsigned a) { return a > 20 && (r < 245 || g < 245 || b < 245); }
+
+void collectRules(FPDF_PAGEOBJECT o, const QTransform& outer, const PageGeom& geom, QVector<Rule>& hs, QVector<Rule>& vs, int depth) {
+    QTransform t = outer;
+    FS_MATRIX m{};
+    if (FPDFPageObj_GetMatrix(o, &m)) t = QTransform(m.a, m.b, m.c, m.d, m.e, m.f) * outer;
+    const int type = FPDFPageObj_GetType(o);
+    if (type == FPDF_PAGEOBJ_FORM) {
+        if (depth > 6) return;
+        const int n = FPDFFormObj_CountObjects(o);
+        for (int i = 0; i < n; ++i) collectRules(FPDFFormObj_GetObject(o, i), t, geom, hs, vs, depth + 1);
+        return;
+    }
+    if (type != FPDF_PAGEOBJ_PATH) return;
+    int fillMode = 0;
+    FPDF_BOOL stroke = false;
+    if (!FPDFPath_GetDrawMode(o, &fillMode, &stroke)) return;
+    unsigned r = 0, g = 0, b = 0, a = 255;
+    bool visible = false;
+    if (stroke && FPDFPageObj_GetStrokeColor(o, &r, &g, &b, &a)) visible = visiblePaint(r, g, b, a);
+    if (!visible && fillMode && FPDFPageObj_GetFillColor(o, &r, &g, &b, &a)) visible = visiblePaint(r, g, b, a);
+    if (!visible) return;
+    auto edge = [&](QPointF p0, QPointF p1) {
+        const QPointF a0 = geom.toView(t.map(p0)), a1 = geom.toView(t.map(p1));
+        const double dx = std::abs(a0.x() - a1.x()), dy = std::abs(a0.y() - a1.y());
+        if (dy < 1.0 && dx >= 2) hs.push_back({(a0.y() + a1.y()) / 2, std::min(a0.x(), a1.x()), std::max(a0.x(), a1.x())});
+        else if (dx < 1.0 && dy >= 2) vs.push_back({(a0.x() + a1.x()) / 2, std::min(a0.y(), a1.y()), std::max(a0.y(), a1.y())});
+    };
+    const int n = FPDFPath_CountSegments(o);
+    if (n > 4000) return;  // a drawing, not a table
+    QPointF start, cur;
+    bool have = false;
+    for (int i = 0; i < n; ++i) {
+        FPDF_PATHSEGMENT seg = FPDFPath_GetPathSegment(o, i);
+        float x = 0, y = 0;
+        if (!seg || !FPDFPathSegment_GetPoint(seg, &x, &y)) continue;
+        const QPointF p(x, y);
+        switch (FPDFPathSegment_GetType(seg)) {
+        case FPDF_SEGMENT_MOVETO: start = cur = p; have = true; break;
+        case FPDF_SEGMENT_LINETO:
+            if (have) edge(cur, p);
+            cur = p;
+            break;
+        default: cur = p; break;  // curves are not table lines
+        }
+        if (have && FPDFPathSegment_GetClose(seg)) {
+            edge(cur, start);
+            cur = start;
+        }
+    }
+}
+
+// Lines on (nearly) the same position, touching or overlapping, become one.
+QVector<Rule> mergeRules(QVector<Rule> rs) {
+    std::sort(rs.begin(), rs.end(), [](const Rule& a, const Rule& b) { return a.at < b.at; });
+    QVector<Rule> out;
+    int i = 0;
+    while (i < rs.size()) {
+        int j = i + 1;
+        while (j < rs.size() && rs[j].at - rs[j - 1].at < 1.5) ++j;
+        QVector<Rule> group(rs.begin() + i, rs.begin() + j);
+        double at = 0;
+        for (const Rule& r : group) at += r.at;
+        at /= group.size();
+        std::sort(group.begin(), group.end(), [](const Rule& a, const Rule& b) { return a.from < b.from; });
+        Rule cur = group.first();
+        for (int k = 1; k < group.size(); ++k) {
+            if (group[k].from <= cur.to + 2) cur.to = std::max(cur.to, group[k].to);
+            else {
+                out.push_back({at, cur.from, cur.to});
+                cur = group[k];
+            }
+        }
+        out.push_back({at, cur.from, cur.to});
+        i = j;
+    }
+    return out;
+}
+
+QVector<double> clusterPositions(QVector<double> v, double tol) {
+    std::sort(v.begin(), v.end());
+    QVector<double> out;
+    int i = 0;
+    while (i < v.size()) {
+        int j = i + 1;
+        double sum = v[i];
+        while (j < v.size() && v[j] - v[j - 1] < tol) sum += v[j++];
+        out.push_back(sum / (j - i));
+        i = j;
+    }
+    return out;
+}
+
+// Text of a group of glyphs (one table cell): lines in reading order, paragraphs on a break.
+TableCell cellFromGlyphs(const QVector<Glyph>& gs, const PageGeom& geom) {
+    TableCell cell;
+    if (gs.isEmpty()) return cell;
+    const QVector<Line> lines = buildLines(gs, geom);
+    int rtl = 0, bold = 0, all = 0;
+    double lastBase = -1e9, lastSize = 0;
+    for (int i = 0; i < lines.size(); ++i) {
+        const Line& l = lines[i];
+        if (i > 0) {
+            const bool sameRow = std::abs(l.baseline - lastBase) < 0.5 * std::min(l.size, lastSize);
+            cell.text += (sameRow || l.baseline - lastBase <= 1.8 * std::max(l.size, lastSize)) ? QStringLiteral(" ") : QStringLiteral("\n");
+        }
+        cell.text += l.text;
+        lastBase = l.baseline;
+        lastSize = l.size;
+        all += l.text.size();
+        if (l.rtl) rtl += l.text.size();
+        if (l.bold) bold += l.text.size();
+    }
+    cell.rtl = rtl * 2 > all;
+    cell.bold = bold * 2 > all;
+    return cell;
+}
+
+// Visual columns -> logical (reading) order; fills the block's plain text.
+void finishTable(Block& t) {
+    // only letters decide: numbers and punctuation have no direction of their own
+    int rtl = 0, ltr = 0;
+    for (const TableCell& c : std::as_const(t.cells))
+        for (QChar ch : c.text) {
+            const auto d = ch.direction();
+            if (d == QChar::DirR || d == QChar::DirAL) ++rtl;
+            else if (d == QChar::DirL) ++ltr;
+        }
+    t.rtl = rtl > ltr;
+    if (t.rtl) {
+        for (TableCell& c : t.cells) c.col = t.cols - c.col - c.colSpan;
+        std::reverse(t.colWidths.begin(), t.colWidths.end());
+        std::stable_sort(t.cells.begin(), t.cells.end(), [](const TableCell& a, const TableCell& b) { return a.row != b.row ? a.row < b.row : a.col < b.col; });
+    }
+    QString text;
+    int row = -1;
+    for (const TableCell& c : std::as_const(t.cells)) {
+        if (c.row != row && row >= 0) text += '\n';
+        else if (row >= 0) text += '\t';
+        row = c.row;
+        text += QString(c.text).replace('\n', ' ');
+    }
+    t.text = text;
+}
+
+// Tables drawn with lines. The glyphs inside them are taken out of `gs`.
+QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>& gs) {
+    QVector<Rule> hs, vs;
+    const int n = FPDFPage_CountObjects(page);
+    for (int i = 0; i < n; ++i) collectRules(FPDFPage_GetObject(page, i), QTransform(), geom, hs, vs, 0);
+    if (hs.size() < 2 || vs.size() < 2) return {};
+    hs = mergeRules(hs);
+    vs = mergeRules(vs);
+    if (hs.size() + vs.size() > 6000) return {};
+
+    // lines that touch each other belong to one grid
+    const int nh = hs.size(), nv = vs.size();
+    QVector<int> parent(nh + nv);
+    std::iota(parent.begin(), parent.end(), 0);
+    std::function<int(int)> find = [&](int x) { return parent[x] == x ? x : parent[x] = find(parent[x]); };
+    const double tol = 2.5;
+    for (int i = 0; i < nh; ++i)
+        for (int j = 0; j < nv; ++j)
+            if (vs[j].at >= hs[i].from - tol && vs[j].at <= hs[i].to + tol && hs[i].at >= vs[j].from - tol && hs[i].at <= vs[j].to + tol)
+                parent[find(i)] = find(nh + j);
+    QHash<int, QVector<int>> groups;
+    for (int i = 0; i < nh + nv; ++i) groups[find(i)].push_back(i);
+
+    // glyph centres, view space
+    QVector<QPointF> centres(gs.size());
+    for (int i = 0; i < gs.size(); ++i) centres[i] = geom.toView(QPointF((gs[i].left + gs[i].right) / 2, (gs[i].top + gs[i].bottom) / 2));
+    QVector<bool> taken(gs.size(), false);
+
+    QVector<Block> tables;
+    for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+        QVector<Rule> gh, gv;
+        QVector<double> xs, ys;
+        for (int idx : it.value()) {
+            if (idx < nh) {
+                gh.push_back(hs[idx]);
+                ys << hs[idx].at;
+                xs << hs[idx].from << hs[idx].to;
+            } else {
+                gv.push_back(vs[idx - nh]);
+                xs << vs[idx - nh].at;
+                ys << vs[idx - nh].from << vs[idx - nh].to;
+            }
+        }
+        if (gh.size() < 2 || gv.size() < 2) continue;
+        xs = clusterPositions(xs, 3);
+        ys = clusterPositions(ys, 3);
+        const int rows = ys.size() - 1, cols = xs.size() - 1;
+        // a whole form page drawn as boxes makes a grid of dozens of columns: not a table to convert
+        if (rows < 1 || cols < 1 || rows * cols < 2 || rows > 400 || cols > 20) continue;
+        auto wallV = [&](double x, double y0, double y1) {
+            const double mid = (y0 + y1) / 2;
+            for (const Rule& r : gv)
+                if (std::abs(r.at - x) < 3 && r.from - 1 <= mid && r.to + 1 >= mid) return true;
+            return false;
+        };
+        auto wallH = [&](double y, double x0, double x1) {
+            const double mid = (x0 + x1) / 2;
+            for (const Rule& r : gh)
+                if (std::abs(r.at - y) < 3 && r.from - 1 <= mid && r.to + 1 >= mid) return true;
+            return false;
+        };
+        Block t;
+        t.kind = Block::Kind::Table;
+        t.ruled = true;
+        t.rows = rows;
+        t.cols = cols;
+        t.rect = QRectF(QPointF(xs.first(), ys.first()), QPointF(xs.last(), ys.last()));
+        for (int c = 0; c < cols; ++c) t.colWidths << xs[c + 1] - xs[c];
+        QVector<int> owner(rows * cols, -1);
+        QVector<QRectF> cellRects;
+        for (int r = 0; r < rows; ++r)
+            for (int c = 0; c < cols; ++c) {
+                if (owner[r * cols + c] >= 0) continue;
+                int cs = 1;
+                while (c + cs < cols && owner[r * cols + c + cs] < 0 && !wallV(xs[c + cs], ys[r], ys[r + 1])) ++cs;
+                int rs = 1;
+                while (r + rs < rows) {
+                    bool open = true;
+                    for (int k = c; k < c + cs && open; ++k)
+                        if (owner[(r + rs) * cols + k] >= 0 || wallH(ys[r + rs], xs[k], xs[k + 1])) open = false;
+                    if (!open) break;
+                    ++rs;
+                }
+                for (int rr = r; rr < r + rs; ++rr)
+                    for (int cc = c; cc < c + cs; ++cc) owner[rr * cols + cc] = t.cells.size();
+                TableCell cell;
+                cell.row = r;
+                cell.col = c;
+                cell.rowSpan = rs;
+                cell.colSpan = cs;
+                t.cells.push_back(cell);
+                cellRects.push_back(QRectF(QPointF(xs[c], ys[r]), QPointF(xs[c + cs], ys[r + rs])));
+            }
+        if (t.cells.size() < 2) continue;
+        // the text of each cell
+        QVector<QVector<Glyph>> inCell(t.cells.size());
+        QVector<int> mine;
+        QMultiHash<int, int> wordCell;  // word -> cells its letters are in
+        QSet<int> outside;  // words with letters outside the grid
+        double sizeSum = 0;
+        for (int i = 0; i < gs.size(); ++i) {
+            if (taken[i]) continue;
+            const QPointF p = centres[i];
+            if (p.x() <= xs.first() || p.x() >= xs.last() || p.y() <= ys.first() || p.y() >= ys.last()) {
+                outside.insert(gs[i].word);
+                continue;
+            }
+            const int c = int(std::upper_bound(xs.begin(), xs.end(), p.x()) - xs.begin()) - 1;
+            const int r = int(std::upper_bound(ys.begin(), ys.end(), p.y()) - ys.begin()) - 1;
+            if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
+            inCell[owner[r * cols + c]].push_back(gs[i]);
+            mine.push_back(i);
+            wordCell.insert(gs[i].word, owner[r * cols + c]);
+            sizeSum += gs[i].size;
+        }
+        // lines that cut through words are not cell borders (underlines, boxes for letters, a drawing)
+        int words = 0, split = 0;
+        for (int w : wordCell.uniqueKeys()) {
+            ++words;
+            const QList<int> cs = wordCell.values(w);
+            if (outside.contains(w) || std::any_of(cs.begin(), cs.end(), [&](int x) { return x != cs.first(); })) ++split;
+        }
+        if (split > 0 && split * 50 > words) continue;
+        int filled = 0;
+        for (int k = 0; k < t.cells.size(); ++k) {
+            const TableCell c = cellFromGlyphs(inCell[k], geom);
+            t.cells[k].text = c.text;
+            t.cells[k].bold = c.bold;
+            t.cells[k].rtl = c.rtl;
+            if (!c.text.isEmpty()) ++filled;
+        }
+        // boxes around a single piece of text, empty drawings and blank forms are not tables
+        if (filled < 2 || (t.cells.size() >= 6 && filled * 3 < t.cells.size())) continue;
+        // a frame around (most of) the page with a few lines inside: one "cell" would swallow whole
+        // paragraphs of the page; the page reads better as ordinary text
+        const QSizeF ps = geom.viewSize();
+        bool frame = false;
+        for (int k = 0; k < t.cells.size() && !frame; ++k)
+            frame = !t.cells[k].text.isEmpty() && cellRects[k].width() * cellRects[k].height() > 0.25 * ps.width() * ps.height();
+        if (frame) continue;
+        for (int i : std::as_const(mine)) taken[i] = true;
+        t.size = mine.isEmpty() ? 0 : sizeSum / mine.size();
+        finishTable(t);
+        tables.push_back(t);
+    }
+    if (!tables.isEmpty()) {
+        QVector<Glyph> rest;
+        for (int i = 0; i < gs.size(); ++i)
+            if (!taken[i]) rest.push_back(gs[i]);
+        gs = rest;
+    }
+    return tables;
+}
+
+// Tables without lines: at least three rows in a row whose pieces (split at wide gaps) line up
+// in the same columns. Lines used are taken out of `lines`.
+QVector<Block> textTables(QVector<Line>& lines) {
+    struct Row {
+        int first = 0, count = 0;
+        double baseline = 0, size = 0;
+    };
+    QVector<Row> rows;
+    for (int i = 0; i < lines.size();) {
+        Row r{i, 1, lines[i].baseline, lines[i].size};
+        int j = i + 1;
+        while (j < lines.size() && std::abs(lines[j].baseline - r.baseline) < 0.5 * std::min(lines[j].size, r.size)) {
+            r.size = std::max(r.size, lines[j].size);
+            ++j;
+        }
+        r.count = j - i;
+        rows.push_back(r);
+        i = j;
+    }
+    QVector<Block> tables;
+    QVector<bool> used(lines.size(), false);
+    int i = 0;
+    while (i < rows.size()) {
+        if (rows[i].count < 2) {
+            ++i;
+            continue;
+        }
+        int j = i + 1;
+        while (j < rows.size() && rows[j].count >= 2 && rows[j].baseline - rows[j - 1].baseline <= 2.6 * std::max(rows[j].size, rows[j - 1].size)) ++j;
+        const int run = j - i;
+        if (run >= 3) {
+            // column bands: the union of overlapping pieces over all rows
+            QVector<QPair<double, double>> iv;
+            for (int r = i; r < j; ++r)
+                for (int k = 0; k < rows[r].count; ++k) {
+                    const QRectF& rc = lines[rows[r].first + k].rect;
+                    iv.push_back({rc.left(), rc.right()});
+                }
+            std::sort(iv.begin(), iv.end());
+            QVector<QPair<double, double>> bands;
+            for (const auto& v : std::as_const(iv)) {
+                if (!bands.isEmpty() && v.first < bands.last().second) bands.last().second = std::max(bands.last().second, v.second);
+                else bands.push_back(v);
+            }
+            const int cols = bands.size();
+            bool ok = cols >= 2 && cols <= 30;
+            QVector<int> perBand(cols, 0), fullLines(cols, 0);
+            QVector<double> lenSum(cols, 0);
+            QVector<QVector<int>> grid(run, QVector<int>(cols, -1));  // line index per cell
+            for (int r = i; r < j && ok; ++r)
+                for (int k = 0; k < rows[r].count && ok; ++k) {
+                    const int li = rows[r].first + k;
+                    int b = 0;
+                    while (b < cols && lines[li].rect.left() >= bands[b].second) ++b;
+                    if (b >= cols || grid[r - i][b] >= 0) ok = false;  // two pieces in one column
+                    else {
+                        grid[r - i][b] = li;
+                        ++perBand[b];
+                        lenSum[b] += lines[li].text.size();
+                        if (lines[li].rect.width() >= 0.85 * (bands[b].second - bands[b].first)) ++fullLines[b];
+                    }
+                }
+            double minAvg = 1e9;
+            for (int b = 0; b < cols && ok; ++b) {
+                if (perBand[b] < 2) ok = false;  // a stray piece, not a column
+                else minAvg = std::min(minAvg, lenSum[b] / perBand[b]);
+            }
+            // two columns of running text (a two-column page) are not a table
+            if (ok && cols == 2 && minAvg > 25) ok = false;
+            for (int b = 0; b < cols && ok; ++b)
+                if (lenSum[b] / perBand[b] > 40 && fullLines[b] * 10 >= perBand[b] * 7) ok = false;
+            // mostly empty grids come from forms (labels scattered over the page), not tables
+            if (ok) {
+                int filled = 0;
+                for (int b = 0; b < cols; ++b) filled += perBand[b];
+                if (filled * 10 < run * cols * 6) ok = false;
+            }
+            if (ok) {
+                Block t;
+                t.kind = Block::Kind::Table;
+                t.rows = run;
+                t.cols = cols;
+                double sizeSum = 0;
+                int count = 0;
+                for (int b = 0; b < cols; ++b) {
+                    // the last column gets room for its widest text plus the cell margins
+                    const double right = b + 1 < cols ? bands[b + 1].first : bands[b].second + 24;
+                    t.colWidths << std::max(12.0, right - bands[b].first);
+                }
+                for (int r = 0; r < run; ++r)
+                    for (int b = 0; b < cols; ++b) {
+                        TableCell c;
+                        c.row = r;
+                        c.col = b;
+                        const int li = grid[r][b];
+                        if (li >= 0) {
+                            const Line& l = lines[li];
+                            c.text = l.text;
+                            c.bold = l.bold;
+                            c.rtl = l.rtl;
+                            used[li] = true;
+                            t.rect = t.rect.isNull() ? l.rect : t.rect.united(l.rect);
+                            sizeSum += l.size;
+                            ++count;
+                        }
+                        t.cells.push_back(c);
+                    }
+                t.size = count ? sizeSum / count : 0;
+                finishTable(t);
+                tables.push_back(t);
+            }
+        }
+        i = j;
+    }
+    if (!tables.isEmpty()) {
+        QVector<Line> rest;
+        for (int k = 0; k < lines.size(); ++k)
+            if (!used[k]) rest.push_back(lines[k]);
+        lines = rest;
+    }
+    return tables;
+}
+
 }  // namespace
 
 QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options& opt) {
@@ -258,7 +748,17 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         }
         const PageGeom geom = core->geom(pg);
         page.size = geom.viewSize();
-        page.blocks = buildBlocks(buildLines(glyphs(tp), geom));
+        QVector<Glyph> gs = glyphs(tp);
+        QVector<Block> tables;
+        if (opt.tables) tables = ruledTables(p, geom, gs);
+        QVector<Line> lines = buildLines(gs, geom);
+        if (opt.tables) tables += textTables(lines);
+        page.blocks = buildBlocks(lines);
+        page.blocks += tables;
+        if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT"))
+            for (const Block& t : std::as_const(tables))
+                fprintf(stderr, "table page=%d ruled=%d %dx%d cells=%d at %.0f,%.0f %.0fx%.0f\n", pg, int(t.ruled), t.rows, t.cols, int(t.cells.size()),
+                        t.rect.x(), t.rect.y(), t.rect.width(), t.rect.height());
         if (opt.images) {
             const bool hasText = !page.blocks.isEmpty();
             const double pageArea = page.size.width() * page.size.height();
@@ -284,8 +784,8 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 blk.image = img;
                 page.blocks.push_back(blk);
             }
-            std::stable_sort(page.blocks.begin(), page.blocks.end(), [](const Block& a, const Block& b) { return a.rect.top() < b.rect.top() - 2; });
         }
+        std::stable_sort(page.blocks.begin(), page.blocks.end(), [](const Block& a, const Block& b) { return a.rect.top() < b.rect.top() - 2; });
         out.push_back(page);
     }
     // headings: clearly larger than running text, or a short bold line
@@ -306,7 +806,7 @@ double bodySize(const QVector<Page>& pages) {
     QHash<int, qint64> weight;  // half points -> characters
     for (const Page& p : pages)
         for (const Block& b : p.blocks)
-            if (b.kind != Block::Kind::Image) weight[int(std::lround(b.size * 2))] += b.text.size();
+            if (b.kind != Block::Kind::Image && b.kind != Block::Kind::Table) weight[int(std::lround(b.size * 2))] += b.text.size();
     int best = 0;
     qint64 bestW = -1;
     for (auto it = weight.cbegin(); it != weight.cend(); ++it)

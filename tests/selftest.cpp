@@ -22,6 +22,9 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QJsonObject>
+#include <QPageSize>
+#include <QPainter>
+#include <QPdfWriter>
 
 #include <fpdf_annot.h>
 #include <QtCore/private/qzipwriter_p.h>
@@ -459,6 +462,93 @@ int main(int argc, char** argv) {
                 if (ok) {
                     auto rt = PdfDocument::open(pdf, {}, &st);
                     check(rt && rt->pageText(0).contains(QStringLiteral("שלב ראשון")), "the Word PDF has the text");
+                }
+            }
+        }
+        // tables: one drawn with lines (Hebrew, a merged cell) and one made of aligned text only
+        {
+            const QString tpath = out.filePath("tables-src.pdf");
+            {
+                QPdfWriter w(tpath);
+                w.setResolution(72);
+                w.setPageSize(QPageSize(QPageSize::A4));
+                w.setPageMargins(QMarginsF(0, 0, 0, 0));
+                QPainter p(&w);
+                QFont f("Arial", 12);
+                p.setFont(f);
+                p.drawText(QRectF(72, 60, 451, 20), Qt::AlignRight, QStringLiteral("הזמנת ציוד משרדי לחודש הבא"));
+                // a 3x4 grid, right to left: name | quantity | price, the last row "total" spans two columns
+                const double xs[] = {72, 222, 372, 522}, ys[] = {100, 124, 148, 172, 196};
+                p.setPen(QPen(Qt::black, 0.8));
+                for (double y : ys) p.drawLine(QPointF(xs[0], y), QPointF(xs[3], y));
+                for (int i = 0; i < 4; ++i) p.drawLine(QPointF(xs[i], ys[0]), QPointF(xs[i], i == 2 ? ys[3] : ys[4]));
+                const char16_t* cells[4][3] = {{u"שם", u"כמות", u"מחיר"}, {u"נייר", u"10", u"25.50"}, {u"עטים", u"200", u"1,200"}, {u"סה\"כ", nullptr, u"1,225.50"}};
+                for (int r = 0; r < 4; ++r) {
+                    QFont cf = f;
+                    cf.setBold(r == 0);
+                    p.setFont(cf);
+                    for (int c = 0; c < 3; ++c) {
+                        if (!cells[r][c]) continue;
+                        // column 0 is the rightmost; the total spans the two right columns
+                        QRectF rc(QPointF(xs[2 - c] + 6, ys[r] + 4), QPointF(xs[3 - c] - 6, ys[r + 1] - 4));
+                        if (r == 3 && c == 0) rc.setLeft(xs[1] + 6);
+                        if (r == 3 && c == 2) rc = QRectF(QPointF(xs[0] + 6, ys[r] + 4), QPointF(xs[1] - 6, ys[r + 1] - 4));
+                        p.drawText(rc, Qt::AlignRight | Qt::AlignVCenter, QString::fromUtf16(cells[r][c]));
+                    }
+                }
+                p.setFont(f);
+                p.drawText(QRectF(72, 230, 451, 20), Qt::AlignLeft, QStringLiteral("Stock list"));
+                const char* rows[4][3] = {{"Item", "Count", "Price"}, {"Paper", "10", "25.50"}, {"Pens", "200", "1,200"}, {"Ink", "3", "450"}};
+                for (int r = 0; r < 4; ++r)
+                    for (int c = 0; c < 3; ++c) p.drawText(QPointF(72 + c * 160, 270 + r * 18), QString::fromLatin1(rows[r][c]));
+                p.drawText(QRectF(72, 360, 451, 40), Qt::AlignLeft | Qt::TextWordWrap,
+                           QStringLiteral("This closing paragraph is ordinary running text and must not become part of any table."));
+            }
+            auto td = PdfDocument::open(tpath, {}, &st);
+            check(td != nullptr, "open the tables document");
+            if (td) {
+                const auto laid = layout::analyze(*td);
+                QVector<layout::Block> tables;
+                for (const auto& b : laid.value(0).blocks)
+                    if (b.kind == layout::Block::Kind::Table) tables << b;
+                check(tables.size() == 2, QStringLiteral("two tables found (%1)").arg(tables.size()));
+                if (tables.size() == 2) {
+                    const layout::Block& t = tables[0];
+                    auto text = [&](int r, int c) {
+                        for (const auto& cell : t.cells)
+                            if (cell.row == r && cell.col == c) return cell.text;
+                        return QStringLiteral("<none>");
+                    };
+                    check(t.ruled && t.rows == 4 && t.cols == 3 && t.rtl, QStringLiteral("ruled Hebrew table %1x%2").arg(t.rows).arg(t.cols));
+                    check(text(0, 0) == QStringLiteral("שם") && text(0, 2) == QStringLiteral("מחיר") && text(2, 2) == QStringLiteral("1,200"),
+                          "cells in reading order: " + text(0, 0) + " / " + text(0, 2) + " / " + text(2, 2));
+                    bool merged = false;
+                    for (const auto& cell : t.cells) merged |= cell.row == 3 && cell.col == 0 && cell.colSpan == 2;
+                    check(merged, "the total cell spans two columns");
+                    const layout::Block& u = tables[1];
+                    check(!u.ruled && u.rows == 4 && u.cols == 3 && !u.rtl, QStringLiteral("table without lines %1x%2").arg(u.rows).arg(u.cols));
+                }
+                bool para = false;
+                for (const auto& b : laid.value(0).blocks) para |= b.kind == layout::Block::Kind::Paragraph && b.text.contains(QStringLiteral("closing paragraph"));
+                check(para, "running text stays a paragraph");
+                const QString md = convert::pdfToMarkdown(*td);
+                check(md.contains(QStringLiteral("| שם | כמות | מחיר |")) && md.contains(QStringLiteral("| Pens | 200 | 1,200 |")), "tables in Markdown");
+                QString cerr;
+                const QString tdocx = out.filePath("tables.docx");
+                check(convert::pdfToDocx(*td, tdocx, &cerr), "tables to Word " + cerr);
+                const QString back = convert::docxToMarkdown(tdocx, &cerr);
+                check(back.contains(QStringLiteral("| נייר | 10 | 25.50 |")), "Word tables read back");
+                const QString txlsx = out.filePath("tables.xlsx");
+                int found = 0;
+                check(convert::pdfToXlsx(*td, txlsx, &cerr, {}, &found) && found == 2, QStringLiteral("tables to Excel (%1) %2").arg(found).arg(cerr));
+                const QString xmd = convert::xlsxToMarkdown(txlsx, &cerr);
+                check(xmd.contains(QStringLiteral("| עטים | 200 | 1200 |")) && xmd.contains(QStringLiteral("| Ink | 3 | 450 |")), "Excel sheets have the tables, numbers as numbers");
+                if (convert::officeAvailable(convert::OfficeApp::Word) && qEnvironmentVariableIsEmpty("YERIA_SKIP_OFFICE")) {
+                    const QString pdf = out.filePath("tables-roundtrip.pdf");
+                    check(convert::officeToPdf(tdocx, pdf, &cerr), "Word opens the tables document " + cerr);
+                    const QString xpdf = out.filePath("tables-excel.pdf");
+                    if (convert::officeAvailable(convert::OfficeApp::Excel))
+                        check(convert::officeToPdf(txlsx, xpdf, &cerr), "Excel opens the workbook " + cerr);
                 }
             }
         }

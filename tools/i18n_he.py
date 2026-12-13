@@ -834,4 +834,12 @@ HE = {
 "Text size %1": "גודל טקסט %1",
 "Preparing the text...": "מכין את הטקסט...",
 "This document has no text to show. If it is a scan, use Tools > Recognize text (OCR) first.": "אין במסמך הזה טקסט להצגה. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.",
+"PDF tables to Excel (.xlsx)...": "טבלאות מ-PDF ל-Excel (.xlsx)...",
+"PDF tables to Excel": "טבלאות מ-PDF ל-Excel",
+"Tables become a spreadsheet you can calculate with": "הטבלאות הופכות לגיליון שאפשר לחשב בו",
+"Convert to Excel": "המרה ל-Excel",
+"Excel workbooks (*.xlsx)": "חוברות Excel (*.xlsx)",
+"Converting to Excel...": "ממיר ל-Excel...",
+"No tables were found in this document, so its text was put in one column. If it is a scan, use Tools > Recognize text (OCR) first.": "לא נמצאו טבלאות במסמך, ולכן הטקסט שלו הוכנס לעמודה אחת. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.",
+"Table %1": "טבלה %1",
 }

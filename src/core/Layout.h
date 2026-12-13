@@ -1,4 +1,4 @@
-// Yeria - reading-order structure of a page: headings, paragraphs, list items and images.
+// Yeria - reading-order structure of a page: headings, paragraphs, list items, tables and images.
 // Used by the Word and Markdown converters. Works for right-to-left text (Hebrew, Arabic):
 // all text is returned in logical (reading) order.
 #pragma once
@@ -24,8 +24,16 @@ struct Line {
     bool rtl = false;
 };
 
+struct TableCell {
+    int row = 0, col = 0;  // logical column order (for a right-to-left table the first column is the rightmost)
+    int rowSpan = 1, colSpan = 1;
+    QString text;  // paragraphs separated by a line break
+    bool bold = false;
+    bool rtl = false;
+};
+
 struct Block {
-    enum class Kind { Paragraph, Heading, ListItem, Image };
+    enum class Kind { Paragraph, Heading, ListItem, Image, Table };
     Kind kind = Kind::Paragraph;
     int level = 0;         // heading 1..3
     bool ordered = false;  // numbered list item
@@ -36,6 +44,11 @@ struct Block {
     bool italic = false;
     bool rtl = false;
     QImage image;  // Kind::Image
+    // Kind::Table (text holds all cell text, for searching and counting)
+    int rows = 0, cols = 0;
+    QVector<double> colWidths;  // points, logical order
+    QVector<TableCell> cells;   // row by row; cells covered by a span are not listed
+    bool ruled = false;         // drawn with lines (else found from the text alignment)
 };
 
 struct Page {
@@ -46,6 +59,7 @@ struct Page {
 struct Options {
     bool images = true;          // include pictures (rendered at about 150 dpi)
     double minImageSize = 24;    // points; smaller pictures are ornaments
+    bool tables = true;
 };
 
 // Analyzes the given pages (all when empty).

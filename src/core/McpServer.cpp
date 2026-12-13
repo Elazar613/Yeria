@@ -129,6 +129,11 @@ QJsonArray McpServer::toolList() const {
     t << toolDef("pdf_to_word", "Convert PDF to Word", "Convert a PDF to an editable Word document (.docx) with headings, lists and pictures.",
                  {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
                  {"path", "output"}, false);
+    t << toolDef("pdf_to_excel", "Convert PDF tables to Excel",
+                 "Put the tables of a PDF into an Excel workbook (.xlsx), one sheet per table; numbers become numbers. "
+                 "A table that continues over several pages stays on one sheet.",
+                 {{"path", path}, {"password", password}, {"pages", pages}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "output"}, false);
     t << toolDef("office_to_pdf", "Office file to PDF",
                  "Convert a Word, Excel or PowerPoint file (doc, docx, rtf, odt, xls, xlsx, csv, ppt, pptx ...) to PDF using the "
                  "installed Microsoft Office (or LibreOffice).",
@@ -331,6 +336,14 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             QString err;
             if (!convert::pdfToDocx(*d, out, &err, a.contains("pages") ? pageList(*d) : QList<int>())) throw ToolError(err);
             return textResult(QStringLiteral("Saved %1").arg(out));
+        }
+        if (name == "pdf_to_excel") {
+            auto d = openDoc(inPath());
+            const QString out = outPath();
+            QString err;
+            int tables = 0;
+            if (!convert::pdfToXlsx(*d, out, &err, a.contains("pages") ? pageList(*d) : QList<int>(), &tables)) throw ToolError(err);
+            return textResult(QStringLiteral("Saved %1 (%2 tables)").arg(out).arg(tables));
         }
         if (name == "office_to_pdf") {
             const QString in = inPath();

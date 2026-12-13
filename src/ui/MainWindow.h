@@ -40,6 +40,7 @@ private slots:
     void openDialog();
     // conversion
     void convertPdfToWord();
+    void convertPdfToExcel();
     void convertPdfToMarkdown();
     void createPdfFromOffice();
     void convertFilesToMarkdown();

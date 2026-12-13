@@ -834,4 +834,12 @@ RU = {
 "Text size %1": "Размер текста %1",
 "Preparing the text...": "Подготовка текста...",
 "This document has no text to show. If it is a scan, use Tools > Recognize text (OCR) first.": "В документе нет текста. Если это скан, сначала выполните Инструменты > Распознать текст (OCR).",
+"PDF tables to Excel (.xlsx)...": "Таблицы PDF в Excel (.xlsx)...",
+"PDF tables to Excel": "Таблицы PDF в Excel",
+"Tables become a spreadsheet you can calculate with": "Таблицы превращаются в лист, с которым можно считать",
+"Convert to Excel": "Преобразовать в Excel",
+"Excel workbooks (*.xlsx)": "Книги Excel (*.xlsx)",
+"Converting to Excel...": "Преобразование в Excel...",
+"No tables were found in this document, so its text was put in one column. If it is a scan, use Tools > Recognize text (OCR) first.": "Таблицы в документе не найдены, поэтому текст помещён в один столбец. Если это скан, сначала выполните Инструменты > Распознать текст (OCR).",
+"Table %1": "Таблица %1",
 }

@@ -192,13 +192,39 @@ void ReaderView::build(const QVector<layout::Page>& pages) {
                 html += QStringLiteral("<p align=\"center\"><img src=\"%1\" width=\"%2\"></p>").arg(name).arg(std::min(900, img.width()));
                 break;
             }
+            case layout::Block::Kind::Table: {
+                html += QStringLiteral("<table dir=\"%1\" border=\"1\" cellspacing=\"0\" cellpadding=\"6\" width=\"100%\" "
+                                       "style=\"border-color:gray; border-style:solid; margin-top:10px; margin-bottom:10px;\">")
+                            .arg(dir(b.rtl));
+                for (int r = 0; r < b.rows; ++r) {
+                    html += QStringLiteral("<tr>");
+                    // Qt lays tables out left to right whatever their direction: a right-to-left
+                    // table is written in the order it is seen, its first column last
+                    QVector<layout::TableCell> row;
+                    for (const layout::TableCell& c : b.cells)
+                        if (c.row == r) row.push_back(c);
+                    if (b.rtl) std::reverse(row.begin(), row.end());
+                    for (const layout::TableCell& c : std::as_const(row)) {
+                        QString cell = c.text.toHtmlEscaped().replace('\n', QLatin1String("<br>"));
+                        if (c.bold) cell = QStringLiteral("<b>%1</b>").arg(cell);
+                        html += QStringLiteral("<td dir=\"%1\" align=\"%2\" colspan=\"%3\" rowspan=\"%4\">%5</td>")
+                                    .arg(dir(c.text.isEmpty() ? b.rtl : c.rtl), (c.text.isEmpty() ? b.rtl : c.rtl) ? QStringLiteral("right") : QStringLiteral("left"))
+                                    .arg(c.colSpan)
+                                    .arg(c.rowSpan)
+                                    .arg(cell.isEmpty() ? QStringLiteral("&nbsp;") : cell);
+                    }
+                    html += QStringLiteral("</tr>");
+                }
+                html += QStringLiteral("</table>");
+                break;
+            }
             default:
                 html += QStringLiteral("<p dir=\"%1\" style=\"line-height:150%;\">%2</p>").arg(dir(b.rtl), text);
                 break;
             }
         }
     }
-    if (pages.isEmpty() || html.count(QLatin1String("<p dir")) + html.count(QLatin1String("<h")) + html.count(QLatin1String("<li>")) == 0)
+    if (pages.isEmpty() || html.count(QLatin1String("<p dir")) + html.count(QLatin1String("<h")) + html.count(QLatin1String("<li>")) + html.count(QLatin1String("<td")) == 0)
         html += QStringLiteral("<p align=\"center\">%1</p>").arg(tr("This document has no text to show. If it is a scan, use Tools > Recognize text (OCR) first."));
     m_text->setHtml(html);
     // remember which page each part comes from (for "back to the pages" at the same place)

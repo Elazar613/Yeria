@@ -96,6 +96,94 @@ QString imageXml(int id, const QString& relId, double wPt, double hPt) {
         .arg(relId);
 }
 
+// A cell covering grid position (row, col), or null.
+const layout::TableCell* cellAt(const layout::Block& t, int row, int col, bool* starts) {
+    for (const layout::TableCell& c : t.cells)
+        if (row >= c.row && row < c.row + c.rowSpan && col >= c.col && col < c.col + c.colSpan) {
+            if (starts) *starts = row == c.row && col == c.col;
+            return &c;
+        }
+    return nullptr;
+}
+
+QString tableXml(const layout::Block& t, double textWidth, double body) {
+    double total = 0;
+    for (double w : t.colWidths) total += w;
+    const double scale = total > textWidth && total > 0 ? textWidth / total : 1.0;
+    QVector<int> tw;
+    for (double w : t.colWidths) tw << std::max(240, int(w * scale * 20));
+    int sum = 0;
+    for (int w : tw) sum += w;
+    const QString border = t.ruled ? QStringLiteral("w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"") : QStringLiteral("w:val=\"nil\"");
+    QString out = QStringLiteral("<w:tbl><w:tblPr>%1<w:tblW w:w=\"%2\" w:type=\"dxa\"/><w:tblBorders>"
+                                 "<w:top %3/><w:left %3/><w:bottom %3/><w:right %3/><w:insideH %3/><w:insideV %3/></w:tblBorders>"
+                                 "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/>"
+                                 "</w:tblCellMar><w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" "
+                                 "w:noHBand=\"1\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>")
+                      .arg(t.rtl ? QStringLiteral("<w:bidiVisual/>") : QString())
+                      .arg(sum)
+                      .arg(border);
+    for (int w : tw) out += QStringLiteral("<w:gridCol w:w=\"%1\"/>").arg(w);
+    out += QStringLiteral("</w:tblGrid>");
+    const double size = std::abs(t.size - body) < 0.6 || t.size <= 0 ? 0 : t.size;
+    for (int r = 0; r < t.rows; ++r) {
+        // a bold first row is the header: Word repeats it on every page
+        bool header = r == 0 && t.rows > 2;
+        for (const layout::TableCell& c : t.cells)
+            if (c.row == 0 && !c.text.isEmpty() && !c.bold) header = false;
+        out += header ? QStringLiteral("<w:tr><w:trPr><w:tblHeader/></w:trPr>") : QStringLiteral("<w:tr>");
+        for (int col = 0; col < t.cols;) {
+            bool starts = false;
+            const layout::TableCell* c = cellAt(t, r, col, &starts);
+            const int span = c ? c->colSpan : 1;
+            int width = 0;
+            for (int k = col; k < col + span && k < tw.size(); ++k) width += tw[k];
+            QString tcPr = QStringLiteral("<w:tcW w:w=\"%1\" w:type=\"dxa\"/>").arg(width);
+            if (span > 1) tcPr += QStringLiteral("<w:gridSpan w:val=\"%1\"/>").arg(span);
+            if (c && c->rowSpan > 1) tcPr += starts ? QStringLiteral("<w:vMerge w:val=\"restart\"/>") : QStringLiteral("<w:vMerge/>");
+            out += QStringLiteral("<w:tc><w:tcPr>%1</w:tcPr>").arg(tcPr);
+            const QStringList paras = c && starts ? c->text.split('\n') : QStringList{QString()};
+            for (const QString& para : paras) {
+                const bool rtl = c ? c->rtl : t.rtl;
+                out += QStringLiteral("<w:p><w:pPr>%1<w:spacing w:before=\"20\" w:after=\"20\"/></w:pPr>").arg(rtl ? QStringLiteral("<w:bidi/>") : QString());
+                for (const auto& run : directionRuns(para, rtl)) out += runXml(run.first, run.second, c && c->bold, false, size);
+                out += QStringLiteral("</w:p>");
+            }
+            out += QStringLiteral("</w:tc>");
+            col += span;
+        }
+        out += QStringLiteral("</w:tr>");
+    }
+    return out + QStringLiteral("</w:tbl>");
+}
+
+// Writes an Office (zip) package; replaces outPath only when everything was written.
+bool writePackage(const QString& outPath, const QVector<QPair<QString, QByteArray>>& files, QString* error) {
+    const QString tmpPath = outPath + QStringLiteral(".part");
+    {
+        QZipWriter zip(tmpPath);
+        if (zip.status() != QZipWriter::NoError) {
+            if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
+            return false;
+        }
+        zip.setCompressionPolicy(QZipWriter::AutoCompress);
+        for (const auto& f : files) zip.addFile(f.first, f.second);
+        zip.close();
+        if (zip.status() != QZipWriter::NoError) {
+            if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
+            QFile::remove(tmpPath);
+            return false;
+        }
+    }
+    QFile::remove(outPath);
+    if (!QFile::rename(tmpPath, outPath)) {
+        if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
+        QFile::remove(tmpPath);
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const QList<int>& pages) {
@@ -117,9 +205,18 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
     QString bodyXml;
     QVector<QPair<QString, QByteArray>> media;  // relId, png
     int imageId = 0;
+    bool lastTable = false;  // Word needs a paragraph between two tables and at the end
     for (int pi = 0; pi < laid.size(); ++pi) {
         if (pi > 0) bodyXml += QStringLiteral("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
+        lastTable = false;
         for (const layout::Block& b : laid[pi].blocks) {
+            if (b.kind == layout::Block::Kind::Table) {
+                if (lastTable) bodyXml += QStringLiteral("<w:p/>");
+                bodyXml += tableXml(b, textWidth, body);
+                lastTable = true;
+                continue;
+            }
+            lastTable = false;
             if (b.kind == layout::Block::Kind::Image) {
                 QByteArray png;
                 QBuffer buf(&png);
@@ -153,6 +250,7 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
             bodyXml += QStringLiteral("</w:p>");
         }
     }
+    if (lastTable) bodyXml += QStringLiteral("<w:p/>");
     const int twW = int(pageSize.width() * 20), twH = int(pageSize.height() * 20), twM = int(margin * 20);
     const QString sect = QStringLiteral("<w:sectPr><w:pgSz w:w=\"%1\" w:h=\"%2\"/><w:pgMar w:top=\"%3\" w:right=\"%3\" w:bottom=\"%3\" "
                                         "w:left=\"%3\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>%4</w:sectPr>")
@@ -238,36 +336,264 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
                              "xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>%1</dc:title><dc:creator>Yeria</dc:creator></cp:coreProperties>")
                              .arg(xml(title));
 
-    const QString tmpPath = outPath + QStringLiteral(".part");
-    {
-        QZipWriter zip(tmpPath);
-        if (zip.status() != QZipWriter::NoError) {
-            if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
-            return false;
-        }
-        zip.setCompressionPolicy(QZipWriter::AutoCompress);
-        zip.addFile(QStringLiteral("[Content_Types].xml"), contentTypes.toUtf8());
-        zip.addFile(QStringLiteral("_rels/.rels"), rootRels.toUtf8());
-        zip.addFile(QStringLiteral("docProps/core.xml"), core.toUtf8());
-        zip.addFile(QStringLiteral("word/document.xml"), document.toUtf8());
-        zip.addFile(QStringLiteral("word/styles.xml"), styles.toUtf8());
-        zip.addFile(QStringLiteral("word/numbering.xml"), numbering.toUtf8());
-        zip.addFile(QStringLiteral("word/_rels/document.xml.rels"), docRels.toUtf8());
-        for (int i = 0; i < media.size(); ++i) zip.addFile(QStringLiteral("word/media/image%1.png").arg(i + 1), media[i].second);
-        zip.close();
-        if (zip.status() != QZipWriter::NoError) {
-            if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
-            QFile::remove(tmpPath);
-            return false;
-        }
-    }
-    QFile::remove(outPath);
-    if (!QFile::rename(tmpPath, outPath)) {
-        if (error) *error = tr("Cannot write %1").arg(QDir::toNativeSeparators(outPath));
-        QFile::remove(tmpPath);
-        return false;
-    }
+    QVector<QPair<QString, QByteArray>> files{
+        {QStringLiteral("[Content_Types].xml"), contentTypes.toUtf8()},
+        {QStringLiteral("_rels/.rels"), rootRels.toUtf8()},
+        {QStringLiteral("docProps/core.xml"), core.toUtf8()},
+        {QStringLiteral("word/document.xml"), document.toUtf8()},
+        {QStringLiteral("word/styles.xml"), styles.toUtf8()},
+        {QStringLiteral("word/numbering.xml"), numbering.toUtf8()},
+        {QStringLiteral("word/_rels/document.xml.rels"), docRels.toUtf8()},
+    };
+    for (int i = 0; i < media.size(); ++i) files.push_back({QStringLiteral("word/media/image%1.png").arg(i + 1), media[i].second});
+    return writePackage(outPath, files, error);
+}
+
+// ===================================================================== PDF -> Excel
+namespace {
+
+QString columnName(int c) {  // 0 -> A, 26 -> AA
+    QString s;
+    for (++c; c > 0; c = (c - 1) / 26) s.prepend(QChar('A' + (c - 1) % 26));
+    return s;
+}
+
+// "1,234.50" -> 1234.5 shown as "#,##0.00"; keeps codes with leading zeros (phone numbers,
+// ID numbers) as text. format: 0 = general, else 1 + thousands * 5 + decimals (see numberFormats)
+bool cellNumber(const QString& text, QString* value, int* format) {
+    QString t = text.trimmed();
+    static const QRegularExpression re(QStringLiteral("^-?(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d+)?$"));
+    if (t.isEmpty() || t.size() > 15 || !re.match(t).hasMatch()) return false;
+    const bool thousands = t.contains(',');
+    t.remove(',');
+    const QString digits = t.startsWith('-') ? t.mid(1) : t;
+    if (digits.size() > 1 && digits.startsWith('0') && !digits.startsWith(QLatin1String("0."))) return false;
+    const int dot = t.indexOf('.');
+    const int decimals = dot < 0 ? 0 : std::min(4, int(t.size() - dot - 1));
+    *value = t;
+    *format = !thousands && decimals == 0 ? 0 : 1 + (thousands ? 5 : 0) + decimals;
     return true;
+}
+
+// number formats 1..10 (custom ids 164..173): plain or with thousands, 0..4 decimals
+QString numberFormats() {
+    QString out = QStringLiteral("<numFmts count=\"10\">");
+    for (int k = 0; k < 10; ++k) {
+        QString code = k >= 5 ? QStringLiteral("#,##0") : QStringLiteral("0");
+        if (k % 5) code += '.' + QString(k % 5, '0');
+        out += QStringLiteral("<numFmt numFmtId=\"%1\" formatCode=\"%2\"/>").arg(164 + k).arg(code);
+    }
+    return out + QStringLiteral("</numFmts>");
+}
+
+// cell styles: index = format * 8 + (bold 1, wrapped 2, borders 4)
+QString cellFormats() {
+    QString out = QStringLiteral("<cellXfs count=\"88\">");
+    for (int i = 0; i < 88; ++i) {
+        const int fmt = i / 8, flags = i % 8;
+        QString attrs = QStringLiteral("numFmtId=\"%1\" fontId=\"%2\" fillId=\"0\" borderId=\"%3\" xfId=\"0\"")
+                            .arg(fmt ? 163 + fmt : 0)
+                            .arg(flags & 1 ? 1 : 0)
+                            .arg(flags & 4 ? 1 : 0);
+        if (fmt) attrs += QStringLiteral(" applyNumberFormat=\"1\"");
+        if (flags & 1) attrs += QStringLiteral(" applyFont=\"1\"");
+        if (flags & 4) attrs += QStringLiteral(" applyBorder=\"1\"");
+        out += flags & 2 ? QStringLiteral("<xf %1 applyAlignment=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/></xf>").arg(attrs)
+                         : QStringLiteral("<xf %1/>").arg(attrs);
+    }
+    return out + QStringLiteral("</cellXfs>");
+}
+
+bool sameColumns(const layout::Block& a, const layout::Block& b) {
+    if (a.cols != b.cols || a.colWidths.size() != b.colWidths.size()) return false;
+    for (int i = 0; i < a.colWidths.size(); ++i)
+        if (std::abs(a.colWidths[i] - b.colWidths[i]) > 6) return false;
+    return true;
+}
+
+QStringList rowTexts(const layout::Block& t, int row) {
+    QStringList out;
+    for (int c = 0; c < t.cols; ++c) {
+        bool starts = false;
+        const layout::TableCell* cell = cellAt(t, row, c, &starts);
+        out << (cell && starts ? cell->text : QString());
+    }
+    return out;
+}
+
+}  // namespace
+
+bool pdfToXlsx(PdfDocument& doc, const QString& outPath, QString* error, const QList<int>& pages, int* tableCount) {
+    layout::Options opt;
+    opt.images = false;
+    const QVector<layout::Page> laid = layout::analyze(doc, pages, opt);
+    // a table that goes on over the next page continues on the same sheet (its repeated header dropped)
+    struct Sheet {
+        QVector<layout::Block> parts;
+        bool rtl = false;
+    };
+    QVector<Sheet> sheets;
+    // (page headers, footers and page numbers around it do not count: only real text does)
+    auto isText = [](const layout::Block& x) { return x.kind != layout::Block::Kind::Table && x.text.size() > 40; };
+    bool tableEndsPage = false;  // nothing but a table at the end of the previous page
+    for (const layout::Page& p : laid) {
+        bool textBefore = false;
+        for (const layout::Block& b : p.blocks) {
+            if (b.kind != layout::Block::Kind::Table) {
+                textBefore = textBefore || isText(b);
+                continue;
+            }
+            if (!sheets.isEmpty() && tableEndsPage && !textBefore && sameColumns(sheets.last().parts.last(), b)) sheets.last().parts.push_back(b);
+            else sheets.push_back({{b}, b.rtl});
+            tableEndsPage = false;
+            textBefore = true;  // a second table on the page starts its own sheet
+        }
+        int last = -1;
+        for (int i = 0; i < p.blocks.size(); ++i)
+            if (p.blocks[i].kind == layout::Block::Kind::Table || isText(p.blocks[i])) last = i;
+        tableEndsPage = last >= 0 && p.blocks[last].kind == layout::Block::Kind::Table;
+    }
+    const int found = sheets.size();
+    if (tableCount) *tableCount = found;
+    if (sheets.isEmpty()) {
+        // no tables: every piece of text on its own row
+        layout::Block t;
+        t.kind = layout::Block::Kind::Table;
+        t.cols = 1;
+        t.colWidths = {400};
+        int rtl = 0, all = 0;
+        for (const layout::Page& p : laid)
+            for (const layout::Block& b : p.blocks) {
+                if (b.text.isEmpty()) continue;
+                layout::TableCell c;
+                c.row = t.rows++;
+                c.text = b.text;
+                c.bold = b.kind == layout::Block::Kind::Heading;
+                c.rtl = b.rtl;
+                all += b.text.size();
+                if (b.rtl) rtl += b.text.size();
+                t.cells.push_back(c);
+            }
+        t.rtl = rtl * 2 > all;
+        sheets.push_back({{t}, t.rtl});
+    }
+
+    QVector<QPair<QString, QByteArray>> files;
+    QString wbSheets, wbRels, types;
+    for (int si = 0; si < sheets.size(); ++si) {
+        const Sheet& sh = sheets[si];
+        const layout::Block& first = sh.parts.first();
+        QString data, merges;
+        int outRow = 0;
+        QStringList header;
+        for (int pi = 0; pi < sh.parts.size(); ++pi) {
+            const layout::Block& t = sh.parts[pi];
+            for (int r = 0; r < t.rows; ++r) {
+                const QStringList texts = rowTexts(t, r);
+                if (pi == 0 && r == 0) header = texts;
+                else if (pi > 0 && r == 0 && texts == header) continue;  // the header again on the next page
+                QString cells;
+                for (int col = 0; col < t.cols; ++col) {
+                    bool starts = false;
+                    const layout::TableCell* c = cellAt(t, r, col, &starts);
+                    if (!c || (!starts && !t.ruled)) continue;
+                    const QString ref = columnName(col) + QString::number(outRow + 1);
+                    const QString border = t.ruled ? QStringLiteral(" s=\"4\"") : QString();
+                    if (!starts) {  // covered by a merged cell: only its border
+                        cells += QStringLiteral("<c r=\"%1\"%2/>").arg(ref, border);
+                        continue;
+                    }
+                    if (c->rowSpan > 1 || c->colSpan > 1)
+                        merges += QStringLiteral("<mergeCell ref=\"%1:%2\"/>").arg(ref, columnName(col + c->colSpan - 1) + QString::number(outRow + c->rowSpan));
+                    if (c->text.isEmpty()) {
+                        if (t.ruled) cells += QStringLiteral("<c r=\"%1\"%2/>").arg(ref, border);
+                        continue;
+                    }
+                    QString num;
+                    int format = 0;
+                    const bool number = cellNumber(c->text, &num, &format);
+                    const int style = (number ? format * 8 : 0) + (c->bold ? 1 : 0) + (c->text.contains('\n') ? 2 : 0) + (t.ruled ? 4 : 0);
+                    const QString s = style ? QStringLiteral(" s=\"%1\"").arg(style) : QString();
+                    if (number) cells += QStringLiteral("<c r=\"%1\"%2><v>%3</v></c>").arg(ref, s, num);
+                    else
+                        cells += QStringLiteral("<c r=\"%1\"%2 t=\"inlineStr\"><is><t xml:space=\"preserve\">%3</t></is></c>").arg(ref, s, xml(c->text));
+                }
+                data += QStringLiteral("<row r=\"%1\">%2</row>").arg(outRow + 1).arg(cells);
+                ++outRow;
+            }
+        }
+        QString cols;
+        for (int c = 0; c < first.colWidths.size(); ++c) {
+            // Excel widths are in characters of about 5.25 points
+            const double w = std::clamp(first.colWidths[c] / 5.25 + 1, 6.0, 80.0);
+            cols += QStringLiteral("<col min=\"%1\" max=\"%1\" width=\"%2\" customWidth=\"1\"/>").arg(c + 1).arg(w, 0, 'f', 1);
+        }
+        const QString sheetXml =
+            QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                           "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+                           "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+                           "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>"
+                           "<sheetViews><sheetView workbookViewId=\"0\"%1/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>"
+                           "<cols>%2</cols><sheetData>%3</sheetData>%4"
+                           "<pageMargins left=\"0.5\" right=\"0.5\" top=\"0.6\" bottom=\"0.6\" header=\"0.3\" footer=\"0.3\"/>"
+                           "<pageSetup paperSize=\"9\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>")
+                .arg(sh.rtl ? QStringLiteral(" rightToLeft=\"1\"") : QString(), cols, data,
+                     merges.isEmpty() ? QString() : QStringLiteral("<mergeCells>%1</mergeCells>").arg(merges));
+        files.push_back({QStringLiteral("xl/worksheets/sheet%1.xml").arg(si + 1), sheetXml.toUtf8()});
+        const QString name = found == 0 ? tr("Text") : tr("Table %1").arg(si + 1);
+        wbSheets += QStringLiteral("<sheet name=\"%1\" sheetId=\"%2\" r:id=\"rId%2\"/>").arg(xml(name)).arg(si + 1);
+        wbRels += QStringLiteral("<Relationship Id=\"rId%1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" "
+                                 "Target=\"worksheets/sheet%1.xml\"/>")
+                      .arg(si + 1);
+        types += QStringLiteral("<Override PartName=\"/xl/worksheets/sheet%1.xml\" "
+                                "ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")
+                     .arg(si + 1);
+    }
+    const int styleRel = sheets.size() + 1;
+    wbRels += QStringLiteral("<Relationship Id=\"rId%1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>")
+                  .arg(styleRel);
+    files.push_back({QStringLiteral("[Content_Types].xml"),
+                     QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                                    "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                                    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                                    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+                                    "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+                                    "%1</Types>")
+                         .arg(types)
+                         .toUtf8()});
+    files.push_back({QStringLiteral("_rels/.rels"),
+                     QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                       "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                                       "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" "
+                                       "Target=\"xl/workbook.xml\"/></Relationships>")});
+    files.push_back({QStringLiteral("xl/workbook.xml"),
+                     QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                    "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+                                    "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+                                    "<bookViews><workbookView/></bookViews><sheets>%1</sheets></workbook>")
+                         .arg(wbSheets)
+                         .toUtf8()});
+    files.push_back({QStringLiteral("xl/_rels/workbook.xml.rels"),
+                     QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">%1</Relationships>")
+                         .arg(wbRels)
+                         .toUtf8()});
+    // styles: number format * 8 + (bold 1, wrapped 2, borders 4 for a table drawn with lines)
+    files.push_back({QStringLiteral("xl/styles.xml"),
+                     QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                    "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">%1"
+                                    "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Arial\"/></font>"
+                                    "<font><b/><sz val=\"11\"/><name val=\"Arial\"/></font></fonts>"
+                                    "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>"
+                                    "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"
+                                    "<border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"thin\"><color auto=\"1\"/></right>"
+                                    "<top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border></borders>"
+                                    "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>%2"
+                                    "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")
+                         .arg(numberFormats(), cellFormats())
+                         .toUtf8()});
+    return writePackage(outPath, files, error);
 }
 
 // ===================================================================== Markdown helpers
@@ -328,6 +654,21 @@ QString pdfToMarkdown(PdfDocument& doc, const QList<int>& pages, const QString& 
                     const QString rel = mdDir.isEmpty() ? QDir::fromNativeSeparators(file) : QDir(mdDir).relativeFilePath(file);
                     parts << QStringLiteral("![](%1)").arg(rel);
                 }
+                number = 0;
+                break;
+            }
+            case layout::Block::Kind::Table: {
+                QVector<QStringList> rows;
+                for (int r = 0; r < b.rows; ++r) {
+                    QStringList cells;
+                    for (int c = 0; c < b.cols; ++c) {
+                        bool starts = false;
+                        const layout::TableCell* cell = cellAt(b, r, c, &starts);
+                        cells << (cell && starts ? cell->text : QString());
+                    }
+                    rows.push_back(cells);
+                }
+                parts << mdTable(rows).trimmed();
                 number = 0;
                 break;
             }
