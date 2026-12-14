@@ -30,6 +30,7 @@
 #include <QPageSize>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QtCore/private/qzipreader_p.h>
 
 #include <fpdf_annot.h>
 #include <QtCore/private/qzipwriter_p.h>
@@ -770,6 +771,44 @@ int main(int argc, char** argv) {
             check(b && b->pageCount() == (src->pageCount() + 3) / 4 * 2 && b->pageSize(0).width() > b->pageSize(0).height(),
                   QStringLiteral("booklet of %1 pages: %2 sheet sides, A4 across").arg(src->pageCount()).arg(b ? b->pageCount() : 0));
         }
+    }
+
+    // ---- Word: light text on a dark picture stays readable (the picture is made pale)
+    {
+        const QString dpath = out.filePath("dark-src.pdf");
+        {
+            QPdfWriter w(dpath);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            QImage navy(300, 420, QImage::Format_RGB32);
+            navy.fill(QColor(15, 30, 80));
+            p.drawImage(QRectF(0, 0, 595, 842), navy);
+            p.setPen(Qt::white);
+            p.setFont(QFont("Arial", 16));
+            for (int i = 0; i < 8; ++i)
+                p.drawText(QRectF(60, 120 + i * 40, 475, 30), Qt::AlignAbsolute | Qt::AlignRight, QStringLiteral("שורה של טקסט לבן על רקע כהה %1").arg(i + 1));
+        }
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(dpath, {}, &st);
+        const QString docx = out.filePath("dark.docx");
+        QString cerr;
+        check(doc && convert::pdfToDocx(*doc, docx, &cerr), "dark page to Word " + cerr);
+        QZipReader zip(docx);
+        double mean = -1;
+        for (const auto& fi : zip.fileInfoList())
+            if (fi.filePath.startsWith(QLatin1String("word/media/"))) {
+                QImage img;
+                img.loadFromData(zip.fileData(fi.filePath));
+                if (img.isNull()) continue;
+                const QImage small = img.scaled(32, 32).convertToFormat(QImage::Format_RGB32);
+                double sum = 0;
+                for (int y = 0; y < 32; ++y)
+                    for (int x = 0; x < 32; ++x) sum += qGray(small.pixel(x, y));
+                mean = sum / 1024;
+            }
+        check(mean < 0 || mean > 170, QStringLiteral("a dark background picture is made pale in Word (brightness %1)").arg(qRound(mean)));
     }
 
     // ---- Prepare form: a printed form becomes fillable, and is filled in Hebrew

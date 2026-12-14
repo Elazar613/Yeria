@@ -247,7 +247,29 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
                 QByteArray png;
                 QBuffer buf(&png);
                 buf.open(QIODevice::WriteOnly);
-                b.image.save(&buf, "PNG");
+                QImage pic = b.image;
+                if (b.background) {
+                    // the text over a picture becomes black in Word: a dark picture is made pale
+                    // (like Word's "washout"), so the words stay readable and the design still shows
+                    const QImage small = pic.scaled(64, 64, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32);
+                    double sum = 0;
+                    for (int y = 0; y < small.height(); ++y)
+                        for (int x = 0; x < small.width(); ++x) sum += qGray(small.pixel(x, y));
+                    const double mean = sum / (small.width() * small.height());
+                    if (mean < 170) {
+                        pic = pic.convertToFormat(QImage::Format_ARGB32);
+                        const double keep = 0.25;  // a quarter of the picture, the rest white
+                        for (int y = 0; y < pic.height(); ++y) {
+                            auto* row = reinterpret_cast<QRgb*>(pic.scanLine(y));
+                            for (int x = 0; x < pic.width(); ++x) {
+                                const QRgb c = row[x];
+                                row[x] = qRgba(int(255 - (255 - qRed(c)) * keep), int(255 - (255 - qGreen(c)) * keep),
+                                               int(255 - (255 - qBlue(c)) * keep), qAlpha(c));
+                            }
+                        }
+                    }
+                }
+                pic.save(&buf, "PNG");
                 ++imageId;
                 const QString rel = QStringLiteral("rIdImg%1").arg(imageId);
                 media.push_back({rel, png});

@@ -122,7 +122,7 @@ set_target_properties(yeria-cli PROPERTIES WIN32_EXECUTABLE OFF)
 
 # ---------------------------------------------------------------- self test
 qt_add_executable(yeria-selftest tests/selftest.cpp)
-target_link_libraries(yeria-selftest PRIVATE yeria_core)
+target_link_libraries(yeria-selftest PRIVATE yeria_core Qt6::CorePrivate)
 set_target_properties(yeria-selftest PROPERTIES WIN32_EXECUTABLE OFF)
 
 # a test over a private folder of real PDFs (not run in CI)
