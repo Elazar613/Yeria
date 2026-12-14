@@ -44,6 +44,30 @@
         <source>Move comment</source>
         <translation>הזזת הערה</translation>
     </message>
+    <message>
+        <source>Resize object</source>
+        <translation>שינוי גודל אובייקט</translation>
+    </message>
+    <message>
+        <source>Rotate object</source>
+        <translation>סיבוב אובייקט</translation>
+    </message>
+    <message>
+        <source>Flip object</source>
+        <translation>היפוך אובייקט</translation>
+    </message>
+    <message>
+        <source>Bring to front</source>
+        <translation>הבאה לחזית</translation>
+    </message>
+    <message>
+        <source>Send to back</source>
+        <translation>שליחה לרקע</translation>
+    </message>
+    <message>
+        <source>Replace picture</source>
+        <translation>החלפת תמונה</translation>
+    </message>
 </context>
 <context>
     <name>Pdfium</name>
@@ -4586,6 +4610,110 @@ Open it in your browser?</source>
     <message>
         <source>Text deleted</source>
         <translation>הטקסט נמחק</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>סיבוב שמאלה</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>סיבוב ימינה</translation>
+    </message>
+    <message>
+        <source>Flip left to right</source>
+        <translation>היפוך ימין-שמאל</translation>
+    </message>
+    <message>
+        <source>Flip upside down</source>
+        <translation>היפוך מלמעלה למטה</translation>
+    </message>
+    <message>
+        <source>Bring to front</source>
+        <translation>הבאה לחזית</translation>
+    </message>
+    <message>
+        <source>Send to back (behind the text)</source>
+        <translation>שליחה לרקע (מאחורי הטקסט)</translation>
+    </message>
+    <message>
+        <source>Replace picture...</source>
+        <translation>החלפת התמונה...</translation>
+    </message>
+    <message>
+        <source>Save picture as...</source>
+        <translation>שמירת התמונה בשם...</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
+    <message>
+        <source>Replace picture</source>
+        <translation>החלפת תמונה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>Cannot read the image.</source>
+        <translation>לא ניתן לקרוא את התמונה.</translation>
+    </message>
+    <message>
+        <source>Save picture as</source>
+        <translation>שמירת התמונה בשם</translation>
+    </message>
+    <message>
+        <source>picture</source>
+        <translation>תמונה</translation>
+    </message>
+    <message>
+        <source>PNG image (*.png);;JPEG image (*.jpg)</source>
+        <translation>תמונת PNG (*.png);;תמונת JPEG (*.jpg)</translation>
+    </message>
+    <message>
+        <source>The picture could not be saved.</source>
+        <translation>לא ניתן היה לשמור את התמונה.</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <translation>התמונה נשמרה</translation>
+    </message>
+    <message>
+        <source>Drag to move, drag a corner to resize (Shift: freely), arrow keys move a little; right-click for more.</source>
+        <translation>גוררים כדי להזיז, גוררים פינה כדי לשנות גודל (Shift: בלי לשמור פרופורציות), החצים מזיזים קצת; לחיצה ימנית לעוד אפשרויות.</translation>
+    </message>
+    <message>
+        <source>Move object</source>
+        <translation>הזזת אובייקט</translation>
+    </message>
+    <message>
+        <source>Rotate object</source>
+        <translation>סיבוב אובייקט</translation>
+    </message>
+    <message>
+        <source>Flip object</source>
+        <translation>היפוך אובייקט</translation>
+    </message>
+    <message>
+        <source>Resize object</source>
+        <translation>שינוי גודל אובייקט</translation>
+    </message>
+    <message>
+        <source>A picture</source>
+        <translation>תמונה</translation>
+    </message>
+    <message>
+        <source>A line of text</source>
+        <translation>שורת טקסט</translation>
+    </message>
+    <message>
+        <source>A drawing</source>
+        <translation>ציור</translation>
+    </message>
+    <message>
+        <source>%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.</source>
+        <translation>נבחרה %1: החצים מזיזים, Delete מוחק, מקש התפריט מראה מה עוד אפשר לעשות; Tab עובר לבא.</translation>
     </message>
 </context>
 <context>

@@ -45,6 +45,30 @@
         <source>Move comment</source>
         <translation>Перемещение комментария</translation>
     </message>
+    <message>
+        <source>Resize object</source>
+        <translation>Изменить размер объекта</translation>
+    </message>
+    <message>
+        <source>Rotate object</source>
+        <translation>Повернуть объект</translation>
+    </message>
+    <message>
+        <source>Flip object</source>
+        <translation>Отразить объект</translation>
+    </message>
+    <message>
+        <source>Bring to front</source>
+        <translation>На передний план</translation>
+    </message>
+    <message>
+        <source>Send to back</source>
+        <translation>На задний план</translation>
+    </message>
+    <message>
+        <source>Replace picture</source>
+        <translation>Заменить рисунок</translation>
+    </message>
 </context>
 <context>
     <name>Pdfium</name>
@@ -4624,6 +4648,110 @@ Open it in your browser?</source>
     <message>
         <source>Text deleted</source>
         <translation>Текст удалён</translation>
+    </message>
+    <message>
+        <source>Rotate left</source>
+        <translation>Повернуть влево</translation>
+    </message>
+    <message>
+        <source>Rotate right</source>
+        <translation>Повернуть вправо</translation>
+    </message>
+    <message>
+        <source>Flip left to right</source>
+        <translation>Отразить слева направо</translation>
+    </message>
+    <message>
+        <source>Flip upside down</source>
+        <translation>Отразить сверху вниз</translation>
+    </message>
+    <message>
+        <source>Bring to front</source>
+        <translation>На передний план</translation>
+    </message>
+    <message>
+        <source>Send to back (behind the text)</source>
+        <translation>На задний план (за текст)</translation>
+    </message>
+    <message>
+        <source>Replace picture...</source>
+        <translation>Заменить рисунок...</translation>
+    </message>
+    <message>
+        <source>Save picture as...</source>
+        <translation>Сохранить рисунок как...</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Replace picture</source>
+        <translation>Заменить рисунок</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>Cannot read the image.</source>
+        <translation>Не удалось прочитать изображение.</translation>
+    </message>
+    <message>
+        <source>Save picture as</source>
+        <translation>Сохранить рисунок как</translation>
+    </message>
+    <message>
+        <source>picture</source>
+        <translation>рисунок</translation>
+    </message>
+    <message>
+        <source>PNG image (*.png);;JPEG image (*.jpg)</source>
+        <translation>Изображение PNG (*.png);;Изображение JPEG (*.jpg)</translation>
+    </message>
+    <message>
+        <source>The picture could not be saved.</source>
+        <translation>Не удалось сохранить рисунок.</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <translation>Рисунок сохранён</translation>
+    </message>
+    <message>
+        <source>Drag to move, drag a corner to resize (Shift: freely), arrow keys move a little; right-click for more.</source>
+        <translation>Перетащите, чтобы переместить; угол — изменить размер (Shift — свободно); стрелки сдвигают понемногу; правый щелчок — ещё.</translation>
+    </message>
+    <message>
+        <source>Move object</source>
+        <translation>Перемещение объекта</translation>
+    </message>
+    <message>
+        <source>Rotate object</source>
+        <translation>Повернуть объект</translation>
+    </message>
+    <message>
+        <source>Flip object</source>
+        <translation>Отразить объект</translation>
+    </message>
+    <message>
+        <source>Resize object</source>
+        <translation>Изменить размер объекта</translation>
+    </message>
+    <message>
+        <source>A picture</source>
+        <translation>Рисунок</translation>
+    </message>
+    <message>
+        <source>A line of text</source>
+        <translation>Строка текста</translation>
+    </message>
+    <message>
+        <source>A drawing</source>
+        <translation>Рисунок (векторный)</translation>
+    </message>
+    <message>
+        <source>%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.</source>
+        <translation>Выбран объект «%1»: стрелки перемещают, Delete удаляет, клавиша меню показывает остальное; Tab — к следующему.</translation>
     </message>
 </context>
 <context>

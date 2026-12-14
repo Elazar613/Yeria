@@ -9,6 +9,7 @@
 #include <QRectF>
 #include <QSizeF>
 #include <QStringList>
+#include <QTransform>
 #include <QVector>
 
 #include <functional>
@@ -213,6 +214,21 @@ public:
     int pageObjectAt(int page, QPointF viewPos) const;
     bool removePageObject(int page, int index);
     bool translatePageObject(int page, int index, QPointF viewDelta);
+    // put the object in `viewRect` (moved and stretched to fill it)
+    bool placePageObject(int page, int index, const QRectF& viewRect);
+    // turn by quarter turns (positive: clockwise on the screen) and/or mirror, about its middle
+    bool turnPageObject(int page, int index, int quarterTurns, bool flipHorizontal = false, bool flipVertical = false);
+    // to the front of the page (drawn last) or to the back; returns the object's new index
+    int restackPageObject(int page, int index, bool toFront);
+    // several objects at once (a line of text is often one object per word or letter), as one
+    // undo step: `view` is a change in view coordinates (move, stretch, turn, mirror ...)
+    bool transformPageObjects(int page, const QVector<int>& indices, const QTransform& view, const QString& undoLabel);
+    bool removePageObjects(int page, QVector<int> indices);
+    // to the front or the back, keeping their order among themselves; returns their new indices
+    QVector<int> restackPageObjects(int page, const QVector<int>& indices, bool toFront);
+    // a picture on the page: its pixels, and putting another picture in its place (same box)
+    QImage pageObjectImage(int page, int index) const;
+    bool replacePageObjectImage(int page, int index, const QImage& image);
 
     // ---- structure (implemented in PageOps.cpp)
     bool rotatePages(const QList<int>& pages, int quarterTurns);

@@ -1,6 +1,7 @@
 ﻿#include "ui/PdfView.h"
 
 #include "ui/ParagraphEditor.h"
+#include "app/Icons.h"
 
 #include "app/Settings.h"
 #include "core/RenderWorker.h"
@@ -16,6 +17,11 @@
 #include <QTextBlock>
 #include <QMessageBox>
 #include <QPainter>
+#include <fpdf_edit.h>
+#include <QMenu>
+#include <QTimer>
+#include <QImageReader>
+#include <QFileDialog>
 #include <QPainterPath>
 #include <QScrollBar>
 #include <QStyle>
@@ -472,6 +478,97 @@ int PdfView::annotHandleAt(QPoint pos) const {
     return vr.adjusted(-3, -3, 3, 3).contains(pos) ? 1 : 0;
 }
 
+void PdfView::selectObject(int page, int index) {
+    m_selObjPage = index >= 0 ? page : -1;
+    m_selObj = index;
+    m_objDrag = QPointF();
+    m_objGrab = 0;
+    m_selObjType = 0;
+    m_selGroup.clear();
+    if (index >= 0) {
+        const auto objs = m_doc->pageObjects(page);
+        for (const auto& o : objs)
+            if (o.index == index) {
+                m_selObjRect = o.rect;
+                m_selObjType = o.type;
+            }
+        m_selGroup = {index};
+        // a piece of text: the whole line it belongs to (often one object per word, or per letter)
+        if (m_selObjType == FPDF_PAGEOBJ_TEXT) {
+            const textedit::TextLine line = textedit::lineAt(*m_doc, page, m_selObjRect.center(), true);
+            if (line.valid() && line.objects.contains(index)) {
+                m_selGroup = line.objects;
+                for (const auto& o : objs)
+                    if (m_selGroup.contains(o.index)) m_selObjRect = m_selObjRect.united(o.rect);
+            }
+        }
+    }
+    viewport()->update();
+}
+
+void PdfView::commitObjectMove() {
+    if (m_selObj < 0 || m_objDrag.manhattanLength() < 0.01) return;
+    const QPointF d = m_objDrag;
+    m_objDrag = QPointF();
+    m_selObjRect.translate(d);
+    m_doc->transformPageObjects(m_selObjPage, m_selGroup, QTransform::fromTranslate(d.x(), d.y()), tr("Move object"));
+}
+
+// Right-click on a picture, a drawing or a piece of text with "Edit objects": what can be done to it
+void PdfView::objectMenu(int page, QPoint globalPos) {
+    const int i = m_selObj;
+    QMenu m(this);
+    const bool image = m_selObjType == FPDF_PAGEOBJ_IMAGE;
+    QAction* left = m.addAction(Icons::get("rotate"), tr("Rotate left"));
+    QAction* right = m.addAction(Icons::get("rotate-clockwise"), tr("Rotate right"));
+    QAction* flipH = m.addAction(tr("Flip left to right"));
+    QAction* flipV = m.addAction(tr("Flip upside down"));
+    m.addSeparator();
+    QAction* front = m.addAction(tr("Bring to front"));
+    QAction* back = m.addAction(tr("Send to back (behind the text)"));
+    m.addSeparator();
+    const bool onePicture = image && m_selGroup.size() <= 1;
+    QAction* replace = onePicture ? m.addAction(Icons::get("photo"), tr("Replace picture...")) : nullptr;
+    QAction* save = onePicture ? m.addAction(Icons::get("photo-down"), tr("Save picture as...")) : nullptr;
+    if (onePicture) m.addSeparator();
+    QAction* del = m.addAction(Icons::get("trash"), tr("Delete"));
+    QAction* got = m.exec(globalPos);
+    if (!got) return;
+    const QPointF c = m_selObjRect.center();
+    if (got == left || got == right) {
+        // a quarter turn about the middle (on the screen y goes down: +90 is clockwise)
+        const QTransform t = got == right ? QTransform(0, 1, -1, 0, c.x() + c.y(), c.y() - c.x()) : QTransform(0, -1, 1, 0, c.x() - c.y(), c.y() + c.x());
+        m_doc->transformPageObjects(page, m_selGroup, t, tr("Rotate object"));
+    } else if (got == flipH || got == flipV) {
+        const QTransform t = got == flipH ? QTransform(-1, 0, 0, 1, 2 * c.x(), 0) : QTransform(1, 0, 0, -1, 0, 2 * c.y());
+        m_doc->transformPageObjects(page, m_selGroup, t, tr("Flip object"));
+    } else if (got == front || got == back) {
+        const QVector<int> now = m_doc->restackPageObjects(page, m_selGroup, got == front);
+        if (!now.isEmpty()) selectObject(page, now.first());
+        return;
+    } else if (got == replace) {
+        const QString f = QFileDialog::getOpenFileName(this, tr("Replace picture"), QString(),
+                                                       tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)"));
+        if (f.isEmpty()) return;
+        QImageReader r(f);
+        r.setAutoTransform(true);
+        if (!m_doc->replacePageObjectImage(page, i, r.read())) QMessageBox::warning(this, tr("Replace picture"), tr("Cannot read the image."));
+    } else if (got == save) {
+        const QImage img = m_doc->pageObjectImage(page, i);
+        const QString f = QFileDialog::getSaveFileName(this, tr("Save picture as"), tr("picture") + QStringLiteral(".png"),
+                                                       tr("PNG image (*.png);;JPEG image (*.jpg)"));
+        if (f.isEmpty()) return;
+        if (img.isNull() || !img.save(f)) QMessageBox::warning(this, tr("Save picture as"), tr("The picture could not be saved."));
+        else emit statusMessage(tr("Picture saved"));
+        return;
+    } else if (got == del) {
+        deleteSelected();
+        return;
+    }
+    // its new box (the line of text is found again from the first object, whose index is the same)
+    selectObject(page, i);
+}
+
 void PdfView::deleteSelected() {
     if (!m_doc) return;
     if (m_selAnnot >= 0) {
@@ -479,9 +576,11 @@ void PdfView::deleteSelected() {
         m_selAnnot = m_selAnnotPage = -1;
         m_doc->removeAnnotation(p, i);
     } else if (m_selObj >= 0) {
-        int p = m_selObjPage, i = m_selObj;
+        const int p = m_selObjPage;
+        const QVector<int> group = m_selGroup.isEmpty() ? QVector<int>{m_selObj} : m_selGroup;
         m_selObj = m_selObjPage = -1;
-        m_doc->removePageObject(p, i);
+        m_selGroup.clear();
+        m_doc->removePageObjects(p, group);
     }
     viewport()->update();
 }
@@ -763,8 +862,15 @@ void PdfView::paintEvent(QPaintEvent* e) {
             }
         }
         if (m_selObjPage == i && m_selObj >= 0) {
+            const QRectF shown = m_objResize.isValid() && m_objGrab >= 2 ? m_objResize : m_selObjRect.translated(m_objDrag);
+            const QRectF vr = toViewport(i, shown);
             p.setPen(QPen(QColor(0, 120, 215), 1.5, Qt::DashLine));
-            p.drawRect(toViewport(i, m_selObjRect.translated(m_objDrag)).adjusted(-2, -2, 2, 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(vr.adjusted(-2, -2, 2, 2));
+            p.setPen(QPen(QColor(0, 120, 215), 1.5));
+            p.setBrush(pal.color(QPalette::Base));
+            for (const QPointF& c : {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()}) p.drawRect(QRectF(c - QPointF(5, 5), QSizeF(10, 10)));
+            p.setBrush(Qt::NoBrush);
         }
     }
     // in-progress ink
@@ -830,6 +936,8 @@ void PdfView::changeEvent(QEvent* e) {
 bool PdfView::focusNextPrevChild(bool next) {
     // While a form field has focus, Tab belongs to the form (next/previous field).
     if (m_doc && m_doc->formHasFocus()) return false;
+    // with Edit objects, Tab goes from object to object (see keyPressEvent), not out of the page
+    if (m_tool == Tool::EditObjects && m_doc) return false;
     return QAbstractScrollArea::focusNextPrevChild(next);
 }
 
@@ -980,15 +1088,22 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         if (m_pressPage >= 0) emit requestNote(m_pressPage, m_pressPt);
         break;
     case Tool::EditObjects: {
+        commitObjectMove();  // a move made with the arrow keys
+        if (m_selObj >= 0 && m_pressPage == m_selObjPage) {
+            const QRectF vr = toViewport(m_selObjPage, m_selObjRect);
+            const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
+            for (int k = 0; k < 4; ++k)
+                if (QLineF(corners[k], pos).length() <= 9) {
+                    m_objGrab = 2 + k;
+                    m_objResize = m_selObjRect;
+                    return;
+                }
+        }
         if (m_pressPage >= 0) {
-            int oi = m_doc->pageObjectAt(m_pressPage, m_pressPt);
-            m_selObjPage = oi >= 0 ? m_pressPage : -1;
-            m_selObj = oi;
-            m_objDrag = QPointF();
-            if (oi >= 0)
-                for (const auto& o : m_doc->pageObjects(m_pressPage))
-                    if (o.index == oi) m_selObjRect = o.rect;
-            viewport()->update();
+            selectObject(m_pressPage, m_doc->pageObjectAt(m_pressPage, m_pressPt));
+            m_objGrab = m_selObj >= 0 ? 1 : 0;
+            if (m_selObj >= 0)
+                emit statusMessage(tr("Drag to move, drag a corner to resize (Shift: freely), arrow keys move a little; right-click for more."));
         }
         break;
     }
@@ -1115,7 +1230,32 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
         viewport()->update();
         return;
     }
-    if (m_tool == Tool::EditObjects && m_selObj >= 0) {
+    if (m_tool == Tool::EditObjects && m_selObj >= 0 && (e->buttons() & Qt::LeftButton) && m_objGrab >= 2) {
+        const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
+        QRectF r = m_selObjRect;
+        switch (m_objGrab) {
+        case 2: r.setTopLeft(r.topLeft() + d); break;
+        case 3: r.setTopRight(r.topRight() + d); break;
+        case 4: r.setBottomRight(r.bottomRight() + d); break;
+        case 5: r.setBottomLeft(r.bottomLeft() + d); break;
+        }
+        r = r.normalized();
+        // a picture keeps its proportions (Shift: freely); the corner across stays put
+        if (m_selObjType == FPDF_PAGEOBJ_IMAGE && !(e->modifiers() & Qt::ShiftModifier) && m_selObjRect.width() > 0 && m_selObjRect.height() > 0) {
+            const double k = std::max(r.width() / m_selObjRect.width(), r.height() / m_selObjRect.height());
+            const QSizeF s(m_selObjRect.width() * k, m_selObjRect.height() * k);
+            switch (m_objGrab) {
+            case 2: r = QRectF(m_selObjRect.bottomRight() - QPointF(s.width(), s.height()), s); break;
+            case 3: r = QRectF(QPointF(m_selObjRect.left(), m_selObjRect.bottom() - s.height()), s); break;
+            case 4: r = QRectF(m_selObjRect.topLeft(), s); break;
+            case 5: r = QRectF(QPointF(m_selObjRect.right() - s.width(), m_selObjRect.top()), s); break;
+            }
+        }
+        if (r.width() >= 4 && r.height() >= 4) m_objResize = r;
+        viewport()->update();
+        return;
+    }
+    if (m_tool == Tool::EditObjects && m_selObj >= 0 && (e->buttons() & Qt::LeftButton) && m_objGrab == 1) {
         m_objDrag = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
         viewport()->update();
         return;
@@ -1256,13 +1396,23 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
         viewport()->update();
         break;
     case Tool::EditObjects:
-        if (m_selObj >= 0 && m_objDrag.manhattanLength() > 0.5) {
-            int p = m_selObjPage, i = m_selObj;
-            QPointF d = m_objDrag;
+        if (m_selObj >= 0 && m_objGrab >= 2) {
+            if (m_objResize.isValid() && m_objResize != m_selObjRect && m_selObjRect.width() > 0 && m_selObjRect.height() > 0) {
+                const QRectF& a = m_selObjRect;
+                const QRectF& b = m_objResize;
+                const double sx = b.width() / a.width(), sy = b.height() / a.height();
+                if (m_doc->transformPageObjects(m_selObjPage, m_selGroup, QTransform(sx, 0, 0, sy, b.left() - a.left() * sx, b.top() - a.top() * sy),
+                                                tr("Resize object")))
+                    m_selObjRect = m_objResize;
+            }
+            m_objResize = QRectF();
+        } else if (m_selObj >= 0 && m_objDrag.manhattanLength() > 0.5) {
+            commitObjectMove();
+        } else {
             m_objDrag = QPointF();
-            m_selObjRect.translate(d);
-            m_doc->translatePageObject(p, i, d);
         }
+        m_objGrab = 0;
+        viewport()->update();
         break;
     case Tool::Hand:
     case Tool::Select:
@@ -1373,6 +1523,56 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         }
         if (handled || vk) return;
     }
+    // Edit objects without a mouse: Tab / Shift+Tab go from object to object on the page
+    if (m_tool == Tool::EditObjects && (e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && !(e->modifiers() & Qt::ControlModifier)) {
+        commitObjectMove();
+        const int page = m_selObj >= 0 ? m_selObjPage : m_currentPage;
+        const QSizeF ps = m_doc->pageSize(page);
+        QVector<int> order;
+        for (const auto& o : m_doc->pageObjects(page))
+            if (o.rect.width() * o.rect.height() < ps.width() * ps.height() * 0.95 && (o.rect.width() > 2 || o.rect.height() > 2)) order << o.index;
+        if (order.isEmpty()) return;
+        const bool back = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
+        int at = int(order.indexOf(m_selObj));
+        const QVector<int> was = m_selGroup;
+        for (int tries = 0; tries < order.size(); ++tries) {
+            at = at < 0 ? (back ? int(order.size()) - 1 : 0) : (at + (back ? -1 : 1) + int(order.size())) % int(order.size());
+            if (!was.contains(order[at])) break;  // the next one outside the line already selected
+        }
+        selectObject(page, order[at]);
+        const QString kind = m_selObjType == FPDF_PAGEOBJ_IMAGE ? tr("A picture") : m_selObjType == FPDF_PAGEOBJ_TEXT ? tr("A line of text") : tr("A drawing");
+        emit statusMessage(tr("%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.")
+                               .arg(kind));
+        return;
+    }
+    // a selected object of the page (Edit objects): arrows move it, Delete removes it, Esc lets go
+    if (m_tool == Tool::EditObjects && m_selObj >= 0 && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        const double step = e->modifiers() & Qt::ShiftModifier ? 10 : 1;
+        QPointF d;
+        switch (e->key()) {
+        case Qt::Key_Left: d = {-step, 0}; break;
+        case Qt::Key_Right: d = {step, 0}; break;
+        case Qt::Key_Up: d = {0, -step}; break;
+        case Qt::Key_Down: d = {0, step}; break;
+        case Qt::Key_Delete:
+        case Qt::Key_Backspace: commitObjectMove(); deleteSelected(); return;
+        case Qt::Key_Escape: commitObjectMove(); selectObject(-1, -1); return;
+        default: break;
+        }
+        if (!d.isNull()) {
+            // shown at once; kept as one move when the keys stop (one undo step, not one per press)
+            m_objDrag += d;
+            if (!m_nudgeTimer) {
+                m_nudgeTimer = new QTimer(this);
+                m_nudgeTimer->setSingleShot(true);
+                m_nudgeTimer->setInterval(600);
+                connect(m_nudgeTimer, &QTimer::timeout, this, [this] { commitObjectMove(); viewport()->update(); });
+            }
+            m_nudgeTimer->start();
+            viewport()->update();
+            return;
+        }
+    }
     // a selected text box, shape or note: arrows move it (Shift: further), Enter edits it
     if (m_selAnnot >= 0 && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         QRectF r;
@@ -1453,6 +1653,22 @@ void PdfView::contextMenuEvent(QContextMenuEvent* e) {
     if (!m_doc) return;
     QPointF pt;
     int page = pageAtViewport(e->pos(), &pt);
+    // from the keyboard (the menu key, Shift+F10): the menu of the selected object, at the object
+    if (m_tool == Tool::EditObjects && e->reason() == QContextMenuEvent::Keyboard && m_selObj >= 0) {
+        commitObjectMove();
+        const QRectF vr = toViewport(m_selObjPage, m_selObjRect);
+        objectMenu(m_selObjPage, viewport()->mapToGlobal(vr.center().toPoint()));
+        return;
+    }
+    if (m_tool == Tool::EditObjects && page >= 0) {
+        commitObjectMove();
+        const int oi = m_doc->pageObjectAt(page, pt);
+        if (oi >= 0) {
+            selectObject(page, oi);
+            objectMenu(page, e->globalPos());
+            return;
+        }
+    }
     int ai = page >= 0 ? m_doc->annotationAt(page, pt) : -1;
     if (ai >= 0) {
         m_selAnnotPage = page;

@@ -30,6 +30,7 @@
 #include <QPageSize>
 #include <QPainter>
 #include <QPdfWriter>
+#include <fpdf_edit.h>
 #include <QtCore/private/qzipreader_p.h>
 
 #include <fpdf_annot.h>
@@ -803,6 +804,70 @@ int main(int argc, char** argv) {
         const int l1 = order.indexOf(QStringLiteral("שמאל 1"));
         check(title == 0 && r1 == 1 && r12 == 12 && l1 == 13,
               QStringLiteral("two columns are read one after the other, the right one first (%1)").arg(order.mid(0, 4).join(QStringLiteral(" | "))));
+    }
+
+    // ---- editing a picture of the page: resize, rotate, send back, save, replace
+    {
+        const QString ipath = out.filePath("picture-src.pdf");
+        {
+            QPdfWriter w(ipath);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            p.setFont(QFont("Arial", 14));
+            p.drawText(QPointF(60, 60), QStringLiteral("Text before the picture"));
+            QImage pic(200, 100, QImage::Format_RGB32);
+            pic.fill(QColor(30, 90, 200));
+            p.drawImage(QRectF(100, 200, 200, 100), pic);
+        }
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(ipath, {}, &st);
+        int idx = -1;
+        QRectF box;
+        auto find = [&] {
+            idx = -1;
+            if (doc)
+                for (const auto& o : doc->pageObjects(0))
+                    if (o.type == FPDF_PAGEOBJ_IMAGE) {
+                        idx = o.index;
+                        box = o.rect;
+                    }
+        };
+        find();
+        check(idx >= 0, "a picture of the page is found");
+        if (idx >= 0) {
+            check(doc->placePageObject(0, idx, QRectF(50, 400, 300, 150)), "resize a picture");
+            find();
+            check(std::abs(box.left() - 50) < 1 && std::abs(box.width() - 300) < 1 && std::abs(box.height() - 150) < 1,
+                  QStringLiteral("the picture is where it was put (%1,%2 %3x%4)").arg(box.left()).arg(box.top()).arg(box.width()).arg(box.height()));
+            const QPointF middle = box.center();
+            check(doc->turnPageObject(0, idx, 1), "rotate a picture a quarter turn");
+            find();
+            check(std::abs(box.width() - 150) < 1 && std::abs(box.height() - 300) < 1 && QLineF(box.center(), middle).length() < 1,
+                  QStringLiteral("turned about its middle (%1x%2)").arg(box.width()).arg(box.height()));
+            const int back = doc->restackPageObject(0, idx, false);
+            check(back == 0, "send a picture behind the text");
+            find();
+            const QImage img = doc->pageObjectImage(0, idx);
+            check(!img.isNull() && qBlue(img.pixel(img.width() / 2, img.height() / 2)) > 150, "the picture's own pixels can be saved");
+            QImage red(120, 120, QImage::Format_RGB32);
+            red.fill(QColor(220, 20, 20));
+            check(doc->replacePageObjectImage(0, idx, red), "replace the picture with another");
+            find();
+            const QImage now = doc->pageObjectImage(0, idx);
+            check(!now.isNull() && qRed(now.pixel(now.width() / 2, now.height() / 2)) > 150 && std::abs(box.width() - box.height()) < 1,
+                  "the new picture is in the old box, in its own proportions");
+            // a line of text drawn letter by letter moves as one
+            const textedit::TextLine line = textedit::lineAt(*doc, 0, QPointF(80, 55), true);
+            const QRectF before = line.viewRect;
+            check(line.valid() && line.objects.size() > 3 &&
+                      doc->transformPageObjects(0, line.objects, QTransform::fromTranslate(0, 100), QStringLiteral("Move")),
+                  QStringLiteral("move a line of text made of %1 objects").arg(line.objects.size()));
+            const textedit::TextLine moved = textedit::lineAt(*doc, 0, QPointF(80, 155), true);
+            check(moved.valid() && moved.text == line.text && std::abs(moved.viewRect.top() - before.top() - 100) < 1,
+                  QStringLiteral("the whole line moved together (%1)").arg(moved.text));
+        }
     }
 
     // ---- find and replace in the whole document, one undo step

@@ -128,9 +128,9 @@ protected:
     void keyPressEvent(QKeyEvent* e) override;
     void keyReleaseEvent(QKeyEvent* e) override;
     void contextMenuEvent(QContextMenuEvent* e) override;
+    bool focusNextPrevChild(bool next) override;
     void changeEvent(QEvent* e) override;
     bool viewportEvent(QEvent* e) override;
-    bool focusNextPrevChild(bool next) override;
 
 private slots:
     void onRendered(quintptr client, const void* core, int page, double scale, const QImage& img, const QRect& clip);
@@ -217,6 +217,14 @@ private:
     int annotHandleAt(QPoint viewportPos) const;  // 1 inside, 2..5 corner, 0 elsewhere
     int m_selObjPage = -1, m_selObj = -1;
     QRectF m_selObjRect;
+    int m_selObjType = 0;     // FPDF_PAGEOBJ_* of the selected object
+    QVector<int> m_selGroup;  // the objects selected together (a line of text: its words or letters)
+    int m_objGrab = 0;        // 0 none, 1 moving, 2..5 a corner (top-left, top-right, bottom-right, bottom-left)
+    QRectF m_objResize;       // the box while a corner is dragged
+    class QTimer* m_nudgeTimer = nullptr;  // arrow keys: the move is kept once they stop
+    void selectObject(int page, int index);
+    void commitObjectMove();
+    void objectMenu(int page, QPoint globalPos);
     QPointF m_objDrag;
 
     QMap<int, QVector<QRectF>> m_redactions;
