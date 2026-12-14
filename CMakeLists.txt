@@ -94,6 +94,7 @@ qt_add_executable(yeria WIN32
     src/ui/Recovery.cpp
     src/ui/BatchDialog.cpp
     src/ui/StampDialog.cpp
+    src/ui/ReportDialog.cpp
     src/app/SendMail.cpp
     src/app/Speech.cpp
     src/ui/HomePage.cpp

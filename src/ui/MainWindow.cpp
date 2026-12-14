@@ -1,5 +1,6 @@
 #include "ui/BatchDialog.h"
 #include "ui/Recovery.h"
+#include "ui/ReportDialog.h"
 #include "ui/MainWindow.h"
 #include "app/ShownPath.h"
 #include "app/Speech.h"
@@ -768,6 +769,15 @@ void MainWindow::createMenus() {
 
     // ---- Help
     QMenu* help = menuBar()->addMenu(tr("&Help"));
+    QAction* report = act("alert-triangle", tr("Report a problem..."));
+    report->setToolTip(tr("Something went wrong? Prepare an e-mail with what happened and the technical details"));
+    connect(report, &QAction::triggered, this, [this] {
+        DocumentTab* t = currentTab();
+        ReportDialog d(t ? t->doc() : nullptr, this);
+        d.exec();
+    });
+    help->addAction(report);
+    help->addSeparator();
     QAction* about = act("info-circle", tr("About Yeria"));
     connect(about, &QAction::triggered, this, [this] { showAbout(this); });
     help->addAction(about);

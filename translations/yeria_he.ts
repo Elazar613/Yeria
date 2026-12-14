@@ -3944,6 +3944,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Fast</source>
         <translation>מהיר</translation>
     </message>
+    <message>
+        <source>Report a problem...</source>
+        <translation>דיווח על בעיה...</translation>
+    </message>
+    <message>
+        <source>Something went wrong? Prepare an e-mail with what happened and the technical details</source>
+        <translation>משהו לא עבד? הכנת הודעת דוא"ל עם מה שקרה והפרטים הטכניים</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4685,6 +4693,61 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Some of the documents could not be opened. Keep their copies for another try?</source>
         <translation>חלק מהמסמכים לא נפתחו. לשמור את העותקים שלהם לניסיון נוסף?</translation>
+    </message>
+    <message>
+        <source>To help fix what happened: Help &gt; Report a problem.</source>
+        <translation>כדי לעזור לתקן את מה שקרה: עזרה &gt; דיווח על בעיה.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ReportDialog</name>
+    <message>
+        <source>Report a problem</source>
+        <translation>דיווח על בעיה</translation>
+    </message>
+    <message>
+        <source>&amp;What did you do, and what happened? (the more detail, the easier it is to fix)</source>
+        <translation>&amp;מה עשיתם, ומה קרה? (ככל שיש יותר פרטים, קל יותר לתקן)</translation>
+    </message>
+    <message>
+        <source>What happened</source>
+        <translation>מה קרה</translation>
+    </message>
+    <message>
+        <source>Technical details that will be sent (no documents and no personal information):</source>
+        <translation>הפרטים הטכניים שיישלחו (בלי מסמכים ובלי מידע אישי):</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>פרטים טכניים</translation>
+    </message>
+    <message>
+        <source>Attach the open document (only if it may be shared)</source>
+        <translation>צירוף המסמך הפתוח (רק אם מותר לשתף אותו)</translation>
+    </message>
+    <message>
+        <source>An e-mail message is prepared; you choose who to send it to (whoever gave you Yeria) and send it yourself.</source>
+        <translation>תיפתח הודעת דוא"ל מוכנה; אתם בוחרים למי לשלוח (למי שנתן לכם את יריעה) ושולחים בעצמכם.</translation>
+    </message>
+    <message>
+        <source>Prepare the e-mail</source>
+        <translation>הכנת ההודעה</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Write a few words about what happened.</source>
+        <translation>כתבו כמה מילים על מה שקרה.</translation>
+    </message>
+    <message>
+        <source>Yeria - a problem</source>
+        <translation>יריעה - בעיה</translation>
+    </message>
+    <message>
+        <source>No e-mail program is set up on this computer. The report is in the folder that opens now: attach its files to an e-mail (Gmail, Outlook.com) and send it to whoever gave you Yeria.</source>
+        <translation>במחשב הזה לא מוגדרת תוכנת דוא"ל. הדיווח נמצא בתיקייה שנפתחת עכשיו: צרפו את הקבצים שבה להודעת דוא"ל (ג'ימייל, Outlook.com) ושלחו למי שנתן לכם את יריעה.</translation>
     </message>
 </context>
 <context>

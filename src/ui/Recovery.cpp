@@ -185,6 +185,7 @@ void Recovery::offer(MainWindow* w) {
     QPushButton* restore = box.addButton(tr("Open the documents"), QMessageBox::AcceptRole);
     QPushButton* later = box.addButton(tr("Not now"), QMessageBox::RejectRole);
     QPushButton* drop = box.addButton(tr("Delete the copies"), QMessageBox::DestructiveRole);
+    box.setDetailedText(tr("To help fix what happened: Help > Report a problem."));
     box.setDefaultButton(restore);
     box.setEscapeButton(later);
     box.exec();
