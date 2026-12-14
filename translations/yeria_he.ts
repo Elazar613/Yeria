@@ -3964,6 +3964,26 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Something went wrong? Prepare an e-mail with what happened and the technical details</source>
         <translation>משהו לא עבד? הכנת הודעת דוא"ל עם מה שקרה והפרטים הטכניים</translation>
     </message>
+    <message>
+        <source>PDF files</source>
+        <translation>קובצי PDF</translation>
+    </message>
+    <message>
+        <source>Open PDF files with Yeria from now on?</source>
+        <translation>לפתוח מעכשיו קובצי PDF ביריעה?</translation>
+    </message>
+    <message>
+        <source>Windows will ask you to confirm it in its settings. You can change this later in Edit &gt; Preferences.</source>
+        <translation>Windows יבקש לאשר זאת בהגדרות שלו. אפשר לשנות את זה אחר כך בעריכה &gt; הגדרות.</translation>
+    </message>
+    <message>
+        <source>Yes, open them with Yeria</source>
+        <translation>כן, לפתוח ביריעה</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>לא עכשיו</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>

@@ -57,6 +57,7 @@ private slots:
     void createFromClipboard();
     void combineFiles();
     void batchFiles();
+    void askToBeDefault();
     bool closeTab(int index);
     void onTabChanged();
     void updateActions();

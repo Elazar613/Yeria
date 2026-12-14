@@ -1318,4 +1318,8 @@ HE = {
 "Done. Right-click a PDF file: \"Edit with Yeria\" is there (in Windows 11, under \"Show more options\"), and so is Yeria in \"Open with\".": "בוצע. לוחצים לחיצה ימנית על קובץ PDF: יש שם \"ערוך עם יריעה\" (ב-Windows 11, תחת \"הצג אפשרויות נוספות\"), ויריעה מופיעה גם ב\"פתח באמצעות\".",
 "Stop opening PDF files with Yeria...": "הפסקת הפתיחה של קובצי PDF ביריעה (הסרה מברירת המחדל)...",
 "Open PDF files with Yeria (set as default)...": "פתיחת קובצי PDF ביריעה (הגדרה כברירת מחדל)...",
+"PDF files": "קובצי PDF",
+"Open PDF files with Yeria from now on?": "לפתוח מעכשיו קובצי PDF ביריעה?",
+"Windows will ask you to confirm it in its settings. You can change this later in Edit > Preferences.": "Windows יבקש לאשר זאת בהגדרות שלו. אפשר לשנות את זה אחר כך בעריכה > הגדרות.",
+"Yes, open them with Yeria": "כן, לפתוח ביריעה",
 }

@@ -2,6 +2,7 @@
 #include "ui/Recovery.h"
 #include "ui/ReportDialog.h"
 #include "ui/MainWindow.h"
+#include "app/ShellIntegration.h"
 #include "app/ShownPath.h"
 #include "app/Speech.h"
 
@@ -165,7 +166,10 @@ MainWindow::MainWindow() {
         if (!files.isEmpty()) QMetaObject::invokeMethod(this, [this, files] { openFiles(files); }, Qt::QueuedConnection);
     }
     // documents left by a Yeria that closed unexpectedly (once the window is on the screen)
-    QTimer::singleShot(400, this, [this] { Recovery::instance().offer(this); });
+    QTimer::singleShot(400, this, [this] {
+        Recovery::instance().offer(this);
+        askToBeDefault();
+    });
 }
 
 DocumentTab* MainWindow::currentTab() const { return qobject_cast<DocumentTab*>(m_tabs->currentWidget()); }
@@ -843,6 +847,26 @@ void MainWindow::createWelcome() {
     connect(m_home, &HomePage::openRecent, this, [this](const QString& f) { openFiles({f}); });
     connect(m_home, &HomePage::scaleRequested, this, &MainWindow::setUiScale);
     updateRecentMenu();
+}
+
+// Once, after installing: open PDF files with Yeria? (Like Acrobat. A copy run without
+// installing does not ask; Preferences has the same button any time.)
+void MainWindow::askToBeDefault() {
+    auto& s = Settings::instance().raw();
+    if (s.value("shell/askedDefault", false).toBool()) return;
+    const QString installed = QDir::cleanPath(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Programs/Yeria"));
+    if (!QDir::cleanPath(QCoreApplication::applicationDirPath()).startsWith(installed, Qt::CaseInsensitive)) return;
+    s.setValue("shell/askedDefault", true);
+    if (shell::isDefaultForPdf()) return;
+    QMessageBox box(QMessageBox::Question, tr("PDF files"), tr("Open PDF files with Yeria from now on?"), QMessageBox::NoButton, this);
+    box.setInformativeText(tr("Windows will ask you to confirm it in its settings. You can change this later in Edit > Preferences."));
+    QPushButton* yes = box.addButton(tr("Yes, open them with Yeria"), QMessageBox::AcceptRole);
+    box.addButton(tr("Not now"), QMessageBox::RejectRole);
+    box.setDefaultButton(yes);
+    box.exec();
+    if (box.clickedButton() != yes) return;
+    shell::registerApp();
+    shell::openDefaultAppsSettings();
 }
 
 void MainWindow::batchFiles() {

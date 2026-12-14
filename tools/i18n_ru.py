@@ -1318,4 +1318,8 @@ RU = {
 "Done. Right-click a PDF file: \"Edit with Yeria\" is there (in Windows 11, under \"Show more options\"), and so is Yeria in \"Open with\".": "Готово. Щёлкните PDF-файл правой кнопкой: там есть «Изменить в Yeria» (в Windows 11 — в «Показать дополнительные параметры»), и Yeria есть в «Открыть с помощью».",
 "Stop opening PDF files with Yeria...": "Не открывать PDF в Yeria...",
 "Open PDF files with Yeria (set as default)...": "Открывать PDF в Yeria (по умолчанию)...",
+"PDF files": "Файлы PDF",
+"Open PDF files with Yeria from now on?": "Открывать PDF-файлы в Yeria?",
+"Windows will ask you to confirm it in its settings. You can change this later in Edit > Preferences.": "Windows попросит подтвердить это в своих параметрах. Изменить можно позже: Правка > Настройки.",
+"Yes, open them with Yeria": "Да, открывать в Yeria",
 }
