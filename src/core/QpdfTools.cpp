@@ -219,6 +219,7 @@ QPDFObjectHandle formXObject(QPDF& pdf, const FieldSpec& s, const std::string& c
 }
 
 std::string frame(const FieldSpec& s, bool round) {
+    if (s.plain) return {};  // the printed form shows through
     double w, h;
     boxSize(s, w, h);
     if (round) {  // circle for radio buttons (4 Bezier arcs)
@@ -231,7 +232,7 @@ std::string frame(const FieldSpec& s, bool round) {
 }
 
 QPDFObjectHandle mk(const FieldSpec& s, const char* caption) {
-    std::string m = "<< /BC [0.4 0.4 0.4] /BG [1 1 1]";
+    std::string m = s.plain ? "<<" : "<< /BC [0.4 0.4 0.4] /BG [1 1 1]";
     if (s.rotation % 360) m += " /R " + std::to_string(((s.rotation % 360) + 360) % 360);
     if (caption) m += std::string(" /CA (") + caption + ")";
     return QPDFObjectHandle::parse(m + " >>");
@@ -275,7 +276,7 @@ Result addField(const QByteArray& in, const QByteArray& password, const FieldSpe
                                                              num(rc.bottom()) + "]"));
         widget.replaceKey("/F", QPDFObjectHandle::newInteger(4));  // print
         widget.replaceKey("/P", pageObj);
-        widget.replaceKey("/BS", QPDFObjectHandle::parse("<< /W 1 /S /S >>"));
+        widget.replaceKey("/BS", QPDFObjectHandle::parse(s.plain ? "<< /W 0 /S /S >>" : "<< /W 1 /S /S >>"));
         if (!s.tooltip.isEmpty()) widget.replaceKey("/TU", text(s.tooltip));
 
         int ff = (s.readOnly ? kFfReadOnly : 0) | (s.required ? kFfRequired : 0);

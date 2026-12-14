@@ -598,6 +598,7 @@ QByteArray makeFields(PdfDocument& doc, const QVector<Guess>& guesses, int* adde
         names << name;
         s.name = name;
         s.tooltip = g.label;
+        s.plain = true;  // the form already draws its boxes and lines
         s.page = g.page;
         s.rect = doc.pageGeom(g.page).toPdf(g.rect);
         s.rotation = doc.pageRotation(g.page) * 90;
