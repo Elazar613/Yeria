@@ -8,6 +8,7 @@
 #include "core/Layout.h"
 #include "core/McpServer.h"
 #include "core/Ocr.h"
+#include "core/PdfA.h"
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
 #include "core/QpdfTools.h"
@@ -733,6 +734,73 @@ int main(int argc, char** argv) {
             auto fd2 = described.ok() ? PdfDocument::fromData(described.data, {}, &st) : nullptr;
             check(fd2 && statusOf(access::check(*fd2), "fields") == access::Status::Passed,
                   QStringLiteral("form fields described (before: %1)").arg(int(statusOf(fr, "fields"))));
+        }
+    }
+
+    // ---- PDF/A (archive): fonts embedded from Windows, colour profile, metadata; looks the same
+    {
+        // a hand-written PDF whose fonts are not in the file: Helvetica (text) and a Hebrew
+        // Windows-1255 Arial (codes 0xE0.. are the Hebrew letters)
+        QByteArray content = "BT /F1 18 Tf 72 720 Td (Archive test 2026) Tj ET\nBT /F2 18 Tf 72 680 Td <F9ECE5ED> Tj ET\n";
+        QByteArray pdf = "%PDF-1.4\n";
+        QList<int> offsets;
+        auto obj = [&](const QByteArray& body) {
+            offsets << int(pdf.size());
+            pdf += QByteArray::number(offsets.size()) + " 0 obj\n" + body + "\nendobj\n";
+        };
+        obj("<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>");
+        obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>");
+        obj("<< /Length " + QByteArray::number(content.size()) + " >>\nstream\n" + content + "endstream");
+        obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        QByteArray diffs = "[224";
+        for (int i = 57664; i <= 57690; ++i) diffs += " /afii" + QByteArray::number(i);
+        diffs += "]";
+        obj("<< /Type /Font /Subtype /TrueType /BaseFont /Arial /FirstChar 32 /LastChar 255 /Encoding << /BaseEncoding /WinAnsiEncoding /Differences " +
+            diffs + " >> >>");
+        const int xref = int(pdf.size());
+        pdf += "xref\n0 " + QByteArray::number(offsets.size() + 1) + "\n0000000000 65535 f \n";
+        for (int o : offsets) pdf += QByteArray::number(o).rightJustified(10, '0') + " 00000 n \n";
+        pdf += "trailer\n<< /Size " + QByteArray::number(offsets.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + QByteArray::number(xref) + "\n%%EOF\n";
+        auto src = PdfDocument::fromData(pdf, {}, &st);
+        check(src != nullptr, "open the PDF with unembedded fonts");
+        if (src) {
+            check(!pdfa::verify(pdf).isEmpty() && pdfa::claimedConformance(pdf).isEmpty(), "a plain PDF is not PDF/A");
+            pdfa::Report rep;
+            auto r = pdfa::convert(*src, &rep);
+            check(r.ok(), "convert to PDF/A " + r.error);
+            if (r.ok()) {
+                QFile f(out.filePath("archive.pdf"));
+                if (f.open(QIODevice::WriteOnly)) f.write(r.data);
+                check(pdfa::claimedConformance(r.data) == QStringLiteral("2B"), "says PDF/A-2b: " + pdfa::claimedConformance(r.data));
+                const QStringList left = pdfa::verify(r.data);
+                check(left.isEmpty(), "the quick PDF/A check passes: " + left.join(QStringLiteral("; ")));
+                check(rep.problems.isEmpty(), "nothing left that could not be done: " + rep.problems.join(QStringLiteral("; ")));
+                check(!r.data.contains("/JavaScript"), "JavaScript removed");
+                check(r.data.size() < 200000, QStringLiteral("small file with font subsets (%1 bytes)").arg(r.data.size()));
+                auto a = PdfDocument::fromData(r.data, {}, &st);
+                check(a != nullptr, "the archive copy opens");
+                if (a) {
+                    const QString t = a->pageText(0);
+                    check(t.contains(QStringLiteral("Archive test 2026")) && (t.contains(QStringLiteral("שלום")) || t.contains(QStringLiteral("םולש"))), "the text stays: " + t);
+                    // the letters are drawn (not empty boxes): ink where the words are
+                    const QImage img = a->render(0, 1.0, true);
+                    int ink = 0;
+                    for (int y = 60; y < 120 && y < img.height(); ++y)
+                        for (int x = 72; x < 300 && x < img.width(); ++x)
+                            if (qGray(img.pixel(x, y)) < 128) ++ink;
+                    check(ink > 200, QStringLiteral("the embedded fonts draw the text (%1 dark points)").arg(ink));
+                }
+            }
+        }
+        // a form with check boxes (ZapfDingbats) and a signed document
+        for (const char* name : {"forms.pdf", "signed.pdf"}) {
+            auto d = PdfDocument::open(out.filePath(QString::fromLatin1(name)), {}, &st);
+            if (!d) continue;
+            pdfa::Report rep;
+            auto r = pdfa::convert(*d, &rep);
+            check(r.ok() && pdfa::verify(r.data).isEmpty() && rep.problems.isEmpty(),
+                  QStringLiteral("%1 as PDF/A: %2").arg(QString::fromLatin1(name), rep.problems.join(QStringLiteral("; "))));
         }
     }
 

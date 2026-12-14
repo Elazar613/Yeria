@@ -7,6 +7,7 @@
 
 #include "core/Exporter.h"
 #include "core/Ocr.h"
+#include "core/PdfA.h"
 #include "core/PdfDocument.h"
 #include "core/QpdfTools.h"
 #include "core/Redactor.h"
@@ -143,6 +144,12 @@ QJsonArray McpServer::toolList() const {
                  "that can be fixed automatically (adds tags from the layout, title, language, descriptions, bookmarks) and saves the result.",
                  {{"path", path}, {"password", password}, {"output", prop("string", "Optional: where to save the fixed document")}, {"overwrite", overwrite}},
                  {"path"}, true);
+    t << toolDef("pdf_to_pdfa", "Save as PDF/A (archive)",
+                 "Save a copy of a PDF as PDF/A-2b, the archive format: all fonts embedded (missing ones taken from Windows), "
+                 "colour profile, PDF/A metadata; JavaScript, attachments, actions and encryption removed. Returns what was changed "
+                 "and anything that could not be made PDF/A. Without 'output' it only checks whether the file is PDF/A.",
+                 {{"path", path}, {"password", password}, {"output", prop("string", "Where to save the PDF/A copy")}, {"overwrite", overwrite}},
+                 {"path"}, false);
     t << toolDef("pdf_compare", "Compare two versions",
                  "Compare the text of two versions of a PDF word by word (Hebrew and other right-to-left text included). "
                  "Returns every change (added, deleted, changed) with its page. Optionally saves a copy of the newer version "
@@ -393,6 +400,33 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 auto fd = PdfDocument::fromData(fixed.data, str(a, "password").toUtf8(), &st);
                 if (fd) text += QStringLiteral("\nAfter fixing (saved to %1):\n").arg(out) + describe(access::check(*fd));
             }
+            return textResult(text);
+        }
+        if (name == "pdf_to_pdfa") {
+            if (!a.contains("output")) {
+                QFile f(inPath());
+                if (!f.open(QIODevice::ReadOnly)) throw ToolError("cannot read the file");
+                const QByteArray bytes = f.readAll();
+                const QString claim = pdfa::claimedConformance(bytes);
+                const QStringList problems = pdfa::verify(bytes);
+                QString text = claim.isEmpty() ? QStringLiteral("Not PDF/A.\n") : QStringLiteral("Says PDF/A-%1.\n").arg(claim);
+                for (const QString& p : problems) text += QStringLiteral("- ") + p + QLatin1Char('\n');
+                return textResult(text);
+            }
+            auto d = openDoc(inPath());
+            const QString out = outPath();
+            pdfa::Report rep;
+            const auto r = pdfa::convert(*d, &rep);
+            if (!r.ok()) throw ToolError(r.error);
+            writeBytes(r.data, out);
+            QString text = QStringLiteral("Saved %1\nChanges:\n").arg(out);
+            for (const QString& c : rep.changes) text += QStringLiteral("- ") + c + QLatin1Char('\n');
+            if (!rep.problems.isEmpty()) {
+                text += QStringLiteral("Problems:\n");
+                for (const QString& p : rep.problems) text += QStringLiteral("- ") + p + QLatin1Char('\n');
+            }
+            const QStringList left = pdfa::verify(r.data);
+            text += left.isEmpty() ? QStringLiteral("Quick check: no problem found.\n") : QStringLiteral("Quick check found:\n- ") + left.join(QStringLiteral("\n- ")) + QLatin1Char('\n');
             return textResult(text);
         }
         if (name == "pdf_compare") {

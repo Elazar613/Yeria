@@ -42,6 +42,7 @@ public:
     bool save();
     bool saveAs();
     bool saveCopy();
+    void saveAsPdfA();  // an archive copy (PDF/A-2b), like Acrobat's "Save as Other > Archivable PDF"
     void reloadFromDisk();
 
     void setSidebarVisible(bool on);

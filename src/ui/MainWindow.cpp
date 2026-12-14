@@ -7,7 +7,9 @@
 
 #include "app/Icons.h"
 #include "app/Settings.h"
+#include "core/Ocr.h"
 #include "core/Pdfium.h"
+#include "core/Scanner.h"
 #include "core/Signer.h"
 #include "core/Tools.h"
 #include "ui/CompareWindow.h"
@@ -26,6 +28,7 @@
 #include <QDateTime>
 #include <QtConcurrent>
 #include <QProgressDialog>
+#include <QTemporaryDir>
 #include <QFutureWatcher>
 #include <QEventLoop>
 #include <QClipboard>
@@ -373,6 +376,9 @@ void MainWindow::createMenus() {
     QAction* fromImg = act("photo", tr("PDF from images..."));
     connect(fromImg, &QAction::triggered, this, &MainWindow::createFromImages);
     create->addAction(fromImg);
+    QAction* fromScanner = act("scan", tr("PDF from &scanner..."));
+    connect(fromScanner, &QAction::triggered, this, &MainWindow::scanToPdf);
+    create->addAction(fromScanner);
     QAction* fromClip = act("clipboard-text", tr("PDF from clipboard"));
     connect(fromClip, &QAction::triggered, this, &MainWindow::createFromClipboard);
     create->addAction(fromClip);
@@ -387,6 +393,10 @@ void MainWindow::createMenus() {
     QAction* saveCopy = act({}, tr("Save a copy..."));
     onTab(saveCopy, [](DocumentTab* t) { t->saveCopy(); });
     file->addAction(saveCopy);
+    QAction* saveArchive = act("archive", tr("Save as PDF/&A (archive)..."));
+    saveArchive->setToolTip(tr("A copy for long-term keeping: fonts and colours inside the file, nothing that runs"));
+    onTab(saveArchive, [](DocumentTab* t) { t->saveAsPdfA(); });
+    file->addAction(saveArchive);
     QAction* reload = act("refresh", tr("Reload from disk"));
     onTab(reload, [](DocumentTab* t) { t->reloadFromDisk(); });
     file->addAction(reload);
@@ -1195,6 +1205,58 @@ void MainWindow::createFromImages() {
     }
     doc->setModified(true);
     addTab(new DocumentTab(std::move(doc), this));
+}
+
+void MainWindow::scanToPdf() {
+    const QString title = tr("PDF from scanner");
+    QTemporaryDir dir;
+    QStringList pages;
+    for (;;) {
+        const QString image = dir.filePath(QStringLiteral("page%1.png").arg(pages.size() + 1));
+        QString err;
+        const scanner::Outcome o = scanner::scanPage(image, &err);
+        if (o == scanner::Outcome::Failed) QMessageBox::warning(this, title, err);
+        if (o != scanner::Outcome::Scanned) {
+            if (pages.isEmpty()) return;
+            break;
+        }
+        pages << image;
+        // like Acrobat: another page, or done
+        QMessageBox ask(QMessageBox::Question, title, tr("Page %1 was scanned.").arg(pages.size()), QMessageBox::NoButton, this);
+        ask.setInformativeText(tr("To add a page, put it on the scanner and choose \"Scan another page\"."));
+        QPushButton* more = ask.addButton(tr("Scan another page"), QMessageBox::AcceptRole);
+        QPushButton* done = ask.addButton(tr("Done - make the PDF"), QMessageBox::RejectRole);
+        ask.setDefaultButton(done);
+        ask.setEscapeButton(done);
+        ask.exec();
+        if (ask.clickedButton() != more) break;
+    }
+    QString err;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    auto doc = tools::imagesToPdf(pages, QSizeF(), 0, &err);
+    QApplication::restoreOverrideCursor();
+    if (!doc) {
+        QMessageBox::warning(this, title, err);
+        return;
+    }
+    // the text of the scan is recognized right away, so it can be searched, copied and read aloud
+    QList<int> all;
+    for (int i = 0; i < doc->pageCount(); ++i) all << i;
+    QProgressDialog prog(tr("Recognizing the text of the scan..."), tr("Skip"), 0, int(all.size()), this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.setMinimumDuration(500);
+    int words = 0;
+    const bool ocrOk = ocrDocument(*doc, all, defaultOcrLanguage(), 300, [&](int d, int total) {
+        prog.setMaximum(total);
+        prog.setValue(d);
+        QApplication::processEvents();
+        return !prog.wasCanceled();
+    }, &err, &words);
+    prog.close();
+    doc->setModified(true);
+    addTab(new DocumentTab(std::move(doc), this));
+    statusBar()->showMessage(ocrOk && words > 0 ? tr("%n page(s) scanned; the text was recognized", "", int(pages.size()))
+                                                : tr("%n page(s) scanned", "", int(pages.size())), 8000);
 }
 
 void MainWindow::createFromClipboard() {

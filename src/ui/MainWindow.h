@@ -51,6 +51,7 @@ private slots:
     void importFromAddin(const QString& spec);
     void newBlank();
     void createFromImages();
+    void scanToPdf();
     void createFromClipboard();
     void combineFiles();
     bool closeTab(int index);

@@ -8,3 +8,6 @@ build.log
 __pycache__/
 tr.log
 /addin32.*
+
+# private test documents (copies of the owner's files) - never commit
+/corpus/

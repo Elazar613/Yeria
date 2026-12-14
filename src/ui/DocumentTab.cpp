@@ -4,6 +4,7 @@
 #include "app/Settings.h"
 #include "core/Exporter.h"
 #include "core/Ocr.h"
+#include "core/PdfA.h"
 #include "core/QpdfTools.h"
 #include "core/Redactor.h"
 #include "core/Signer.h"
@@ -394,6 +395,42 @@ bool DocumentTab::saveCopy() {
         return false;
     }
     return true;
+}
+
+void DocumentTab::saveAsPdfA() {
+    const QString title = tr("Save as PDF/A (archive)");
+    const QString base = m_doc->filePath().isEmpty() ? m_doc->displayName() : QFileInfo(m_doc->filePath()).completeBaseName();
+    QString path = QFileDialog::getSaveFileName(this, title, QDir(Settings::instance().lastDirectory()).filePath(base + tr(" - archive") + ".pdf"),
+                                                tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(".pdf", Qt::CaseInsensitive)) path += ".pdf";
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    pdfa::Report rep;
+    const qpdftools::Result r = pdfa::convert(*m_doc, &rep);
+    QApplication::restoreOverrideCursor();
+    if (!r.ok()) {
+        QMessageBox::critical(this, title, tr("Could not make an archive copy:\n%1").arg(r.error));
+        return;
+    }
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(r.data) != r.data.size() || !f.commit()) {
+        QMessageBox::critical(this, title, tr("Could not save the file."));
+        return;
+    }
+    Settings::instance().setLastDirectory(QFileInfo(path).absolutePath());
+    // what was done, in plain words; what could not be done stands out
+    QMessageBox box(rep.problems.isEmpty() ? QMessageBox::Information : QMessageBox::Warning, title, QString(), QMessageBox::NoButton, this);
+    box.setText(rep.problems.isEmpty() ? tr("The archive copy (PDF/A) was saved:\n%1").arg(QDir::toNativeSeparators(path))
+                                       : tr("The copy was saved, but some things could not be made fit for an archive:\n%1").arg(QDir::toNativeSeparators(path)));
+    QString details;
+    if (!rep.problems.isEmpty()) details += tr("Could not be fixed:") + QStringLiteral("\n• ") + rep.problems.join(QStringLiteral("\n• ")) + QStringLiteral("\n\n");
+    if (!rep.changes.isEmpty()) details += tr("What was done:") + QStringLiteral("\n• ") + rep.changes.join(QStringLiteral("\n• "));
+    box.setInformativeText(details);
+    QPushButton* open = box.addButton(tr("Open the archive copy"), QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Close);
+    box.setDefaultButton(open);
+    box.exec();
+    if (box.clickedButton() == open) emit openFileRequested(path);
 }
 
 void DocumentTab::reloadFromDisk() {

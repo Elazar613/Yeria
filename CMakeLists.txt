@@ -57,6 +57,9 @@ add_library(yeria_core STATIC
     src/core/Convert.cpp
     src/core/Compare.cpp
     src/core/Accessibility.cpp
+    src/core/PdfA.cpp
+    src/core/Scanner.cpp
+    src/core/TrueType.cpp
     src/core/FolderSearch.cpp
     src/core/WordAddin.cpp
     src/core/QpdfTools.cpp
@@ -70,7 +73,7 @@ add_library(yeria_core STATIC
 target_include_directories(yeria_core PUBLIC src)
 target_link_libraries(yeria_core PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent pdfium qpdf
     Qt6::CorePrivate
-    crypt32 ncrypt bcrypt cryptui windowsapp)
+    crypt32 ncrypt bcrypt cryptui windowsapp ole32 oleaut32)
 target_compile_definitions(yeria_core PUBLIC YERIA_VERSION="${PROJECT_VERSION}")
 if(Tesseract_FOUND)
     message(STATUS "Tesseract OCR: bundled")
