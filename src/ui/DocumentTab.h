@@ -98,7 +98,8 @@ public slots:
     void searchAndRedact();
     void signInvisible();
     void startSignature();
-    void placeMySignature();  // handwritten signature, no digital ID (Fill & Sign)
+    void placeMySignature();
+    void prepareForm();  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
 signals:

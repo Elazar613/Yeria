@@ -54,6 +54,7 @@ add_library(yeria_core STATIC
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp
+    src/core/FormDetect.cpp
     src/core/Convert.cpp
     src/core/Compare.cpp
     src/core/Accessibility.cpp

@@ -1909,6 +1909,37 @@ Continue?</source>
         <source>Signature placed. Drag it to move it, or drag a corner to change its size.</source>
         <translation>החתימה הוצבה. גוררים אותה כדי להזיז, או גוררים פינה כדי לשנות את הגודל.</translation>
     </message>
+    <message>
+        <source>Looking for places to fill in...</source>
+        <translation>מחפש מקומות למילוי...</translation>
+    </message>
+    <message>
+        <source>Prepare form</source>
+        <translation>הכנת טופס</translation>
+    </message>
+    <message>
+        <source>No text was found in this document, so its labels cannot be read. If it is a scan, first run Tools &gt; Recognize text (OCR).</source>
+        <translation>לא נמצא טקסט במסמך, ולכן אי אפשר לקרוא את הכותרות של השדות. אם זה מסמך סרוק, קודם מפעילים כלים &gt; זיהוי טקסט (OCR).</translation>
+    </message>
+    <message>
+        <source>No places to fill in were found. You can draw fields yourself with Forms &gt; Add form field.</source>
+        <translation>לא נמצאו מקומות למילוי. אפשר לצייר שדות בעצמכם: טפסים &gt; הוספת שדה טופס.</translation>
+    </message>
+    <message>
+        <source>Adding the fields...</source>
+        <translation>מוסיף את השדות...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) were added. Click a field to type in it, and press Tab to go to the next one.</source>
+        <translation>
+            <numerusform>נוספו %n שדות. לוחצים על שדה כדי להקליד בו, ו-Tab עובר לשדה הבא.</numerusform>
+            <numerusform>נוספו %n שדות. לוחצים על שדה כדי להקליד בו, ו-Tab עובר לשדה הבא.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A field in the wrong place: choose Forms &gt; Add form field and click it to delete it. Undo (Ctrl+Z) removes all the new fields at once.</source>
+        <translation>שדה במקום לא נכון: בוחרים טפסים &gt; הוספת שדה טופס ולוחצים עליו כדי למחוק אותו. ביטול (Ctrl+Z) מוחק את כל השדות החדשים בבת אחת.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3497,6 +3528,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
         <translation>החתימה שלי: הצבת החתימה שלכם בכתב יד על הדף (Ctrl+Shift+G)</translation>
+    </message>
+    <message>
+        <source>Prepare form automatically...</source>
+        <translation>הכנת טופס אוטומטית...</translation>
+    </message>
+    <message>
+        <source>Finds the places to fill in (lines, boxes, check boxes) and makes them fields you can type in</source>
+        <translation>מוצא את המקומות למילוי (קווים, תיבות, תיבות סימון) והופך אותם לשדות שאפשר להקליד בהם</translation>
     </message>
 </context>
 <context>
@@ -5301,6 +5340,13 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Table %1</source>
         <translation>טבלה %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::formdetect</name>
+    <message>
+        <source>Field</source>
+        <translation>שדה</translation>
     </message>
 </context>
 <context>

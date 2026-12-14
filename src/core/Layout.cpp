@@ -495,6 +495,20 @@ QVector<QLineF> pageRules(PdfDocument& doc, int pageIndex) {
     return out;
 }
 
+void pageRuleLines(PdfDocument& doc, int pageIndex, QVector<QLineF>* horizontal, QVector<QLineF>* vertical) {
+    YERIA_PDFIUM_LOCK;
+    auto core = doc.core();
+    FPDF_PAGE page = core->page(pageIndex);
+    if (!page) return;
+    const PageGeom geom = core->geom(pageIndex);
+    QVector<Rule> hs, vs;
+    const int n = FPDFPage_CountObjects(page);
+    for (int i = 0; i < n; ++i) collectRules(FPDFPage_GetObject(page, i), QTransform(), geom, hs, vs, 0);
+    if (hs.size() + vs.size() > 8000) return;
+    for (const Rule& r : mergeRules(hs)) horizontal->push_back(QLineF(r.from, r.at, r.to, r.at));
+    for (const Rule& r : mergeRules(vs)) vertical->push_back(QLineF(r.at, r.from, r.at, r.to));
+}
+
 namespace {
 
 // Tables drawn with lines. The glyphs inside them are taken out of `gs`.

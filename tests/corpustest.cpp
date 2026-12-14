@@ -2,6 +2,8 @@
 //
 //   yeria-corpustest labels <folder> <labels.json>
 //       finds form labels ("Date:", "שם:") with room beside them to write in
+//   yeria-corpustest fields <folder> <outdir>
+//       finds where each form expects writing (Prepare form) and draws it on the page pictures
 //   yeria-corpustest fill <labels.json> <values.json> <outdir> [<folder>]
 //       types a value next to each label the way a person would (a click beside the label),
 //       then checks that the text sits on the label's line, in its size, on the right side,
@@ -11,6 +13,7 @@
 // values.json maps a label to the text to type (made by a language model, or by hand); labels
 // without a value get a plain one.
 #include "core/Convert.h"
+#include "core/FormDetect.h"
 #include "core/Layout.h"
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
@@ -385,6 +388,61 @@ int fill(const QString& labelsJson, const QString& valuesJson, const QString& ou
     return 0;
 }
 
+// ---------------------------------------------------------------- fields (Prepare form)
+int fields(const QString& folder, const QString& outDir) {
+    QDir().mkpath(outDir);
+    QDirIterator it(folder, {QStringLiteral("*.pdf")}, QDir::Files, QDirIterator::Subdirectories);
+    QStringList files;
+    while (it.hasNext()) files << it.next();
+    files.sort();
+    QHash<QString, int> bySource;
+    int total = 0, withFields = 0;
+    QJsonArray all;
+    for (const QString& file : files) {
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(file, {}, &st);
+        if (!doc) continue;
+        QList<int> pages;
+        for (int p = 0; p < std::min(3, doc->pageCount()); ++p) pages << p;
+        const auto found = formdetect::detect(*doc, pages);
+        if (found.isEmpty()) continue;
+        ++withFields;
+        total += int(found.size());
+        QHash<int, QImage> pics;
+        for (const auto& g : found) {
+            ++bySource[g.source];
+            QJsonObject o{{"file", QFileInfo(file).fileName()}, {"page", g.page}, {"label", g.label}, {"source", g.source},
+                          {"check", g.kind == formdetect::Guess::Kind::CheckBox},
+                          {"rect", QJsonArray{g.rect.x(), g.rect.y(), g.rect.width(), g.rect.height()}}};
+            all << o;
+            if (!pics.contains(g.page)) pics[g.page] = doc->render(g.page, 1.5, false).convertToFormat(QImage::Format_RGB32);
+            QPainter pt(&pics[g.page]);
+            pt.scale(1.5, 1.5);
+            const QColor c = g.source == QLatin1String("box") ? QColor(0, 120, 255) : g.source == QLatin1String("underscore") ? QColor(0, 170, 0)
+                           : g.source == QLatin1String("line") ? QColor(200, 0, 200) : g.source == QLatin1String("check") ? QColor(255, 120, 0)
+                                                                : QColor(220, 0, 0);
+            pt.setPen(QPen(c, 1.2));
+            QColor f = c;
+            f.setAlpha(40);
+            pt.setBrush(f);
+            pt.drawRect(g.rect);
+            QFont font = pt.font();
+            font.setPointSizeF(5);
+            pt.setFont(font);
+            pt.drawText(g.rect.bottomLeft() + QPointF(0, 6), g.label.left(24));
+        }
+        for (auto p = pics.cbegin(); p != pics.cend(); ++p)
+            p.value().save(QDir(outDir).filePath(QStringLiteral("%1-p%2.png").arg(QFileInfo(file).completeBaseName()).arg(p.key() + 1)));
+        printf("%3d  %s\n", int(found.size()), qPrintable(QFileInfo(file).fileName()));
+        fflush(stdout);
+    }
+    writeJson(QDir(outDir).filePath(QStringLiteral("fields.json")), QJsonDocument(all));
+    printf("%d fields in %d of %d files:", total, withFields, int(files.size()));
+    for (auto s = bySource.cbegin(); s != bySource.cend(); ++s) printf(" %s=%d", qPrintable(s.key()), s.value());
+    printf("\n");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -395,6 +453,7 @@ int main(int argc, char** argv) {
     initPdfium();
     const QStringList a = app.arguments();
     if (a.size() >= 4 && a[1] == QLatin1String("labels")) return findLabels(a[2], a[3]);
+    if (a.size() >= 4 && a[1] == QLatin1String("fields")) return fields(a[2], a[3]);
     if (a.size() >= 5 && a[1] == QLatin1String("fill")) return fill(a[2], a[3], a[4], a.size() >= 6 ? a[5] : QString());
     printf("usage: yeria-corpustest labels <folder> <labels.json> | fill <labels.json> <values.json> <outdir> [<folder>]\n");
     return 2;

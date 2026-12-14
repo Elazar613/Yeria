@@ -1931,6 +1931,38 @@ Continue?</source>
         <source>Signature placed. Drag it to move it, or drag a corner to change its size.</source>
         <translation>Подпись поставлена. Перетащите её, чтобы переместить, или потяните за угол, чтобы изменить размер.</translation>
     </message>
+    <message>
+        <source>Looking for places to fill in...</source>
+        <translation>Поиск мест для заполнения...</translation>
+    </message>
+    <message>
+        <source>Prepare form</source>
+        <translation>Подготовка формы</translation>
+    </message>
+    <message>
+        <source>No text was found in this document, so its labels cannot be read. If it is a scan, first run Tools &gt; Recognize text (OCR).</source>
+        <translation>В документе нет текста, поэтому подписи полей нельзя прочитать. Если это скан, сначала выполните Сервис &gt; Распознавание текста (OCR).</translation>
+    </message>
+    <message>
+        <source>No places to fill in were found. You can draw fields yourself with Forms &gt; Add form field.</source>
+        <translation>Мест для заполнения не найдено. Поля можно нарисовать вручную: Формы &gt; Добавить поле формы.</translation>
+    </message>
+    <message>
+        <source>Adding the fields...</source>
+        <translation>Добавление полей...</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) were added. Click a field to type in it, and press Tab to go to the next one.</source>
+        <translation>
+            <numerusform>Добавлено полей: %n. Щёлкните поле, чтобы ввести текст; Tab — к следующему полю.</numerusform>
+            <numerusform>Добавлено полей: %n. Щёлкните поле, чтобы ввести текст; Tab — к следующему полю.</numerusform>
+            <numerusform>Добавлено полей: %n. Щёлкните поле, чтобы ввести текст; Tab — к следующему полю.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A field in the wrong place: choose Forms &gt; Add form field and click it to delete it. Undo (Ctrl+Z) removes all the new fields at once.</source>
+        <translation>Поле не на месте: выберите Формы &gt; Добавить поле формы и щёлкните по нему, чтобы удалить. Отмена (Ctrl+Z) удаляет все новые поля сразу.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3526,6 +3558,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
         <translation>Моя подпись: поставить рукописную подпись на странице (Ctrl+Shift+G)</translation>
+    </message>
+    <message>
+        <source>Prepare form automatically...</source>
+        <translation>Автоматически подготовить форму...</translation>
+    </message>
+    <message>
+        <source>Finds the places to fill in (lines, boxes, check boxes) and makes them fields you can type in</source>
+        <translation>Находит места для заполнения (линии, поля, флажки) и превращает их в поля для ввода</translation>
     </message>
 </context>
 <context>
@@ -5340,6 +5380,13 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Table %1</source>
         <translation>Таблица %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::formdetect</name>
+    <message>
+        <source>Field</source>
+        <translation>Поле</translation>
     </message>
 </context>
 <context>

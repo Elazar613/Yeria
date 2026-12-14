@@ -61,6 +61,17 @@ struct AnnotInfo {
     QString layer;  // a text box added by Yeria: its style (see tools::addTextBox); empty for other annotations
 };
 
+struct FormFieldInfo {
+    int page = -1;
+    int annotIndex = -1;  // the widget on its page
+    QString name;         // full field name
+    QString label;        // the description (tooltip, what a screen reader says); may be empty
+    int type = 0;         // FPDF_FORMFIELD_* (text, check box, radio button, combo box ...)
+    QString value;
+    bool checked = false;  // check box / radio button
+    QRectF rect;           // view coordinates
+};
+
 struct LinkInfo {
     QRectF rect;  // view coordinates
     int destPage = -1;
@@ -169,6 +180,11 @@ public:
     bool formChar(int page, uint ch, int modifiers);
     bool formHasFocus() const;
     void formKillFocus();
+    // ---- filling forms without a window (tools, automation)
+    QVector<FormFieldInfo> formFields() const;
+    // types `value` into a text field or chooses it in a list; for a check box or radio button
+    // "yes"/"on"/"1"/"true"/"x"/"v" (or the button's own value) checks it, anything else unchecks it
+    bool setFormFieldValue(int page, int annotIndex, const QString& value);
     int formFieldTypeAt(int page, QPointF viewPos) const;  // -1 none
     void setFormHighlight(bool on);
 

@@ -643,6 +643,78 @@ void PdfDocument::formKillFocus() {
     if (m_core->form) FORM_ForceToKillFocus(m_core->form);
 }
 
+QVector<FormFieldInfo> PdfDocument::formFields() const {
+    YERIA_PDFIUM_LOCK;
+    QVector<FormFieldInfo> out;
+    if (!m_core->form) return out;
+    for (int pi = 0; pi < pageCount(); ++pi) {
+        FPDF_PAGE p = m_core->page(pi);
+        if (!p) continue;
+        const PageGeom g = m_core->geom(pi);
+        const int n = FPDFPage_GetAnnotCount(p);
+        for (int i = 0; i < n; ++i) {
+            FPDF_ANNOTATION a = FPDFPage_GetAnnot(p, i);
+            if (!a) continue;
+            if (FPDFAnnot_GetSubtype(a) == FPDF_ANNOT_WIDGET) {
+                FormFieldInfo f;
+                f.page = pi;
+                f.annotIndex = i;
+                FPDF_FORMHANDLE fh = m_core->form;
+                f.name = readWideString([&](FPDF_WCHAR* b, unsigned long l) { return FPDFAnnot_GetFormFieldName(fh, a, b, l); });
+                f.label = readWideString([&](FPDF_WCHAR* b, unsigned long l) { return FPDFAnnot_GetFormFieldAlternateName(fh, a, b, l); });
+                f.value = readWideString([&](FPDF_WCHAR* b, unsigned long l) { return FPDFAnnot_GetFormFieldValue(fh, a, b, l); });
+                f.type = FPDFAnnot_GetFormFieldType(fh, a);
+                f.checked = FPDFAnnot_IsChecked(fh, a);
+                FS_RECTF r{};
+                if (FPDFAnnot_GetRect(a, &r)) f.rect = g.toView(QRectF(QPointF(r.left, r.bottom), QPointF(r.right, r.top)).normalized());
+                out << f;
+            }
+            FPDFPage_CloseAnnot(a);
+        }
+    }
+    return out;
+}
+
+bool PdfDocument::setFormFieldValue(int page, int annotIndex, const QString& value) {
+    YERIA_PDFIUM_LOCK;
+    if (!m_core->form) return false;
+    FPDF_PAGE p = m_core->page(page);
+    if (!p) return false;
+    FPDF_ANNOTATION a = FPDFPage_GetAnnot(p, annotIndex);
+    if (!a) return false;
+    FPDF_FORMHANDLE fh = m_core->form;
+    const int type = FPDFAnnot_GetFormFieldType(fh, a);
+    bool ok = false;
+    if (type == FPDF_FORMFIELD_CHECKBOX || type == FPDF_FORMFIELD_RADIOBUTTON) {
+        const QString own = readWideString([&](FPDF_WCHAR* b, unsigned long l) { return FPDFAnnot_GetFormFieldExportValue(fh, a, b, l); });
+        static const QStringList yes{"yes", "on", "1", "true", "x", "v", QStringLiteral("\u05DB\u05DF")};
+        const bool want = yes.contains(value.trimmed().toLower()) || (!own.isEmpty() && value == own);
+        if (bool(FPDFAnnot_IsChecked(fh, a)) != want && !(type == FPDF_FORMFIELD_RADIOBUTTON && !want)) {
+            // a click in the middle of the box, as a person would toggle it
+            FS_RECTF r{};
+            FPDFAnnot_GetRect(a, &r);
+            const double x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+            FORM_OnMouseMove(fh, p, 0, x, y);
+            FORM_OnLButtonDown(fh, p, 0, x, y);
+            FORM_OnLButtonUp(fh, p, 0, x, y);
+            FORM_ForceToKillFocus(fh);
+        }
+        ok = bool(FPDFAnnot_IsChecked(fh, a)) == want || (type == FPDF_FORMFIELD_RADIOBUTTON && !want);
+    } else if (FORM_SetFocusedAnnot(fh, a)) {
+        // typed in like a person: PDFium draws the text with a font that has the letters (Hebrew too)
+        FORM_SelectAllText(fh, p);
+        FORM_ReplaceSelection(fh, p, wide(value));
+        FORM_ForceToKillFocus(fh);
+        ok = true;
+    }
+    FPDFPage_CloseAnnot(a);
+    if (ok) {
+        setModified(true);
+        emit formInvalidated(page);
+    }
+    return ok;
+}
+
 int PdfDocument::formFieldTypeAt(int page, QPointF v) const {
     YERIA_PDFIUM_LOCK;
     if (!m_core->form) return -1;

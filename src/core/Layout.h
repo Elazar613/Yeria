@@ -81,6 +81,8 @@ QVector<Line> pageLines(PdfDocument& doc, int page);
 
 // The horizontal lines drawn on a page (rules, underlines, table borders), view coordinates.
 QVector<QLineF> pageRules(PdfDocument& doc, int page);
+// Both kinds: horizontal and vertical lines (boxes, table grids), view coordinates.
+void pageRuleLines(PdfDocument& doc, int page, QVector<QLineF>* horizontal, QVector<QLineF>* vertical);
 
 // The most common font size of running text (for deciding what a heading is).
 double bodySize(const QVector<Page>& pages);

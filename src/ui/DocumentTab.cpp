@@ -3,6 +3,7 @@
 
 #include "app/Icons.h"
 #include "app/Settings.h"
+#include "core/FormDetect.h"
 #include "core/Exporter.h"
 #include "core/Ocr.h"
 #include "core/PdfA.h"
@@ -40,6 +41,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QSet>
 #include <QSettings>
 #include <QShortcut>
 #include <QSplitter>
@@ -1486,6 +1488,45 @@ void DocumentTab::onRequestFormField(int page, QRectF rect) {
         return;
     }
     if (applyBytes(r.data, tr("Add form field"))) emit statusMessage(tr("Field \"%1\" added. Draw another box to add more fields.").arg(s.name));
+}
+
+void DocumentTab::prepareForm() {
+    if (!checkPermission(kPermModify, tr("add form fields")) || !confirmFormEditOnSigned()) return;
+    QProgressDialog prog(tr("Looking for places to fill in..."), tr("Cancel"), 0, m_doc->pageCount(), this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.setMinimumDuration(300);
+    const auto found = formdetect::detect(*m_doc, {}, [&](int done, int total) {
+        prog.setMaximum(total);
+        prog.setValue(done);
+        QApplication::processEvents();
+        return !prog.wasCanceled();
+    });
+    const bool canceled = prog.wasCanceled();
+    prog.close();
+    if (canceled) return;
+    if (found.isEmpty()) {
+        QMessageBox::information(this, tr("Prepare form"),
+                                 m_doc->charCount(m_view->currentPage()) < 20
+                                     ? tr("No text was found in this document, so its labels cannot be read. If it is a scan, first run Tools > Recognize text (OCR).")
+                                     : tr("No places to fill in were found. You can draw fields yourself with Forms > Add form field."));
+        return;
+    }
+    int added = 0;
+    QProgressDialog prog2(tr("Adding the fields..."), QString(), 0, int(found.size()), this);
+    prog2.setWindowModality(Qt::WindowModal);
+    prog2.setMinimumDuration(300);
+    const QByteArray bytes = formdetect::makeFields(*m_doc, found, &added, [&](int done, int) {
+        prog2.setValue(done);
+        QApplication::processEvents();
+    });
+    prog2.close();
+    if (added == 0 || !applyBytes(bytes, tr("Prepare form"))) return;
+    m_doc->setFormHighlight(true);
+    QMessageBox::information(this, tr("Prepare form"),
+                             tr("%n field(s) were added. Click a field to type in it, and press Tab to go to the next one.", "", added) +
+                                 QStringLiteral("\n\n") +
+                                 tr("A field in the wrong place: choose Forms > Add form field and click it to delete it. "
+                                    "Undo (Ctrl+Z) removes all the new fields at once."));
 }
 
 void DocumentTab::onFormFieldClicked(int page, QPointF pos, QPoint globalPos) {

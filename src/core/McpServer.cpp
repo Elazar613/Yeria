@@ -1,3 +1,4 @@
+#include "core/FormDetect.h"
 #include "core/McpServer.h"
 
 #include "core/Accessibility.h"
@@ -150,6 +151,22 @@ QJsonArray McpServer::toolList() const {
                  "and anything that could not be made PDF/A. Without 'output' it only checks whether the file is PDF/A.",
                  {{"path", path}, {"password", password}, {"output", prop("string", "Where to save the PDF/A copy")}, {"overwrite", overwrite}},
                  {"path"}, false);
+    t << toolDef("pdf_prepare_form", "Prepare a fillable form",
+                 "Turn a printed form into a fillable one: finds the places to write (underscores after a label, lines, empty "
+                 "boxes beside or under a label, check boxes) and adds a form field to each, named after its label. "
+                 "Without 'output' it only lists what it found.",
+                 {{"path", path}, {"password", password}, {"output", prop("string", "Where to save the fillable copy")}, {"overwrite", overwrite}},
+                 {"path"}, false);
+    t << toolDef("pdf_list_fields", "List form fields",
+                 "List the fillable fields of a PDF form: name, description, kind (text, check box, ...), current value and page.",
+                 {{"path", path}, {"password", password}}, {"path"}, true);
+    t << toolDef("pdf_fill_form", "Fill in a form",
+                 "Fill in the fields of a PDF form, like typing into them (Hebrew and other languages included). 'values' maps a "
+                 "field name - or its description - to the text to type; for a check box use \"yes\" or \"no\".",
+                 {{"path", path}, {"password", password},
+                  {"values", prop("object", "Field name (or description) -> value, e.g. {\"First name\": \"Dana\", \"Agree\": \"yes\"}")},
+                  {"output", output}, {"overwrite", overwrite}},
+                 {"path", "values", "output"}, false);
     t << toolDef("pdf_compare", "Compare two versions",
                  "Compare the text of two versions of a PDF word by word (Hebrew and other right-to-left text included). "
                  "Returns every change (added, deleted, changed) with its page. Optionally saves a copy of the newer version "
@@ -401,6 +418,71 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 if (fd) text += QStringLiteral("\nAfter fixing (saved to %1):\n").arg(out) + describe(access::check(*fd));
             }
             return textResult(text);
+        }
+        if (name == "pdf_list_fields" || name == "pdf_fill_form") {
+            auto d = openDoc(inPath());
+            auto kind = [](int t) {
+                switch (t) {
+                case FPDF_FORMFIELD_TEXTFIELD: return QStringLiteral("text");
+                case FPDF_FORMFIELD_CHECKBOX: return QStringLiteral("check box");
+                case FPDF_FORMFIELD_RADIOBUTTON: return QStringLiteral("radio button");
+                case FPDF_FORMFIELD_COMBOBOX: return QStringLiteral("combo box");
+                case FPDF_FORMFIELD_LISTBOX: return QStringLiteral("list box");
+                case FPDF_FORMFIELD_PUSHBUTTON: return QStringLiteral("button");
+                case FPDF_FORMFIELD_SIGNATURE: return QStringLiteral("signature");
+                default: return QStringLiteral("field");
+                }
+            };
+            const auto fields = d->formFields();
+            if (name == "pdf_list_fields") {
+                QString text = QStringLiteral("%1 field(s):\n").arg(fields.size());
+                for (const auto& f : fields)
+                    text += QStringLiteral("- \"%1\"%2 (%3, page %4)%5\n")
+                                .arg(f.name, f.label.isEmpty() || f.label == f.name ? QString() : QStringLiteral(" - ") + f.label, kind(f.type))
+                                .arg(f.page + 1)
+                                .arg(f.type == FPDF_FORMFIELD_CHECKBOX || f.type == FPDF_FORMFIELD_RADIOBUTTON
+                                         ? (f.checked ? QStringLiteral(": checked") : QString())
+                                         : (f.value.isEmpty() ? QString() : QStringLiteral(": ") + f.value));
+                return textResult(text);
+            }
+            // values: an object, or (from the command line) the same as JSON text
+            QJsonObject values = a.value("values").toObject();
+            if (a.value("values").isString()) values = QJsonDocument::fromJson(a.value("values").toString().toUtf8()).object();
+            if (values.isEmpty()) throw ToolError("values: give at least one field name and value");
+            const QString out = outPath();
+            QStringList done, missing;
+            for (auto it = values.begin(); it != values.end(); ++it) {
+                const QString v = it.value().isString() ? it.value().toString() : it.value().toVariant().toString();
+                bool any = false;
+                for (const auto& f : fields)
+                    if (f.name == it.key() || (!f.label.isEmpty() && f.label == it.key())) {
+                        if (f.type == FPDF_FORMFIELD_PUSHBUTTON || f.type == FPDF_FORMFIELD_SIGNATURE) continue;
+                        any = d->setFormFieldValue(f.page, f.annotIndex, v) || any;
+                    }
+                (any ? done : missing) << it.key();
+            }
+            writeBytes(d->saveToBytes(), out);
+            QString text = QStringLiteral("Saved %1. Filled %2 field(s).\n").arg(out).arg(done.size());
+            if (!missing.isEmpty()) text += QStringLiteral("Not found: %1\n").arg(missing.join(QStringLiteral(", ")));
+            return textResult(text);
+        }
+        if (name == "pdf_prepare_form") {
+            auto d = openDoc(inPath());
+            const auto found = formdetect::detect(*d);
+            QString text = QStringLiteral("%1 place(s) to fill in:\n").arg(found.size());
+            for (const auto& g : found)
+                text += QStringLiteral("- page %1: %2 \"%3\" at %4,%5 (%6)\n")
+                            .arg(g.page + 1)
+                            .arg(g.kind == formdetect::Guess::Kind::CheckBox ? QStringLiteral("check box") : QStringLiteral("text"), g.label)
+                            .arg(qRound(g.rect.x()))
+                            .arg(qRound(g.rect.y()))
+                            .arg(g.source);
+            if (!a.contains("output") || found.isEmpty()) return textResult(text);
+            const QString out = outPath();
+            int added = 0;
+            const QByteArray bytes = formdetect::makeFields(*d, found, &added);
+            writeBytes(bytes, out);
+            return textResult(QStringLiteral("Saved %1 with %2 new field(s).\n").arg(out).arg(added) + text);
         }
         if (name == "pdf_to_pdfa") {
             if (!a.contains("output")) {

@@ -626,6 +626,10 @@ void MainWindow::createMenus() {
 
     // ---- Forms
     QMenu* forms = menuBar()->addMenu(tr("F&orms"));
+    QAction* prepare = act("wand", tr("Prepare form automatically..."));
+    prepare->setToolTip(tr("Finds the places to fill in (lines, boxes, check boxes) and makes them fields you can type in"));
+    onTab(prepare, [](DocumentTab* t) { t->prepareForm(); });
+    forms->addAction(prepare);
     forms->addAction(m_toolActions[int(PdfView::Tool::FormField)]);
     forms->addSeparator();
     QAction* flForms = act("layers-intersect", tr("Flatten forms and comments..."));

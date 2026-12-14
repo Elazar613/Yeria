@@ -142,6 +142,13 @@ Save the document to keep the result.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n field(s) were added. Click a field to type in it, and press Tab to go to the next one.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::FolderSearchDialog</name>
