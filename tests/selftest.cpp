@@ -4,6 +4,7 @@
 #include "core/Compare.h"
 #include "core/Convert.h"
 #include "core/FolderSearch.h"
+#include "core/FormDetect.h"
 #include "core/Exporter.h"
 #include "core/Layout.h"
 #include "core/McpServer.h"
@@ -768,6 +769,87 @@ int main(int argc, char** argv) {
             auto b = src->booklet(true, QSizeF(842, 595));
             check(b && b->pageCount() == (src->pageCount() + 3) / 4 * 2 && b->pageSize(0).width() > b->pageSize(0).height(),
                   QStringLiteral("booklet of %1 pages: %2 sheet sides, A4 across").arg(src->pageCount()).arg(b ? b->pageCount() : 0));
+        }
+    }
+
+    // ---- Prepare form: a printed form becomes fillable, and is filled in Hebrew
+    {
+        const QString fpath = out.filePath("form-src.pdf");
+        {
+            QPdfWriter w(fpath);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            p.setFont(QFont("Arial", 12));
+            p.setLayoutDirection(Qt::RightToLeft);
+            // a ruled table: labels in the top row, empty boxes under them
+            p.setPen(QPen(Qt::black, 1));
+            const double x0 = 60, x1 = 535, y0 = 100, ym = 122, y1 = 152;
+            for (double y : {y0, ym, y1}) p.drawLine(QPointF(x0, y), QPointF(x1, y));
+            for (double x : {x0, 218.0, 376.0, x1}) p.drawLine(QPointF(x, y0), QPointF(x, y1));
+            p.drawText(QRectF(376, y0, 159, 22), Qt::AlignCenter, QStringLiteral("שם פרטי"));
+            p.drawText(QRectF(218, y0, 158, 22), Qt::AlignCenter, QStringLiteral("שם משפחה"));
+            p.drawText(QRectF(x0, y0, 158, 22), Qt::AlignCenter, QStringLiteral("מספר זהות"));
+            // "Address: ______" and a signature line with its name under it
+            p.drawText(QRectF(60, 200, 475, 20), Qt::AlignAbsolute | Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("כתובת: ____________________"));
+            p.drawLine(QPointF(330, 300), QPointF(500, 300));
+            p.drawText(QRectF(330, 304, 170, 16), Qt::AlignCenter, QStringLiteral("חתימה"));
+            // check boxes drawn as squares beside their words
+            p.drawRect(QRectF(510, 360, 11, 11));
+            p.drawText(QRectF(300, 357, 200, 18), Qt::AlignAbsolute | Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("בקשה חדשה"));
+            p.drawRect(QRectF(510, 390, 11, 11));
+            p.drawText(QRectF(300, 387, 200, 18), Qt::AlignAbsolute | Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("חידוש"));
+        }
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(fpath, {}, &st);
+        check(doc != nullptr, "open the printed form");
+        if (doc) {
+            const auto found = formdetect::detect(*doc);
+            QStringList labels;
+            int checks = 0;
+            for (const auto& g : found) {
+                labels << g.label;
+                checks += g.kind == formdetect::Guess::Kind::CheckBox ? 1 : 0;
+            }
+            const auto has = [&](const QString& l) { return labels.contains(l); };
+            check(has(QStringLiteral("שם פרטי")) && has(QStringLiteral("שם משפחה")) && has(QStringLiteral("מספר זהות")),
+                  QStringLiteral("prepare form: the boxes under their labels (%1)").arg(labels.join(QStringLiteral(", "))));
+            check(has(QStringLiteral("כתובת")), "prepare form: underscores after \"Address:\"");
+            check(has(QStringLiteral("חתימה")), "prepare form: a line with its name under it");
+            check(checks == 2, QStringLiteral("prepare form: two check boxes (%1)").arg(checks));
+            int added = 0;
+            const QByteArray filled = formdetect::makeFields(*doc, found, &added);
+            check(added == found.size() && added >= 6, QStringLiteral("prepare form: %1 fields made").arg(added));
+            auto f = PdfDocument::fromData(filled, {}, &st);
+            if (f) {
+                int typed = 0;
+                for (const auto& fi : f->formFields()) {
+                    if (fi.name == QStringLiteral("שם פרטי")) typed += f->setFormFieldValue(fi.page, fi.annotIndex, QStringLiteral("דנה")) ? 1 : 0;
+                    if (fi.name == QStringLiteral("בקשה חדשה")) typed += f->setFormFieldValue(fi.page, fi.annotIndex, QStringLiteral("yes")) ? 1 : 0;
+                }
+                auto again = PdfDocument::fromData(f->saveToBytes(), {}, &st);
+                bool name = false, ticked = false;
+                if (again)
+                    for (const auto& fi : again->formFields()) {
+                        name = name || (fi.name == QStringLiteral("שם פרטי") && fi.value == QStringLiteral("דנה"));
+                        ticked = ticked || (fi.name == QStringLiteral("בקשה חדשה") && fi.checked);
+                    }
+                check(typed == 2 && name && ticked, "fill the new form in Hebrew, tick a box, and keep it after saving");
+            }
+        }
+        // many files at once: the same tools, one file after another, the originals untouched
+        {
+            McpServer server;
+            const QString a = out.filePath("batch-a.pdf"), b = out.filePath("batch-b.pdf");
+            QFile::remove(a);
+            QFile::remove(b);
+            const QByteArray before = [&] { QFile x(fpath); return x.open(QIODevice::ReadOnly) ? x.readAll() : QByteArray(); }();
+            const auto r1 = server.callTool("pdf_header_footer", {{"path", fpath}, {"output", a}, {"footer_center", "{page} / {pages}"}});
+            const auto r2 = server.callTool("pdf_compress", {{"path", fpath}, {"output", b}});
+            const QByteArray after = [&] { QFile x(fpath); return x.open(QIODevice::ReadOnly) ? x.readAll() : QByteArray(); }();
+            check(!r1.value("isError").toBool() && !r2.value("isError").toBool() && QFileInfo::exists(a) && QFileInfo::exists(b) && before == after,
+                  "work on many files: numbered and compressed copies, the original unchanged");
         }
     }
 
