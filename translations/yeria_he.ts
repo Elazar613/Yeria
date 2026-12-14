@@ -2289,7 +2289,7 @@ Continue?</source>
     </message>
     <message>
         <source>Reading the selected text aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>מקריא את הטקסט שנבחר (Ctrl+Shift+רווח לעצירה)</translation>
+        <translation>מקריא את הטקסט שנבחר - לעצירה: Ctrl+Shift+Space</translation>
     </message>
     <message>
         <source>Page %1 has no text to read (if it is a scan, use Tools &gt; Recognize text)</source>
@@ -2297,7 +2297,7 @@ Continue?</source>
     </message>
     <message>
         <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>מקריא את עמוד %1 מתוך %2 (Ctrl+Shift+רווח לעצירה)</translation>
+        <translation>מקריא את עמוד %1 מתוך %2 - לעצירה: Ctrl+Shift+Space</translation>
     </message>
 </context>
 <context>
@@ -3942,7 +3942,7 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     </message>
     <message>
         <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)</source>
-        <translation>הקראה: הטקסט שנבחר, או המסמך מהעמוד הזה והלאה, בקול של Windows (Ctrl+Shift+רווח מתחיל ועוצר)</translation>
+        <translation>הקראה: הטקסט שנבחר, או המסמך מהעמוד הזה והלאה, בקול של Windows (Ctrl+Shift+Space מתחיל ועוצר)</translation>
     </message>
     <message>
         <source>Reading speed</source>

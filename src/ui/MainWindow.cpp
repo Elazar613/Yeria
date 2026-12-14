@@ -951,7 +951,10 @@ void MainWindow::addTab(DocumentTab* tab) {
     connect(tab, &DocumentTab::pageInfoChanged, this, &MainWindow::updateActions);
     connect(tab, &DocumentTab::zoomInfoChanged, this, &MainWindow::updateActions);
     connect(tab->view(), &PdfView::toolChanged, this, &MainWindow::updateActions);
-    connect(tab, &DocumentTab::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 5000); });
+    // (a moment later: a menu that closes clears the status bar, and the message must outlive it)
+    connect(tab, &DocumentTab::statusMessage, this, [this](const QString& m) {
+        QTimer::singleShot(120, this, [this, m] { statusBar()->showMessage(m, 6000); });
+    });
     connect(tab, &DocumentTab::openDataRequested, this, &MainWindow::openData);
     connect(tab, &DocumentTab::openFileRequested, this, [this](const QString& f) { openFiles({f}); });
     Recovery::instance().watch(tab);
