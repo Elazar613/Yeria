@@ -1382,4 +1382,13 @@ RU = {
 "A line of text": "Строка текста",
 "A drawing": "Рисунок (векторный)",
 "%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.": "Выбран объект «%1»: стрелки перемещают, Delete удаляет, клавиша меню показывает остальное; Tab — к следующему.",
+"This page is a scan: its words are a picture. The recognized text under it is only for finding, copying and reading aloud.": "Эта страница — скан: слова на ней — изображение. Распознанный текст под ним нужен только для поиска, копирования и чтения вслух.",
+"This page is a picture (a scan): its words are not text yet.": "Эта страница — изображение (скан): слова на ней ещё не текст.",
+"To change a word on a scan, cover it: Comment > Add text, and give the text box a white background. It looks as if the word was changed, and the change can be removed again.": "Чтобы изменить слово на скане, закройте его: Комментарии > Добавить текст, с белым фоном. Будет выглядеть так, будто слово изменено, и это можно убрать.",
+"Add text over it": "Добавить текст поверх",
+"Recognize the text of this page": "Распознать текст этой страницы",
+"Drag a box over the word, type the new word, and choose a white background in the bar.": "Растяните рамку над словом, введите новое слово и выберите «Белый фон» на панели.",
+"\"%1\" is only in scanned pages, where the words are a picture, so it cannot be replaced there. To change a word on a scan, cover it with Comment > Add text (white background).": "«%1» есть только на сканах, где слова — изображение, поэтому его нельзя заменить. Чтобы изменить слово на скане, закройте его: Комментарии > Добавить текст (белый фон).",
+"White background": "Белый фон",
+"White background: covers what is under the box": "Белый фон: закрывает то, что под рамкой",
 }

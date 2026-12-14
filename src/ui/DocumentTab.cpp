@@ -267,6 +267,7 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::statusMessage, this, &DocumentTab::statusMessage);
     connect(m_view, &PdfView::selectionChanged, this, &DocumentTab::stateChanged);
     connect(m_view, &PdfView::requestTextBox, this, &DocumentTab::onRequestTextBox);
+    connect(m_view, &PdfView::scannedPageEdit, this, &DocumentTab::scannedPageEdit);
     connect(m_view, &PdfView::requestImage, this, &DocumentTab::onRequestImage);
     connect(m_view, &PdfView::toolChanged, this, [this] {
         if (m_view->tool() != PdfView::Tool::Image) m_pendingSignature = QImage();
@@ -1634,6 +1635,47 @@ void DocumentTab::onRequestFormField(int page, QRectF rect) {
 
 // Find and replace in the text of the document itself (not only in comments), all at once:
 // a name, a date or a number that appears in many places. One undo step.
+void DocumentTab::scannedPageEdit(int page) {
+    // a scan is a picture of the words: they can be recognized (to find, copy and read them
+    // aloud), but changing a word means covering it, as on paper
+    const bool recognized = m_doc->charCount(page) >= 20;
+    QMessageBox box(QMessageBox::Information, tr("Edit text"),
+                    recognized ? tr("This page is a scan: its words are a picture. The recognized text under it is only for finding, copying and reading aloud.")
+                               : tr("This page is a picture (a scan): its words are not text yet."),
+                    QMessageBox::NoButton, this);
+    box.setInformativeText(tr("To change a word on a scan, cover it: Comment > Add text, and give the text box a white background. "
+                              "It looks as if the word was changed, and the change can be removed again."));
+    QPushButton* cover = box.addButton(tr("Add text over it"), QMessageBox::AcceptRole);
+    QPushButton* ocrNow = recognized ? nullptr : box.addButton(tr("Recognize the text of this page"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(cover);
+    box.exec();
+    if (box.clickedButton() == cover) {
+        m_view->setTool(PdfView::Tool::TextBox);
+        emit statusMessage(tr("Drag a box over the word, type the new word, and choose a white background in the bar."));
+        return;
+    }
+    if (!ocrNow || box.clickedButton() != ocrNow || !checkPermission(kPermModify, tr("edit the document"))) return;
+    QProgressDialog prog(tr("Recognizing text..."), tr("Cancel"), 0, 1, this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.setMinimumDuration(0);
+    QString err;
+    int words = 0;
+    // Hebrew and English, as most office papers here are
+    const bool ok = ocrDocument(*m_doc, {page}, QStringLiteral("tess:heb+eng"), 300, [&](int done, int total) {
+        prog.setMaximum(total);
+        prog.setValue(done);
+        QApplication::processEvents();
+        return !prog.wasCanceled();
+    }, &err, &words);
+    prog.close();
+    if (!ok) {
+        QMessageBox::warning(this, tr("OCR"), err);
+        return;
+    }
+    emit statusMessage(tr("%n word(s) recognized", "", words));
+}
+
 void DocumentTab::findReplace() {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
     QDialog d(this);
@@ -1695,9 +1737,15 @@ void DocumentTab::findReplace() {
         });
         prog.close();
         if (n == 0) {
-            result->setText(tr("\"%1\" is not in the text of the document, so nothing was replaced. "
-                               "(Text in a scanned page has to be recognized first: Tools > Recognize text.)")
-                                .arg(find->text()));
+            // there, but only in the recognized text of a scan (a picture of the words)
+            if (textedit::countMatches(*m_doc, find->text(), options()) > 0)
+                result->setText(tr("\"%1\" is only in scanned pages, where the words are a picture, so it cannot be replaced there. "
+                                   "To change a word on a scan, cover it with Comment > Add text (white background).")
+                                    .arg(find->text()));
+            else
+                result->setText(tr("\"%1\" is not in the text of the document, so nothing was replaced. "
+                                   "(Text in a scanned page has to be recognized first: Tools > Recognize text.)")
+                                    .arg(find->text()));
             return;
         }
         result->setText(tr("Replaced %n time(s)", "", n) + QStringLiteral(" ") + tr("on %n page(s). Ctrl+Z undoes all of it.", "", int(pages.size())));

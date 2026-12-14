@@ -106,7 +106,8 @@ public slots:
     void toggleReadAloud();  // reads the selection, or the document from this page on
     bool isReadingAloud() const { return m_readPage >= -1 && m_readTimer; }        // "Received", "Approved" ... with the date
     void prepareForm();
-    void findReplace();  // change words everywhere in the document  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
+    void findReplace();  // change words everywhere in the document
+    void scannedPageEdit(int page);  // Edit text clicked a scan: explain, offer to recognize its text  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
 signals:

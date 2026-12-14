@@ -175,8 +175,20 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
         focus();
     });
     color->setMenu(menu);
-    for (QToolButton* b : {m_bold, m_italic, color}) b->setMinimumSize(30, 28);
-    for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, color}) lay->addWidget(w);
+    // a white background covers what is under the box (a word on a scan, a mistake on the page)
+    auto* cover = new QToolButton(bar);
+    cover->setText(tr("White background"));
+    cover->setToolTip(tr("White background: covers what is under the box"));
+    cover->setAccessibleName(tr("White background"));
+    cover->setCheckable(true);
+    cover->setChecked(m_style.background.alpha() > 0);
+    connect(cover, &QToolButton::toggled, this, [this](bool on) {
+        m_style.background = on ? QColor(Qt::white) : QColor(255, 255, 255, 0);
+        applyStyle();
+        focus();
+    });
+    for (QToolButton* b : {m_bold, m_italic, color, cover}) b->setMinimumSize(30, 28);
+    for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, color, cover}) lay->addWidget(w);
     bar->adjustSize();
 
     connect(m_font, &QFontComboBox::currentFontChanged, this, [this](const QFont& f) {

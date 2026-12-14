@@ -55,6 +55,10 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont = fals
 // The paragraph around `viewPos` (a single line when the text around it is not a paragraph).
 Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos);
 
+// Text recognized in a scan (invisible, over the picture of the words): it cannot be changed so
+// that the change is seen, so editing refuses it.
+bool isScanText(PdfDocument& doc, int page, int objectIndex);
+
 // Replaces the line's text (logical order) as one undoable step.
 EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& newText);
 

@@ -599,6 +599,14 @@ QStringList wrapText(const QString& text, const QFontMetricsF& fm, double width)
 
 }  // namespace
 
+// Text recognized in a scan is drawn invisibly over the picture of the words
+bool isScanText(PdfDocument& doc, int page, int objectIndex) {
+    YERIA_PDFIUM_LOCK;
+    FPDF_PAGE p = doc.core()->page(page);
+    FPDF_PAGEOBJECT o = p ? FPDFPage_GetObject(p, objectIndex) : nullptr;
+    return o && FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_TEXT && FPDFTextObj_GetTextRenderMode(o) == FPDF_TEXTRENDERMODE_INVISIBLE;
+}
+
 EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& newTextIn) {
     if (!line.valid()) return EditResult::Failed;
     const QString newText = newTextIn.trimmed();
@@ -615,6 +623,9 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
         if (!p || !tp) return EditResult::Failed;
         FPDF_PAGEOBJECT first = FPDFPage_GetObject(p, line.objects.first());
         if (!first || FPDFPageObj_GetType(first) != FPDF_PAGEOBJ_TEXT) return EditResult::Failed;
+        // text recognized in a scan is invisible, over the picture of the words: changing it would
+        // not change what is seen
+        if (FPDFTextObj_GetTextRenderMode(first) == FPDF_TEXTRENDERMODE_INVISIBLE) return EditResult::Failed;
         sameFont = newText.isEmpty() || fitsOwnFont(p, first, FPDFTextObj_GetFont(first), textObjects(p, tp), visual);
         core->closePage(line.page);  // drop the trial edit
     }
@@ -741,7 +752,7 @@ Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
 }
 
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newTextIn) {
-    if (!para.valid()) return EditResult::Failed;
+    if (!para.valid() || isScanText(doc, para.page(), para.lines.first().objects.first())) return EditResult::Failed;
     QString newText = newTextIn;
     newText.replace(QLatin1String("\r\n"), QLatin1String("\n"));
     if (para.lines.size() == 1 && !newText.contains('\n')) return replaceLine(doc, para.lines.first(), newText);
@@ -833,7 +844,7 @@ int replaceAll(PdfDocument& doc, const QString& find, const QString& replaceWith
                 }
             }
             const TextLine line = lineAt(doc, p, point, true);
-            if (!line.valid()) continue;
+            if (!line.valid() || isScanText(doc, p, line.objects.first())) continue;
             QString text = line.text;
             int here = 0;
             auto it = re.globalMatch(text);
@@ -869,7 +880,7 @@ ParagraphFormat formatOf(const Paragraph& para) {
 }
 
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newTextIn, const ParagraphFormat& f) {
-    if (!para.valid()) return EditResult::Failed;
+    if (!para.valid() || isScanText(doc, para.page(), para.lines.first().objects.first())) return EditResult::Failed;
     QString text = newTextIn;
     text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
     text = text.trimmed();

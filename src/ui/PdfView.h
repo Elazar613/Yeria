@@ -101,6 +101,7 @@ signals:
     void toolChanged(Tool t);
     void requestNote(int page, QPointF pos);
     void requestTextBox(int page, QRectF rect);
+    void scannedPageEdit(int page);  // Edit text on a page without text (a scan)
     void requestImage(int page, QRectF rect);
     void requestSignature(int page, QRectF rect);
     void requestCrop(int page, QRectF rect);

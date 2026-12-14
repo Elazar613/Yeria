@@ -2416,6 +2416,34 @@ Continue?</source>
             <numerusform>ב-%n עמודים. Ctrl+Z מבטל הכול.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>This page is a scan: its words are a picture. The recognized text under it is only for finding, copying and reading aloud.</source>
+        <translation>הדף הזה סרוק: המילים בו הן תמונה. הטקסט שזוהה מתחתיהן נועד רק לחיפוש, להעתקה ולהקראה.</translation>
+    </message>
+    <message>
+        <source>This page is a picture (a scan): its words are not text yet.</source>
+        <translation>הדף הזה הוא תמונה (סריקה): המילים בו עדיין אינן טקסט.</translation>
+    </message>
+    <message>
+        <source>To change a word on a scan, cover it: Comment &gt; Add text, and give the text box a white background. It looks as if the word was changed, and the change can be removed again.</source>
+        <translation>כדי לשנות מילה בסריקה מכסים אותה: הערות &gt; הוספת טקסט, ונותנים לתיבה רקע לבן. זה נראה כאילו המילה שונתה, ואפשר להסיר את השינוי בכל עת.</translation>
+    </message>
+    <message>
+        <source>Add text over it</source>
+        <translation>הוספת טקסט מעליה</translation>
+    </message>
+    <message>
+        <source>Recognize the text of this page</source>
+        <translation>זיהוי הטקסט של העמוד הזה</translation>
+    </message>
+    <message>
+        <source>Drag a box over the word, type the new word, and choose a white background in the bar.</source>
+        <translation>גוררים תיבה מעל המילה, מקלידים את המילה החדשה, ובוחרים "רקע לבן" בסרגל.</translation>
+    </message>
+    <message>
+        <source>"%1" is only in scanned pages, where the words are a picture, so it cannot be replaced there. To change a word on a scan, cover it with Comment &gt; Add text (white background).</source>
+        <translation>"%1" נמצא רק בדפים סרוקים, שבהם המילים הן תמונה, ולכן אי אפשר להחליף אותו שם. כדי לשנות מילה בסריקה מכסים אותה: הערות &gt; הוספת טקסט (עם רקע לבן).</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -5867,6 +5895,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>More colours...</source>
         <translation>צבעים נוספים...</translation>
+    </message>
+    <message>
+        <source>White background</source>
+        <translation>רקע לבן</translation>
+    </message>
+    <message>
+        <source>White background: covers what is under the box</source>
+        <translation>רקע לבן: מכסה את מה שמתחת לתיבה</translation>
     </message>
 </context>
 <context>

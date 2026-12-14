@@ -439,7 +439,11 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             const QString out = outPath();
             QList<int> pages;
             const int n = textedit::replaceAll(*d, find, str(a, "replace"), o, &pages);
-            if (n == 0) return textResult(QStringLiteral("\"%1\" was not found in the text; nothing saved.\n").arg(find));
+            if (n == 0)
+                return textResult(textedit::countMatches(*d, find, o) > 0
+                                      ? QStringLiteral("\"%1\" is only in scanned pages (a picture of the words with recognized text over it); "
+                                                       "it cannot be replaced there. Nothing saved.\n").arg(find)
+                                      : QStringLiteral("\"%1\" was not found in the text; nothing saved.\n").arg(find));
             writeBytes(d->saveToBytes(), out);
             QStringList ps;
             for (int p : pages) ps << QString::number(p + 1);

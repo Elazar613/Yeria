@@ -1111,7 +1111,10 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         if (m_textEditor) endTextEdit(true);
         if (m_pressPage < 0) break;
         textedit::Paragraph para = textedit::paragraphAt(*m_doc, m_pressPage, m_pressPt);
-        if (para.valid()) beginTextEdit(para);
+        if (para.valid() && textedit::isScanText(*m_doc, m_pressPage, para.lines.first().objects.first())) emit scannedPageEdit(m_pressPage);
+        else if (para.valid()) beginTextEdit(para);
+        // a scanned page is a picture: its words are not text yet
+        else if (m_doc->charCount(m_pressPage) < 20) emit scannedPageEdit(m_pressPage);
         else emit statusMessage(tr("There is no text here. Click on a line of text to edit it."));
         break;
     }

@@ -2446,6 +2446,34 @@ Continue?</source>
             <numerusform>на страницах: %n. Ctrl+Z отменяет всё.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>This page is a scan: its words are a picture. The recognized text under it is only for finding, copying and reading aloud.</source>
+        <translation>Эта страница — скан: слова на ней — изображение. Распознанный текст под ним нужен только для поиска, копирования и чтения вслух.</translation>
+    </message>
+    <message>
+        <source>This page is a picture (a scan): its words are not text yet.</source>
+        <translation>Эта страница — изображение (скан): слова на ней ещё не текст.</translation>
+    </message>
+    <message>
+        <source>To change a word on a scan, cover it: Comment &gt; Add text, and give the text box a white background. It looks as if the word was changed, and the change can be removed again.</source>
+        <translation>Чтобы изменить слово на скане, закройте его: Комментарии &gt; Добавить текст, с белым фоном. Будет выглядеть так, будто слово изменено, и это можно убрать.</translation>
+    </message>
+    <message>
+        <source>Add text over it</source>
+        <translation>Добавить текст поверх</translation>
+    </message>
+    <message>
+        <source>Recognize the text of this page</source>
+        <translation>Распознать текст этой страницы</translation>
+    </message>
+    <message>
+        <source>Drag a box over the word, type the new word, and choose a white background in the bar.</source>
+        <translation>Растяните рамку над словом, введите новое слово и выберите «Белый фон» на панели.</translation>
+    </message>
+    <message>
+        <source>"%1" is only in scanned pages, where the words are a picture, so it cannot be replaced there. To change a word on a scan, cover it with Comment &gt; Add text (white background).</source>
+        <translation>«%1» есть только на сканах, где слова — изображение, поэтому его нельзя заменить. Чтобы изменить слово на скане, закройте его: Комментарии &gt; Добавить текст (белый фон).</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -5907,6 +5935,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>More colours...</source>
         <translation>Другие цвета...</translation>
+    </message>
+    <message>
+        <source>White background</source>
+        <translation>Белый фон</translation>
+    </message>
+    <message>
+        <source>White background: covers what is under the box</source>
+        <translation>Белый фон: закрывает то, что под рамкой</translation>
     </message>
 </context>
 <context>
