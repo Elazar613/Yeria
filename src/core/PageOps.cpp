@@ -196,6 +196,56 @@ bool PdfDocument::nUp(int cols, int rows, QSizeF sheet) {
     return ok;
 }
 
+QList<int> PdfDocument::bookletOrder(int n, bool rightToLeft) {
+    QList<int> order;
+    if (n <= 0) return order;
+    const int total = (n + 3) / 4 * 4;
+    auto page = [&](int i) { return i < n ? i : -1; };
+    for (int s = 0; s < total / 4; ++s) {
+        // the outside of the sheet: the last page and the first page; the inside: the second and
+        // the one before the last. Left and right are swapped for a book bound on the right.
+        int frontL = page(total - 1 - 2 * s), frontR = page(2 * s);
+        int backL = page(2 * s + 1), backR = page(total - 2 - 2 * s);
+        if (rightToLeft) {
+            std::swap(frontL, frontR);
+            std::swap(backL, backR);
+        }
+        order << frontL << frontR << backL << backR;
+    }
+    return order;
+}
+
+std::unique_ptr<PdfDocument> PdfDocument::booklet(bool rightToLeft, QSizeF sheet) const {
+    const int n = pageCount();
+    if (n <= 0) return nullptr;
+    const QList<int> order = bookletOrder(n, rightToLeft);
+    const QSizeF blank = pageSize(0);
+    QByteArray bytes;
+    {
+        YERIA_PDFIUM_LOCK;
+        // the pages in sheet order, with the blank ones
+        FPDF_DOCUMENT ordered = FPDF_CreateNewDocument();
+        int at = 0;
+        for (int p : order) {
+            if (p >= 0) {
+                int idx[1] = {p};
+                FPDF_ImportPagesByIndex(ordered, m_core->doc, idx, 1, at);
+            } else {
+                FPDF_PAGE bp = FPDFPage_New(ordered, at, blank.width(), blank.height());
+                if (bp) FPDF_ClosePage(bp);
+            }
+            ++at;
+        }
+        FPDF_DOCUMENT nd = FPDF_ImportNPagesToOne(ordered, float(sheet.width()), float(sheet.height()), 2, 1);
+        FPDF_CloseDocument(ordered);
+        if (!nd) return nullptr;
+        bytes = saveDoc(nd);
+        FPDF_CloseDocument(nd);
+    }
+    OpenStatus st;
+    return fromData(bytes, {}, &st);
+}
+
 std::unique_ptr<PdfDocument> PdfDocument::extractPages(const QList<int>& pagesIn) const {
     QList<int> pages = pagesIn;
     pages.erase(std::remove_if(pages.begin(), pages.end(), [&](int p) { return p < 0 || p >= pageCount(); }), pages.end());

@@ -128,6 +128,13 @@ Save the document to keep the result.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::FolderSearchDialog</name>

@@ -755,6 +755,22 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- booklet: sheet order for folding (8 pages: two sheets, four sides)
+    {
+        const QList<int> ltr = PdfDocument::bookletOrder(8, false);
+        check(ltr == QList<int>({7, 0, 1, 6, 5, 2, 3, 4}), "booklet order, bound on the left");
+        const QList<int> rtl = PdfDocument::bookletOrder(8, true);
+        check(rtl == QList<int>({0, 7, 6, 1, 2, 5, 4, 3}), "booklet order, bound on the right (Hebrew)");
+        const QList<int> odd = PdfDocument::bookletOrder(5, false);
+        check(odd.size() == 8 && odd.count(-1) == 3, "a 5-page booklet gets 3 blank pages");
+        auto src = PdfDocument::open(out.filePath("edited.pdf"), {}, &st);
+        if (src) {
+            auto b = src->booklet(true, QSizeF(842, 595));
+            check(b && b->pageCount() == (src->pageCount() + 3) / 4 * 2 && b->pageSize(0).width() > b->pageSize(0).height(),
+                  QStringLiteral("booklet of %1 pages: %2 sheet sides, A4 across").arg(src->pageCount()).arg(b ? b->pageCount() : 0));
+        }
+    }
+
     // ---- PDF/A (archive): fonts embedded from Windows, colour profile, metadata; looks the same
     {
         // a hand-written PDF whose fonts are not in the file: Helvetica (text) and a Hebrew

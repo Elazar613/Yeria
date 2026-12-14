@@ -78,6 +78,7 @@ public slots:
     void splitDialog();
     void cropDialog();
     void nUp();
+    void makeBooklet();  // a new document to print on both sides and fold
     void flatten();
     void reversePages();
     // edit / content

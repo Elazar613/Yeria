@@ -916,6 +916,31 @@ void DocumentTab::nUp() {
     if (r == QMessageBox::Yes) m_doc->nUp(d.cols(), d.rows(), d.sheet());
 }
 
+void DocumentTab::makeBooklet() {
+    const QString title = tr("Booklet");
+    QMessageBox ask(QMessageBox::Question, title,
+                    tr("A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.", nullptr, m_doc->pageCount()),
+                    QMessageBox::NoButton, this);
+    ask.setInformativeText(tr("Which side is the binding (the fold) on?"));
+    QPushButton* right = ask.addButton(tr("Right - Hebrew"), QMessageBox::AcceptRole);
+    QPushButton* left = ask.addButton(tr("Left - English"), QMessageBox::AcceptRole);
+    ask.addButton(QMessageBox::Cancel);
+    ask.setDefaultButton(access::guessLanguage(*m_doc).startsWith(QLatin1String("en")) ? left : right);
+    ask.exec();
+    if (ask.clickedButton() != right && ask.clickedButton() != left) return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    auto doc = m_doc->booklet(ask.clickedButton() == right, QSizeF(842, 595));  // A4 across
+    QApplication::restoreOverrideCursor();
+    if (!doc) {
+        QMessageBox::warning(this, title, tr("The booklet could not be made."));
+        return;
+    }
+    emit openDataRequested(doc->saveToBytes(), tr("%1 - booklet").arg(m_doc->displayName()));
+    QMessageBox::information(this, title,
+                             tr("The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; "
+                                "then fold the pile in the middle."));
+}
+
 void DocumentTab::flatten() {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
     PageRangeDialog d(tr("Flatten"), tr("Merge form fields and comments into the page content (they can no longer be edited):"),

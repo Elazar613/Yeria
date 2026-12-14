@@ -590,6 +590,10 @@ void MainWindow::createMenus() {
     QAction* nup = act("layout-grid", tr("Pages per sheet..."));
     onTab(nup, [](DocumentTab* t) { t->nUp(); });
     pages->addAction(nup);
+    QAction* booklet = act("book", tr("Booklet (to fold)..."));
+    booklet->setToolTip(tr("Two pages on each side of a sheet, in order for folding into a booklet"));
+    onTab(booklet, [](DocumentTab* t) { t->makeBooklet(); });
+    pages->addAction(booklet);
     pages->addSeparator();
     QAction* hf = act("list-numbers", tr("Header, footer and page numbers..."));
     onTab(hf, [](DocumentTab* t) { t->headerFooter(); });

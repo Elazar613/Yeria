@@ -210,6 +210,12 @@ public:
     bool removeAttachment(int index);
     bool nUp(int cols, int rows, QSizeF sheetPt);
     std::unique_ptr<PdfDocument> extractPages(const QList<int>& pages) const;
+    // A booklet to print on both sides and fold in the middle: two pages on each side of a
+    // sheet in folding order, blank pages added to a multiple of four. rightToLeft: bound on
+    // the right (Hebrew), page 1 on the right half of the cover.
+    std::unique_ptr<PdfDocument> booklet(bool rightToLeft, QSizeF sheetPt) const;
+    // The order of the pages on the sheet sides (-1: a blank page), for a document of n pages
+    static QList<int> bookletOrder(int n, bool rightToLeft);
 
     // ---- persistence and history
     QByteArray saveToBytes(bool removeSecurity = false) const;

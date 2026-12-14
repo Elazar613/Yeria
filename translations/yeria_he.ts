@@ -1859,6 +1859,41 @@ Continue?</source>
         <source>Save as...</source>
         <translation>שמירה בשם...</translation>
     </message>
+    <message>
+        <source>Booklet</source>
+        <translation>חוברת</translation>
+    </message>
+    <message numerus="yes">
+        <source>A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.</source>
+        <translation>
+            <numerusform>חוברת של %n עמודים, להדפסה דו-צדדית על דפי A4 ולקיפול באמצע.</numerusform>
+            <numerusform>חוברת של %n עמודים, להדפסה דו-צדדית על דפי A4 ולקיפול באמצע.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Which side is the binding (the fold) on?</source>
+        <translation>באיזה צד הכריכה (הקיפול)?</translation>
+    </message>
+    <message>
+        <source>Right - Hebrew</source>
+        <translation>ימין - עברית</translation>
+    </message>
+    <message>
+        <source>Left - English</source>
+        <translation>שמאל - אנגלית</translation>
+    </message>
+    <message>
+        <source>The booklet could not be made.</source>
+        <translation>לא ניתן היה ליצור את החוברת.</translation>
+    </message>
+    <message>
+        <source>%1 - booklet</source>
+        <translation>%1 - חוברת</translation>
+    </message>
+    <message>
+        <source>The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.</source>
+        <translation>החוברת נפתחה בלשונית חדשה. להדפסה: בחרו הדפסה דו-צדדית עם היפוך בצד הקצר, ואז קפלו את הערימה באמצע.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3431,6 +3466,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Open documents</source>
         <translation>מסמכים פתוחים</translation>
+    </message>
+    <message>
+        <source>Booklet (to fold)...</source>
+        <translation>חוברת (לקיפול)...</translation>
+    </message>
+    <message>
+        <source>Two pages on each side of a sheet, in order for folding into a booklet</source>
+        <translation>שני עמודים בכל צד של דף, בסדר שמתאים לקיפול לחוברת</translation>
     </message>
 </context>
 <context>

@@ -1879,6 +1879,42 @@ Continue?</source>
         <source>Save as...</source>
         <translation>Сохранить как...</translation>
     </message>
+    <message>
+        <source>Booklet</source>
+        <translation>Брошюра</translation>
+    </message>
+    <message numerus="yes">
+        <source>A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.</source>
+        <translation>
+            <numerusform>Брошюра из %n стр. для двусторонней печати на листах A4 и сгиба посередине.</numerusform>
+            <numerusform>Брошюра из %n стр. для двусторонней печати на листах A4 и сгиба посередине.</numerusform>
+            <numerusform>Брошюра из %n стр. для двусторонней печати на листах A4 и сгиба посередине.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Which side is the binding (the fold) on?</source>
+        <translation>С какой стороны переплёт (сгиб)?</translation>
+    </message>
+    <message>
+        <source>Right - Hebrew</source>
+        <translation>Справа - иврит</translation>
+    </message>
+    <message>
+        <source>Left - English</source>
+        <translation>Слева - английский</translation>
+    </message>
+    <message>
+        <source>The booklet could not be made.</source>
+        <translation>Не удалось создать брошюру.</translation>
+    </message>
+    <message>
+        <source>%1 - booklet</source>
+        <translation>%1 - брошюра</translation>
+    </message>
+    <message>
+        <source>The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.</source>
+        <translation>Брошюра открыта в новой вкладке. Для печати выберите двустороннюю печать с переворотом по короткому краю, затем сложите стопку пополам.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3458,6 +3494,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Open documents</source>
         <translation>Открытые документы</translation>
+    </message>
+    <message>
+        <source>Booklet (to fold)...</source>
+        <translation>Брошюра (для сгиба)...</translation>
+    </message>
+    <message>
+        <source>Two pages on each side of a sheet, in order for folding into a booklet</source>
+        <translation>Две страницы на каждой стороне листа в порядке для сгиба в брошюру</translation>
     </message>
 </context>
 <context>
