@@ -1,10 +1,12 @@
 #include "ui/DocumentTab.h"
 #include "app/SendMail.h"
+#include "app/Speech.h"
 #include "app/ShownPath.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
 #include "core/FormDetect.h"
+#include "core/Layout.h"
 #include "core/Exporter.h"
 #include "core/Ocr.h"
 #include "core/PdfA.h"
@@ -364,6 +366,7 @@ void DocumentTab::rememberViewedPage() {
 }
 
 DocumentTab::~DocumentTab() {
+    stopReading();
     rememberViewedPage();
     m_searchWatcher.waitForFinished();
     if (m_reader) m_reader->stop();
@@ -1402,6 +1405,71 @@ void DocumentTab::placeMySignature() {
     m_pendingText = tr("Signature");
     m_pendingStamp = false;
     emit statusMessage(tr("Click on the signature line (or drag a rectangle) where the signature should go"));
+}
+
+// ------------------------------------------------------------------ reading aloud
+void DocumentTab::toggleReadAloud() {
+    if (m_readPage != -2) {
+        stopReading(tr("Reading stopped"));
+        return;
+    }
+    Speech& sp = Speech::instance();
+    if (!sp.available()) {
+        QMessageBox::information(this, tr("Read aloud"), tr("Windows has no voice to read with. Add one in Windows Settings > Time & language > Speech."));
+        return;
+    }
+    sp.setRate(Settings::instance().raw().value("speech/rate", 0).toInt());
+    if (!m_readTimer) {
+        m_readTimer = new QTimer(this);
+        m_readTimer->setInterval(300);
+        connect(m_readTimer, &QTimer::timeout, this, [this] {
+            if (Speech::instance().isSpeaking()) return;
+            if (m_readPage < 0 || m_readPage + 1 >= m_doc->pageCount()) stopReading(tr("Finished reading"));
+            else readPage(m_readPage + 1);
+        });
+    }
+    const QString sel = m_view->selectedText().trimmed();
+    if (!sel.isEmpty()) {  // only what is selected
+        m_readPage = -1;
+        if (textLanguage(sel) == QLatin1String("he") && sp.voiceName(QStringLiteral("he")).isEmpty())
+            emit statusMessage(tr("Windows has no Hebrew voice: add one in Windows Settings > Time & language > Speech > Add voices."));
+        sp.speak(sel);
+        m_readTimer->start();
+        emit statusMessage(tr("Reading the selected text aloud (Ctrl+Shift+Space to stop)"));
+        emit stateChanged();
+        return;
+    }
+    readPage(m_view->currentPage());
+}
+
+void DocumentTab::readPage(int page) {
+    // the words in reading order (Hebrew lines right to left), line by line
+    QStringList lines;
+    for (const auto& l : layout::pageLines(*m_doc, page)) lines << l.text;
+    const QString text = lines.join(QLatin1Char('\n')).trimmed();
+    m_readPage = page;
+    if (m_view->currentPage() != page) m_view->goToPage(page);
+    emit stateChanged();
+    if (text.isEmpty()) {  // a scan without text, or an empty page: go on to the next one
+        emit statusMessage(tr("Page %1 has no text to read (if it is a scan, use Tools > Recognize text)").arg(page + 1));
+        if (m_readTimer) m_readTimer->start();
+        return;
+    }
+    if (textLanguage(text) == QLatin1String("he") && Speech::instance().voiceName(QStringLiteral("he")).isEmpty())
+        emit statusMessage(tr("Windows has no Hebrew voice: add one in Windows Settings > Time & language > Speech > Add voices."));
+    else
+        emit statusMessage(tr("Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)").arg(page + 1).arg(m_doc->pageCount()));
+    Speech::instance().speak(text);
+    m_readTimer->start();
+}
+
+void DocumentTab::stopReading(const QString& why) {
+    if (m_readPage == -2) return;
+    m_readPage = -2;
+    if (m_readTimer) m_readTimer->stop();
+    Speech::instance().stop();
+    if (!why.isEmpty()) emit statusMessage(why);
+    emit stateChanged();
 }
 
 void DocumentTab::sendByMail() {

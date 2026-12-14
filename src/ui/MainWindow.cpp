@@ -2,6 +2,7 @@
 #include "ui/Recovery.h"
 #include "ui/MainWindow.h"
 #include "app/ShownPath.h"
+#include "app/Speech.h"
 
 #include "core/Convert.h"
 #include "core/RenderWorker.h"
@@ -548,6 +549,26 @@ void MainWindow::createMenus() {
     onTab(m_reading, [this](DocumentTab* t) { t->setReadingView(m_reading->isChecked()); });
     view->addSeparator();
     view->addAction(m_reading);
+    m_readAloud = act("volume", tr("Read aloud"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Space));
+    m_readAloud->setCheckable(true);
+    m_readAloud->setToolTip(tr("Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)"));
+    onTab(m_readAloud, [](DocumentTab* t) { t->toggleReadAloud(); });
+    view->addAction(m_readAloud);
+    QMenu* speed = view->addMenu(tr("Reading speed"));
+    {
+        auto* group = new QActionGroup(speed);
+        const int now = Settings::instance().raw().value("speech/rate", 0).toInt();
+        for (auto [rate, name] : {std::pair<int, QString>{-4, tr("Slow")}, {0, tr("Normal")}, {3, tr("Fast")}}) {
+            QAction* a = speed->addAction(name);
+            a->setCheckable(true);
+            a->setChecked(rate == now);
+            group->addAction(a);
+            connect(a, &QAction::triggered, this, [rate] {
+                Settings::instance().raw().setValue("speech/rate", rate);
+                Speech::instance().setRate(rate);
+            });
+        }
+    }
     QMenu* colors = view->addMenu(Icons::get("droplet"), tr("Page colours"));
     {
         auto* group = new QActionGroup(colors);
@@ -861,9 +882,11 @@ void MainWindow::updateActions() {
         m_pageLabel->clear();
         m_zoomLabel->clear();
         if (m_reading) m_reading->setChecked(false);
+        if (m_readAloud) m_readAloud->setChecked(false);
         m_pageCountLabel->clear();
         return;
     }
+    if (m_readAloud) m_readAloud->setChecked(t->isReadingAloud());
     m_undo->setEnabled(t->doc()->canUndo());
     m_redo->setEnabled(t->doc()->canRedo());
     m_undo->setText(t->doc()->canUndo() ? tr("Undo %1").arg(t->doc()->undoLabel()) : tr("Undo"));

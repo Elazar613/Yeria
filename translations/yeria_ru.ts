@@ -2282,6 +2282,38 @@ Continue?</source>
         <source>Show the file</source>
         <translation>Показать файл</translation>
     </message>
+    <message>
+        <source>Reading stopped</source>
+        <translation>Чтение остановлено</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Чтение вслух</translation>
+    </message>
+    <message>
+        <source>Windows has no voice to read with. Add one in Windows Settings &gt; Time &amp; language &gt; Speech.</source>
+        <translation>В Windows нет голоса для чтения. Добавьте его: Параметры Windows &gt; Время и язык &gt; Речь.</translation>
+    </message>
+    <message>
+        <source>Finished reading</source>
+        <translation>Чтение закончено</translation>
+    </message>
+    <message>
+        <source>Windows has no Hebrew voice: add one in Windows Settings &gt; Time &amp; language &gt; Speech &gt; Add voices.</source>
+        <translation>В Windows нет голоса на иврите: добавьте его в Параметры Windows &gt; Время и язык &gt; Речь &gt; Добавить голоса.</translation>
+    </message>
+    <message>
+        <source>Reading the selected text aloud (Ctrl+Shift+Space to stop)</source>
+        <translation>Чтение выделенного текста (Ctrl+Shift+Пробел — остановить)</translation>
+    </message>
+    <message>
+        <source>Page %1 has no text to read (if it is a scan, use Tools &gt; Recognize text)</source>
+        <translation>На странице %1 нет текста (если это скан, используйте Сервис &gt; Распознавание текста)</translation>
+    </message>
+    <message>
+        <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
+        <translation>Чтение страницы %1 из %2 (Ctrl+Shift+Пробел — остановить)</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3925,6 +3957,26 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>A new message with the document attached</source>
         <translation>Новое письмо с вложенным документом</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Чтение вслух</translation>
+    </message>
+    <message>
+        <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)</source>
+        <translation>Чтение вслух: выделенный текст или документ с этой страницы голосом Windows (Ctrl+Shift+Пробел — старт и стоп)</translation>
+    </message>
+    <message>
+        <source>Reading speed</source>
+        <translation>Скорость чтения</translation>
+    </message>
+    <message>
+        <source>Slow</source>
+        <translation>Медленно</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Быстро</translation>
     </message>
 </context>
 <context>

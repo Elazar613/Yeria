@@ -101,6 +101,7 @@ private:
     QToolButton *m_zoomOutBtn = nullptr, *m_zoomInBtn = nullptr;
     QAction* m_mySignatureAct = nullptr;
     QAction* m_stampAct = nullptr;
+    QAction* m_readAloud = nullptr;
 };
 
 }  // namespace yeria

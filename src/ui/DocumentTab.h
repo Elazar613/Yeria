@@ -18,6 +18,8 @@ class QSplitter;
 class QTabWidget;
 class QToolButton;
 
+class QTimer;
+
 namespace yeria {
 
 class ThumbnailPanel;
@@ -100,7 +102,9 @@ public slots:
     void startSignature();
     void placeMySignature();
     void placeStamp();
-    void sendByMail();  // a new e-mail with this document attached        // "Received", "Approved" ... with the date
+    void sendByMail();  // a new e-mail with this document attached
+    void toggleReadAloud();  // reads the selection, or the document from this page on
+    bool isReadingAloud() const { return m_readPage >= -1 && m_readTimer; }        // "Received", "Approved" ... with the date
     void prepareForm();  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
@@ -164,6 +168,10 @@ private:
     QImage m_pendingSignature;  // "my signature" or a stamp, waiting for a click on the page
     QString m_pendingText;      // what it says (for screen readers)
     bool m_pendingStamp = false;
+    QTimer* m_readTimer = nullptr;  // reading aloud: checks when a page is done
+    int m_readPage = -2;            // the page being read (-1: the selection), -2: not reading
+    void readPage(int page);
+    void stopReading(const QString& why = {});
 };
 
 }  // namespace yeria
