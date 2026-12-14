@@ -1,4 +1,5 @@
 #include "ui/MainWindow.h"
+#include "app/ShownPath.h"
 
 #include "core/Convert.h"
 #include "core/RenderWorker.h"
@@ -776,7 +777,7 @@ void MainWindow::updateRecentMenu() {
     if (m_recentMenu) {
         m_recentMenu->clear();
         for (const QString& f : files) {
-            QAction* a = m_recentMenu->addAction(QDir::toNativeSeparators(f));
+            QAction* a = m_recentMenu->addAction(shownPath(f));
             connect(a, &QAction::triggered, this, [this, f] { openFiles({f}); });
         }
         if (!files.isEmpty()) {
@@ -844,13 +845,13 @@ void MainWindow::onTabChanged() {
 void MainWindow::addTab(DocumentTab* tab) {
     tab->setPageColors(Settings::instance().raw().value("view/pageColors", 0).toInt());
     int idx = m_tabs->addTab(tab, Icons::get("file"), tab->title());
-    m_tabs->setTabToolTip(idx, QDir::toNativeSeparators(tab->doc()->filePath()));
+    m_tabs->setTabToolTip(idx, shownPath(tab->doc()->filePath()));
     m_tabs->setCurrentIndex(idx);
     connect(tab, &DocumentTab::titleChanged, this, [this, tab] {
         int i = m_tabs->indexOf(tab);
         if (i >= 0) {
             m_tabs->setTabText(i, tab->title());
-            m_tabs->setTabToolTip(i, QDir::toNativeSeparators(tab->doc()->filePath()));
+            m_tabs->setTabToolTip(i, shownPath(tab->doc()->filePath()));
         }
         updateActions();
     });
@@ -900,7 +901,7 @@ static DocumentTab* openOfficeFile(MainWindow* w, const QString& path) {
     PdfDocument::OpenStatus st;
     auto doc = data.isEmpty() ? nullptr : PdfDocument::fromData(data, {}, &st);
     if (!doc) {
-        QMessageBox::warning(w, MainWindow::tr("Create PDF"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), err));
+        QMessageBox::warning(w, MainWindow::tr("Create PDF"), QStringLiteral("%1\n\n%2").arg(shownPath(path), err));
         return nullptr;
     }
     doc->setSuggestedName(QFileInfo(path).completeBaseName());
@@ -953,7 +954,7 @@ void MainWindow::openFiles(const QStringList& files) {
         DocumentTab* tab = DocumentTab::openFile(abs, this, &err);
         QApplication::restoreOverrideCursor();
         if (!tab) {
-            if (!err.isEmpty()) QMessageBox::warning(this, tr("Open"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(abs), err));
+            if (!err.isEmpty()) QMessageBox::warning(this, tr("Open"), QStringLiteral("%1\n\n%2").arg(shownPath(abs), err));
             if (!QFileInfo::exists(abs)) Settings::instance().removeRecentFile(abs);
             continue;
         }
@@ -990,7 +991,7 @@ void MainWindow::openDialog() {
 
 // ------------------------------------------------------------------ conversion
 static void offerToOpen(QWidget* parent, const QString& title, const QString& path) {
-    QMessageBox box(QMessageBox::Information, title, MainWindow::tr("Saved to:\n%1").arg(QDir::toNativeSeparators(path)), QMessageBox::NoButton, parent);
+    QMessageBox box(QMessageBox::Information, title, MainWindow::tr("Saved to:\n%1").arg(shownFileAndFolder(path)), QMessageBox::NoButton, parent);
     QPushButton* open = box.addButton(MainWindow::tr("Open the file"), QMessageBox::AcceptRole);
     QPushButton* folder = box.addButton(MainWindow::tr("Show in folder"), QMessageBox::ActionRole);
     box.addButton(QMessageBox::Close);
@@ -1384,7 +1385,7 @@ void MainWindow::mcpSetup() {
             }
             cfg = jd.object();
         }
-        if (QMessageBox::question(&d, d.windowTitle(), tr("Add Yeria to %1?").arg(QDir::toNativeSeparators(cfgPath))) != QMessageBox::Yes) return;
+        if (QMessageBox::question(&d, d.windowTitle(), tr("Add Yeria to %1?").arg(shownPath(cfgPath))) != QMessageBox::Yes) return;
         QJsonObject servers = cfg.value("mcpServers").toObject();
         servers["yeria"] = server;
         cfg["mcpServers"] = servers;

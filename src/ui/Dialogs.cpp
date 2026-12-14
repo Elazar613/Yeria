@@ -1,4 +1,5 @@
 #include "ui/Dialogs.h"
+#include "app/ShownPath.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
@@ -391,7 +392,7 @@ PropertiesDialog::PropertiesDialog(PdfDocument* doc, QWidget* parent) : QDialog(
         inf->addRow(k, l);
     };
     QFileInfo fi(doc->filePath());
-    add(tr("File:"), doc->filePath().isEmpty() ? tr("(not saved)") : QDir::toNativeSeparators(doc->filePath()));
+    add(tr("File:"), doc->filePath().isEmpty() ? tr("(not saved)") : shownPath(doc->filePath()));
     if (fi.exists()) add(tr("Size:"), QLocale().formattedDataSize(fi.size()));
     add(tr("Pages:"), QString::number(doc->pageCount()));
     QSizeF ps = doc->pageSize(0);

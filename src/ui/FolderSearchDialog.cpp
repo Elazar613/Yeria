@@ -1,4 +1,5 @@
 #include "ui/FolderSearchDialog.h"
+#include "app/ShownPath.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
@@ -230,7 +231,7 @@ void FolderSearchDialog::addResult(const foldersearch::FileResult& r, int done, 
         const QFileInfo fi(r.path);
         auto* top = new QTreeWidgetItem(m_tree);
         top->setText(0, tr("%1 (%n match(es))", nullptr, int(r.hits.size())).arg(fi.fileName()) + (r.truncated ? QStringLiteral(" +") : QString()));
-        top->setToolTip(0, QDir::toNativeSeparators(r.path));
+        top->setToolTip(0, shownPath(r.path));
         top->setIcon(0, Icons::get(fi.suffix().compare(QLatin1String("pdf"), Qt::CaseInsensitive) == 0 ? QStringLiteral("file") : QStringLiteral("file-text")));
         QFont f = top->font(0);
         f.setBold(true);

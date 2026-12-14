@@ -121,16 +121,20 @@ Font parse(const QByteArray& data) {
         const int count = u16(data, nm + 2), strings = nm + u16(data, nm + 4);
         for (int i = 0; i < count; ++i) {
             const int r = nm + 6 + i * 12;
-            if (u16(data, r + 6) != 6) continue;
+            const int id = u16(data, r + 6);
+            if (id != 6 && id != 1) continue;
             const int platform = u16(data, r), len = u16(data, r + 8), off = strings + u16(data, r + 10);
             if (off + len > data.size()) continue;
+            QString& target = id == 6 ? f.postScriptName : f.familyName;
             if (platform == 3) {
+                const int lang = u16(data, r + 4);
+                if (!target.isEmpty() && lang != 0x409) continue;  // English (US) first
                 QString s;
                 for (int k = 0; k + 1 < len; k += 2) s += QChar(u16(data, off + k));
-                f.postScriptName = s;
-                break;
+                target = s;
+            } else if (platform == 1 && target.isEmpty()) {
+                target = QString::fromLatin1(data.mid(off, len));
             }
-            if (platform == 1) f.postScriptName = QString::fromLatin1(data.mid(off, len));
         }
     }
     // cmap: Unicode (3,1) or (3,10); else symbol (3,0)

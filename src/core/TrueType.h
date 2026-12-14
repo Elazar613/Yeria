@@ -21,6 +21,7 @@ struct Font {
     bool symbolic = false;    // has a (3,0) symbol cmap and no (3,1) Unicode one
     int numGlyphs = 0;
     QString postScriptName;
+    QString familyName;  // "Arial", for people
 
     int glyphFor(uint unicode) const;  // 0 when missing
     int advance(int glyph) const;      // font units

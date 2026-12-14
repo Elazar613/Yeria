@@ -340,6 +340,10 @@ Enter the password to open it:</source>
         <source>Text recognition failed.</source>
         <translation>זיהוי הטקסט נכשל.</translation>
     </message>
+    <message>
+        <source>in the folder "%1"</source>
+        <translation>בתיקייה "%1"</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -1760,6 +1764,48 @@ Continue?</source>
     <message>
         <source>Accessibility fixes</source>
         <translation>תיקוני נגישות</translation>
+    </message>
+    <message>
+        <source>Save as PDF/A (archive)</source>
+        <translation>שמירה כ-PDF/A (ארכיון)</translation>
+    </message>
+    <message>
+        <source> - archive</source>
+        <translation> - ארכיון</translation>
+    </message>
+    <message>
+        <source>Could not make an archive copy:
+%1</source>
+        <translation>לא ניתן היה ליצור עותק לארכיון:
+%1</translation>
+    </message>
+    <message>
+        <source>The archive copy (PDF/A) was saved:
+%1</source>
+        <translation>עותק הארכיון (PDF/A) נשמר:
+%1</translation>
+    </message>
+    <message>
+        <source>The copy was saved, but some things could not be made fit for an archive:
+%1</source>
+        <translation>העותק נשמר, אבל חלק מהדברים לא ניתן היה להתאים לארכיון:
+%1</translation>
+    </message>
+    <message>
+        <source>Could not be fixed:</source>
+        <translation>לא ניתן היה לתקן:</translation>
+    </message>
+    <message>
+        <source>What was done:</source>
+        <translation>מה נעשה:</translation>
+    </message>
+    <message>
+        <source>Open the archive copy</source>
+        <translation>פתח את עותק הארכיון</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>הצגה בתיקייה</translation>
     </message>
 </context>
 <context>
@@ -3235,6 +3281,60 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Make the document readable with a screen reader</source>
         <translation>שהמסמך יהיה קריא בקורא מסך</translation>
+    </message>
+    <message>
+        <source>PDF from &amp;scanner...</source>
+        <translation>PDF מ&amp;סורק...</translation>
+    </message>
+    <message>
+        <source>Save as PDF/&amp;A (archive)...</source>
+        <translation>שמירה כ-PDF/&amp;A (ארכיון)...</translation>
+    </message>
+    <message>
+        <source>A copy for long-term keeping: fonts and colours inside the file, nothing that runs</source>
+        <translation>עותק לשמירה לטווח ארוך: הגופנים והצבעים בתוך הקובץ, בלי שום דבר שרץ</translation>
+    </message>
+    <message>
+        <source>PDF from scanner</source>
+        <translation>PDF מסורק</translation>
+    </message>
+    <message>
+        <source>Page %1 was scanned.</source>
+        <translation>עמוד %1 נסרק.</translation>
+    </message>
+    <message>
+        <source>To add a page, put it on the scanner and choose "Scan another page".</source>
+        <translation>כדי להוסיף עמוד, הניחו אותו בסורק ובחרו "סרוק עמוד נוסף".</translation>
+    </message>
+    <message>
+        <source>Scan another page</source>
+        <translation>סרוק עמוד נוסף</translation>
+    </message>
+    <message>
+        <source>Done - make the PDF</source>
+        <translation>סיום - צור את ה-PDF</translation>
+    </message>
+    <message>
+        <source>Recognizing the text of the scan...</source>
+        <translation>מזהה את הטקסט שבסריקה...</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>דלג</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) scanned; the text was recognized</source>
+        <translation>
+            <numerusform>נסרקו %n עמודים; הטקסט זוהה</numerusform>
+            <numerusform>נסרקו %n עמודים; הטקסט זוהה</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) scanned</source>
+        <translation>
+            <numerusform>נסרקו %n עמודים</numerusform>
+            <numerusform>נסרקו %n עמודים</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -4833,6 +4933,161 @@ Open it in your browser?</source>
     <message>
         <source>Table %1</source>
         <translation>טבלה %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::pdfa</name>
+    <message>
+        <source>The digital signatures are no longer valid in the PDF/A copy (sign the PDF/A file itself)</source>
+        <translation>החתימות הדיגיטליות אינן תקפות בעותק ה-PDF/A (יש לחתום על קובץ ה-PDF/A עצמו)</translation>
+    </message>
+    <message>
+        <source>The file is encrypted.</source>
+        <translation>הקובץ מוצפן.</translation>
+    </message>
+    <message>
+        <source>The metadata does not say PDF/A.</source>
+        <translation>נתוני המסמך (Metadata) אינם מציינים PDF/A.</translation>
+    </message>
+    <message>
+        <source>The metadata is compressed.</source>
+        <translation>נתוני המסמך (Metadata) דחוסים.</translation>
+    </message>
+    <message>
+        <source>There is no colour profile (output intent).</source>
+        <translation>אין פרופיל צבע (Output Intent).</translation>
+    </message>
+    <message>
+        <source>The document runs actions when it opens.</source>
+        <translation>המסמך מפעיל פעולות כשהוא נפתח.</translation>
+    </message>
+    <message>
+        <source>The document has JavaScript.</source>
+        <translation>במסמך יש JavaScript.</translation>
+    </message>
+    <message>
+        <source>The document has attached files.</source>
+        <translation>במסמך יש קבצים מצורפים.</translation>
+    </message>
+    <message>
+        <source>The file has no identifier.</source>
+        <translation>לקובץ אין מזהה.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) are not embedded.</source>
+        <translation>
+            <numerusform>%n גופנים אינם מוטמעים.</numerusform>
+            <numerusform>%n גופנים אינם מוטמעים.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n comment(s) have no appearance.</source>
+        <translation>
+            <numerusform>ל-%n הערות אין מראה.</numerusform>
+            <numerusform>ל-%n הערות אין מראה.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>yeria::pdfa::Converter</name>
+    <message>
+        <source>Fonts embedded: %1</source>
+        <translation>גופנים שהוטמעו: %1</translation>
+    </message>
+    <message>
+        <source>Automatic actions removed</source>
+        <translation>הוסרו פעולות אוטומטיות</translation>
+    </message>
+    <message>
+        <source>JavaScript removed</source>
+        <translation>הוסר JavaScript</translation>
+    </message>
+    <message>
+        <source>Attached files removed (an archive keeps only the document itself)</source>
+        <translation>הוסרו קבצים מצורפים (ארכיון שומר רק את המסמך עצמו)</translation>
+    </message>
+    <message>
+        <source>XFA form data removed (the form fields stay)</source>
+        <translation>הוסרו נתוני טופס XFA (שדות הטופס נשארים)</translation>
+    </message>
+    <message>
+        <source>Layers %1</source>
+        <translation>שכבות %1</translation>
+    </message>
+    <message>
+        <source>Actions that run programs or media removed</source>
+        <translation>הוסרו פעולות שמפעילות תוכנות או מדיה</translation>
+    </message>
+    <message>
+        <source>The document has PostScript code, which an archive cannot have.</source>
+        <translation>במסמך יש קוד PostScript, ואסור שיהיה כזה בארכיון.</translation>
+    </message>
+    <message>
+        <source>Media, 3D and attachment comments removed</source>
+        <translation>הוסרו הערות מדיה, תלת-ממד וקבצים מצורפים</translation>
+    </message>
+    <message>
+        <source>Comments that have no drawing of their own removed</source>
+        <translation>הוסרו הערות שאין להן ציור משלהן</translation>
+    </message>
+    <message>
+        <source>The font "%1" is not in the file and could not be added from Windows.</source>
+        <translation>הגופן "%1" אינו בקובץ ולא ניתן היה להוסיף אותו מ-Windows.</translation>
+    </message>
+    <message>
+        <source>Colour profile (sRGB) added</source>
+        <translation>נוסף פרופיל צבע (sRGB)</translation>
+    </message>
+    <message>
+        <source>The document uses CMYK (print) colours and no CMYK colour profile was found on this computer.</source>
+        <translation>המסמך משתמש בצבעי דפוס (CMYK) ולא נמצא במחשב פרופיל צבע CMYK.</translation>
+    </message>
+    <message>
+        <source>Colour profile for the print (CMYK) colours added</source>
+        <translation>נוסף פרופיל צבע לצבעי הדפוס (CMYK)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::scanner</name>
+    <message>
+        <source>No scanner was found. Check that the scanner is switched on and connected to this computer.</source>
+        <translation>לא נמצא סורק. בדקו שהסורק דלוק ומחובר למחשב.</translation>
+    </message>
+    <message>
+        <source>The scanner is busy. Wait a moment and try again.</source>
+        <translation>הסורק עסוק. המתינו רגע ונסו שוב.</translation>
+    </message>
+    <message>
+        <source>There is no paper in the document feeder.</source>
+        <translation>אין נייר במזין המסמכים.</translation>
+    </message>
+    <message>
+        <source>The paper is stuck in the scanner.</source>
+        <translation>הנייר נתקע בסורק.</translation>
+    </message>
+    <message>
+        <source>The scanner is off or not connected.</source>
+        <translation>הסורק כבוי או לא מחובר.</translation>
+    </message>
+    <message>
+        <source>The scanner cover is open.</source>
+        <translation>מכסה הסורק פתוח.</translation>
+    </message>
+    <message>
+        <source>The scanner cannot be reached. Check the cable or the network.</source>
+        <translation>אין גישה לסורק. בדקו את הכבל או את הרשת.</translation>
+    </message>
+    <message>
+        <source>The scanner could not scan (%1).</source>
+        <translation>הסורק לא הצליח לסרוק (%1).</translation>
+    </message>
+    <message>
+        <source>Scanning is not available on this computer (Windows Image Acquisition is missing).</source>
+        <translation>סריקה אינה זמינה במחשב הזה (רכיב Windows Image Acquisition חסר).</translation>
+    </message>
+    <message>
+        <source>Scanning is available on Windows only.</source>
+        <translation>סריקה זמינה רק ב-Windows.</translation>
     </message>
 </context>
 <context>

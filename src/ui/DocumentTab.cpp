@@ -1,4 +1,5 @@
 #include "ui/DocumentTab.h"
+#include "app/ShownPath.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
@@ -35,6 +36,7 @@
 #include <QPrintDialog>
 #include <QPrinter>
 #include <QProgressDialog>
+#include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QShortcut>
@@ -400,7 +402,9 @@ bool DocumentTab::saveCopy() {
 void DocumentTab::saveAsPdfA() {
     const QString title = tr("Save as PDF/A (archive)");
     const QString base = m_doc->filePath().isEmpty() ? m_doc->displayName() : QFileInfo(m_doc->filePath()).completeBaseName();
-    QString path = QFileDialog::getSaveFileName(this, title, QDir(Settings::instance().lastDirectory()).filePath(base + tr(" - archive") + ".pdf"),
+    // next to the original, like Acrobat
+    const QString folder = m_doc->filePath().isEmpty() ? Settings::instance().lastDirectory() : QFileInfo(m_doc->filePath()).absolutePath();
+    QString path = QFileDialog::getSaveFileName(this, title, QDir(folder).filePath(base + tr(" - archive") + ".pdf"),
                                                 tr("PDF files (*.pdf)"));
     if (path.isEmpty()) return;
     if (!path.endsWith(".pdf", Qt::CaseInsensitive)) path += ".pdf";
@@ -420,17 +424,21 @@ void DocumentTab::saveAsPdfA() {
     Settings::instance().setLastDirectory(QFileInfo(path).absolutePath());
     // what was done, in plain words; what could not be done stands out
     QMessageBox box(rep.problems.isEmpty() ? QMessageBox::Information : QMessageBox::Warning, title, QString(), QMessageBox::NoButton, this);
-    box.setText(rep.problems.isEmpty() ? tr("The archive copy (PDF/A) was saved:\n%1").arg(QDir::toNativeSeparators(path))
-                                       : tr("The copy was saved, but some things could not be made fit for an archive:\n%1").arg(QDir::toNativeSeparators(path)));
+    const QString shown = shownFileAndFolder(path);
+    box.setText(rep.problems.isEmpty() ? tr("The archive copy (PDF/A) was saved:\n%1").arg(shown)
+                                       : tr("The copy was saved, but some things could not be made fit for an archive:\n%1").arg(shown));
     QString details;
     if (!rep.problems.isEmpty()) details += tr("Could not be fixed:") + QStringLiteral("\n• ") + rep.problems.join(QStringLiteral("\n• ")) + QStringLiteral("\n\n");
     if (!rep.changes.isEmpty()) details += tr("What was done:") + QStringLiteral("\n• ") + rep.changes.join(QStringLiteral("\n• "));
     box.setInformativeText(details);
     QPushButton* open = box.addButton(tr("Open the archive copy"), QMessageBox::AcceptRole);
+    QPushButton* showFolder = box.addButton(tr("Show in folder"), QMessageBox::ActionRole);
     box.addButton(QMessageBox::Close);
     box.setDefaultButton(open);
     box.exec();
     if (box.clickedButton() == open) emit openFileRequested(path);
+    else if (box.clickedButton() == showFolder)
+        QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
 }
 
 void DocumentTab::reloadFromDisk() {
@@ -805,7 +813,7 @@ void DocumentTab::splitDialog() {
         files = splitRanges(*m_doc, ranges, dir, base);
     }
     QApplication::restoreOverrideCursor();
-    QMessageBox::information(this, tr("Split"), tr("%n file(s) created in:\n%1", "", int(files.size())).arg(QDir::toNativeSeparators(dir)));
+    QMessageBox::information(this, tr("Split"), tr("%n file(s) created in:\n%1", "", int(files.size())).arg(shownPath(dir)));
 }
 
 void DocumentTab::cropDialog() {

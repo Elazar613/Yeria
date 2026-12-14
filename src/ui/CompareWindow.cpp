@@ -1,4 +1,5 @@
 #include "ui/CompareWindow.h"
+#include "app/ShownPath.h"
 
 #include "app/Icons.h"
 #include "app/Settings.h"
@@ -165,12 +166,12 @@ void CompareWindow::compareFiles(QWidget* parent, const QString& oldPath, const 
     QString err;
     auto older = openForCompare(parent, oldPath, &err);
     if (!older) {
-        if (!err.isEmpty()) QMessageBox::warning(parent, tr("Compare two versions"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(oldPath), err));
+        if (!err.isEmpty()) QMessageBox::warning(parent, tr("Compare two versions"), QStringLiteral("%1\n\n%2").arg(shownPath(oldPath), err));
         return;
     }
     auto newer = openForCompare(parent, newPath, &err);
     if (!newer) {
-        if (!err.isEmpty()) QMessageBox::warning(parent, tr("Compare two versions"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(newPath), err));
+        if (!err.isEmpty()) QMessageBox::warning(parent, tr("Compare two versions"), QStringLiteral("%1\n\n%2").arg(shownPath(newPath), err));
         return;
     }
     PdfDocument* a = older.get();
@@ -341,7 +342,7 @@ void CompareWindow::markCopy() {
         QMessageBox::warning(this, windowTitle(), err);
         return;
     }
-    QMessageBox box(QMessageBox::Information, windowTitle(), tr("%n change(s) marked. Saved to:\n%1", nullptr, marks).arg(QDir::toNativeSeparators(path)),
+    QMessageBox box(QMessageBox::Information, windowTitle(), tr("%n change(s) marked. Saved to:\n%1", nullptr, marks).arg(shownPath(path)),
                     QMessageBox::NoButton, this);
     QPushButton* open = box.addButton(tr("Open the copy"), QMessageBox::AcceptRole);
     box.addButton(QMessageBox::Close);
@@ -361,7 +362,7 @@ void CompareWindow::saveReport() {
         QMessageBox::warning(this, windowTitle(), f.errorString());
         return;
     }
-    QMessageBox::information(this, windowTitle(), tr("Saved to:\n%1").arg(QDir::toNativeSeparators(path)));
+    QMessageBox::information(this, windowTitle(), tr("Saved to:\n%1").arg(shownPath(path)));
 }
 
 }  // namespace yeria

@@ -1,4 +1,5 @@
 #include "ui/HomePage.h"
+#include "app/ShownPath.h"
 
 #include "app/Icons.h"
 
@@ -273,7 +274,7 @@ void HomePage::setRecentFiles(const QStringList& files) {
     m_recent->clear();
     for (const QString& f : files) {
         auto* it = new QListWidgetItem(Icons::get(QStringLiteral("file")), QFileInfo(f).fileName(), m_recent);
-        it->setToolTip(QDir::toNativeSeparators(f));
+        it->setToolTip(shownPath(f));
         it->setData(Qt::UserRole, f);
         if (!QFileInfo::exists(f)) it->setForeground(Qt::gray);
     }

@@ -168,6 +168,23 @@ Save the document to keep the result.</source>
     </message>
 </context>
 <context>
+    <name>yeria::MainWindow</name>
+    <message numerus="yes">
+        <source>%n page(s) scanned; the text was recognized</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) scanned</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::SignaturePanel</name>
     <message numerus="yes">
         <source>%n signature(s); %1 valid and trusted.</source>
@@ -223,6 +240,23 @@ Save the document to keep the result.</source>
     </message>
     <message numerus="yes">
         <source>%n list(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>yeria::pdfa</name>
+    <message numerus="yes">
+        <source>%n font(s) are not embedded.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n comment(s) have no appearance.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>

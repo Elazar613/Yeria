@@ -341,6 +341,10 @@ Enter the password to open it:</source>
         <source>Text recognition failed.</source>
         <translation>Ошибка распознавания текста.</translation>
     </message>
+    <message>
+        <source>in the folder "%1"</source>
+        <translation>в папке «%1»</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -1780,6 +1784,48 @@ Continue?</source>
     <message>
         <source>Accessibility fixes</source>
         <translation>Исправления доступности</translation>
+    </message>
+    <message>
+        <source>Save as PDF/A (archive)</source>
+        <translation>Сохранить как PDF/A (архив)</translation>
+    </message>
+    <message>
+        <source> - archive</source>
+        <translation> - архив</translation>
+    </message>
+    <message>
+        <source>Could not make an archive copy:
+%1</source>
+        <translation>Не удалось создать архивную копию:
+%1</translation>
+    </message>
+    <message>
+        <source>The archive copy (PDF/A) was saved:
+%1</source>
+        <translation>Архивная копия (PDF/A) сохранена:
+%1</translation>
+    </message>
+    <message>
+        <source>The copy was saved, but some things could not be made fit for an archive:
+%1</source>
+        <translation>Копия сохранена, но некоторые вещи не удалось сделать пригодными для архива:
+%1</translation>
+    </message>
+    <message>
+        <source>Could not be fixed:</source>
+        <translation>Не удалось исправить:</translation>
+    </message>
+    <message>
+        <source>What was done:</source>
+        <translation>Что сделано:</translation>
+    </message>
+    <message>
+        <source>Open the archive copy</source>
+        <translation>Открыть архивную копию</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Показать в папке</translation>
     </message>
 </context>
 <context>
@@ -3260,6 +3306,62 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Make the document readable with a screen reader</source>
         <translation>Сделать документ доступным для чтения с экрана</translation>
+    </message>
+    <message>
+        <source>PDF from &amp;scanner...</source>
+        <translation>PDF со &amp;сканера...</translation>
+    </message>
+    <message>
+        <source>Save as PDF/&amp;A (archive)...</source>
+        <translation>Сохранить как PDF/&amp;A (архив)...</translation>
+    </message>
+    <message>
+        <source>A copy for long-term keeping: fonts and colours inside the file, nothing that runs</source>
+        <translation>Копия для долгого хранения: шрифты и цвета внутри файла, ничего исполняемого</translation>
+    </message>
+    <message>
+        <source>PDF from scanner</source>
+        <translation>PDF со сканера</translation>
+    </message>
+    <message>
+        <source>Page %1 was scanned.</source>
+        <translation>Страница %1 отсканирована.</translation>
+    </message>
+    <message>
+        <source>To add a page, put it on the scanner and choose "Scan another page".</source>
+        <translation>Чтобы добавить страницу, положите её в сканер и выберите «Сканировать ещё страницу».</translation>
+    </message>
+    <message>
+        <source>Scan another page</source>
+        <translation>Сканировать ещё страницу</translation>
+    </message>
+    <message>
+        <source>Done - make the PDF</source>
+        <translation>Готово - создать PDF</translation>
+    </message>
+    <message>
+        <source>Recognizing the text of the scan...</source>
+        <translation>Распознавание текста скана...</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Пропустить</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) scanned; the text was recognized</source>
+        <translation>
+            <numerusform>Отсканировано страниц: %n; текст распознан</numerusform>
+            <numerusform>Отсканировано страниц: %n; текст распознан</numerusform>
+            <numerusform>Отсканировано страниц: %n; текст распознан</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) scanned</source>
+        <translation>
+            <numerusform>Отсканировано страниц: %n</numerusform>
+            <numerusform>Отсканировано страниц: %n</numerusform>
+            <numerusform>Отсканировано страниц: %n</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -4866,6 +4968,163 @@ Open it in your browser?</source>
     <message>
         <source>Table %1</source>
         <translation>Таблица %1</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::pdfa</name>
+    <message>
+        <source>The digital signatures are no longer valid in the PDF/A copy (sign the PDF/A file itself)</source>
+        <translation>Цифровые подписи недействительны в копии PDF/A (подпишите сам файл PDF/A)</translation>
+    </message>
+    <message>
+        <source>The file is encrypted.</source>
+        <translation>Файл зашифрован.</translation>
+    </message>
+    <message>
+        <source>The metadata does not say PDF/A.</source>
+        <translation>Метаданные не указывают PDF/A.</translation>
+    </message>
+    <message>
+        <source>The metadata is compressed.</source>
+        <translation>Метаданные сжаты.</translation>
+    </message>
+    <message>
+        <source>There is no colour profile (output intent).</source>
+        <translation>Нет цветового профиля (Output Intent).</translation>
+    </message>
+    <message>
+        <source>The document runs actions when it opens.</source>
+        <translation>Документ выполняет действия при открытии.</translation>
+    </message>
+    <message>
+        <source>The document has JavaScript.</source>
+        <translation>В документе есть JavaScript.</translation>
+    </message>
+    <message>
+        <source>The document has attached files.</source>
+        <translation>В документе есть вложенные файлы.</translation>
+    </message>
+    <message>
+        <source>The file has no identifier.</source>
+        <translation>У файла нет идентификатора.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) are not embedded.</source>
+        <translation>
+            <numerusform>Не встроено шрифтов: %n.</numerusform>
+            <numerusform>Не встроено шрифтов: %n.</numerusform>
+            <numerusform>Не встроено шрифтов: %n.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n comment(s) have no appearance.</source>
+        <translation>
+            <numerusform>Комментариев без внешнего вида: %n.</numerusform>
+            <numerusform>Комментариев без внешнего вида: %n.</numerusform>
+            <numerusform>Комментариев без внешнего вида: %n.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>yeria::pdfa::Converter</name>
+    <message>
+        <source>Fonts embedded: %1</source>
+        <translation>Встроены шрифты: %1</translation>
+    </message>
+    <message>
+        <source>Automatic actions removed</source>
+        <translation>Удалены автоматические действия</translation>
+    </message>
+    <message>
+        <source>JavaScript removed</source>
+        <translation>Удалён JavaScript</translation>
+    </message>
+    <message>
+        <source>Attached files removed (an archive keeps only the document itself)</source>
+        <translation>Удалены вложенные файлы (архив хранит только сам документ)</translation>
+    </message>
+    <message>
+        <source>XFA form data removed (the form fields stay)</source>
+        <translation>Удалены данные формы XFA (поля формы остаются)</translation>
+    </message>
+    <message>
+        <source>Layers %1</source>
+        <translation>Слои %1</translation>
+    </message>
+    <message>
+        <source>Actions that run programs or media removed</source>
+        <translation>Удалены действия, запускающие программы или медиа</translation>
+    </message>
+    <message>
+        <source>The document has PostScript code, which an archive cannot have.</source>
+        <translation>В документе есть код PostScript, недопустимый в архиве.</translation>
+    </message>
+    <message>
+        <source>Media, 3D and attachment comments removed</source>
+        <translation>Удалены комментарии с медиа, 3D и вложениями</translation>
+    </message>
+    <message>
+        <source>Comments that have no drawing of their own removed</source>
+        <translation>Удалены комментарии без собственного изображения</translation>
+    </message>
+    <message>
+        <source>The font "%1" is not in the file and could not be added from Windows.</source>
+        <translation>Шрифта «%1» нет в файле, и его не удалось добавить из Windows.</translation>
+    </message>
+    <message>
+        <source>Colour profile (sRGB) added</source>
+        <translation>Добавлен цветовой профиль (sRGB)</translation>
+    </message>
+    <message>
+        <source>The document uses CMYK (print) colours and no CMYK colour profile was found on this computer.</source>
+        <translation>Документ использует печатные цвета (CMYK), а профиль CMYK на этом компьютере не найден.</translation>
+    </message>
+    <message>
+        <source>Colour profile for the print (CMYK) colours added</source>
+        <translation>Добавлен цветовой профиль для печатных цветов (CMYK)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::scanner</name>
+    <message>
+        <source>No scanner was found. Check that the scanner is switched on and connected to this computer.</source>
+        <translation>Сканер не найден. Проверьте, что сканер включён и подключён к компьютеру.</translation>
+    </message>
+    <message>
+        <source>The scanner is busy. Wait a moment and try again.</source>
+        <translation>Сканер занят. Подождите немного и попробуйте снова.</translation>
+    </message>
+    <message>
+        <source>There is no paper in the document feeder.</source>
+        <translation>В автоподатчике нет бумаги.</translation>
+    </message>
+    <message>
+        <source>The paper is stuck in the scanner.</source>
+        <translation>Бумага застряла в сканере.</translation>
+    </message>
+    <message>
+        <source>The scanner is off or not connected.</source>
+        <translation>Сканер выключен или не подключён.</translation>
+    </message>
+    <message>
+        <source>The scanner cover is open.</source>
+        <translation>Крышка сканера открыта.</translation>
+    </message>
+    <message>
+        <source>The scanner cannot be reached. Check the cable or the network.</source>
+        <translation>Нет связи со сканером. Проверьте кабель или сеть.</translation>
+    </message>
+    <message>
+        <source>The scanner could not scan (%1).</source>
+        <translation>Сканеру не удалось отсканировать (%1).</translation>
+    </message>
+    <message>
+        <source>Scanning is not available on this computer (Windows Image Acquisition is missing).</source>
+        <translation>Сканирование недоступно на этом компьютере (нет Windows Image Acquisition).</translation>
+    </message>
+    <message>
+        <source>Scanning is available on Windows only.</source>
+        <translation>Сканирование доступно только в Windows.</translation>
     </message>
 </context>
 <context>

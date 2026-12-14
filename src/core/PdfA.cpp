@@ -243,6 +243,8 @@ bool isCmyk(OH cs, int depth = 0) {
 class Converter {
 public:
     Converter(QPDF& pdf, Report& report) : m_pdf(pdf), m_report(report) {}
+    // the strings of this class are in the context lupdate gives them
+    static QString tr(const char* s) { return QCoreApplication::translate("yeria::pdfa::Converter", s); }
     void run();
 
 private:
@@ -271,6 +273,7 @@ private:
     Report& m_report;
     QSet<QString> m_seen;      // resources, fonts and streams already done
     QVector<OH> m_resources;   // every resource dictionary (for DefaultCMYK)
+    QVector<OH> m_cmykShadings;  // shadings in DeviceCMYK (DefaultCMYK does not reach into patterns)
     bool m_cmyk = false;
     QStringList m_embedded;
 };
@@ -505,14 +508,22 @@ void Converter::visitResources(OH res, const QByteArray& content) {
             OH p = pat.getKey(pk);
             if (p.isStream() && p.getDict().getKey("/Resources").isDictionary()) visitResources(p.getDict().getKey("/Resources"), streamData(p));
             OH pd = p.isStream() ? p.getDict() : p;
-            if (pd.isDictionary() && pd.getKey("/Shading").isDictionary() && isCmyk(pd.getKey("/Shading").getKey("/ColorSpace"))) m_cmyk = true;
+            OH psh = pd.isDictionary() ? pd.getKey("/Shading") : OH();
+            OH pshd = psh.isStream() ? psh.getDict() : psh;
+            if (pshd.isDictionary() && isCmyk(pshd.getKey("/ColorSpace"))) {
+                m_cmyk = true;
+                m_cmykShadings << pshd;
+            }
         }
     OH sh = res.getKey("/Shading");
     if (sh.isDictionary())
         for (auto& sk : sh.getKeys()) {
             OH s = sh.getKey(sk);
             OH sd = s.isStream() ? s.getDict() : s;
-            if (sd.isDictionary() && isCmyk(sd.getKey("/ColorSpace"))) m_cmyk = true;
+            if (sd.isDictionary() && isCmyk(sd.getKey("/ColorSpace"))) {
+                m_cmyk = true;
+                m_cmykShadings << sd;
+            }
         }
     OH gs = res.getKey("/ExtGState");
     if (gs.isDictionary())
@@ -523,6 +534,8 @@ void Converter::visitResources(OH res, const QByteArray& content) {
             if (g.hasKey("/TR2") && nameOf(g.getKey("/TR2")) != QLatin1String("Default")) g.replaceKey("/TR2", name(QStringLiteral("Default")));
             if (g.hasKey("/HTP")) g.removeKey("/HTP");
             if (g.hasKey("/HTO")) g.removeKey("/HTO");
+            // overprint mode 1 is not allowed with the CMYK profile the archive copy gets
+            if (g.getKey("/OPM").isInteger() && g.getKey("/OPM").getIntValue() == 1) g.replaceKey("/OPM", OH::newInteger(0));
         }
     OH cs = res.getKey("/ColorSpace");
     if (cs.isDictionary())
@@ -682,7 +695,7 @@ bool Converter::embedSimple(OH font, const QString& base) {
         font.removeKey("/Encoding");  // a symbolic TrueType font uses its own codes
     }
     font.replaceKey("/FontDescriptor", descriptor(font.getKey("/FontDescriptor"), tf, fontName, symbolic, lower.contains(QLatin1String("italic")) || lower.contains(QLatin1String("oblique")), ff));
-    m_embedded << QFileInfo(path).completeBaseName() + (exact ? QString() : QStringLiteral(" (") + base + ')');
+    m_embedded << (tf.familyName.isEmpty() ? QFileInfo(path).completeBaseName() : tf.familyName) + (exact ? QString() : QStringLiteral(" (") + base + ')');
     return true;
 }
 
@@ -727,7 +740,7 @@ bool Converter::embedCid(OH font, OH desc, const QString& base) {
     desc.replaceKey("/W", w);
     desc.replaceKey("/CIDToGIDMap", name(QStringLiteral("Identity")));
     desc.replaceKey("/FontDescriptor", descriptor(desc.getKey("/FontDescriptor"), tf, fontName, true, false, ff));
-    m_embedded << QFileInfo(path).completeBaseName() + (exact ? QString() : QStringLiteral(" (") + base + ')');
+    m_embedded << (tf.familyName.isEmpty() ? QFileInfo(path).completeBaseName() : tf.familyName) + (exact ? QString() : QStringLiteral(" (") + base + ')');
     return true;
 }
 
@@ -800,24 +813,37 @@ void Converter::addOutputIntent() {
 
 void Converter::addDefaultCmyk() {
     const QString dir = QDir(qEnvironmentVariable("WINDIR", QStringLiteral("C:/Windows"))).filePath(QStringLiteral("System32/spool/drivers/color"));
-    QByteArray icc;
-    for (const char* n : {"CoatedFOGRA39.icc", "USWebCoatedSWOP.icc", "RSWOP.icm"}) {
-        QFile f(QDir(dir).filePath(QLatin1String(n)));
-        if (f.open(QIODevice::ReadOnly)) {
-            icc = f.readAll();
+    // a CMYK profile the document already has (from the program that made it) costs nothing;
+    // otherwise one of Windows' (RSWOP first: a third of the size of the FOGRA profiles)
+    OH ind;
+    for (OH o : m_pdf.getAllObjects()) {
+        if (!o.isArray() || o.getArrayNItems() != 2 || nameOf(o.getArrayItem(0)) != QLatin1String("ICCBased")) continue;
+        OH s = o.getArrayItem(1);
+        if (s.isStream() && s.getDict().getKey("/N").isInteger() && s.getDict().getKey("/N").getIntValue() == 4) {
+            ind = o;
             break;
         }
     }
-    if (icc.isEmpty()) {
-        problem(tr("The document uses CMYK (print) colours and no CMYK colour profile was found on this computer."));
-        return;
+    if (!ind.isInitialized()) {
+        QByteArray icc;
+        for (const char* n : {"RSWOP.icm", "USWebCoatedSWOP.icc", "CoatedFOGRA39.icc"}) {
+            QFile f(QDir(dir).filePath(QLatin1String(n)));
+            if (f.open(QIODevice::ReadOnly)) {
+                icc = f.readAll();
+                break;
+            }
+        }
+        if (icc.isEmpty()) {
+            problem(tr("The document uses CMYK (print) colours and no CMYK colour profile was found on this computer."));
+            return;
+        }
+        OH profile = OH::newStream(&m_pdf, icc.toStdString());
+        profile.getDict().replaceKey("/N", OH::newInteger(4));
+        OH cs = OH::newArray();
+        cs.appendItem(name(QStringLiteral("ICCBased")));
+        cs.appendItem(m_pdf.makeIndirectObject(profile));
+        ind = m_pdf.makeIndirectObject(cs);
     }
-    OH profile = OH::newStream(&m_pdf, icc.toStdString());
-    profile.getDict().replaceKey("/N", OH::newInteger(4));
-    OH cs = OH::newArray();
-    cs.appendItem(name(QStringLiteral("ICCBased")));
-    cs.appendItem(m_pdf.makeIndirectObject(profile));
-    OH ind = m_pdf.makeIndirectObject(cs);
     for (OH res : std::as_const(m_resources)) {
         OH c = res.getKey("/ColorSpace");
         if (!c.isDictionary()) {
@@ -826,6 +852,20 @@ void Converter::addDefaultCmyk() {
         }
         c.replaceKey("/DefaultCMYK", ind);
     }
+    // a shading names its colour space itself: DeviceCMYK there becomes the profile
+    std::function<OH(OH, int)> withProfile = [&](OH c, int depth) -> OH {
+        if (depth > 4) return c;
+        if (nameOf(c) == QLatin1String("DeviceCMYK")) return ind;
+        if (c.isArray() && c.getArrayNItems() >= 2) {
+            const QString kind = nameOf(c.getArrayItem(0));
+            const int at = kind == QLatin1String("Indexed") ? 1 : (kind == QLatin1String("Separation") || kind == QLatin1String("DeviceN")) ? 2 : -1;
+            if (at > 0 && at < c.getArrayNItems()) {
+                c.setArrayItem(at, withProfile(c.getArrayItem(at), depth + 1));  // shared spaces too: fine everywhere
+            }
+        }
+        return c;
+    };
+    for (OH sh : std::as_const(m_cmykShadings)) sh.replaceKey("/ColorSpace", withProfile(sh.getKey("/ColorSpace"), 0));
     change(tr("Colour profile for the print (CMYK) colours added"));
 }
 
@@ -894,6 +934,14 @@ void Converter::writeMetadata() {
     md.getDict().replaceKey("/Type", name(QStringLiteral("Metadata")));
     md.getDict().replaceKey("/Subtype", name(QStringLiteral("XML")));
     m_pdf.getRoot().replaceKey("/Metadata", m_pdf.makeIndirectObject(md));
+    // metadata of pictures and pages (from drawing programs) often has properties PDF/A does
+    // not know; only the document's own metadata is needed
+    const QPDFObjGen rootId = m_pdf.getRoot().getObjGen();
+    for (OH o : m_pdf.getAllObjects()) {
+        OH d = o.isStream() ? o.getDict() : o;
+        if (!d.isDictionary() || o.getObjGen() == rootId || !d.hasKey("/Metadata")) continue;
+        d.removeKey("/Metadata");
+    }
 }
 
 }  // namespace
