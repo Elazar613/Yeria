@@ -112,8 +112,32 @@ TextPlace placeText(PdfDocument& doc, int page, QPointF click, const TextStyle& 
         else out.growLeft = best->rtl ? 1 : 0;                                     // on the line itself
         return out;
     }
+    const QVector<QLineF> rules = layout::pageRules(doc, page);
+    auto spans = [&](const QLineF& r) { return r.length() >= 30 && click.x() >= std::min(r.x1(), r.x2()) - 4 && click.x() <= std::max(r.x1(), r.x2()) + 4; };
+    // a table cell (a line above and a line below, not far apart): the text in its middle
+    {
+        double above = -1e9, below = 1e9;
+        for (const QLineF& r : rules) {
+            if (!spans(r)) continue;
+            if (r.y1() <= click.y() && r.y1() > above) above = r.y1();
+            if (r.y1() > click.y() && r.y1() < below) below = r.y1();
+        }
+        const double userSize = style.font.pointSizeF() > 0 ? style.font.pointSizeF() : 11;
+        const double h = below - above;
+        if (above > -1e8 && below < 1e8 && h >= userSize * 1.3 && h <= 60) {
+            // the size of the text in the row's other cells, else the user's, and never too big for the cell
+            double size = 0;
+            for (const layout::Line& l : lines)
+                if (l.rect.top() >= above - 1 && l.rect.bottom() <= below + 1 && l.size > 0 && l.size <= 28) size = l.size;
+            if (size <= 0) size = userSize;
+            size = std::clamp(std::min(size, h * 0.62), 7.0, 28.0);
+            size = std::round(size * 2) / 2;
+            onBaseline((above + below) / 2 + size * 0.35, size);
+            return out;
+        }
+    }
     // a drawn line just below the click: write on it
-    for (const QLineF& r : layout::pageRules(doc, page)) {
+    for (const QLineF& r : rules) {
         const double y = r.y1();
         if (r.length() < 30 || click.x() < std::min(r.x1(), r.x2()) - 4 || click.x() > std::max(r.x1(), r.x2()) + 4) continue;
         if (y < click.y() - 6 || y > click.y() + 22) continue;
