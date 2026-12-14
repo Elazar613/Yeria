@@ -301,8 +301,13 @@ void boxes(QVector<Guess>& out, Page& pg, int page) {
 void boxGlyphs(QVector<Guess>& out, Page& pg, int page) {
     for (const auto& l : pg.lines)
         for (int w = 0; w < l.words.size(); ++w) {
-            if (!isBoxChar(l.words[w].text)) continue;
+            const QString& wt = l.words[w].text;
+            // a box character, or any single sign (not a letter or digit) drawn as an empty box -
+            // symbol fonts give their boxes all kinds of codes
+            const bool sign = wt.size() == 1 && !wt[0].isLetterOrNumber() && !wt[0].isSpace();
+            if (!isBoxChar(wt) && !sign) continue;
             const QRectF r = l.words[w].rect;
+            if (r.width() < 4 || r.width() > 20 || r.height() > 22) continue;
             if (!looksLikeBox(pg, r.adjusted(-0.5, -0.5, 0.5, 0.5))) continue;
             const double s = std::max(r.width(), r.height()) * 0.9;
             Guess g;
