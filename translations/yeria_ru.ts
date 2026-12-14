@@ -3371,6 +3371,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>A bookmark to this page, named after the selected text</source>
         <translation>Закладка на эту страницу с названием из выделенного текста</translation>
     </message>
+    <message>
+        <source>Scan to PDF</source>
+        <translation>Скан в PDF</translation>
+    </message>
+    <message>
+        <source>Paper from the scanner, page after page</source>
+        <translation>Бумага со сканера, страница за страницей</translation>
+    </message>
+    <message>
+        <source>Archive copy (PDF/A)</source>
+        <translation>Архивная копия (PDF/A)</translation>
+    </message>
+    <message>
+        <source>For keeping for years, as archives require</source>
+        <translation>Для хранения на годы, как требуют архивы</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>

@@ -1114,4 +1114,8 @@ RU = {
 "Move it out one level": "Поднять на уровень выше",
 "Add &bookmark": "Добавить &закладку",
 "A bookmark to this page, named after the selected text": "Закладка на эту страницу с названием из выделенного текста",
+"Scan to PDF": "Скан в PDF",
+"Paper from the scanner, page after page": "Бумага со сканера, страница за страницей",
+"Archive copy (PDF/A)": "Архивная копия (PDF/A)",
+"For keeping for years, as archives require": "Для хранения на годы, как требуют архивы",
 }

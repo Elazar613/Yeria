@@ -72,6 +72,8 @@ VARIANT vStr(const QString& s) {
 }
 
 QString message(HRESULT hr, const EXCEPINFO& ex) {
+    // an automation call reports the WIA error inside its exception
+    if (hr == DISP_E_EXCEPTION && ex.scode) hr = ex.scode;
     switch (quint32(hr)) {
     case 0x80210015: return tr("No scanner was found. Check that the scanner is switched on and connected to this computer.");
     case 0x80210006: return tr("The scanner is busy. Wait a moment and try again.");

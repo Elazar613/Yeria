@@ -1114,4 +1114,8 @@ HE = {
 "Move it out one level": "הוצאה רמה אחת החוצה",
 "Add &bookmark": "הוספת &סימנייה",
 "A bookmark to this page, named after the selected text": "סימנייה לעמוד הזה, בשם הטקסט המסומן",
+"Scan to PDF": "סריקה ל-PDF",
+"Paper from the scanner, page after page": "דפים מהסורק, עמוד אחרי עמוד",
+"Archive copy (PDF/A)": "עותק לארכיון (PDF/A)",
+"For keeping for years, as archives require": "לשמירה לאורך שנים, כפי שארכיונים דורשים",
 }
