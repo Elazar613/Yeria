@@ -259,6 +259,8 @@ void MainWindow::createToolBar() {
     tb->addAction(zoomOut);
     m_zoomCombo = new QComboBox(this);
     m_zoomCombo->setEditable(true);
+    m_zoomCombo->setAccessibleName(tr("Zoom"));  // screen readers say what the box is for
+    m_zoomCombo->setToolTip(tr("Zoom"));
     m_zoomCombo->setInsertPolicy(QComboBox::NoInsert);
     m_zoomCombo->setMinimumContentsLength(6);
     m_zoomCombo->addItem(tr("Fit width"), "fit-width");
@@ -297,6 +299,8 @@ void MainWindow::createToolBar() {
     m_pageSpin->setAlignment(Qt::AlignCenter);
     m_pageSpin->setMinimumWidth(50);
     m_pageSpin->setKeyboardTracking(false);
+    m_pageSpin->setAccessibleName(tr("Page number"));
+    m_pageSpin->setToolTip(tr("Page number: type a page and press Enter"));
     m_docActions << tb->addWidget(m_pageSpin);
     m_pageCountLabel = new QLabel(this);
     tb->addWidget(m_pageCountLabel);
@@ -311,6 +315,7 @@ void MainWindow::createToolBar() {
         tb->addAction(m_toolActions[int(t)]);
     auto* shapes = new QToolButton(this);
     shapes->setPopupMode(QToolButton::MenuButtonPopup);
+    shapes->setAccessibleName(tr("Shapes"));
     auto* shapesMenu = new QMenu(shapes);
     for (auto t : {PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Underline,
                    PdfView::Tool::Strikeout})
@@ -324,6 +329,7 @@ void MainWindow::createToolBar() {
     m_colorBtn = new QToolButton(this);
     m_colorBtn->setIcon(Icons::colorSwatch(Settings::instance().annotationColor()));
     m_colorBtn->setToolTip(tr("Color"));
+    m_colorBtn->setAccessibleName(tr("Color"));
     m_colorBtn->setPopupMode(QToolButton::InstantPopup);
     auto* colorMenu = new QMenu(m_colorBtn);
     const QList<QPair<QColor, QString>> colors = {{QColor(255, 220, 0), tr("Yellow")}, {QColor(120, 220, 90), tr("Green")},

@@ -39,10 +39,12 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QSettings>
 #include <QShortcut>
 #include <QSplitter>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -315,9 +317,38 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
         m_attachments->rebuild();
     });
     updateInfoBar();
+    // back to the page where the document was left last time, like Acrobat
+    const int lastPage = lastViewedPage(m_doc->filePath());
+    if (lastPage > 0 && lastPage < m_doc->pageCount())
+        QTimer::singleShot(0, this, [this, lastPage] {
+            m_view->goToPage(lastPage);
+            emit statusMessage(tr("Back to page %1, where you stopped last time").arg(lastPage + 1));
+        });
+}
+
+// The page each document was left at (the last 200 documents)
+int DocumentTab::lastViewedPage(const QString& path) {
+    if (path.isEmpty()) return -1;
+    const QVariantMap m = Settings::instance().raw().value(QStringLiteral("view/lastPages")).toMap();
+    return m.value(QFileInfo(path).absoluteFilePath().toLower(), -1).toInt();
+}
+
+void DocumentTab::rememberViewedPage() {
+    if (m_doc->filePath().isEmpty()) return;
+    QSettings& s = Settings::instance().raw();
+    QVariantMap m = s.value(QStringLiteral("view/lastPages")).toMap();
+    QStringList order = s.value(QStringLiteral("view/lastPagesOrder")).toStringList();
+    const QString key = QFileInfo(m_doc->filePath()).absoluteFilePath().toLower();
+    order.removeAll(key);
+    order.append(key);
+    m[key] = m_view->currentPage();
+    while (order.size() > 200) m.remove(order.takeFirst());
+    s.setValue(QStringLiteral("view/lastPages"), m);
+    s.setValue(QStringLiteral("view/lastPagesOrder"), order);
 }
 
 DocumentTab::~DocumentTab() {
+    rememberViewedPage();
     m_searchWatcher.waitForFinished();
     if (m_reader) m_reader->stop();
 }

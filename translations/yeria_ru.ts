@@ -1847,6 +1847,10 @@ Continue?</source>
         <source>Delete picture</source>
         <translation>Удалить изображение</translation>
     </message>
+    <message>
+        <source>Back to page %1, where you stopped last time</source>
+        <translation>Возврат на страницу %1, где вы остановились в прошлый раз</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3406,6 +3410,18 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>For keeping for years, as archives require</source>
         <translation>Для хранения на годы, как требуют архивы</translation>
+    </message>
+    <message>
+        <source>Page number</source>
+        <translation>Номер страницы</translation>
+    </message>
+    <message>
+        <source>Page number: type a page and press Enter</source>
+        <translation>Номер страницы: введите страницу и нажмите Enter</translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation>Фигуры</translation>
     </message>
 </context>
 <context>

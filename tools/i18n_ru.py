@@ -1123,4 +1123,8 @@ RU = {
 "Picture description...": "Описание изображения...",
 "Delete text box": "Удалить текстовое поле",
 "Delete picture": "Удалить изображение",
+"Page number": "Номер страницы",
+"Page number: type a page and press Enter": "Номер страницы: введите страницу и нажмите Enter",
+"Shapes": "Фигуры",
+"Back to page %1, where you stopped last time": "Возврат на страницу %1, где вы остановились в прошлый раз",
 }

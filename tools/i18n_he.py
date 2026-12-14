@@ -1123,4 +1123,8 @@ HE = {
 "Picture description...": "תיאור התמונה...",
 "Delete text box": "מחיקת תיבת הטקסט",
 "Delete picture": "מחיקת התמונה",
+"Page number": "מספר עמוד",
+"Page number: type a page and press Enter": "מספר עמוד: הקלידו עמוד והקישו Enter",
+"Shapes": "צורות",
+"Back to page %1, where you stopped last time": "חזרה לעמוד %1, שבו הפסקתם בפעם הקודמת",
 }
