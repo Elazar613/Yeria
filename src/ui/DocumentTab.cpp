@@ -1073,7 +1073,8 @@ void DocumentTab::encrypt() {
         QMessageBox::critical(this, tr("Protect"), f.errorString());
         return;
     }
-    QByteArray pw = (o.userPassword.isEmpty() ? o.ownerPassword : o.userPassword).toUtf8();
+    // whoever just set the passwords owns the document: keep it fully editable in this window
+    QByteArray pw = (o.ownerPassword.isEmpty() ? o.userPassword : o.ownerPassword).toUtf8();
     m_doc->reloadFromBytes(r.data, pw);
     m_doc->setFilePath(path);
     m_doc->setModified(false);
