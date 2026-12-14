@@ -1,4 +1,5 @@
 #include "core/Tools.h"
+#include "core/Layout.h"
 
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
@@ -64,6 +65,67 @@ bool decodeTextStyle(const QString& data, TextStyle* st) {
     st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
     st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
     return true;
+}
+
+double textBoxBaseline(const TextStyle& st) {
+    QFont f = st.font;
+    const double pt = st.font.pointSizeF() > 0 ? st.font.pointSizeF() : 12;
+    f.setPointSizeF(pt * 10);
+    f.setHintingPreference(QFont::PreferNoHinting);
+    const QFontMetricsF fm(f);
+    return 1 + fm.ascent() * 72.0 / fm.fontDpi() / 10.0;  // the box draws its text 1 point below its top
+}
+
+TextPlace placeText(PdfDocument& doc, int page, QPointF click, const TextStyle& style) {
+    TextPlace out;
+    out.box = QRectF(click, QSizeF());
+    // a line of text beside the click, at the same height
+    const QVector<layout::Line> lines = layout::pageLines(doc, page);
+    const layout::Line* best = nullptr;
+    double bestDist = 1e9;
+    for (const layout::Line& l : lines) {
+        if (l.size <= 0 || l.size > 40) continue;
+        const double pad = l.size * 0.45;
+        if (click.y() < l.rect.top() - pad || click.y() > l.rect.bottom() + pad) continue;
+        // how far across: inside the line (on underscores) or beside it
+        const double dx = click.x() < l.rect.left() ? l.rect.left() - click.x() : click.x() > l.rect.right() ? click.x() - l.rect.right() : 0;
+        if (dx > std::max(260.0, l.size * 25)) continue;
+        const double dy = std::abs(click.y() - (l.rect.top() + l.rect.bottom()) / 2);
+        const double d = dy * 4 + dx * 0.05;
+        if (d < bestDist) {
+            bestDist = d;
+            best = &l;
+        }
+    }
+    auto onBaseline = [&](double baseline, double size) {
+        TextStyle st = style;
+        st.font.setPointSizeF(size);
+        out.size = size;
+        out.box.moveTop(baseline - textBoxBaseline(st));
+        out.snapped = true;
+    };
+    if (best) {
+        const double size = std::clamp(std::round(best->size * 2) / 2, 7.0, 28.0);
+        onBaseline(best->baseline, size);
+        if (click.x() < best->rect.left()) out.growLeft = best->rtl ? 1 : -1;        // left of the line
+        else if (click.x() > best->rect.right()) out.growLeft = best->rtl ? -1 : 0;  // right of it
+        else out.growLeft = best->rtl ? 1 : 0;                                     // on the line itself
+        return out;
+    }
+    // a drawn line just below the click: write on it
+    for (const QLineF& r : layout::pageRules(doc, page)) {
+        const double y = r.y1();
+        if (r.length() < 30 || click.x() < std::min(r.x1(), r.x2()) - 4 || click.x() > std::max(r.x1(), r.x2()) + 4) continue;
+        if (y < click.y() - 6 || y > click.y() + 22) continue;
+        // the size of the text near the line (the label), else the user's size
+        double size = 0;
+        for (const layout::Line& l : lines)
+            if (std::abs(l.baseline - y) < 14 && l.size > 0 && l.size <= 28) size = l.size;
+        if (size <= 0) size = style.font.pointSizeF() > 0 ? style.font.pointSizeF() : 11;
+        onBaseline(y - std::max(1.5, size * 0.18), std::clamp(std::round(size * 2) / 2, 7.0, 28.0));
+        return out;
+    }
+    return out;
 }
 
 QSizeF textBoxSize(const QString& text, const TextStyle& st, double width) {

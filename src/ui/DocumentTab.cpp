@@ -1321,7 +1321,14 @@ void DocumentTab::onRequestTextBox(int page, QRectF rect) {
     st.border = Qt::transparent;
     // a click (no box drawn): the box grows with the text from where the click was
     const bool clicked = rect.size() == QSizeF(200, 40);
-    m_view->beginTextBox(page, clicked ? QRectF(rect.topLeft(), QSizeF()) : rect, true, -1, QString(), st);
+    if (clicked) {
+        // next to a label or on a line to write on, the text sits on that line in its size (like Fill & Sign)
+        const tools::TextPlace place = tools::placeText(*m_doc, page, rect.topLeft(), st);
+        if (place.snapped && place.size > 0) st.font.setPointSizeF(place.size);
+        m_view->beginTextBox(page, place.box, true, -1, QString(), st, place.growLeft);
+        return;
+    }
+    m_view->beginTextBox(page, rect, true, -1, QString(), st);
 }
 
 void DocumentTab::onTextBoxCommitted(int page, int replaceIndex, QRectF rect, QString text, QString style) {

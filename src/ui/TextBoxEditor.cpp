@@ -47,11 +47,12 @@ const double kSizes[] = {8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 6
 }  // namespace
 
 TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, const QRectF& box, bool newBox, const QString& text,
-                             const tools::TextStyle& style, const QSizeF& pageSize, QObject* parent)
+                             const tools::TextStyle& style, const QSizeF& pageSize, QObject* parent, int growLeft)
     : QObject(parent), m_page(page), m_replace(replaceIndex), m_style(style), m_pageSize(pageSize) {
     if (m_style.font.pointSizeF() <= 0) m_style.font.setPointSizeF(12);
     // where the box stays while it grows: right-to-left text grows to the left
-    const bool rtl = text.isEmpty() ? QApplication::layoutDirection() == Qt::RightToLeft : text.isRightToLeft();
+    m_fixedSide = growLeft >= 0;  // beside a label the side is known, whatever is typed (also numbers)
+    const bool rtl = m_fixedSide ? growLeft == 1 : text.isEmpty() ? QApplication::layoutDirection() == Qt::RightToLeft : text.isRightToLeft();
     if (newBox) {
         m_width = box.width() > 8 ? box.width() : 0;
         m_rtlAnchor = rtl && m_width == 0;
@@ -81,7 +82,7 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
     edit->onFocusOut = [this] { QTimer::singleShot(0, this, &TextBoxEditor::checkFocus); };
     connect(edit, &QPlainTextEdit::textChanged, this, [this] {
         // the first letters decide which way a new box grows
-        if (m_original.isNull() && m_width == 0) {
+        if (m_original.isNull() && m_width == 0 && !m_fixedSide) {
             const QString t = this->text();
             if (!t.isEmpty()) {
                 const bool rtl = t.isRightToLeft();

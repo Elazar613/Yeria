@@ -29,6 +29,21 @@ struct TextStyle {
 // Adds text as a box above the page (an annotation layer) that can be moved, resized and edited
 // again; `replace` is the index of the text box it replaces, or -1. Returns the box's index.
 int addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString& text, const TextStyle& style, int replace = -1);
+// Where typed text goes for a click on the page, like Acrobat's Fill & Sign: next to a line of
+// text (a label such as "Date:", or a line of underscores) the text sits on that line's baseline
+// in its size; above a drawn line (a field to write on) it sits on the line. `box` has the
+// top-left corner of the new text (no size yet); growLeft says which way it grows: 1 to the
+// left (the field is left of a Hebrew label), 0 to the right, -1 as the typed text decides.
+struct TextPlace {
+    QRectF box;
+    double size = 0;  // 0: keep the user's size
+    int growLeft = -1;
+    bool snapped = false;
+};
+TextPlace placeText(PdfDocument& doc, int page, QPointF click, const TextStyle& style);
+// Points from the top of a text box to the baseline of its first line
+double textBoxBaseline(const TextStyle& style);
+
 // The style kept in a text box (AnnotInfo::layer).
 QString encodeTextStyle(const TextStyle& style);
 bool decodeTextStyle(const QString& data, TextStyle* style);

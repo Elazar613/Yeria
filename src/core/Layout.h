@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QImage>
+#include <QLineF>
 #include <QRectF>
 #include <QString>
 #include <QVector>
@@ -50,6 +51,7 @@ struct Block {
     bool italic = false;
     bool rtl = false;
     QImage image;  // Kind::Image
+    bool background = false;  // Kind::Image: a picture behind the text of the page (a designed page)
     // Kind::Table (text holds all cell text, for searching and counting)
     int rows = 0, cols = 0;
     QVector<double> colWidths;  // points, logical order
@@ -76,6 +78,9 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pages = {}, const Opti
 QVector<WordBox> pageWords(PdfDocument& doc, int page);
 // The lines of a page in reading order (no tables or blocks).
 QVector<Line> pageLines(PdfDocument& doc, int page);
+
+// The horizontal lines drawn on a page (rules, underlines, table borders), view coordinates.
+QVector<QLineF> pageRules(PdfDocument& doc, int page);
 
 // The most common font size of running text (for deciding what a heading is).
 double bodySize(const QVector<Page>& pages);

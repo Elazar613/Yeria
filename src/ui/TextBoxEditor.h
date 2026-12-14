@@ -29,7 +29,7 @@ public:
     // `box`: an existing text box (its place and width stay), or for a new one the point that
     // was clicked (box.size() empty: the box grows with the text) or the box that was drawn.
     TextBoxEditor(QWidget* viewport, int page, int replaceIndex, const QRectF& box, bool newBox, const QString& text, const tools::TextStyle& style,
-                  const QSizeF& pageSize, QObject* parent);
+                  const QSizeF& pageSize, QObject* parent, int growLeft = -1);
     ~TextBoxEditor() override;
 
     int page() const { return m_page; }
@@ -56,6 +56,7 @@ private:
     QPointF m_anchor;      // top-left, or top-right for right-to-left text
     double m_width = 0;    // fixed width (points), or 0: grows with the text
     bool m_rtlAnchor = false;
+    bool m_fixedSide = false;  // grows to one side whatever is typed
     tools::TextStyle m_style;
     QSizeF m_pageSize;
     double m_pxPerPt = 1;

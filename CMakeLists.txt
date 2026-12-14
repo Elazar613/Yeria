@@ -118,6 +118,11 @@ qt_add_executable(yeria-selftest tests/selftest.cpp)
 target_link_libraries(yeria-selftest PRIVATE yeria_core)
 set_target_properties(yeria-selftest PROPERTIES WIN32_EXECUTABLE OFF)
 
+# a test over a private folder of real PDFs (not run in CI)
+qt_add_executable(yeria-corpustest EXCLUDE_FROM_ALL tests/corpustest.cpp)
+target_link_libraries(yeria-corpustest PRIVATE yeria_core Qt6::CorePrivate)
+set_target_properties(yeria-corpustest PROPERTIES WIN32_EXECUTABLE OFF)
+
 # ---------------------------------------------------------------- icon generator (not built by default)
 qt_add_executable(yeria-mkico EXCLUDE_FROM_ALL tools/mkico.cpp)
 target_link_libraries(yeria-mkico PRIVATE Qt6::Gui Qt6::Svg)

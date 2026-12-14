@@ -78,6 +78,32 @@ QString runXml(const QString& text, bool rtl, bool bold, bool italic, double siz
     return QStringLiteral("<w:r><w:rPr>%1</w:rPr><w:t xml:space=\"preserve\">%2</w:t></w:r>").arg(rpr, xml(text));
 }
 
+// A picture behind the text, placed on the page where it was (a background of a designed page);
+// in a paragraph of its own that takes no room.
+QString backgroundXml(int id, const QString& relId, const QRectF& r) {
+    const qint64 x = qint64(r.x() * 12700), y = qint64(r.y() * 12700), cx = qint64(r.width() * 12700), cy = qint64(r.height() * 12700);
+    return QStringLiteral(
+               "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/></w:pPr><w:r><w:drawing>"
+               "<wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"0\" behindDoc=\"1\" locked=\"0\" "
+               "layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+               "<wp:positionH relativeFrom=\"page\"><wp:posOffset>%1</wp:posOffset></wp:positionH>"
+               "<wp:positionV relativeFrom=\"page\"><wp:posOffset>%2</wp:posOffset></wp:positionV>"
+               "<wp:extent cx=\"%3\" cy=\"%4\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/>"
+               "<wp:docPr id=\"%5\" name=\"Picture %5\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>"
+               "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+               "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"%5\" name=\"image%5.png\"/><pic:cNvPicPr/></pic:nvPicPr>"
+               "<pic:blipFill><a:blip r:embed=\"%6\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+               "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"%3\" cy=\"%4\"/></a:xfrm>"
+               "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>"
+               "</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>")
+        .arg(x)
+        .arg(y)
+        .arg(cx)
+        .arg(cy)
+        .arg(id)
+        .arg(relId);
+}
+
 QString imageXml(int id, const QString& relId, double wPt, double hPt) {
     const qint64 cx = qint64(wPt * 12700), cy = qint64(hPt * 12700);  // EMU
     return QStringLiteral(
@@ -225,6 +251,10 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
                 ++imageId;
                 const QString rel = QStringLiteral("rIdImg%1").arg(imageId);
                 media.push_back({rel, png});
+                if (b.background) {
+                    bodyXml += backgroundXml(imageId, rel, b.rect);
+                    continue;
+                }
                 double w = b.rect.width(), h = b.rect.height();
                 if (w > textWidth) {
                     h *= textWidth / w;

@@ -616,11 +616,12 @@ void PdfView::onPageChanged(int page) {
     viewport()->update();
 }
 
-void PdfView::beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style) {
+void PdfView::beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style,
+                           int growLeft) {
     finishTextBox();
     if (!m_doc || page < 0) return;
     m_selAnnot = m_selAnnotPage = -1;
-    auto* ed = new TextBoxEditor(viewport(), page, replaceIndex, box, newBox, text, style, m_doc->pageSize(page), this);
+    auto* ed = new TextBoxEditor(viewport(), page, replaceIndex, box, newBox, text, style, m_doc->pageSize(page), this, growLeft);
     m_boxEditor = ed;
     connect(ed, &TextBoxEditor::changed, this, [this] { viewport()->update(); });
     connect(ed, &TextBoxEditor::finished, this, [this] { QTimer::singleShot(0, this, &PdfView::finishTextBox); });

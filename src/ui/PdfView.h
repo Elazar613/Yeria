@@ -86,7 +86,8 @@ public:
     int selectedAnnotation(int* page) const;
     // typing straight into a text box on the page (see TextBoxEditor); `box` is the clicked point
     // (empty size), the drawn box, or an existing box (newBox false, replaceIndex its annotation)
-    void beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style);
+    void beginTextBox(int page, const QRectF& box, bool newBox, int replaceIndex, const QString& text, const tools::TextStyle& style,
+                      int growLeft = -1);
     void finishTextBox();
     bool textBoxOpen() const { return !m_boxEditor.isNull(); }
     void selectAnnotation(int page, int index);

@@ -478,6 +478,25 @@ void finishTable(Block& t) {
     t.text = text;
 }
 
+}  // namespace
+
+QVector<QLineF> pageRules(PdfDocument& doc, int pageIndex) {
+    QVector<QLineF> out;
+    YERIA_PDFIUM_LOCK;
+    auto core = doc.core();
+    FPDF_PAGE page = core->page(pageIndex);
+    if (!page) return out;
+    const PageGeom geom = core->geom(pageIndex);
+    QVector<Rule> hs, vs;
+    const int n = FPDFPage_CountObjects(page);
+    for (int i = 0; i < n; ++i) collectRules(FPDFPage_GetObject(page, i), QTransform(), geom, hs, vs, 0);
+    if (hs.size() > 4000) return out;
+    for (const Rule& r : mergeRules(hs)) out << QLineF(r.from, r.at, r.to, r.at);
+    return out;
+}
+
+namespace {
+
 // Tables drawn with lines. The glyphs inside them are taken out of `gs`.
 QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>& gs) {
     QVector<Rule> hs, vs;
@@ -788,26 +807,56 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         if (opt.images) {
             const bool hasText = !page.blocks.isEmpty();
             const double pageArea = page.size.width() * page.size.height();
+            // pictures, also those inside groups (form objects), as most design programs make them
+            struct Picture {
+                FPDF_PAGEOBJECT obj;
+                QRectF rect;
+                QTransform outer;  // the groups around it
+            };
+            QVector<Picture> pictures;
+            int invisibleText = 0, visibleText = 0;
+            std::function<void(FPDF_PAGEOBJECT, const QTransform&, int)> walk = [&](FPDF_PAGEOBJECT o, const QTransform& outer, int depth) {
+                QTransform t = outer;
+                FS_MATRIX m{};
+                if (FPDFPageObj_GetMatrix(o, &m)) t = QTransform(m.a, m.b, m.c, m.d, m.e, m.f) * outer;
+                const int type = FPDFPageObj_GetType(o);
+                if (type == FPDF_PAGEOBJ_FORM && depth < 8) {
+                    const int k = FPDFFormObj_CountObjects(o);
+                    for (int j = 0; j < k && pictures.size() < 400; ++j) walk(FPDFFormObj_GetObject(o, j), t, depth + 1);
+                } else if (type == FPDF_PAGEOBJ_TEXT) {
+                    if (FPDFTextObj_GetTextRenderMode(o) == FPDF_TEXTRENDERMODE_INVISIBLE) ++invisibleText;
+                    else ++visibleText;
+                } else if (type == FPDF_PAGEOBJ_IMAGE) {
+                    // an image fills the unit square of its matrix
+                    pictures.push_back({o, geom.toView(t.mapRect(QRectF(0, 0, 1, 1)).normalized()), outer});
+                }
+            };
             const int n = FPDFPage_CountObjects(p);
-            for (int i = 0; i < n; ++i) {
-                FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
-                if (FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_IMAGE) continue;
-                float l, b, r, t;
-                if (!FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) continue;
-                const QRectF vr = geom.toView(QRectF(QPointF(l, b), QPointF(r, t)).normalized());
+            for (int i = 0; i < n && pictures.size() < 400; ++i) walk(FPDFPage_GetObject(p, i), QTransform(), 0);
+            for (const auto& pic : std::as_const(pictures)) {
+                FPDF_PAGEOBJECT o = pic.obj;
+                const QRectF vr = pic.rect.intersected(QRectF(QPointF(0, 0), page.size));
+                if (vr.isEmpty()) continue;
                 if (vr.width() < opt.minImageSize || vr.height() < opt.minImageSize) continue;
-                // a scanned page with a text layer: the text is the content, the scan is not
-                if (hasText && vr.width() * vr.height() > pageArea * 0.8) continue;
+                // a scanned page with a recognized (invisible) text layer: the text is the content, the
+                // scan is not; a designed page (an invitation) with visible text over a picture keeps it
+                const bool scanWithText = hasText && invisibleText > visibleText;
+                if (scanWithText && vr.width() * vr.height() > pageArea * 0.8) continue;
                 FPDF_BITMAP bmp = FPDFImageObj_GetRenderedBitmap(core->doc, p, o);
                 QImage img = toImage(bmp);
                 if (bmp) FPDFBitmap_Destroy(bmp);
                 if (img.isNull()) continue;
+                // the bitmap has the picture's own turn and flip, not those of the groups around it
+                if (pic.outer.m11() < 0 || pic.outer.m22() < 0)
+                    img = img.mirrored(pic.outer.m11() < 0, pic.outer.m22() < 0);
                 const int maxW = int(vr.width() * 150 / 72);  // about 150 dpi is plenty for documents
                 if (img.width() > maxW * 1.3 && maxW > 0) img = img.scaledToWidth(maxW, Qt::SmoothTransformation);
                 Block blk;
                 blk.kind = Block::Kind::Image;
                 blk.rect = vr;
                 blk.image = img;
+                // most of the page, with text over it: a background
+                blk.background = hasText && vr.width() * vr.height() > pageArea * 0.5;
                 page.blocks.push_back(blk);
             }
         }
