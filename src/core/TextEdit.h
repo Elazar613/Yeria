@@ -60,6 +60,23 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
 // Replaces a paragraph, re-wrapping the text to the paragraph's width ("\n" = new line).
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText);
 
+// How a paragraph looks, for changing it like in a word processor (Acrobat's "Format text").
+struct ParagraphFormat {
+    QString family;            // an installed font
+    double size = 12;          // points
+    QColor color = Qt::black;
+    bool bold = false, italic = false, underline = false;
+    Qt::Alignment align = Qt::AlignLeft;  // AlignLeft, AlignHCenter or AlignRight (on the page, not mirrored)
+    double lineSpacing = 0;    // baseline to baseline, points (0: the paragraph's own)
+    QPointF offset;            // moves the paragraph (points)
+    double width = 0;          // the width lines wrap at (0: the paragraph's own)
+};
+// What the paragraph looks like now (the closest installed font when its own is not installed).
+ParagraphFormat formatOf(const Paragraph& para);
+// Rewrites the paragraph with `text` in `format` (one undoable step). Text that is not changed
+// keeps its place when only the format changes.
+EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText, const ParagraphFormat& format);
+
 // Bidi helpers for text stored in visual order (as PDF text objects are).
 // `rtlBase` is the paragraph direction; the conversion is its own inverse.
 QString reorder(const QString& s, bool rtlBase);

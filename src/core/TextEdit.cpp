@@ -9,6 +9,7 @@
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QImage>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTextBoundaryFinder>
 #include <QTextOption>
@@ -248,7 +249,12 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
             double l, r, b, t;
             const bool box = FPDFText_GetCharBox(tp, i, &l, &r, &b, &t) && r > l;
             const double cx = (l + r) / 2, cy = (b + t) / 2;
-            const bool inLine = box && cy > mid - half && cy < mid + half && cx > pdfRect.left() - 1 && cx < pdfRect.right() + 1;
+            // on the line: by the baseline the letter stands on (a comma or a quote mark sits low or
+            // high, so the middle of its box is far from the middle of the line)
+            double ox = 0, oy = 0;
+            const bool origin = FPDFText_GetCharOrigin(tp, i, &ox, &oy);
+            const bool onBaseline = origin ? std::abs(oy - h.m.f) < std::max(1.0, h.size * 0.3) : (cy > mid - half && cy < mid + half);
+            const bool inLine = box && onBaseline && cx > pdfRect.left() - 1 && cx < pdfRect.right() + 1;
             if (c.isSpace() || FPDFText_IsGenerated(tp, i) == 1 || !inLine || c.unicode() < 32) {
                 if (!words.last().isEmpty()) words.push_back({});
                 continue;
@@ -268,10 +274,12 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
         QStringList parts;
         for (const auto& pw : placed) parts << pw.second;
         const QString fromLayer = parts.join(' ');
-        // same letters (in any order: objects may report right-to-left words either way)
+        // same letters (in any order: objects may report right-to-left words either way);
+        // invisible direction marks (Word puts them around punctuation) do not count
+        static const QRegularExpression marks(QStringLiteral("[\\s\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{061C}]"));
         QString a = fromLayer, b = visual;
-        a.remove(' ');
-        b.remove(' ');
+        a.remove(marks);
+        b.remove(marks);
         std::sort(a.begin(), a.end());
         std::sort(b.begin(), b.end());
         if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
@@ -519,6 +527,13 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
             }
             flush(piece, x0);
         }
+        // drawn lines (an underline): moved over as they are (they use no fonts)
+        for (int i = FPDFPage_CountObjects(sp) - 1; i >= 0; --i) {
+            FPDF_PAGEOBJECT o = FPDFPage_GetObject(sp, i);
+            if (FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_PATH || !FPDFPage_RemoveObject(sp, o)) continue;
+            FPDFPageObj_Transform(o, m[0], m[1], m[2], m[3], m[4], m[5]);
+            FPDFPage_InsertObject(target, o);
+        }
         FPDF_ClosePage(sp);
         FPDFPage_Delete(core->doc, scratch);
     } else {
@@ -541,18 +556,18 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
 
 // Paints lines of text (logical order), one per baseline, `spacing` apart.
 StampItem typesetItem(int page, const QStringList& lines, const QFont& font, double size, const QColor& color, bool rtl,
-                      double left, double width, double firstBaseline, double spacing, bool alignRight) {
+                      double left, double width, double firstBaseline, double spacing, Qt::Alignment align) {
     const QFontMetricsF fm = pointMetrics(font, size);
     StampItem it;
     it.page = page;
     it.viewRect = QRectF(left, firstBaseline - fm.ascent(), width, (lines.size() - 1) * spacing + fm.ascent() + fm.descent());
     const double lineH = fm.ascent() + fm.descent();
-    it.paint = [lines, font, size, color, rtl, spacing, lineH, alignRight](QPainter& p, const QSizeF& sz) {
+    it.paint = [lines, font, size, color, rtl, spacing, lineH, align](QPainter& p, const QSizeF& sz) {
         p.setFont(stampFont(font, size));
         p.setPen(color);
         p.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
         // absolute: Qt would otherwise swap left and right in right-to-left text
-        QTextOption opt(Qt::AlignTop | Qt::AlignAbsolute | (alignRight ? Qt::AlignRight : Qt::AlignLeft));
+        QTextOption opt(Qt::AlignTop | Qt::AlignAbsolute | (align & Qt::AlignHorizontal_Mask));
         opt.setUseDesignMetrics(true);  // exact (fractional) advances
         opt.setWrapMode(QTextOption::NoWrap);
         opt.setTextDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
@@ -621,7 +636,8 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
     const double left = line.rtl ? line.viewRect.right() - width + 1 : line.viewRect.left() - 1;
     doc.checkpoint(tr("Edit text"));
     if (!placeTypeset(doc, line.page,
-                      typesetItem(line.page, {newText}, font, line.fontSize, line.color, line.rtl, left, width, line.baselineY, 0, line.rtl),
+                      typesetItem(line.page, {newText}, font, line.fontSize, line.color, line.rtl, left, width, line.baselineY, 0,
+                                  line.rtl ? Qt::AlignRight : Qt::AlignLeft),
                       line.objects, simpleScript(newText)))
         return EditResult::Failed;
     doc.notifyPageChanged(line.page);
@@ -632,6 +648,16 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
 Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
     Paragraph para;
     TextLine first = lineAt(doc, page, viewPos, true);
+    // a click beside the words (the end of a short line, between two lines): the nearest line
+    // around it, as people expect from a word processor
+    if (!first.valid()) {
+        static const QPointF around[] = {{0, -3}, {0, 3}, {-8, 0}, {8, 0}, {-20, 0}, {20, 0}, {-40, 0}, {40, 0}, {0, -6},
+                                       {0, 6}, {-70, 0}, {70, 0}, {-110, 0}, {110, 0}, {-160, 0}, {160, 0}};
+        for (const QPointF& d : around) {
+            first = lineAt(doc, page, viewPos + d, true);
+            if (first.valid()) break;
+        }
+    }
     if (!first.valid()) return para;
     const double size = first.fontSize;
     // a line of the same block at height y: probed at several points along the reference line
@@ -647,6 +673,8 @@ Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
     };
     auto sameBlock = [&](const TextLine& b) {
         if (!b.valid() || std::abs(b.fontSize - size) > size * 0.15) return false;
+        // a bullet or a number alone is not a line of the paragraph
+        if (b.viewRect.width() < size * 1.5 || std::none_of(b.text.cbegin(), b.text.cend(), [](QChar c) { return c.isLetter(); })) return false;
         // aligned on either side (right-aligned, left-aligned or justified text)
         return std::abs(b.viewRect.right() - first.viewRect.right()) < size * 3 || std::abs(b.viewRect.left() - first.viewRect.left()) < size * 3;
     };
@@ -661,6 +689,13 @@ Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
     }
     if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
         fprintf(stderr, "paragraphAt: baseline=%.1f size=%.1f rtl=%d spacing=%.1f\n", first.baselineY, size, int(first.rtl), spacing);
+    // where a paragraph ends: a line ending with ":" or ";" (a list follows, or an item ends), or
+    // the next line starting an item of a numbered or bulleted list
+    static const QRegularExpression item(QStringLiteral("^(\\d{1,3}|[a-zA-Z]|[\\x{05D0}-\\x{05EA}]{1,2})[.)]\\s|^[\\x{2022}\\x{25CF}\\x{25AA}\\x{25A0}\\x{2013}\\-*]\\s"));
+    auto endsPara = [](const TextLine& l) {
+        const QString t = l.text.trimmed();
+        return t.endsWith(QLatin1Char(':')) || t.endsWith(QLatin1Char(';'));
+    };
     QVector<TextLine> lines{first};
     if (spacing >= size * 0.9) {
         for (int dir : {-1, 1}) {
@@ -668,6 +703,9 @@ Paragraph paragraphAt(PdfDocument& doc, int page, QPointF viewPos) {
             for (int k = 0; k < 80; ++k) {
                 TextLine n = probe(cur, cur.baselineY - size * 0.3 + dir * spacing);
                 if (!sameBlock(n) || std::abs(std::abs(n.baselineY - cur.baselineY) - spacing) > spacing * 0.15) break;
+                const TextLine& upper = dir < 0 ? n : cur;
+                const TextLine& lower = dir < 0 ? cur : n;
+                if (endsPara(upper) || item.match(lower.text).hasMatch()) break;
                 if (dir < 0) lines.prepend(n);
                 else lines.append(n);
                 cur = n;
@@ -723,8 +761,72 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
         core->closePage(para.page());
     } else if (!placeTypeset(doc, para.page(),
                              typesetItem(para.page(), lines, font, first.fontSize, first.color, para.rtl, para.viewRect.left() - 1, width + 2,
-                                         first.baselineY, para.lineSpacing, para.alignRight),
+                                         first.baselineY, para.lineSpacing, para.alignRight ? Qt::AlignRight : Qt::AlignLeft),
                              remove, simpleScript(newText))) {
+        return EditResult::Failed;
+    }
+    doc.notifyPageChanged(para.page());
+    return EditResult::NewFont;
+}
+
+ParagraphFormat formatOf(const Paragraph& para) {
+    ParagraphFormat f;
+    if (!para.valid()) return f;
+    const TextLine& first = para.lines.first();
+    const QFont font = similarFont(first);
+    f.family = font.family();
+    f.size = first.fontSize;
+    f.color = first.color.isValid() ? first.color : QColor(Qt::black);
+    f.bold = first.bold;
+    f.italic = first.italic;
+    f.align = para.alignRight ? Qt::AlignRight : Qt::AlignLeft;
+    f.lineSpacing = para.lineSpacing;
+    f.width = para.viewRect.width();
+    return f;
+}
+
+EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newTextIn, const ParagraphFormat& f) {
+    if (!para.valid()) return EditResult::Failed;
+    QString text = newTextIn;
+    text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    text = text.trimmed();
+    const TextLine& first = para.lines.first();
+    QFont font(f.family.isEmpty() ? similarFont(first).family() : f.family);
+    font.setBold(f.bold);
+    font.setItalic(f.italic);
+    font.setUnderline(f.underline);
+    const double size = f.size > 0 ? f.size : first.fontSize;
+    const QFontMetricsF fm = pointMetrics(font, size);
+    const double spacing = f.lineSpacing > 0 ? f.lineSpacing : (para.lines.size() > 1 ? para.lineSpacing : size * 1.2);
+    QVector<int> remove;
+    for (const TextLine& l : para.lines) remove += l.objects;
+    // one line stays one line (it grows from its reading side); a paragraph wraps at its width
+    const bool oneLine = para.lines.size() == 1 && !text.contains('\n') && f.width <= para.viewRect.width() + 0.5;
+    double width = f.width > 0 ? f.width : para.viewRect.width();
+    QStringList lines;
+    if (oneLine) {
+        lines << text;
+        width = std::max(width, fm.horizontalAdvance(text) + 2);
+    } else {
+        lines = wrapText(text, fm, width * 0.98);
+    }
+    // where it goes: the edge the text is aligned to stays put
+    double left = para.viewRect.left() - 1;
+    if (oneLine && para.rtl) left = para.viewRect.right() - width + 1;
+    if ((f.align & Qt::AlignHorizontal_Mask) == Qt::AlignHCenter) left = para.viewRect.center().x() - width / 2;
+    left += f.offset.x();
+    const double baseline = first.baselineY + f.offset.y();
+    doc.checkpoint(QCoreApplication::translate("TextEdit", "Format text"));
+    if (text.isEmpty()) {
+        YERIA_PDFIUM_LOCK;
+        auto core = doc.core();
+        FPDF_PAGE p = core->page(para.page());
+        removeObjects(p, remove);
+        FPDFPage_GenerateContent(p);
+        core->closePage(para.page());
+    } else if (!placeTypeset(doc, para.page(),
+                             typesetItem(para.page(), lines, font, size, f.color, para.rtl, left, width + 2, baseline, spacing, f.align),
+                             remove, simpleScript(text))) {
         return EditResult::Failed;
     }
     doc.notifyPageChanged(para.page());

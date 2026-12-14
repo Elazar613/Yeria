@@ -231,7 +231,7 @@ private:
     void beginTextEdit(const textedit::Paragraph& para);
     void endTextEdit(bool commit);
     void placeTextEditor();
-    QPointer<QPlainTextEdit> m_textEditor;
+    QPointer<class ParagraphEditor> m_textEditor;
     QPointer<class TextBoxEditor> m_boxEditor;
     int m_formHoverPage = -1;  // the page whose form field the mouse is over
     textedit::Paragraph m_editPara;

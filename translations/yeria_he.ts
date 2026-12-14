@@ -137,6 +137,10 @@ Enter the password to open it:</source>
         <source>Edit text</source>
         <translation>עריכת טקסט</translation>
     </message>
+    <message>
+        <source>Format text</source>
+        <translation>עיצוב טקסט</translation>
+    </message>
 </context>
 <context>
     <name>yeria</name>
@@ -4259,6 +4263,127 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     </message>
 </context>
 <context>
+    <name>yeria::ParagraphEditor</name>
+    <message>
+        <source>Text on the page</source>
+        <translation>הטקסט שבדף</translation>
+    </message>
+    <message>
+        <source>Text formatting</source>
+        <translation>עיצוב הטקסט</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>גופן</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>גודל הטקסט</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <comment>bold</comment>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>Bold (Ctrl+B)</source>
+        <translation>מודגש (Ctrl+B)</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <comment>italic</comment>
+        <translation>I</translation>
+    </message>
+    <message>
+        <source>Italic (Ctrl+I)</source>
+        <translation>נטוי (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Underline (Ctrl+U)</source>
+        <translation>קו תחתון (Ctrl+U)</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>צבע הטקסט</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>שחור</translation>
+    </message>
+    <message>
+        <source>Dark blue</source>
+        <translation>כחול כהה</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>כתום</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>סגול</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>אפור</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>לבן</translation>
+    </message>
+    <message>
+        <source>More colours...</source>
+        <translation>צבעים נוספים...</translation>
+    </message>
+    <message>
+        <source>Align right (Ctrl+R)</source>
+        <translation>יישור לימין (Ctrl+R)</translation>
+    </message>
+    <message>
+        <source>Centre (Ctrl+E)</source>
+        <translation>מרכוז (Ctrl+E)</translation>
+    </message>
+    <message>
+        <source>Align left (Ctrl+L)</source>
+        <translation>יישור לשמאל (Ctrl+L)</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>מרווח בין שורות</translation>
+    </message>
+    <message>
+        <source>Spacing as it is</source>
+        <translation>מרווח כמו שהוא</translation>
+    </message>
+    <message>
+        <source>Move: drag this button, or Alt+arrow keys</source>
+        <translation>הזזה: גוררים את הכפתור הזה, או Alt+חצים</translation>
+    </message>
+    <message>
+        <source>Delete this text</source>
+        <translation>מחיקת הטקסט הזה</translation>
+    </message>
+    <message>
+        <source>Keep the change (Enter)</source>
+        <translation>שמירת השינוי (Enter)</translation>
+    </message>
+    <message>
+        <source>Cancel (Esc)</source>
+        <translation>ביטול (Esc)</translation>
+    </message>
+</context>
+<context>
     <name>yeria::PdfDocument</name>
     <message>
         <source>Rotate pages</source>
@@ -4342,10 +4467,6 @@ Open it in your browser?</source>
         <translation>אין כאן טקסט. כדי לערוך, לוחצים על שורת טקסט.</translation>
     </message>
     <message>
-        <source>Type the new text and press Enter. Esc cancels.</source>
-        <translation>מקלידים את הטקסט החדש ולוחצים Enter. ‏Esc מבטל.</translation>
-    </message>
-    <message>
         <source>Text changed</source>
         <translation>הטקסט שונה</translation>
     </message>
@@ -4362,16 +4483,24 @@ Open it in your browser?</source>
         <translation>לא ניתן לשנות את הטקסט הזה.</translation>
     </message>
     <message>
-        <source>Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.</source>
-        <translation>עורכים את הפסקה ולוחצים Enter (‏Shift+Enter מתחיל שורה חדשה). ‏Esc מבטל.</translation>
-    </message>
-    <message>
         <source>Text changed and re-wrapped to the paragraph width.</source>
         <translation>הטקסט שונה וסודר מחדש ברוחב הפסקה.</translation>
     </message>
     <message>
         <source>Type the text. Enter starts a new line; Esc or a click outside the box finishes.</source>
         <translation>מקלידים את הטקסט. Enter מתחיל שורה חדשה; Esc או לחיצה מחוץ לתיבה מסיימים.</translation>
+    </message>
+    <message>
+        <source>Edit the paragraph and press Enter (Shift+Enter starts a new line). The bar above changes its look. Esc cancels.</source>
+        <translation>עורכים את הפסקה ולוחצים Enter (Shift+Enter מתחיל שורה חדשה). הסרגל שמעל משנה את המראה. Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Type the new text and press Enter. The bar above changes its look. Esc cancels.</source>
+        <translation>מקלידים את הטקסט החדש ולוחצים Enter. הסרגל שמעל משנה את המראה. Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Text deleted</source>
+        <translation>הטקסט נמחק</translation>
     </message>
 </context>
 <context>

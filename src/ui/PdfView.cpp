@@ -1,5 +1,7 @@
 ﻿#include "ui/PdfView.h"
 
+#include "ui/ParagraphEditor.h"
+
 #include "app/Settings.h"
 #include "core/RenderWorker.h"
 #include "core/Tools.h"
@@ -1005,98 +1007,41 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
 }
 
 // ------------------------------------------------------------------ in-place text editing
-namespace {
-// Text box over a line or paragraph: Enter keeps the text, Shift+Enter starts a new line,
-// Esc cancels, clicking elsewhere keeps the text.
-class TextBlockEditor : public QPlainTextEdit {
-public:
-    using QPlainTextEdit::QPlainTextEdit;
-    std::function<void()> onCommit, onCancel;
-protected:
-    void keyPressEvent(QKeyEvent* e) override {
-        if (e->key() == Qt::Key_Escape && onCancel) return onCancel();
-        if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && !(e->modifiers() & Qt::ShiftModifier) && onCommit)
-            return onCommit();
-        QPlainTextEdit::keyPressEvent(e);
-    }
-    void focusOutEvent(QFocusEvent* e) override {
-        QPlainTextEdit::focusOutEvent(e);
-        if (e->reason() != Qt::PopupFocusReason && e->reason() != Qt::ActiveWindowFocusReason && onCommit) onCommit();
-    }
-};
-}  // namespace
-
 void PdfView::beginTextEdit(const textedit::Paragraph& para) {
     m_editPara = para;
-    const textedit::TextLine& line = para.lines.first();
-    auto* ed = new TextBlockEditor(viewport());
+    auto* ed = new ParagraphEditor(
+        viewport(), para, [this, page = para.page()](const QRectF& r) { return toViewport(page, r); }, [this] { return pxPerPt(); }, this);
     m_textEditor = ed;
-    QFont f(line.fontFamily.isEmpty() ? font().family() : line.fontFamily);
-    f.setBold(line.bold);
-    f.setItalic(line.italic);
-    f.setPixelSize(std::max(6, int(std::lround(line.fontSize * pxPerPt()))));
-    ed->setFont(f);
-    ed->setLayoutDirection(para.rtl ? Qt::RightToLeft : Qt::LeftToRight);
-    QTextOption opt = ed->document()->defaultTextOption();
-    opt.setTextDirection(para.rtl ? Qt::RightToLeft : Qt::LeftToRight);
-    opt.setAlignment(para.rtl ? Qt::AlignRight : Qt::AlignLeft);
-    ed->document()->setDefaultTextOption(opt);
-    ed->document()->setDocumentMargin(1);
-    ed->setLineWrapMode(para.lines.size() > 1 ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
-    ed->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    ed->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    ed->setFrameShape(QFrame::NoFrame);
-    QPalette pal = ed->palette();
-    pal.setColor(QPalette::Base, Qt::white);
-    pal.setColor(QPalette::Text, line.color.isValid() ? line.color : QColor(Qt::black));
-    ed->setPalette(pal);
-    ed->setStyleSheet(QStringLiteral("QPlainTextEdit { border: 1px solid palette(highlight); background: white; }"));
-    ed->setPlainText(para.text);
-    ed->onCommit = [this] { endTextEdit(true); };
-    ed->onCancel = [this] { endTextEdit(false); };
-    connect(ed, &QPlainTextEdit::textChanged, this, [this] { placeTextEditor(); });
-    placeTextEditor();
-    ed->show();
-    ed->setFocus();
-    ed->selectAll();
-    emit statusMessage(para.lines.size() > 1 ? tr("Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.")
-                                             : tr("Type the new text and press Enter. Esc cancels."));
+    connect(ed, &ParagraphEditor::finished, this, [this](bool commit) { endTextEdit(commit); });
+    emit statusMessage(para.lines.size() > 1
+                           ? tr("Edit the paragraph and press Enter (Shift+Enter starts a new line). The bar above changes its look. Esc cancels.")
+                           : tr("Type the new text and press Enter. The bar above changes its look. Esc cancels."));
 }
 
 void PdfView::placeTextEditor() {
-    if (!m_textEditor) return;
-    const QRectF r = toViewport(m_editPara.page(), m_editPara.viewRect);
-    const QFontMetrics fm(m_textEditor->font());
-    const int pad = 8;
-    int w = int(r.width()) + pad;
-    if (m_editPara.lines.size() == 1) {  // one line grows with its text
-        int textW = 0;
-        for (const QString& l : m_textEditor->toPlainText().split('\n')) textW = std::max(textW, fm.horizontalAdvance(l));
-        w = std::max(w, textW + fm.averageCharWidth() * 3 + pad);
-    }
-    int lines = 0;
-    for (QTextBlock b = m_textEditor->document()->begin(); b.isValid(); b = b.next()) lines += std::max(1, b.layout() ? b.layout()->lineCount() : 1);
-    const int h = std::max(int(r.height()) + 6, lines * fm.lineSpacing() + 8);
-    QRect g(0, 0, w, h);
-    const int top = m_editPara.lines.size() == 1 ? int(r.center().y() - h / 2.0) : int(r.top()) - 3;
-    if (m_editPara.rtl) g.moveTopRight(QPoint(int(r.right()) + pad / 2, top));
-    else g.moveTopLeft(QPoint(int(r.left()) - pad / 2, top));
-    if (m_textEditor->geometry() != g) m_textEditor->setGeometry(g);
+    if (m_textEditor) m_textEditor->place();
 }
 
 void PdfView::endTextEdit(bool commit) {
     if (!m_textEditor) return;
-    QPlainTextEdit* ed = m_textEditor;
+    ParagraphEditor* ed = m_textEditor;
     m_textEditor = nullptr;  // focus-out fires again while the editor goes away
-    const QString text = ed->toPlainText();
-    ed->hide();
+    const QString text = ed->text();
+    const bool styled = ed->formatChanged();
+    const textedit::ParagraphFormat fmt = ed->format();
     ed->deleteLater();
     setFocus();
-    if (!commit || !m_doc || text.trimmed() == m_editPara.text) return;
-    switch (textedit::replaceParagraph(*m_doc, m_editPara, text)) {
+    if (!commit || !m_doc) return;
+    if (!styled && text.trimmed() == m_editPara.text) return;
+    // only the words changed: the document's own font is kept where it can be
+    const textedit::EditResult r = styled ? textedit::replaceParagraph(*m_doc, m_editPara, text, fmt)
+                                          : textedit::replaceParagraph(*m_doc, m_editPara, text);
+    switch (r) {
     case textedit::EditResult::SameFont: emit statusMessage(tr("Text changed")); break;
     case textedit::EditResult::NewFont:
-        emit statusMessage(m_editPara.lines.size() > 1 || text.contains('\n')
+        emit statusMessage(text.trimmed().isEmpty() ? tr("Text deleted")
+                           : styled                 ? tr("Text changed")
+                           : m_editPara.lines.size() > 1 || text.contains('\n')
                                ? tr("Text changed and re-wrapped to the paragraph width.")
                                : tr("Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font."));
         break;

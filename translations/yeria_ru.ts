@@ -138,6 +138,10 @@ Enter the password to open it:</source>
         <source>Edit text</source>
         <translation>Редактировать текст</translation>
     </message>
+    <message>
+        <source>Format text</source>
+        <translation>Формат текста</translation>
+    </message>
 </context>
 <context>
     <name>yeria</name>
@@ -4294,6 +4298,127 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     </message>
 </context>
 <context>
+    <name>yeria::ParagraphEditor</name>
+    <message>
+        <source>Text on the page</source>
+        <translation>Текст на странице</translation>
+    </message>
+    <message>
+        <source>Text formatting</source>
+        <translation>Оформление текста</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Шрифт</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Размер текста</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <comment>bold</comment>
+        <translation>Ж</translation>
+    </message>
+    <message>
+        <source>Bold (Ctrl+B)</source>
+        <translation>Полужирный (Ctrl+B)</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <comment>italic</comment>
+        <translation>К</translation>
+    </message>
+    <message>
+        <source>Italic (Ctrl+I)</source>
+        <translation>Курсив (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Underline (Ctrl+U)</source>
+        <translation>Подчёркнутый (Ctrl+U)</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>Цвет текста</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Dark blue</source>
+        <translation>Тёмно-синий</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёный</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Оранжевый</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>Серый</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Белый</translation>
+    </message>
+    <message>
+        <source>More colours...</source>
+        <translation>Другие цвета...</translation>
+    </message>
+    <message>
+        <source>Align right (Ctrl+R)</source>
+        <translation>По правому краю (Ctrl+R)</translation>
+    </message>
+    <message>
+        <source>Centre (Ctrl+E)</source>
+        <translation>По центру (Ctrl+E)</translation>
+    </message>
+    <message>
+        <source>Align left (Ctrl+L)</source>
+        <translation>По левому краю (Ctrl+L)</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>Междустрочный интервал</translation>
+    </message>
+    <message>
+        <source>Spacing as it is</source>
+        <translation>Интервал как есть</translation>
+    </message>
+    <message>
+        <source>Move: drag this button, or Alt+arrow keys</source>
+        <translation>Переместить: перетащите эту кнопку или Alt+стрелки</translation>
+    </message>
+    <message>
+        <source>Delete this text</source>
+        <translation>Удалить этот текст</translation>
+    </message>
+    <message>
+        <source>Keep the change (Enter)</source>
+        <translation>Сохранить изменение (Enter)</translation>
+    </message>
+    <message>
+        <source>Cancel (Esc)</source>
+        <translation>Отмена (Esc)</translation>
+    </message>
+</context>
+<context>
     <name>yeria::PdfDocument</name>
     <message>
         <source>Rotate pages</source>
@@ -4377,10 +4502,6 @@ Open it in your browser?</source>
         <translation>Здесь нет текста. Щёлкните по строке текста, чтобы изменить её.</translation>
     </message>
     <message>
-        <source>Type the new text and press Enter. Esc cancels.</source>
-        <translation>Введите новый текст и нажмите Enter. Esc — отмена.</translation>
-    </message>
-    <message>
         <source>Text changed</source>
         <translation>Текст изменён</translation>
     </message>
@@ -4397,16 +4518,24 @@ Open it in your browser?</source>
         <translation>Не удалось изменить этот текст.</translation>
     </message>
     <message>
-        <source>Edit the paragraph and press Enter (Shift+Enter starts a new line). Esc cancels.</source>
-        <translation>Измените абзац и нажмите Enter (Shift+Enter — новая строка). Esc — отмена.</translation>
-    </message>
-    <message>
         <source>Text changed and re-wrapped to the paragraph width.</source>
         <translation>Текст изменён и заново разбит на строки по ширине абзаца.</translation>
     </message>
     <message>
         <source>Type the text. Enter starts a new line; Esc or a click outside the box finishes.</source>
         <translation>Введите текст. Enter — новая строка; Esc или щелчок вне блока завершает ввод.</translation>
+    </message>
+    <message>
+        <source>Edit the paragraph and press Enter (Shift+Enter starts a new line). The bar above changes its look. Esc cancels.</source>
+        <translation>Измените абзац и нажмите Enter (Shift+Enter — новая строка). Панель сверху меняет оформление. Esc — отмена.</translation>
+    </message>
+    <message>
+        <source>Type the new text and press Enter. The bar above changes its look. Esc cancels.</source>
+        <translation>Введите новый текст и нажмите Enter. Панель сверху меняет оформление. Esc — отмена.</translation>
+    </message>
+    <message>
+        <source>Text deleted</source>
+        <translation>Текст удалён</translation>
     </message>
 </context>
 <context>

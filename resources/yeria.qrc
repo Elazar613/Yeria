@@ -43,6 +43,11 @@
     <file>icons/accessible.svg</file>
     <file>icons/archive.svg</file>
     <file>icons/wand.svg</file>
+    <file>icons/line-height.svg</file>
+    <file>icons/arrows-move.svg</file>
+    <file>icons/align-right.svg</file>
+    <file>icons/align-center.svg</file>
+    <file>icons/align-left.svg</file>
     <file>icons/stamp.svg</file>
     <file>icons/mail.svg</file>
     <file>icons/volume.svg</file>

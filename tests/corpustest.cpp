@@ -17,6 +17,7 @@
 #include "core/Layout.h"
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
+#include "core/TextEdit.h"
 #include "core/Tools.h"
 
 #include <QDir>
@@ -388,6 +389,21 @@ int fill(const QString& labelsJson, const QString& valuesJson, const QString& ou
     return 0;
 }
 
+// ---------------------------------------------------------------- para (what Edit text takes at a point)
+int para(const QString& file, int page, double x, double y) {
+    PdfDocument::OpenStatus st;
+    auto doc = PdfDocument::open(file, {}, &st);
+    if (!doc) return 1;
+    const auto pa = textedit::paragraphAt(*doc, page, QPointF(x, y));
+    printf("paragraph: %d line(s), rtl=%d alignRight=%d spacing=%.1f rect=%.0f,%.0f %.0fx%.0f\n", int(pa.lines.size()), int(pa.rtl),
+           int(pa.alignRight), pa.lineSpacing, pa.viewRect.x(), pa.viewRect.y(), pa.viewRect.width(), pa.viewRect.height());
+    for (const auto& l : pa.lines)
+        printf("  line rtl=%d objs=%d font=%s size=%.1f rect=%.0f,%.0f %.0fx%.0f [%s]\n", int(l.rtl), int(l.objects.size()), qPrintable(l.fontFamily),
+               l.fontSize, l.viewRect.x(), l.viewRect.y(), l.viewRect.width(), l.viewRect.height(), qPrintable(l.text));
+    printf("text: [%s]\n", qPrintable(pa.text));
+    return 0;
+}
+
 // ---------------------------------------------------------------- columns (reading order)
 // Pages where the reading order is not simply top to bottom (columns read one after the other),
 // with the first lines in the order they are read.
@@ -486,6 +502,7 @@ int main(int argc, char** argv) {
     if (a.size() >= 4 && a[1] == QLatin1String("labels")) return findLabels(a[2], a[3]);
     if (a.size() >= 4 && a[1] == QLatin1String("fields")) return fields(a[2], a[3]);
     if (a.size() >= 3 && a[1] == QLatin1String("columns")) return columns(a[2]);
+    if (a.size() >= 6 && a[1] == QLatin1String("para")) return para(a[2], a[3].toInt(), a[4].toDouble(), a[5].toDouble());
     if (a.size() >= 5 && a[1] == QLatin1String("fill")) return fill(a[2], a[3], a[4], a.size() >= 6 ? a[5] : QString());
     printf("usage: yeria-corpustest labels <folder> <labels.json> | fill <labels.json> <values.json> <outdir> [<folder>]\n");
     return 2;
