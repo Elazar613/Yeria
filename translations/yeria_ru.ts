@@ -345,6 +345,18 @@ Enter the password to open it:</source>
         <source>in the folder "%1"</source>
         <translation>в папке «%1»</translation>
     </message>
+    <message>
+        <source>Edit with Yeria</source>
+        <translation>Изменить в Yeria</translation>
+    </message>
+    <message>
+        <source>Yeria</source>
+        <translation>Yeria</translation>
+    </message>
+    <message>
+        <source>Edit PDF files, forms and signatures</source>
+        <translation>Редактирование PDF, форм и подписей</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -4404,14 +4416,6 @@ Open it in your browser?</source>
         <translation>Открывать документы из прошлого сеанса</translation>
     </message>
     <message>
-        <source>Make Yeria the default PDF app...</source>
-        <translation>Сделать Yeria программой по умолчанию для PDF...</translation>
-    </message>
-    <message>
-        <source>Yeria was registered. Windows will now open the Default apps settings - choose Yeria for .pdf files.</source>
-        <translation>Yeria зарегистрирована. Сейчас откроются параметры приложений по умолчанию — выберите Yeria для файлов .pdf.</translation>
-    </message>
-    <message>
         <source>View</source>
         <translation>Вид</translation>
     </message>
@@ -4474,6 +4478,30 @@ Open it in your browser?</source>
     <message>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Windows Settings opens now. Next to ".pdf", choose another program (for example Microsoft Edge).</source>
+        <translation>Сейчас откроются параметры Windows. Рядом с ".pdf" выберите другую программу (например, Microsoft Edge).</translation>
+    </message>
+    <message>
+        <source>Windows does not let a program make itself the default: Windows Settings opens now. Click "Set default" at the top (or next to ".pdf" choose Yeria).</source>
+        <translation>Windows не позволяет программе самой стать программой по умолчанию: сейчас откроются параметры Windows. Нажмите «Установить по умолчанию» вверху (или рядом с ".pdf" выберите Yeria).</translation>
+    </message>
+    <message>
+        <source>Add "Edit with Yeria" to the right-click menu of PDF files</source>
+        <translation>Добавить «Изменить в Yeria» в контекстное меню PDF-файлов</translation>
+    </message>
+    <message>
+        <source>Done. Right-click a PDF file: "Edit with Yeria" is there (in Windows 11, under "Show more options"), and so is Yeria in "Open with".</source>
+        <translation>Готово. Щёлкните PDF-файл правой кнопкой: там есть «Изменить в Yeria» (в Windows 11 — в «Показать дополнительные параметры»), и Yeria есть в «Открыть с помощью».</translation>
+    </message>
+    <message>
+        <source>Stop opening PDF files with Yeria...</source>
+        <translation>Не открывать PDF в Yeria...</translation>
+    </message>
+    <message>
+        <source>Open PDF files with Yeria (set as default)...</source>
+        <translation>Открывать PDF в Yeria (по умолчанию)...</translation>
     </message>
 </context>
 <context>

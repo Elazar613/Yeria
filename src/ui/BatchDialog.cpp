@@ -250,7 +250,12 @@ void BatchDialog::start() {
         m_watermark->setFocus();
         return;
     }
-    const QString folder = QDir::fromNativeSeparators(m_folder->text().trimmed());
+    QString folder = QDir::fromNativeSeparators(m_folder->text().trimmed());
+    // just a name ("results"): next to the files, not wherever Yeria happens to run from
+    if (!folder.isEmpty() && QDir::isRelativePath(folder) && m_list->count() > 0) {
+        folder = QDir::cleanPath(QDir(QFileInfo(m_list->item(0)->data(Qt::UserRole).toString()).absolutePath()).filePath(folder));
+        m_folder->setText(QDir::toNativeSeparators(folder));
+    }
     if (folder.isEmpty() || !QDir().mkpath(folder)) {
         QMessageBox::warning(this, windowTitle(), tr("The folder for the results cannot be created. Choose another folder."));
         return;

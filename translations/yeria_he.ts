@@ -344,6 +344,18 @@ Enter the password to open it:</source>
         <source>in the folder "%1"</source>
         <translation>בתיקייה "%1"</translation>
     </message>
+    <message>
+        <source>Edit with Yeria</source>
+        <translation>ערוך עם יריעה</translation>
+    </message>
+    <message>
+        <source>Yeria</source>
+        <translation>יריעה</translation>
+    </message>
+    <message>
+        <source>Edit PDF files, forms and signatures</source>
+        <translation>עריכת קובצי PDF, טפסים וחתימות</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -4369,14 +4381,6 @@ Open it in your browser?</source>
         <translation>פתיחה מחדש של המסמכים מההפעלה הקודמת</translation>
     </message>
     <message>
-        <source>Make Yeria the default PDF app...</source>
-        <translation>הגדרת יריעה כתוכנת ברירת המחדל ל-PDF...</translation>
-    </message>
-    <message>
-        <source>Yeria was registered. Windows will now open the Default apps settings - choose Yeria for .pdf files.</source>
-        <translation>יריעה נרשמה. ווינדוס יפתח כעת את הגדרות אפליקציות ברירת המחדל - בחרו ביריעה עבור קובצי ‎.pdf.</translation>
-    </message>
-    <message>
         <source>View</source>
         <translation>תצוגה</translation>
     </message>
@@ -4439,6 +4443,30 @@ Open it in your browser?</source>
     <message>
         <source>Cancel</source>
         <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Windows Settings opens now. Next to ".pdf", choose another program (for example Microsoft Edge).</source>
+        <translation>עכשיו ייפתחו הגדרות Windows. ליד ".pdf" בוחרים תוכנה אחרת (למשל Microsoft Edge).</translation>
+    </message>
+    <message>
+        <source>Windows does not let a program make itself the default: Windows Settings opens now. Click "Set default" at the top (or next to ".pdf" choose Yeria).</source>
+        <translation>Windows לא מרשה לתוכנה להפוך את עצמה לברירת מחדל: עכשיו ייפתחו הגדרות Windows. לוחצים על "הגדר ברירת מחדל" למעלה (או ליד ".pdf" בוחרים ביריעה).</translation>
+    </message>
+    <message>
+        <source>Add "Edit with Yeria" to the right-click menu of PDF files</source>
+        <translation>הוספת "ערוך עם יריעה" לתפריט הלחצן הימני של קובצי PDF</translation>
+    </message>
+    <message>
+        <source>Done. Right-click a PDF file: "Edit with Yeria" is there (in Windows 11, under "Show more options"), and so is Yeria in "Open with".</source>
+        <translation>בוצע. לוחצים לחיצה ימנית על קובץ PDF: יש שם "ערוך עם יריעה" (ב-Windows 11, תחת "הצג אפשרויות נוספות"), ויריעה מופיעה גם ב"פתח באמצעות".</translation>
+    </message>
+    <message>
+        <source>Stop opening PDF files with Yeria...</source>
+        <translation>הפסקת הפתיחה של קובצי PDF ביריעה (הסרה מברירת המחדל)...</translation>
+    </message>
+    <message>
+        <source>Open PDF files with Yeria (set as default)...</source>
+        <translation>פתיחת קובצי PDF ביריעה (הגדרה כברירת מחדל)...</translation>
     </message>
 </context>
 <context>
