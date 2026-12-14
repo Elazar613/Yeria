@@ -773,6 +773,38 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- reading order: a heading across the page, then two columns of Hebrew running text
+    {
+        const QString cpath = out.filePath("columns-src.pdf");
+        {
+            QPdfWriter w(cpath);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            p.setFont(QFont("Arial", 20));
+            p.drawText(QRectF(50, 60, 495, 30), Qt::AlignAbsolute | Qt::AlignRight, QStringLiteral("כותרת הידיעה לרוחב כל הדף"));
+            p.setFont(QFont("Arial", 11));
+            for (int i = 0; i < 12; ++i) {
+                // the right column first (Hebrew), then the left one, with a wide gap between them
+                p.drawText(QRectF(310, 120 + i * 18, 235, 16), Qt::AlignAbsolute | Qt::AlignRight,
+                           QStringLiteral("ימין %1 זו שורה של טקסט רץ בטור הימני של העמון").arg(i + 1));
+                p.drawText(QRectF(50, 120 + i * 18, 235, 16), Qt::AlignAbsolute | Qt::AlignRight,
+                           QStringLiteral("שמאל %1 זו שורה של טקסט רץ בטור השמאלי של הדף").arg(i + 1));
+            }
+        }
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(cpath, {}, &st);
+        QStringList order;
+        if (doc)
+            for (const auto& l : layout::pageLines(*doc, 0)) order << l.text.section(QLatin1Char(' '), 0, 1);
+        const int title = order.indexOf(QStringLiteral("כותרת הידיעה"));
+        const int r1 = order.indexOf(QStringLiteral("ימין 1")), r12 = order.indexOf(QStringLiteral("ימין 12"));
+        const int l1 = order.indexOf(QStringLiteral("שמאל 1"));
+        check(title == 0 && r1 == 1 && r12 == 12 && l1 == 13,
+              QStringLiteral("two columns are read one after the other, the right one first (%1)").arg(order.mid(0, 4).join(QStringLiteral(" | "))));
+    }
+
     // ---- Word: light text on a dark picture stays readable (the picture is made pale)
     {
         const QString dpath = out.filePath("dark-src.pdf");

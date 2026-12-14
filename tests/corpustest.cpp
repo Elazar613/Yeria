@@ -388,6 +388,37 @@ int fill(const QString& labelsJson, const QString& valuesJson, const QString& ou
     return 0;
 }
 
+// ---------------------------------------------------------------- columns (reading order)
+// Pages where the reading order is not simply top to bottom (columns read one after the other),
+// with the first lines in the order they are read.
+int columns(const QString& folder) {
+    QDirIterator it(folder, {QStringLiteral("*.pdf")}, QDir::Files, QDirIterator::Subdirectories);
+    QStringList files;
+    while (it.hasNext()) files << it.next();
+    files.sort();
+    int pagesWith = 0;
+    for (const QString& file : files) {
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(file, {}, &st);
+        if (!doc) continue;
+        for (int p = 0; p < std::min(4, doc->pageCount()); ++p) {
+            const auto lines = layout::pageLines(*doc, p);
+            // a jump back up the page = the next column starts
+            int jumps = 0;
+            for (int i = 1; i < lines.size(); ++i)
+                if (lines[i].baseline < lines[i - 1].baseline - 3 * std::max(lines[i].size, 6.0)) ++jumps;
+            if (jumps == 0) continue;
+            ++pagesWith;
+            printf("%s p%d: %d column jump(s), %d lines\n", qPrintable(QFileInfo(file).fileName()), p + 1, jumps, int(lines.size()));
+            for (int i = 0; i < std::min<qsizetype>(lines.size(), 200); ++i)
+                if (i == 0 || lines[i].baseline < lines[i - 1].baseline - 3 * std::max(lines[i].size, 6.0))
+                    printf("    -> %.0f,%.0f  %s\n", lines[i].rect.x(), lines[i].rect.y(), qPrintable(lines[i].text.left(60)));
+        }
+    }
+    printf("%d page(s) read in columns\n", pagesWith);
+    return 0;
+}
+
 // ---------------------------------------------------------------- fields (Prepare form)
 int fields(const QString& folder, const QString& outDir) {
     QDir().mkpath(outDir);
@@ -454,6 +485,7 @@ int main(int argc, char** argv) {
     const QStringList a = app.arguments();
     if (a.size() >= 4 && a[1] == QLatin1String("labels")) return findLabels(a[2], a[3]);
     if (a.size() >= 4 && a[1] == QLatin1String("fields")) return fields(a[2], a[3]);
+    if (a.size() >= 3 && a[1] == QLatin1String("columns")) return columns(a[2]);
     if (a.size() >= 5 && a[1] == QLatin1String("fill")) return fill(a[2], a[3], a[4], a.size() >= 6 ? a[5] : QString());
     printf("usage: yeria-corpustest labels <folder> <labels.json> | fill <labels.json> <values.json> <outdir> [<folder>]\n");
     return 2;
