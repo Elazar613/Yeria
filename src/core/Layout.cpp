@@ -277,6 +277,111 @@ const QRegularExpression& numberRe() {
     return re;
 }
 
+// ===================================================================== reading order
+// Lines come sorted top to bottom. People read a page of two (or three) columns of running text
+// column by column - the right one first on a Hebrew page - and a Hebrew line split in pieces from
+// the right. A line across the whole width (a heading) ends one band of columns and starts the next.
+// Tables and forms (short pieces in rows) keep their rows.
+namespace {
+bool mostlyRtl(const QVector<Line>& lines) {
+    qsizetype rtl = 0, all = 0;
+    for (const Line& l : lines) {
+        all += l.text.size();
+        if (l.rtl) rtl += l.text.size();
+    }
+    return rtl * 2 > all;
+}
+
+// rows top to bottom; in a row, the pieces in the direction of the page
+void rowOrder(QVector<Line>& lines, bool rtl) {
+    std::stable_sort(lines.begin(), lines.end(), [rtl](const Line& a, const Line& b) {
+        if (std::abs(a.baseline - b.baseline) > 0.5 * std::min(a.size, b.size)) return a.baseline < b.baseline;
+        return rtl ? a.rect.right() > b.rect.right() : a.rect.left() < b.rect.left();
+    });
+}
+
+// the x of an empty strip between two columns of running text, or -1
+double findGutter(const QVector<Line>& lines, double x0, double x1) {
+    const double width = x1 - x0;
+    if (width < 150 || lines.size() < 8) return -1;
+    // where the narrow lines are: a line across the whole width (a heading) does not count
+    const int n = int(width);
+    QVector<int> cover(n + 1, 0);
+    for (const Line& l : lines) {
+        if (l.rect.width() > width * 0.6) continue;
+        for (int x = std::max(0, int(l.rect.left() - x0)); x <= std::min(n, int(l.rect.right() - x0)); ++x) ++cover[x];
+    }
+    // the widest empty strip in the middle part
+    int bestFrom = -1, bestLen = 0;
+    for (int x = int(width * 0.2); x < int(width * 0.8);) {
+        if (cover[x] != 0) {
+            ++x;
+            continue;
+        }
+        int e = x;
+        while (e < int(width * 0.8) && cover[e] == 0) ++e;
+        if (e - x > bestLen) {
+            bestLen = e - x;
+            bestFrom = x;
+        }
+        x = e;
+    }
+    if (bestLen < 8) return -1;
+    const double g = x0 + bestFrom + bestLen / 2.0;
+    // running text on both sides: several lines that fill their column, side by side down the page
+    int nl = 0, nr = 0;
+    double lTop = 1e9, lBottom = -1e9, rTop = 1e9, rBottom = -1e9, lWide = 0, rWide = 0;
+    for (const Line& l : lines) {
+        if (l.rect.right() < g) {
+            ++nl;
+            lTop = std::min(lTop, l.rect.top());
+            lBottom = std::max(lBottom, l.rect.bottom());
+            if (l.rect.width() > (g - x0) * 0.6 && l.words.size() >= 4) ++lWide;
+        } else if (l.rect.left() > g) {
+            ++nr;
+            rTop = std::min(rTop, l.rect.top());
+            rBottom = std::max(rBottom, l.rect.bottom());
+            if (l.rect.width() > (x1 - g) * 0.6 && l.words.size() >= 4) ++rWide;
+        }
+    }
+    if (nl < 4 || nr < 4) return -1;
+    const double overlap = std::min(lBottom, rBottom) - std::max(lTop, rTop);
+    if (overlap < 0.3 * std::min(lBottom - lTop, rBottom - rTop)) return -1;
+    if (lWide < nl * 0.5 || rWide < nr * 0.5) return -1;  // short pieces: a table or a form
+    return g;
+}
+
+void orderRegion(QVector<Line>& lines, double x0, double x1, bool rtl, int depth) {
+    rowOrder(lines, rtl);
+    const double g = depth < 2 ? findGutter(lines, x0, x1) : -1;
+    if (g < 0) return;
+    QVector<Line> out, left, right;
+    auto flush = [&] {
+        orderRegion(left, x0, g, rtl, depth + 1);
+        orderRegion(right, g, x1, rtl, depth + 1);
+        out += rtl ? right : left;
+        out += rtl ? left : right;
+        left.clear();
+        right.clear();
+    };
+    for (const Line& l : lines) {
+        if (l.rect.right() < g) left << l;
+        else if (l.rect.left() > g) right << l;
+        else {  // across the gutter: the columns above it are done
+            flush();
+            out << l;
+        }
+    }
+    flush();
+    lines = out;
+}
+}  // namespace
+
+void orderLines(QVector<Line>& lines, double pageWidth) {
+    if (lines.isEmpty()) return;
+    orderRegion(lines, 0, pageWidth, mostlyRtl(lines), 0);
+}
+
 QVector<Block> buildBlocks(const QVector<Line>& lines) {
     QVector<Block> blocks;
     double spacing = 0;       // baseline to baseline in the current block
@@ -812,6 +917,7 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         if (opt.tables) tables = ruledTables(p, geom, gs);
         QVector<Line> lines = buildLines(gs, geom);
         if (opt.tables) tables += textTables(lines);
+        orderLines(lines, page.size.width());
         page.blocks = buildBlocks(lines);
         page.blocks += tables;
         if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT"))
@@ -896,7 +1002,10 @@ QVector<Line> pageLines(PdfDocument& doc, int pg) {
     auto core = doc.core();
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return {};
-    return buildLines(glyphs(tp), core->geom(pg));
+    const PageGeom geom = core->geom(pg);
+    QVector<Line> lines = buildLines(glyphs(tp), geom);
+    orderLines(lines, geom.viewSize().width());
+    return lines;
 }
 
 QVector<WordBox> pageWords(PdfDocument& doc, int pg) {
@@ -905,7 +1014,10 @@ QVector<WordBox> pageWords(PdfDocument& doc, int pg) {
     auto core = doc.core();
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return out;
-    for (const Line& l : buildLines(glyphs(tp), core->geom(pg))) out += l.words;
+    const PageGeom geom = core->geom(pg);
+    QVector<Line> lines = buildLines(glyphs(tp), geom);
+    orderLines(lines, geom.viewSize().width());
+    for (const Line& l : lines) out += l.words;
     return out;
 }
 
@@ -923,5 +1035,7 @@ double bodySize(const QVector<Page>& pages) {
         }
     return best / 2.0;
 }
+
+void readingOrder(QVector<Line>& lines, double pageWidth) { orderLines(lines, pageWidth); }
 
 }  // namespace yeria::layout

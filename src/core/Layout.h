@@ -79,6 +79,11 @@ QVector<WordBox> pageWords(PdfDocument& doc, int page);
 // The lines of a page in reading order (no tables or blocks).
 QVector<Line> pageLines(PdfDocument& doc, int page);
 
+// Puts lines (sorted top to bottom) in the order people read them: columns of running text one
+// after the other (the right one first on a Hebrew page), the pieces of a row from the right on a
+// Hebrew page. pageLines and analyze already do this.
+void readingOrder(QVector<Line>& lines, double pageWidth);
+
 // The horizontal lines drawn on a page (rules, underlines, table borders), view coordinates.
 QVector<QLineF> pageRules(PdfDocument& doc, int page);
 // Both kinds: horizontal and vertical lines (boxes, table grids), view coordinates.
