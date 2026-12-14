@@ -6,6 +6,7 @@
 class QCheckBox;
 class QComboBox;
 class QLineEdit;
+class QPushButton;
 class QSpinBox;
 
 namespace yeria {
@@ -19,7 +20,12 @@ public:
 
     static void registerFileAssociation();
 
+protected:
+    void changeEvent(QEvent* e) override;
+
 private:
+    void updateDefaultButton();
+    QPushButton* m_default = nullptr;
     QComboBox *m_lang, *m_theme, *m_zoom;
     QLineEdit *m_author, *m_ollamaUrl, *m_ollamaModel;
     QCheckBox *m_forms, *m_links, *m_session;

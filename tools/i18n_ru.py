@@ -1310,4 +1310,12 @@ RU = {
 "Write a few words about what happened.": "Напишите несколько слов о том, что произошло.",
 "Yeria - a problem": "Yeria — проблема",
 "No e-mail program is set up on this computer. The report is in the folder that opens now: attach its files to an e-mail (Gmail, Outlook.com) and send it to whoever gave you Yeria.": "На этом компьютере не настроена почтовая программа. Отчёт в папке, которая сейчас откроется: приложите её файлы к письму (Gmail, Outlook.com) и отправьте тому, кто дал вам Yeria.",
+"Edit with Yeria": "Изменить в Yeria",
+"Edit PDF files, forms and signatures": "Редактирование PDF, форм и подписей",
+"Windows Settings opens now. Next to \".pdf\", choose another program (for example Microsoft Edge).": "Сейчас откроются параметры Windows. Рядом с \".pdf\" выберите другую программу (например, Microsoft Edge).",
+"Windows does not let a program make itself the default: Windows Settings opens now. Click \"Set default\" at the top (or next to \".pdf\" choose Yeria).": "Windows не позволяет программе самой стать программой по умолчанию: сейчас откроются параметры Windows. Нажмите «Установить по умолчанию» вверху (или рядом с \".pdf\" выберите Yeria).",
+"Add \"Edit with Yeria\" to the right-click menu of PDF files": "Добавить «Изменить в Yeria» в контекстное меню PDF-файлов",
+"Done. Right-click a PDF file: \"Edit with Yeria\" is there (in Windows 11, under \"Show more options\"), and so is Yeria in \"Open with\".": "Готово. Щёлкните PDF-файл правой кнопкой: там есть «Изменить в Yeria» (в Windows 11 — в «Показать дополнительные параметры»), и Yeria есть в «Открыть с помощью».",
+"Stop opening PDF files with Yeria...": "Не открывать PDF в Yeria...",
+"Open PDF files with Yeria (set as default)...": "Открывать PDF в Yeria (по умолчанию)...",
 }

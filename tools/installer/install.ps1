@@ -3,14 +3,21 @@
 # "Open with" for PDF files, and an entry in Windows' "Installed apps" to remove it.
 # Run by setup.exe (made by make_installer.ps1) from the folder it unpacks to.
 $ErrorActionPreference = 'Stop'
+# what happened, for 'Report a problem' when an installation goes wrong
+try { Start-Transcript -Path (Join-Path $env:TEMP 'Yeria-install.log') -Force | Out-Null } catch {}
 Add-Type -AssemblyName System.Windows.Forms
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\Yeria'
 $title = 'התקנת יריעה'
+# Hebrew message boxes: right to left, aligned to the right
+function Show-Msg([string]$text, [string]$buttons = 'OK', [string]$icon = 'Information') {
+    $opts = [System.Windows.Forms.MessageBoxOptions]::RtlReading -bor [System.Windows.Forms.MessageBoxOptions]::RightAlign
+    return [System.Windows.Forms.MessageBox]::Show($text, $title, $buttons, $icon, [System.Windows.Forms.MessageBoxDefaultButton]::Button1, $opts)
+}
 try {
     # a running Yeria holds its files: ask to close it
     while (Get-Process yeria -ErrorAction SilentlyContinue) {
-        $a = [System.Windows.Forms.MessageBox]::Show('יריעה פתוחה. סגרו אותה (שמרו את העבודה) ולחצו "אישור" כדי להמשיך.', $title, 'OKCancel', 'Information')
+        $a = (Show-Msg 'יריעה פתוחה. סגרו אותה (שמרו את העבודה) ולחצו "אישור" כדי להמשיך.' 'OKCancel' 'Information')
         if ($a -ne 'OK') { exit 1 }
     }
     if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
@@ -29,28 +36,10 @@ try {
         $lnk.Save()
     }
 
-    # "Open with" for PDF files (this user only; the default program is not changed)
-    $cls = 'HKCU:\Software\Classes'
-    New-Item -Force "$cls\Yeria.PDF\shell\open\command" | Out-Null
-    Set-ItemProperty "$cls\Yeria.PDF" -Name '(default)' -Value 'PDF document (Yeria)'
-    New-Item -Force "$cls\Yeria.PDF\DefaultIcon" | Out-Null
-    Set-ItemProperty "$cls\Yeria.PDF\DefaultIcon" -Name '(default)' -Value "`"$exe`",0"
-    Set-ItemProperty "$cls\Yeria.PDF\shell\open\command" -Name '(default)' -Value "`"$exe`" `"%1`""
-    New-Item -Force "$cls\.pdf\OpenWithProgids" | Out-Null
-    New-ItemProperty -Force "$cls\.pdf\OpenWithProgids" -Name 'Yeria.PDF' -PropertyType String -Value '' | Out-Null
-    New-Item -Force "$cls\Applications\yeria.exe\SupportedTypes" | Out-Null
-    New-ItemProperty -Force "$cls\Applications\yeria.exe\SupportedTypes" -Name '.pdf' -PropertyType String -Value '' | Out-Null
-    New-Item -Force "$cls\Applications\yeria.exe\shell\open\command" | Out-Null
-    Set-ItemProperty "$cls\Applications\yeria.exe\shell\open\command" -Name '(default)' -Value "`"$exe`" `"%1`""
-
-    # known to Windows as a PDF program, so it can be chosen as the default in Settings > Apps > Default apps
-    $cap = 'HKCU:\Software\Yeria\Capabilities'
-    New-Item -Force "$cap\FileAssociations" | Out-Null
-    Set-ItemProperty $cap -Name 'ApplicationName' -Value 'יריעה (Yeria)'
-    Set-ItemProperty $cap -Name 'ApplicationDescription' -Value 'עריכת PDF, טפסים, חתימות והמרות'
-    Set-ItemProperty "$cap\FileAssociations" -Name '.pdf' -Value 'Yeria.PDF'
-    New-Item -Force 'HKCU:\Software\RegisteredApplications' | Out-Null
-    Set-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name 'Yeria' -Value 'Software\Yeria\Capabilities'
+    # "Open with", "Edit with Yeria" on the right-click menu, and a place among the programs
+    # that can be the default for PDF files - written by Yeria itself, the same way its
+    # Preferences do it
+    Start-Process -FilePath $exe -ArgumentList '--register' -Wait
 
     # Windows' list of installed apps
     $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Yeria'
@@ -66,9 +55,9 @@ try {
         $type = if ($props[$k] -is [int]) { 'DWord' } else { 'String' }
         New-ItemProperty -Force $un -Name $k -PropertyType $type -Value $props[$k] | Out-Null
     }
-    [System.Windows.Forms.MessageBox]::Show('יריעה הותקנה. יש קיצור דרך בשולחן העבודה ובתפריט התחל, ואפשר לפתוח בה קובצי PDF דרך "פתח באמצעות".', $title, 'OK', 'Information') | Out-Null
+    (Show-Msg "יריעה הותקנה.`n`nיש קיצור דרך בשולחן העבודה ובתפריט התחל. בלחיצה ימנית על קובץ PDF יש עכשיו `"ערוך עם יריעה`" (ב-Windows 11 תחת `"הצג אפשרויות נוספות`"), ויריעה מופיעה גם ב`"פתח באמצעות`".`n`nכדי שכל קובצי ה-PDF ייפתחו ביריעה: בתוך יריעה: עריכה > הגדרות." 'OK' 'Information') | Out-Null
     Start-Process $exe
 } catch {
-    [System.Windows.Forms.MessageBox]::Show("ההתקנה לא הצליחה:`n$($_.Exception.Message)", $title, 'OK', 'Error') | Out-Null
+    (Show-Msg "ההתקנה לא הצליחה:`n$($_.Exception.Message)" 'OK' 'Error') | Out-Null
     exit 1
 }

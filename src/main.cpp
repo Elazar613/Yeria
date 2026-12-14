@@ -1,6 +1,7 @@
 ﻿// Yeria - free, open source PDF editor.
 #include "app/Icons.h"
 #include "app/Settings.h"
+#include "app/ShellIntegration.h"
 #include "core/Pdfium.h"
 #include "core/RenderWorker.h"
 #include "ui/DocumentTab.h"
@@ -78,7 +79,9 @@ int main(int argc, char* argv[]) {
         }
         else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
     }
-    if (!app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
+    // yeria --register / --unregister: the installer puts Yeria in Windows' menus, or takes it away
+    const bool shellOnly = args.contains("--register") || args.contains("--unregister");
+    if (!shellOnly && !app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
 
     auto& settings = Settings::instance();
     // ---- language
@@ -93,6 +96,11 @@ int main(int argc, char* argv[]) {
     QLocale::setDefault(QLocale(lang == "he" ? QLocale::Hebrew : lang == "ru" ? QLocale::Russian : QLocale::English,
                                 lang == "he" ? QLocale::Israel : lang == "ru" ? QLocale::Russia : QLocale::UnitedStates));
     app.setLayoutDirection(lang == "he" ? Qt::RightToLeft : Qt::LeftToRight);
+    if (shellOnly) {  // (after the language: "Edit with Yeria" is written in it)
+        if (args.contains("--register")) shell::registerApp();
+        else shell::unregisterApp();
+        return 0;
+    }
 
     // ---- look: native Windows 11 style when available (supports dark mode)
     if (QStyleFactory::keys().contains("windows11", Qt::CaseInsensitive)) app.setStyle(QStyleFactory::create("windows11"));

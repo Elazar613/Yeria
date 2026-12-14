@@ -1310,4 +1310,12 @@ HE = {
 "Write a few words about what happened.": "כתבו כמה מילים על מה שקרה.",
 "Yeria - a problem": "יריעה - בעיה",
 "No e-mail program is set up on this computer. The report is in the folder that opens now: attach its files to an e-mail (Gmail, Outlook.com) and send it to whoever gave you Yeria.": "במחשב הזה לא מוגדרת תוכנת דוא\"ל. הדיווח נמצא בתיקייה שנפתחת עכשיו: צרפו את הקבצים שבה להודעת דוא\"ל (ג'ימייל, Outlook.com) ושלחו למי שנתן לכם את יריעה.",
+"Edit with Yeria": "ערוך עם יריעה",
+"Edit PDF files, forms and signatures": "עריכת קובצי PDF, טפסים וחתימות",
+"Windows Settings opens now. Next to \".pdf\", choose another program (for example Microsoft Edge).": "עכשיו ייפתחו הגדרות Windows. ליד \".pdf\" בוחרים תוכנה אחרת (למשל Microsoft Edge).",
+"Windows does not let a program make itself the default: Windows Settings opens now. Click \"Set default\" at the top (or next to \".pdf\" choose Yeria).": "Windows לא מרשה לתוכנה להפוך את עצמה לברירת מחדל: עכשיו ייפתחו הגדרות Windows. לוחצים על \"הגדר ברירת מחדל\" למעלה (או ליד \".pdf\" בוחרים ביריעה).",
+"Add \"Edit with Yeria\" to the right-click menu of PDF files": "הוספת \"ערוך עם יריעה\" לתפריט הלחצן הימני של קובצי PDF",
+"Done. Right-click a PDF file: \"Edit with Yeria\" is there (in Windows 11, under \"Show more options\"), and so is Yeria in \"Open with\".": "בוצע. לוחצים לחיצה ימנית על קובץ PDF: יש שם \"ערוך עם יריעה\" (ב-Windows 11, תחת \"הצג אפשרויות נוספות\"), ויריעה מופיעה גם ב\"פתח באמצעות\".",
+"Stop opening PDF files with Yeria...": "הפסקת הפתיחה של קובצי PDF ביריעה (הסרה מברירת המחדל)...",
+"Open PDF files with Yeria (set as default)...": "פתיחת קובצי PDF ביריעה (הגדרה כברירת מחדל)...",
 }

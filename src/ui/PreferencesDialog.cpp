@@ -1,6 +1,7 @@
 #include "ui/PreferencesDialog.h"
 
 #include "app/Settings.h"
+#include "app/ShellIntegration.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -13,6 +14,7 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QEvent>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
@@ -57,14 +59,28 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     m_session = new QCheckBox(tr("Reopen documents from the last session"), gen);
     m_session->setChecked(s.restoreSession());
     gf->addRow(m_session);
-    auto* assoc = new QPushButton(tr("Make Yeria the default PDF app..."), gen);
-    gf->addRow(assoc);
-    connect(assoc, &QPushButton::clicked, this, [this] {
-        registerFileAssociation();
-        QMessageBox::information(this, windowTitle(), tr("Yeria was registered. Windows will now open the Default apps settings - "
-                                                         "choose Yeria for .pdf files."));
-        QDesktopServices::openUrl(QUrl("ms-settings:defaultapps"));
+    m_default = new QPushButton(gen);
+    gf->addRow(m_default);
+    connect(m_default, &QPushButton::clicked, this, [this] {
+        shell::registerApp();  // also "Edit with Yeria" on the right-click menu
+        if (shell::isDefaultForPdf())
+            QMessageBox::information(this, windowTitle(),
+                                     tr("Windows Settings opens now. Next to \".pdf\", choose another program (for example Microsoft Edge)."));
+        else
+            QMessageBox::information(this, windowTitle(),
+                                     tr("Windows does not let a program make itself the default: Windows Settings opens now. "
+                                        "Click \"Set default\" at the top (or next to \".pdf\" choose Yeria)."));
+        shell::openDefaultAppsSettings();
     });
+    auto* menuBtn = new QPushButton(tr("Add \"Edit with Yeria\" to the right-click menu of PDF files"), gen);
+    gf->addRow(menuBtn);
+    connect(menuBtn, &QPushButton::clicked, this, [this] {
+        shell::registerApp();
+        QMessageBox::information(this, windowTitle(),
+                                 tr("Done. Right-click a PDF file: \"Edit with Yeria\" is there (in Windows 11, under \"Show more options\"), "
+                                    "and so is Yeria in \"Open with\"."));
+    });
+    updateDefaultButton();
     lay->addWidget(gen);
 
     auto* view = new QGroupBox(tr("View"), this);
@@ -135,17 +151,16 @@ void PreferencesDialog::accept() {
     QDialog::accept();
 }
 
-void PreferencesDialog::registerFileAssociation() {
-    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
-    QSettings cls("HKEY_CURRENT_USER\\Software\\Classes", QSettings::NativeFormat);
-    cls.setValue("Yeria.Document/.", QStringLiteral("PDF Document (Yeria)"));
-    cls.setValue("Yeria.Document/DefaultIcon/.", QStringLiteral("\"%1\",0").arg(exe));
-    cls.setValue("Yeria.Document/shell/open/command/.", QStringLiteral("\"%1\" \"%2\"").arg(exe, "%1"));
-    cls.setValue(".pdf/OpenWithProgids/Yeria.Document", QString());
-    cls.setValue("Applications/yeria.exe/shell/open/command/.", QStringLiteral("\"%1\" \"%2\"").arg(exe, "%1"));
-    cls.setValue("Applications/yeria.exe/SupportedTypes/.pdf", QString());
-    cls.sync();
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+void PreferencesDialog::updateDefaultButton() {
+    m_default->setText(shell::isDefaultForPdf() ? tr("Stop opening PDF files with Yeria...") : tr("Open PDF files with Yeria (set as default)..."));
 }
+
+void PreferencesDialog::changeEvent(QEvent* e) {
+    QDialog::changeEvent(e);
+    // back from Windows Settings: say what is true now
+    if (e->type() == QEvent::ActivationChange && isActiveWindow() && m_default) updateDefaultButton();
+}
+
+void PreferencesDialog::registerFileAssociation() { shell::registerApp(); }
 
 }  // namespace yeria
