@@ -485,7 +485,10 @@ void MainWindow::createMenus() {
     QAction* findFolder = act("folder-search", tr("Search in a &folder..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
     findFolder->setToolTip(tr("Find words in all the documents of a folder, without opening them"));
     connect(findFolder, &QAction::triggered, this, &MainWindow::searchInFolder);
-    edit->addActions({find, findNext, findPrev, findFolder});
+    QAction* replace = act("file-pencil", tr("Find and &replace..."), QKeySequence(Qt::CTRL | Qt::Key_H));
+    replace->setToolTip(tr("Change a word, a name or a date everywhere in the document at once"));
+    onTab(replace, [](DocumentTab* t) { t->findReplace(); });
+    edit->addActions({find, findNext, findPrev, replace, findFolder});
     edit->addSeparator();
     QAction* bookmark = act("bookmark-plus", tr("Add &bookmark"), QKeySequence(Qt::CTRL | Qt::Key_B));
     bookmark->setToolTip(tr("A bookmark to this page, named after the selected text"));

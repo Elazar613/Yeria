@@ -105,7 +105,8 @@ public slots:
     void sendByMail();  // a new e-mail with this document attached
     void toggleReadAloud();  // reads the selection, or the document from this page on
     bool isReadingAloud() const { return m_readPage >= -1 && m_readTimer; }        // "Received", "Approved" ... with the date
-    void prepareForm();  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
+    void prepareForm();
+    void findReplace();  // change words everywhere in the document  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
 signals:

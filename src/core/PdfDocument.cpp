@@ -1185,6 +1185,7 @@ static constexpr int kMaxUndo = 30;
 static constexpr qint64 kMaxUndoBytes = 256LL * 1024 * 1024;
 
 void PdfDocument::checkpoint(const QString& label) {
+    if (m_undoGroup > 0) return;  // inside a group: its one step covers this change
     QByteArray snap = saveToBytes();
     if (snap.isEmpty()) return;
     m_undo.push_back(snap);

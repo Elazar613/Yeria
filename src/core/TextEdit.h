@@ -10,6 +10,7 @@
 #include <QRectF>
 #include <QString>
 #include <QVector>
+#include <functional>
 
 namespace yeria {
 
@@ -76,6 +77,18 @@ ParagraphFormat formatOf(const Paragraph& para);
 // Rewrites the paragraph with `text` in `format` (one undoable step). Text that is not changed
 // keeps its place when only the format changes.
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText, const ParagraphFormat& format);
+
+// Replaces every `find` in the document's text with `replaceWith` (all pages, or one page), as one
+// undo step. Returns how many were replaced; `pagesChanged` gets the pages.
+struct ReplaceOptions {
+    bool matchCase = false;
+    bool wholeWord = false;
+    int onlyPage = -1;
+};
+int replaceAll(PdfDocument& doc, const QString& find, const QString& replaceWith, const ReplaceOptions& opt = {},
+               QList<int>* pagesChanged = nullptr, const std::function<bool(int, int)>& progress = {});
+// How many times `find` is in the document (what Replace all would change).
+int countMatches(PdfDocument& doc, const QString& find, const ReplaceOptions& opt = {});
 
 // Bidi helpers for text stored in visual order (as PDF text objects are).
 // `rtlBase` is the paragraph direction; the conversion is its own inverse.

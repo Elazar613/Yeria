@@ -2342,6 +2342,86 @@ Continue?</source>
         <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
         <translation>Чтение страницы %1 из %2 (Ctrl+Shift+Пробел — остановить)</translation>
     </message>
+    <message>
+        <source>Find and replace</source>
+        <translation>Найти и заменить</translation>
+    </message>
+    <message>
+        <source>&amp;Find:</source>
+        <translation>&amp;Найти:</translation>
+    </message>
+    <message>
+        <source>&amp;Replace with:</source>
+        <translation>&amp;Заменить на:</translation>
+    </message>
+    <message>
+        <source>Match capital and small letters</source>
+        <translation>С учётом регистра</translation>
+    </message>
+    <message>
+        <source>Whole words only</source>
+        <translation>Только слова целиком</translation>
+    </message>
+    <message>
+        <source>Only on this page</source>
+        <translation>Только на этой странице</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Результат</translation>
+    </message>
+    <message>
+        <source>How many?</source>
+        <translation>Сколько раз?</translation>
+    </message>
+    <message>
+        <source>Replace all</source>
+        <translation>Заменить все</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>"%1" is not in the text of the document.</source>
+        <translation>«%1» нет в тексте документа.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %n time(s).</source>
+        <translation>
+            <numerusform>Найдено раз: %n.</numerusform>
+            <numerusform>Найдено раз: %n.</numerusform>
+            <numerusform>Найдено раз: %n.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Replacing...</source>
+        <translation>Замена...</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>"%1" is not in the text of the document, so nothing was replaced. (Text in a scanned page has to be recognized first: Tools &gt; Recognize text.)</source>
+        <translation>«%1» нет в тексте документа, ничего не заменено. (Текст на скане нужно сначала распознать: Сервис &gt; Распознавание текста.)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n time(s)</source>
+        <translation>
+            <numerusform>Заменено раз: %n</numerusform>
+            <numerusform>Заменено раз: %n</numerusform>
+            <numerusform>Заменено раз: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>on %n page(s). Ctrl+Z undoes all of it.</source>
+        <translation>
+            <numerusform>на страницах: %n. Ctrl+Z отменяет всё.</numerusform>
+            <numerusform>на страницах: %n. Ctrl+Z отменяет всё.</numerusform>
+            <numerusform>на страницах: %n. Ctrl+Z отменяет всё.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4033,6 +4113,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Not now</source>
         <translation>Не сейчас</translation>
+    </message>
+    <message>
+        <source>Find and &amp;replace...</source>
+        <translation>Найти и &amp;заменить...</translation>
+    </message>
+    <message>
+        <source>Change a word, a name or a date everywhere in the document at once</source>
+        <translation>Заменить слово, имя или дату во всём документе сразу</translation>
     </message>
 </context>
 <context>
@@ -6333,6 +6421,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Edit text</source>
         <translation>Редактировать текст</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Замена</translation>
     </message>
 </context>
 <context>

@@ -805,6 +805,33 @@ int main(int argc, char** argv) {
               QStringLiteral("two columns are read one after the other, the right one first (%1)").arg(order.mid(0, 4).join(QStringLiteral(" | "))));
     }
 
+    // ---- find and replace in the whole document, one undo step
+    {
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(out.filePath("columns-src.pdf"), {}, &st);
+        if (doc) {
+            textedit::ReplaceOptions o;
+            o.wholeWord = true;
+            const int before = textedit::countMatches(*doc, QStringLiteral("הימני"), o);
+            QList<int> pages;
+            const int n = textedit::replaceAll(*doc, QStringLiteral("הימני"), QStringLiteral("המזרחי"), o, &pages);
+            int left = 0, now = 0;
+            for (const auto& l : layout::pageLines(*doc, 0)) {
+                left += l.text.count(QStringLiteral("הימני"));
+                now += l.text.count(QStringLiteral("המזרחי"));
+            }
+            check(before == 12 && n == 12 && left == 0 && now == 12 && pages == QList<int>{0},
+                  QStringLiteral("replace all: a Hebrew word on every line (%1 found, %2 replaced, %3 left)").arg(before).arg(n).arg(left));
+            doc->undo();
+            int back = 0;
+            for (const auto& l : layout::pageLines(*doc, 0)) back += l.text.count(QStringLiteral("הימני"));
+            check(back == 12, QStringLiteral("one undo brings all the replaced words back (%1)").arg(back));
+            // whole words only: "ימין" is not changed inside a longer word
+            o.wholeWord = true;
+            check(textedit::countMatches(*doc, QStringLiteral("ימי"), o) == 0, "whole words: a part of a word is not a match");
+        }
+    }
+
     // ---- Word: light text on a dark picture stays readable (the picture is made pale)
     {
         const QString dpath = out.filePath("dark-src.pdf");

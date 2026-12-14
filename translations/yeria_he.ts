@@ -2315,6 +2315,83 @@ Continue?</source>
         <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
         <translation>מקריא את עמוד %1 מתוך %2 - לעצירה: Ctrl+Shift+Space</translation>
     </message>
+    <message>
+        <source>Find and replace</source>
+        <translation>חיפוש והחלפה</translation>
+    </message>
+    <message>
+        <source>&amp;Find:</source>
+        <translation>&amp;חיפוש:</translation>
+    </message>
+    <message>
+        <source>&amp;Replace with:</source>
+        <translation>&amp;החלפה ב:</translation>
+    </message>
+    <message>
+        <source>Match capital and small letters</source>
+        <translation>התאמת אותיות גדולות וקטנות</translation>
+    </message>
+    <message>
+        <source>Whole words only</source>
+        <translation>מילים שלמות בלבד</translation>
+    </message>
+    <message>
+        <source>Only on this page</source>
+        <translation>רק בעמוד הזה</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>תוצאה</translation>
+    </message>
+    <message>
+        <source>How many?</source>
+        <translation>כמה פעמים?</translation>
+    </message>
+    <message>
+        <source>Replace all</source>
+        <translation>החלפת הכול</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>"%1" is not in the text of the document.</source>
+        <translation>"%1" לא נמצא בטקסט של המסמך.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %n time(s).</source>
+        <translation>
+            <numerusform>נמצא פעם אחת.</numerusform>
+            <numerusform>נמצא %n פעמים.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Replacing...</source>
+        <translation>מחליף...</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>עצירה</translation>
+    </message>
+    <message>
+        <source>"%1" is not in the text of the document, so nothing was replaced. (Text in a scanned page has to be recognized first: Tools &gt; Recognize text.)</source>
+        <translation>"%1" לא נמצא בטקסט של המסמך, ולכן לא הוחלף דבר. (טקסט בדף סרוק צריך קודם לזהות: כלים &gt; זיהוי טקסט.)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n time(s)</source>
+        <translation>
+            <numerusform>הוחלף פעם אחת</numerusform>
+            <numerusform>הוחלף %n פעמים</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>on %n page(s). Ctrl+Z undoes all of it.</source>
+        <translation>
+            <numerusform>בעמוד אחד. Ctrl+Z מבטל הכול.</numerusform>
+            <numerusform>ב-%n עמודים. Ctrl+Z מבטל הכול.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3999,6 +4076,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Not now</source>
         <translation>לא עכשיו</translation>
+    </message>
+    <message>
+        <source>Find and &amp;replace...</source>
+        <translation>חיפוש וה&amp;חלפה...</translation>
+    </message>
+    <message>
+        <source>Change a word, a name or a date everywhere in the document at once</source>
+        <translation>שינוי מילה, שם או תאריך בכל המסמך בבת אחת</translation>
     </message>
 </context>
 <context>
@@ -6287,6 +6372,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Edit text</source>
         <translation>עריכת טקסט</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>החלפה</translation>
     </message>
 </context>
 <context>

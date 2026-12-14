@@ -45,6 +45,8 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QtConcurrent>
 #include <QDateTime>
 #include <QSet>
@@ -1628,6 +1630,83 @@ void DocumentTab::onRequestFormField(int page, QRectF rect) {
         return;
     }
     if (applyBytes(r.data, tr("Add form field"))) emit statusMessage(tr("Field \"%1\" added. Draw another box to add more fields.").arg(s.name));
+}
+
+// Find and replace in the text of the document itself (not only in comments), all at once:
+// a name, a date or a number that appears in many places. One undo step.
+void DocumentTab::findReplace() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    QDialog d(this);
+    d.setWindowTitle(tr("Find and replace"));
+    auto* form = new QFormLayout(&d);
+    auto* find = new QLineEdit(&d);
+    find->setText(m_view->selectedText().trimmed().left(200));
+    if (find->text().isEmpty()) find->setText(m_lastQuery);
+    auto* with = new QLineEdit(&d);
+    form->addRow(tr("&Find:"), find);
+    form->addRow(tr("&Replace with:"), with);
+    auto* matchCase = new QCheckBox(tr("Match capital and small letters"), &d);
+    auto* whole = new QCheckBox(tr("Whole words only"), &d);
+    whole->setChecked(true);
+    auto* thisPage = new QCheckBox(tr("Only on this page"), &d);
+    form->addRow(matchCase);
+    form->addRow(whole);
+    form->addRow(thisPage);
+    auto* result = new QLabel(&d);
+    result->setWordWrap(true);
+    result->setAccessibleName(tr("Result"));
+    form->addRow(result);
+    auto* bb = new QDialogButtonBox(&d);
+    QPushButton* count = bb->addButton(tr("How many?"), QDialogButtonBox::ActionRole);
+    QPushButton* all = bb->addButton(tr("Replace all"), QDialogButtonBox::AcceptRole);
+    QPushButton* close = bb->addButton(QDialogButtonBox::Close);
+    close->setText(tr("Close"));
+    all->setDefault(true);
+    form->addRow(bb);
+    auto options = [&] {
+        textedit::ReplaceOptions o;
+        o.matchCase = matchCase->isChecked();
+        o.wholeWord = whole->isChecked();
+        o.onlyPage = thisPage->isChecked() ? m_view->currentPage() : -1;
+        return o;
+    };
+    connect(count, &QPushButton::clicked, &d, [&] {
+        if (find->text().isEmpty()) return;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const int n = textedit::countMatches(*m_doc, find->text(), options());
+        QApplication::restoreOverrideCursor();
+        result->setText(n == 0 ? tr("\"%1\" is not in the text of the document.").arg(find->text())
+                               : tr("Found %n time(s).", "", n));
+    });
+    connect(all, &QPushButton::clicked, &d, [&] {
+        if (find->text().isEmpty()) {
+            find->setFocus();
+            return;
+        }
+        QProgressDialog prog(tr("Replacing..."), tr("Stop"), 0, m_doc->pageCount(), &d);
+        prog.setWindowModality(Qt::WindowModal);
+        prog.setMinimumDuration(500);
+        QList<int> pages;
+        const int n = textedit::replaceAll(*m_doc, find->text(), with->text(), options(), &pages, [&](int done, int total) {
+            prog.setMaximum(total);
+            prog.setValue(done);
+            QApplication::processEvents();
+            return !prog.wasCanceled();
+        });
+        prog.close();
+        if (n == 0) {
+            result->setText(tr("\"%1\" is not in the text of the document, so nothing was replaced. "
+                               "(Text in a scanned page has to be recognized first: Tools > Recognize text.)")
+                                .arg(find->text()));
+            return;
+        }
+        result->setText(tr("Replaced %n time(s)", "", n) + QStringLiteral(" ") + tr("on %n page(s). Ctrl+Z undoes all of it.", "", int(pages.size())));
+        if (!pages.isEmpty()) m_view->goToPage(pages.first());
+        emit statusMessage(tr("Replaced %n time(s)", "", n));
+    });
+    connect(close, &QPushButton::clicked, &d, &QDialog::accept);
+    d.resize(460, d.sizeHint().height());
+    d.exec();
 }
 
 void DocumentTab::prepareForm() {

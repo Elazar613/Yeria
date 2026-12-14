@@ -52,6 +52,9 @@ HE_ONE = {
     "%n list(s).": "רשימה אחת.",
     "%n font(s) are not embedded.": "גופן אחד אינו מוטמע.",
     "%n comment(s) have no appearance.": "להערה אחת אין מראה.",
+    "Found %n time(s).": "נמצא פעם אחת.",
+    "Replaced %n time(s)": "הוחלף פעם אחת",
+    "on %n page(s). Ctrl+Z undoes all of it.": "בעמוד אחד. Ctrl+Z מבטל הכול.",
     "A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.":
         "חוברת של עמוד אחד, להדפסה דו-צדדית על דף A4 ולקיפול באמצע.",
 }

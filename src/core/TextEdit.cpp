@@ -1,5 +1,7 @@
 #include "core/TextEdit.h"
 
+#include "core/Layout.h"
+
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
 #include "core/QpdfTools.h"
@@ -767,6 +769,87 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     }
     doc.notifyPageChanged(para.page());
     return EditResult::NewFont;
+}
+
+// ===================================================================== find and replace
+namespace {
+QRegularExpression findPattern(const QString& find, const ReplaceOptions& opt) {
+    QString p = QRegularExpression::escape(find);
+    // whole words: not inside a longer word (Hebrew letters count as letters)
+    if (opt.wholeWord) p = QStringLiteral("(?<![\\p{L}\\p{N}])") + p + QStringLiteral("(?![\\p{L}\\p{N}])");
+    return QRegularExpression(p, opt.matchCase ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption);
+}
+}  // namespace
+
+int countMatches(PdfDocument& doc, const QString& find, const ReplaceOptions& opt) {
+    if (find.isEmpty()) return 0;
+    const QRegularExpression re = findPattern(find, opt);
+    int n = 0;
+    for (int p = 0; p < doc.pageCount(); ++p) {
+        if (opt.onlyPage >= 0 && p != opt.onlyPage) continue;
+        for (const auto& l : layout::pageLines(doc, p)) {
+            auto it = re.globalMatch(l.text);
+            while (it.hasNext()) {
+                it.next();
+                ++n;
+            }
+        }
+    }
+    return n;
+}
+
+int replaceAll(PdfDocument& doc, const QString& find, const QString& replaceWith, const ReplaceOptions& opt, QList<int>* pagesChanged,
+               const std::function<bool(int, int)>& progress) {
+    if (find.isEmpty()) return 0;
+    const QRegularExpression re = findPattern(find, opt);
+    int count = 0;
+    doc.beginUndoGroup(tr("Replace"));
+    for (int p = 0; p < doc.pageCount(); ++p) {
+        if (opt.onlyPage >= 0 && p != opt.onlyPage) continue;
+        if (progress && !progress(p, doc.pageCount())) break;
+        // a line at a time, reading the page again after each change (its objects change)
+        QSet<int> done;  // baselines already replaced (a replacement that contains the words again)
+        for (int guard = 0; guard < 2000; ++guard) {
+            const auto lines = layout::pageLines(doc, p);
+            const layout::Line* hit = nullptr;
+            for (const auto& l : lines)
+                if (!done.contains(int(std::lround(l.baseline * 4))) && re.match(l.text).hasMatch()) {
+                    hit = &l;
+                    break;
+                }
+            if (!hit) break;
+            done.insert(int(std::lround(hit->baseline * 4)));
+            // the editable line under the first word of the match
+            const int at = int(re.match(hit->text).capturedStart());
+            QPointF point = hit->rect.center();
+            int pos = 0;
+            for (const auto& w : hit->words) {
+                const int start = int(hit->text.indexOf(w.text, pos));
+                if (start < 0) continue;
+                pos = start + int(w.text.size());
+                if (at < pos) {
+                    point = w.rect.center();
+                    break;
+                }
+            }
+            const TextLine line = lineAt(doc, p, point, true);
+            if (!line.valid()) continue;
+            QString text = line.text;
+            int here = 0;
+            auto it = re.globalMatch(text);
+            while (it.hasNext()) {
+                it.next();
+                ++here;
+            }
+            if (here == 0) continue;
+            text.replace(re, replaceWith);
+            if (replaceLine(doc, line, text) == EditResult::Failed) continue;
+            count += here;
+            if (pagesChanged && !pagesChanged->contains(p)) pagesChanged->append(p);
+        }
+    }
+    doc.endUndoGroup();
+    return count;
 }
 
 ParagraphFormat formatOf(const Paragraph& para) {

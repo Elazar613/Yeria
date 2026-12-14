@@ -242,6 +242,14 @@ public:
     bool reloadFromBytes(const QByteArray& data, const QByteArray& password = {});
 
     void checkpoint(const QString& label);  // call before any modification
+    // many changes as one undo step: one checkpoint now, none more until endUndoGroup
+    void beginUndoGroup(const QString& label) {
+        if (m_undoGroup == 0) checkpoint(label);
+        ++m_undoGroup;
+    }
+    void endUndoGroup() {
+        if (m_undoGroup > 0) --m_undoGroup;
+    }
     bool canUndo() const { return !m_undo.isEmpty(); }
     bool canRedo() const { return !m_redo.isEmpty(); }
     QString undoLabel() const { return m_undoLabels.isEmpty() ? QString() : m_undoLabels.last(); }
@@ -270,6 +278,7 @@ private:
     QByteArray m_password;
     QString m_author;
     bool m_modified = false;
+    int m_undoGroup = 0;
     QVector<QByteArray> m_undo, m_redo;
     QStringList m_undoLabels, m_redoLabels;
 };

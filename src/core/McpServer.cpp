@@ -1,4 +1,5 @@
 #include "core/FormDetect.h"
+#include "core/TextEdit.h"
 #include "core/McpServer.h"
 
 #include "core/Accessibility.h"
@@ -157,6 +158,15 @@ QJsonArray McpServer::toolList() const {
                  "Without 'output' it only lists what it found.",
                  {{"path", path}, {"password", password}, {"output", prop("string", "Where to save the fillable copy")}, {"overwrite", overwrite}},
                  {"path"}, false);
+    t << toolDef("pdf_replace_text", "Find and replace text",
+                 "Replace words in the text of a PDF itself (not comments), on every page, like Find and Replace in a word "
+                 "processor: a name, a date or a number that appears in many places. Hebrew and other languages work. The rest "
+                 "of each changed line keeps its font where the font has the letters.",
+                 {{"path", path}, {"password", password}, {"find", prop("string", "The words to find")},
+                  {"replace", prop("string", "What to put instead (may be empty to delete)")},
+                  {"match_case", prop("boolean", "Match capital and small letters (default false)")},
+                  {"whole_word", prop("boolean", "Whole words only (default true)")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "find", "replace", "output"}, false);
     t << toolDef("pdf_list_fields", "List form fields",
                  "List the fillable fields of a PDF form: name, description, kind (text, check box, ...), current value and page.",
                  {{"path", path}, {"password", password}}, {"path"}, true);
@@ -418,6 +428,22 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 if (fd) text += QStringLiteral("\nAfter fixing (saved to %1):\n").arg(out) + describe(access::check(*fd));
             }
             return textResult(text);
+        }
+        if (name == "pdf_replace_text") {
+            auto d = openDoc(inPath());
+            textedit::ReplaceOptions o;
+            o.matchCase = a.value("match_case").toBool(false);
+            o.wholeWord = a.value("whole_word").toBool(true);
+            const QString find = str(a, "find");
+            if (find.isEmpty()) throw ToolError("find: give the words to find");
+            const QString out = outPath();
+            QList<int> pages;
+            const int n = textedit::replaceAll(*d, find, str(a, "replace"), o, &pages);
+            if (n == 0) return textResult(QStringLiteral("\"%1\" was not found in the text; nothing saved.\n").arg(find));
+            writeBytes(d->saveToBytes(), out);
+            QStringList ps;
+            for (int p : pages) ps << QString::number(p + 1);
+            return textResult(QStringLiteral("Replaced %1 time(s) on page(s) %2. Saved %3\n").arg(n).arg(ps.join(QStringLiteral(", ")), out));
         }
         if (name == "pdf_list_fields" || name == "pdf_fill_form") {
             auto d = openDoc(inPath());
