@@ -757,10 +757,6 @@ Enter the password to open it:</source>
         <translation>&amp;2. Что сделать:</translation>
     </message>
     <message>
-        <source>Copy</source>
-        <translation>Копировать</translation>
-    </message>
-    <message>
         <source>Watermark text:</source>
         <translation>Текст водяного знака:</translation>
     </message>
@@ -919,6 +915,10 @@ Enter the password to open it:</source>
     <message>
         <source>Stopping after this file...</source>
         <translation>Остановка после этого файла...</translation>
+    </message>
+    <message>
+        <source>A copy</source>
+        <translation>Копия</translation>
     </message>
 </context>
 <context>
@@ -2245,6 +2245,18 @@ Continue?</source>
     <message>
         <source>A field in the wrong place: choose Forms &gt; Add form field and click it to delete it. Undo (Ctrl+Z) removes all the new fields at once.</source>
         <translation>Поле не на месте: выберите Формы &gt; Добавить поле формы и щёлкните по нему, чтобы удалить. Отмена (Ctrl+Z) удаляет все новые поля сразу.</translation>
+    </message>
+    <message>
+        <source>Signature</source>
+        <translation>Подпись</translation>
+    </message>
+    <message>
+        <source>Click on the page where the stamp should go</source>
+        <translation>Щёлкните на странице там, где должен быть штамп</translation>
+    </message>
+    <message>
+        <source>Stamp placed. Drag it to move it, or drag a corner to change its size.</source>
+        <translation>Штамп поставлен. Перетащите его, чтобы переместить, или потяните за угол, чтобы изменить размер.</translation>
     </message>
 </context>
 <context>
@@ -3866,6 +3878,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Compress, convert or number a whole folder</source>
         <translation>Сжать, преобразовать или пронумеровать целую папку</translation>
     </message>
+    <message>
+        <source>Stamp...</source>
+        <translation>Штамп...</translation>
+    </message>
+    <message>
+        <source>Stamp: Received, Approved, True copy... with the date</source>
+        <translation>Штамп: Получено, Утверждено, Копия верна... с датой</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -5056,6 +5076,125 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Largest file size in megabytes</source>
         <translation>Наибольший размер файла в мегабайтах</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::StampDialog</name>
+    <message>
+        <source>Stamp</source>
+        <translation>Штамп</translation>
+    </message>
+    <message>
+        <source>&amp;Choose a stamp:</source>
+        <translation>&amp;Выберите штамп:</translation>
+    </message>
+    <message>
+        <source>Stamps</source>
+        <translation>Штампы</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Получено</translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation>Утверждено</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Отклонено</translation>
+    </message>
+    <message>
+        <source>True copy of the original</source>
+        <translation>Копия верна</translation>
+    </message>
+    <message>
+        <source>Paid</source>
+        <translation>Оплачено</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>Черновик</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Конфиденциально</translation>
+    </message>
+    <message>
+        <source>Urgent</source>
+        <translation>Срочно</translation>
+    </message>
+    <message>
+        <source>For your attention</source>
+        <translation>К вашему сведению</translation>
+    </message>
+    <message>
+        <source>A copy</source>
+        <translation>Копия</translation>
+    </message>
+    <message>
+        <source>Other text...</source>
+        <translation>Другой текст...</translation>
+    </message>
+    <message>
+        <source>The words of the stamp</source>
+        <translation>Текст штампа</translation>
+    </message>
+    <message>
+        <source>Other text:</source>
+        <translation>Другой текст:</translation>
+    </message>
+    <message>
+        <source>With today's date</source>
+        <translation>С сегодняшней датой</translation>
+    </message>
+    <message>
+        <source>With a name:</source>
+        <translation>С именем:</translation>
+    </message>
+    <message>
+        <source>Name on the stamp</source>
+        <translation>Имя на штампе</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёный</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>Цвет:</translation>
+    </message>
+    <message>
+        <source>Stamp preview</source>
+        <translation>Предпросмотр штампа</translation>
+    </message>
+    <message>
+        <source>After choosing, click on the page where the stamp should go.</source>
+        <translation>После выбора щёлкните на странице там, где должен быть штамп.</translation>
+    </message>
+    <message>
+        <source>Place the stamp</source>
+        <translation>Поставить штамп</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Type the words of the stamp</source>
+        <translation>Введите текст штампа</translation>
     </message>
 </context>
 <context>

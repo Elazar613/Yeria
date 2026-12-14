@@ -90,7 +90,7 @@ BatchDialog::BatchDialog(QWidget* parent) : QDialog(parent) {
     auto* wm = new QWidget(m_options);  // 1: watermark text
     auto* wmL = new QFormLayout(wm);
     wmL->setContentsMargins(0, 0, 0, 0);
-    m_watermark = new QLineEdit(tr("Copy"), wm);
+    m_watermark = new QLineEdit(tr("A copy"), wm);
     wmL->addRow(tr("Watermark text:"), m_watermark);
     m_options->addWidget(wm);
     auto* pw = new QWidget(m_options);  // 2: password
@@ -119,7 +119,9 @@ BatchDialog::BatchDialog(QWidget* parent) : QDialog(parent) {
     auto* browse = new QPushButton(tr("Choose..."), this);
     folderRow->addWidget(m_folder, 1);
     folderRow->addWidget(browse);
-    form->addRow(tr("&3. Save the results in:"), folderRow);
+    auto* folderLabel = new QLabel(tr("&3. Save the results in:"), this);
+    folderLabel->setBuddy(m_folder);
+    form->addRow(folderLabel, folderRow);
     auto* note = new QLabel(tr("The original files are not changed."), this);
     form->addRow(QString(), note);
     lay->addLayout(form);

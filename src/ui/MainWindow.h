@@ -100,6 +100,7 @@ private:
     QSlider* m_zoomSlider = nullptr;
     QToolButton *m_zoomOutBtn = nullptr, *m_zoomInBtn = nullptr;
     QAction* m_mySignatureAct = nullptr;
+    QAction* m_stampAct = nullptr;
 };
 
 }  // namespace yeria

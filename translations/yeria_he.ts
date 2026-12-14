@@ -5,7 +5,7 @@
     <message numerus="yes">
         <source>%n change(s): </source>
         <translation>
-            <numerusform>%n שינויים: </numerusform>
+            <numerusform>שינוי אחד: </numerusform>
             <numerusform>%n שינויים: </numerusform>
         </translation>
     </message>
@@ -430,28 +430,28 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>%n item(s) to check by eye.</source>
         <translation>
-            <numerusform>%n דברים לבדוק בעין.</numerusform>
+            <numerusform>דבר אחד לבדוק בעין.</numerusform>
             <numerusform>%n דברים לבדוק בעין.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n problem(s) found</source>
         <translation>
-            <numerusform>נמצאו %n בעיות</numerusform>
+            <numerusform>נמצאה בעיה אחת</numerusform>
             <numerusform>נמצאו %n בעיות</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n passed</source>
         <translation>
-            <numerusform>%n תקינים</numerusform>
+            <numerusform>אחד תקין</numerusform>
             <numerusform>%n תקינים</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n to check by eye</source>
         <translation>
-            <numerusform>%n לבדוק בעין</numerusform>
+            <numerusform>אחד לבדוק בעין</numerusform>
             <numerusform>%n לבדוק בעין</numerusform>
         </translation>
     </message>
@@ -752,10 +752,6 @@ Enter the password to open it:</source>
         <translation>&amp;2. מה לעשות:</translation>
     </message>
     <message>
-        <source>Copy</source>
-        <translation>העתקה</translation>
-    </message>
-    <message>
         <source>Watermark text:</source>
         <translation>טקסט סימן המים:</translation>
     </message>
@@ -842,14 +838,14 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>%n file(s) to work on</source>
         <translation>
-            <numerusform>%n קבצים לעבודה</numerusform>
+            <numerusform>קובץ אחד לעבודה</numerusform>
             <numerusform>%n קבצים לעבודה</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n not suitable for this action</source>
         <translation>
-            <numerusform>%n לא מתאימים לפעולה הזו</numerusform>
+            <numerusform>אחד לא מתאים לפעולה הזו</numerusform>
             <numerusform>%n לא מתאימים לפעולה הזו</numerusform>
         </translation>
     </message>
@@ -884,7 +880,7 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>%n file(s) done.</source>
         <translation>
-            <numerusform>%n קבצים הושלמו.</numerusform>
+            <numerusform>קובץ אחד הושלם.</numerusform>
             <numerusform>%n קבצים הושלמו.</numerusform>
         </translation>
     </message>
@@ -895,7 +891,7 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>%n file(s) could not be done:</source>
         <translation>
-            <numerusform>%n קבצים לא הושלמו:</numerusform>
+            <numerusform>קובץ אחד לא הושלם:</numerusform>
             <numerusform>%n קבצים לא הושלמו:</numerusform>
         </translation>
     </message>
@@ -910,6 +906,10 @@ Enter the password to open it:</source>
     <message>
         <source>Stopping after this file...</source>
         <translation>עוצר אחרי הקובץ הזה...</translation>
+    </message>
+    <message>
+        <source>A copy</source>
+        <translation>העתק</translation>
     </message>
 </context>
 <context>
@@ -1023,7 +1023,7 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>%n change(s)</source>
         <translation>
-            <numerusform>%n שינויים</numerusform>
+            <numerusform>שינוי אחד</numerusform>
             <numerusform>%n שינויים</numerusform>
         </translation>
     </message>
@@ -1099,7 +1099,7 @@ Enter the password to open it:</source>
         <source>%n change(s) marked. Saved to:
 %1</source>
         <translation>
-            <numerusform>סומנו %n שינויים. נשמר ב:
+            <numerusform>סומן שינוי אחד. נשמר ב:
 %1</numerusform>
             <numerusform>סומנו %n שינויים. נשמר ב:
 %1</numerusform>
@@ -1349,7 +1349,7 @@ Enter the password to open it:</source>
     <message numerus="yes">
         <source>Delete %n page(s)?</source>
         <translation>
-            <numerusform>למחוק %n דפים?</numerusform>
+            <numerusform>למחוק דף אחד?</numerusform>
             <numerusform>למחוק %n דפים?</numerusform>
         </translation>
     </message>
@@ -1424,7 +1424,7 @@ Remove the security (with the owner password) to make changes.</source>
     <message numerus="yes">
         <source>%n area(s) marked for redaction. Applying removes the content permanently.</source>
         <translation>
-            <numerusform>%n אזורים סומנו להשחרה. ההחלה מוחקת את התוכן לצמיתות.</numerusform>
+            <numerusform>אזור אחד סומן להשחרה. ההחלה מוחקת את התוכן לצמיתות.</numerusform>
             <numerusform>%n אזורים סומנו להשחרה. ההחלה מוחקת את התוכן לצמיתות.</numerusform>
         </translation>
     </message>
@@ -1499,7 +1499,7 @@ Remove the security (with the owner password) to make changes.</source>
     <message numerus="yes">
         <source>%n image(s) exported</source>
         <translation>
-            <numerusform>%n תמונות יוצאו</numerusform>
+            <numerusform>תמונה אחת יוצאה</numerusform>
             <numerusform>%n תמונות יוצאו</numerusform>
         </translation>
     </message>
@@ -1538,7 +1538,7 @@ Remove the security (with the owner password) to make changes.</source>
     <message numerus="yes">
         <source>%n image(s) saved.</source>
         <translation>
-            <numerusform>%n תמונות נשמרו.</numerusform>
+            <numerusform>תמונה אחת נשמרה.</numerusform>
             <numerusform>%n תמונות נשמרו.</numerusform>
         </translation>
     </message>
@@ -1634,7 +1634,7 @@ Remove the security (with the owner password) to make changes.</source>
         <source>%n file(s) created in:
 %1</source>
         <translation>
-            <numerusform>נוצרו %n קבצים בתיקייה:
+            <numerusform>נוצר קובץ אחד בתיקייה:
 %1</numerusform>
             <numerusform>נוצרו %n קבצים בתיקייה:
 %1</numerusform>
@@ -1678,7 +1678,7 @@ Remove the security (with the owner password) to make changes.</source>
 Save the document to keep the result.</source>
         <translation>
             <numerusform>גודל: %1 ← %2 (קטן ב-%3%).
-%n תמונות נדחסו מחדש.
+תמונה אחת נדחסה מחדש.
 שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
             <numerusform>גודל: %1 ← %2 (קטן ב-%3%).
 %n תמונות נדחסו מחדש.
@@ -1704,7 +1704,7 @@ Save the document to keep the result.</source>
     <message numerus="yes">
         <source>%n word(s) recognized</source>
         <translation>
-            <numerusform>זוהו %n מילים</numerusform>
+            <numerusform>זוהתה מילה אחת</numerusform>
             <numerusform>זוהו %n מילים</numerusform>
         </translation>
     </message>
@@ -1751,7 +1751,7 @@ Save the document to keep the result.</source>
     <message numerus="yes">
         <source>%n item(s) removed. Save the document to keep the result.</source>
         <translation>
-            <numerusform>הוסרו %n פריטים. שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
+            <numerusform>הוסר פריט אחד. שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
             <numerusform>הוסרו %n פריטים. שמרו את המסמך כדי לשמור על התוצאה.</numerusform>
         </translation>
     </message>
@@ -1796,7 +1796,7 @@ For example: names, ID numbers, phone numbers:</source>
     <message numerus="yes">
         <source>%n occurrence(s) marked. Review them and click "Apply redactions".</source>
         <translation>
-            <numerusform>סומנו %n מופעים. בדקו אותם ולחצו על "החלת השחרות".</numerusform>
+            <numerusform>סומן מופע אחד. בדקו אותו ולחצו על "החלת השחרות".</numerusform>
             <numerusform>סומנו %n מופעים. בדקו אותם ולחצו על "החלת השחרות".</numerusform>
         </translation>
     </message>
@@ -2145,7 +2145,7 @@ Continue?</source>
     <message numerus="yes">
         <source>A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.</source>
         <translation>
-            <numerusform>חוברת של %n עמודים, להדפסה דו-צדדית על דפי A4 ולקיפול באמצע.</numerusform>
+            <numerusform>חוברת של עמוד אחד, להדפסה דו-צדדית על דף A4 ולקיפול באמצע.</numerusform>
             <numerusform>חוברת של %n עמודים, להדפסה דו-צדדית על דפי A4 ולקיפול באמצע.</numerusform>
         </translation>
     </message>
@@ -2176,7 +2176,7 @@ Continue?</source>
     <message numerus="yes">
         <source>%n page(s) are bigger than the size asked for even alone, so their files are bigger too. "Make the file smaller" (Tools) can shrink the pictures in them.</source>
         <translation>
-            <numerusform>%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בהם.</numerusform>
+            <numerusform>עמוד אחד גדול מהגודל שביקשתם גם לבדו, ולכן הקובץ שלו גדול יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בו.</numerusform>
             <numerusform>%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בהם.</numerusform>
         </translation>
     </message>
@@ -2211,13 +2211,25 @@ Continue?</source>
     <message numerus="yes">
         <source>%n field(s) were added. Click a field to type in it, and press Tab to go to the next one.</source>
         <translation>
-            <numerusform>נוספו %n שדות. לוחצים על שדה כדי להקליד בו, ו-Tab עובר לשדה הבא.</numerusform>
+            <numerusform>נוסף שדה אחד. לוחצים עליו כדי להקליד בו.</numerusform>
             <numerusform>נוספו %n שדות. לוחצים על שדה כדי להקליד בו, ו-Tab עובר לשדה הבא.</numerusform>
         </translation>
     </message>
     <message>
         <source>A field in the wrong place: choose Forms &gt; Add form field and click it to delete it. Undo (Ctrl+Z) removes all the new fields at once.</source>
         <translation>שדה במקום לא נכון: בוחרים טפסים &gt; הוספת שדה טופס ולוחצים עליו כדי למחוק אותו. ביטול (Ctrl+Z) מוחק את כל השדות החדשים בבת אחת.</translation>
+    </message>
+    <message>
+        <source>Signature</source>
+        <translation>חתימה</translation>
+    </message>
+    <message>
+        <source>Click on the page where the stamp should go</source>
+        <translation>לחצו על הדף במקום שבו תהיה החותמת</translation>
+    </message>
+    <message>
+        <source>Stamp placed. Drag it to move it, or drag a corner to change its size.</source>
+        <translation>החותמת הוטבעה. גוררים אותה כדי להזיז, או גוררים פינה כדי לשנות את הגודל.</translation>
     </message>
 </context>
 <context>
@@ -2546,7 +2558,7 @@ Continue?</source>
     <message numerus="yes">
         <source>%1 (%n match(es))</source>
         <translation>
-            <numerusform>%1 (%n תוצאות)</numerusform>
+            <numerusform>%1 (תוצאה אחת)</numerusform>
             <numerusform>%1 (%n תוצאות)</numerusform>
         </translation>
     </message>
@@ -2561,7 +2573,7 @@ Continue?</source>
     <message numerus="yes">
         <source>%n file(s) searched</source>
         <translation>
-            <numerusform>נבדקו %n קבצים</numerusform>
+            <numerusform>נבדק קובץ אחד</numerusform>
             <numerusform>נבדקו %n קבצים</numerusform>
         </translation>
     </message>
@@ -2572,21 +2584,21 @@ Continue?</source>
     <message numerus="yes">
         <source>found in %n file(s)</source>
         <translation>
-            <numerusform>נמצא ב-%n קבצים</numerusform>
+            <numerusform>נמצא בקובץ אחד</numerusform>
             <numerusform>נמצא ב-%n קבצים</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n match(es)</source>
         <translation>
-            <numerusform>%n תוצאות</numerusform>
+            <numerusform>תוצאה אחת</numerusform>
             <numerusform>%n תוצאות</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n file(s) could not be read (protected with a password or damaged)</source>
         <translation>
-            <numerusform>%n קבצים לא נקראו (מוגנים בסיסמה או פגומים)</numerusform>
+            <numerusform>קובץ אחד לא נקרא (מוגן בסיסמה או פגום)</numerusform>
             <numerusform>%n קבצים לא נקראו (מוגנים בסיסמה או פגומים)</numerusform>
         </translation>
     </message>
@@ -3737,14 +3749,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message numerus="yes">
         <source>%n page(s) scanned; the text was recognized</source>
         <translation>
-            <numerusform>נסרקו %n עמודים; הטקסט זוהה</numerusform>
+            <numerusform>נסרק עמוד אחד; הטקסט זוהה</numerusform>
             <numerusform>נסרקו %n עמודים; הטקסט זוהה</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n page(s) scanned</source>
         <translation>
-            <numerusform>נסרקו %n עמודים</numerusform>
+            <numerusform>נסרק עמוד אחד</numerusform>
             <numerusform>נסרקו %n עמודים</numerusform>
         </translation>
     </message>
@@ -3831,6 +3843,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Compress, convert or number a whole folder</source>
         <translation>דחיסה, המרה או מספור של תיקייה שלמה</translation>
+    </message>
+    <message>
+        <source>Stamp...</source>
+        <translation>חותמת...</translation>
+    </message>
+    <message>
+        <source>Stamp: Received, Approved, True copy... with the date</source>
+        <translation>חותמת: התקבל, אושר, העתק נאמן למקור... עם התאריך</translation>
     </message>
 </context>
 <context>
@@ -4022,7 +4042,7 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message numerus="yes">
         <source>Delete "%1" and the %n bookmark(s) under it?</source>
         <translation>
-            <numerusform>למחוק את "%1" ואת %n הסימניות שתחתיה?</numerusform>
+            <numerusform>למחוק את "%1" ואת הסימנייה שתחתיה?</numerusform>
             <numerusform>למחוק את "%1" ואת %n הסימניות שתחתיה?</numerusform>
         </translation>
     </message>
@@ -4536,8 +4556,8 @@ Open it in your browser?</source>
     <message numerus="yes">
         <source>Yeria closed unexpectedly while %n document(s) had changes that were not saved.</source>
         <translation>
-            <numerusform>יריעה נסגרה באופן לא צפוי, ובמסמכים שלמטה היו שינויים שלא נשמרו.</numerusform>
-            <numerusform>יריעה נסגרה באופן לא צפוי, ובמסמכים שלמטה היו שינויים שלא נשמרו.</numerusform>
+            <numerusform>יריעה נסגרה באופן לא צפוי, ובמסמך היו שינויים שלא נשמרו.</numerusform>
+            <numerusform>יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.</numerusform>
         </translation>
     </message>
     <message>
@@ -4881,7 +4901,7 @@ Open them now? After checking them, save them as usual.</source>
     <message numerus="yes">
         <source>%n signature(s); %1 valid and trusted.</source>
         <translation>
-            <numerusform>%n חתימות; %1 תקפות ומהימנות.</numerusform>
+            <numerusform>חתימה אחת; %1 תקפות ומהימנות.</numerusform>
             <numerusform>%n חתימות; %1 תקפות ומהימנות.</numerusform>
         </translation>
     </message>
@@ -5019,6 +5039,125 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Largest file size in megabytes</source>
         <translation>גודל הקובץ המרבי במגה-בייט</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::StampDialog</name>
+    <message>
+        <source>Stamp</source>
+        <translation>חותמת</translation>
+    </message>
+    <message>
+        <source>&amp;Choose a stamp:</source>
+        <translation>&amp;בחירת חותמת:</translation>
+    </message>
+    <message>
+        <source>Stamps</source>
+        <translation>חותמות</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>התקבל</translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation>אושר</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>נדחה</translation>
+    </message>
+    <message>
+        <source>True copy of the original</source>
+        <translation>העתק נאמן למקור</translation>
+    </message>
+    <message>
+        <source>Paid</source>
+        <translation>שולם</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>טיוטה</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>סודי</translation>
+    </message>
+    <message>
+        <source>Urgent</source>
+        <translation>דחוף</translation>
+    </message>
+    <message>
+        <source>For your attention</source>
+        <translation>לתשומת לבך</translation>
+    </message>
+    <message>
+        <source>A copy</source>
+        <translation>העתק</translation>
+    </message>
+    <message>
+        <source>Other text...</source>
+        <translation>טקסט אחר...</translation>
+    </message>
+    <message>
+        <source>The words of the stamp</source>
+        <translation>המילים שעל החותמת</translation>
+    </message>
+    <message>
+        <source>Other text:</source>
+        <translation>טקסט אחר:</translation>
+    </message>
+    <message>
+        <source>With today's date</source>
+        <translation>עם התאריך של היום</translation>
+    </message>
+    <message>
+        <source>With a name:</source>
+        <translation>עם שם:</translation>
+    </message>
+    <message>
+        <source>Name on the stamp</source>
+        <translation>השם על החותמת</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>שחור</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>צבע:</translation>
+    </message>
+    <message>
+        <source>Stamp preview</source>
+        <translation>תצוגה מקדימה של החותמת</translation>
+    </message>
+    <message>
+        <source>After choosing, click on the page where the stamp should go.</source>
+        <translation>אחרי הבחירה לוחצים על הדף במקום שבו תהיה החותמת.</translation>
+    </message>
+    <message>
+        <source>Place the stamp</source>
+        <translation>הטבעת החותמת</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Type the words of the stamp</source>
+        <translation>הקלידו את המילים שעל החותמת</translation>
     </message>
 </context>
 <context>
@@ -5476,49 +5615,49 @@ Open them now? After checking them, save them as usual.</source>
     <message numerus="yes">
         <source>Not needed for %n page(s).</source>
         <translation>
-            <numerusform>לא נדרש במסמך של %n דפים.</numerusform>
+            <numerusform>לא נדרש במסמך של עמוד אחד.</numerusform>
             <numerusform>לא נדרש במסמך של %n דפים.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n link(s) without a description.</source>
         <translation>
-            <numerusform>%n קישורים בלי תיאור.</numerusform>
+            <numerusform>קישור אחד בלי תיאור.</numerusform>
             <numerusform>%n קישורים בלי תיאור.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n field(s) without a description: a screen reader says only "edit box".</source>
         <translation>
-            <numerusform>%n שדות בלי תיאור: קורא המסך אומר רק "תיבת עריכה".</numerusform>
+            <numerusform>שדה אחד בלי תיאור: קורא המסך אומר רק "תיבת עריכה".</numerusform>
             <numerusform>%n שדות בלי תיאור: קורא המסך אומר רק "תיבת עריכה".</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n picture(s) without a description of what they show.</source>
         <translation>
-            <numerusform>%n תמונות בלי תיאור של מה שהן מראות.</numerusform>
+            <numerusform>תמונה אחת בלי תיאור של מה שהיא מראה.</numerusform>
             <numerusform>%n תמונות בלי תיאור של מה שהן מראות.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n table(s) without header cells.</source>
         <translation>
-            <numerusform>%n טבלאות בלי תאי כותרת.</numerusform>
+            <numerusform>טבלה אחת בלי תאי כותרת.</numerusform>
             <numerusform>%n טבלאות בלי תאי כותרת.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n heading(s).</source>
         <translation>
-            <numerusform>%n כותרות.</numerusform>
+            <numerusform>כותרת אחת.</numerusform>
             <numerusform>%n כותרות.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n list(s).</source>
         <translation>
-            <numerusform>%n רשימות.</numerusform>
+            <numerusform>רשימה אחת.</numerusform>
             <numerusform>%n רשימות.</numerusform>
         </translation>
     </message>
@@ -5685,14 +5824,14 @@ Open them now? After checking them, save them as usual.</source>
     <message numerus="yes">
         <source>%n font(s) are not embedded.</source>
         <translation>
-            <numerusform>%n גופנים אינם מוטמעים.</numerusform>
+            <numerusform>גופן אחד אינו מוטמע.</numerusform>
             <numerusform>%n גופנים אינם מוטמעים.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n comment(s) have no appearance.</source>
         <translation>
-            <numerusform>ל-%n הערות אין מראה.</numerusform>
+            <numerusform>להערה אחת אין מראה.</numerusform>
             <numerusform>ל-%n הערות אין מראה.</numerusform>
         </translation>
     </message>

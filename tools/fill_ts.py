@@ -12,11 +12,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from i18n_he import HE  # noqa: E402
 from i18n_ru import RU  # noqa: E402
+from i18n_he_one import HE_ONE  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 
 
-def fill(ts_path, table):
+def fill(ts_path, table, one=None):
     tree = ET.parse(ts_path)
     missing = []
     for msg in tree.iter("message"):
@@ -27,8 +28,12 @@ def fill(ts_path, table):
             missing.append(src)
             continue
         if msg.get("numerus") == "yes":
-            for form in tr.findall("numerusform"):
+            forms = tr.findall("numerusform")
+            for form in forms:
                 form.text = value
+            # a count of one ("one file") has its own words where the language needs them
+            if one and src in one and len(forms) > 1:
+                forms[0].text = one[src]
         else:
             tr.text = value
         tr.attrib.pop("type", None)
@@ -36,9 +41,9 @@ def fill(ts_path, table):
     return missing
 
 
-for lang, table in (("he", HE), ("ru", RU)):
+for lang, table, one in (("he", HE, HE_ONE), ("ru", RU, None)):
     path = os.path.join(ROOT, "translations", f"yeria_{lang}.ts")
-    missing = fill(path, table)
+    missing = fill(path, table, one)
     print(f"{lang}: {len(missing)} missing")
     for m in missing:
         print("   ", repr(m))

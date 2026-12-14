@@ -99,6 +99,7 @@ public slots:
     void signInvisible();
     void startSignature();
     void placeMySignature();
+    void placeStamp();        // "Received", "Approved" ... with the date
     void prepareForm();  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
@@ -159,7 +160,9 @@ private:
     QWidget* m_infoBar;
     QLabel* m_infoText;
     QPushButton *m_infoAction1, *m_infoAction2;
-    QImage m_pendingSignature;  // "my signature" waiting for a click on the page
+    QImage m_pendingSignature;  // "my signature" or a stamp, waiting for a click on the page
+    QString m_pendingText;      // what it says (for screen readers)
+    bool m_pendingStamp = false;
 };
 
 }  // namespace yeria

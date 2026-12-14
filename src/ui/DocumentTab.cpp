@@ -18,6 +18,7 @@
 #include "ui/ReaderView.h"
 #include "ui/Panels.h"
 #include "ui/SignDialog.h"
+#include "ui/StampDialog.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -1395,17 +1396,37 @@ void DocumentTab::placeMySignature() {
     if (d.exec() != QDialog::Accepted || d.image().isNull()) return;
     m_view->setTool(PdfView::Tool::Image);
     m_pendingSignature = d.image();
+    m_pendingText = tr("Signature");
+    m_pendingStamp = false;
     emit statusMessage(tr("Click on the signature line (or drag a rectangle) where the signature should go"));
+}
+
+void DocumentTab::placeStamp() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    StampDialog d(this);
+    if (d.exec() != QDialog::Accepted || d.image().isNull()) return;
+    m_view->setTool(PdfView::Tool::Image);
+    m_pendingSignature = d.image();
+    m_pendingText = d.text();
+    m_pendingStamp = true;
+    emit statusMessage(tr("Click on the page where the stamp should go"));
 }
 
 void DocumentTab::onRequestImage(int page, QRectF rect) {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
     if (!m_pendingSignature.isNull()) {
         const QImage img = m_pendingSignature;
+        const QString alt = m_pendingText;
+        const bool stamp = m_pendingStamp;
         m_pendingSignature = QImage();
         QSizeF s = QSizeF(img.size());
         QRectF target;
-        if (rect.size() == QSizeF(150, 150)) {
+        if (stamp && rect.size() == QSizeF(150, 150)) {
+            // a click: the stamp in its own size (drawn at 4 pixels a point), centred on the click
+            s = s / 4.0;
+            if (s.width() > 260) s.scale(QSizeF(260, 200), Qt::KeepAspectRatio);
+            target = QRectF(rect.topLeft() - QPointF(s.width() / 2, s.height() / 2), s);
+        } else if (rect.size() == QSizeF(150, 150)) {
             // a click: the signature sits on the line that was clicked, centred on the click,
             // about the size of a signature written by hand
             s.scale(QSizeF(150, 50), Qt::KeepAspectRatio);
@@ -1418,8 +1439,13 @@ void DocumentTab::onRequestImage(int page, QRectF rect) {
         const int before = int(m_doc->annotations(page).size());
         tools::addImage(*m_doc, page, target, img);
         m_view->setTool(PdfView::Tool::Hand);
-        if (int(m_doc->annotations(page).size()) > before) m_view->selectAnnotation(page, int(m_doc->annotations(page).size()) - 1);
-        emit statusMessage(tr("Signature placed. Drag it to move it, or drag a corner to change its size."));
+        const int idx = int(m_doc->annotations(page).size()) - 1;
+        if (idx >= before) {
+            if (!alt.isEmpty()) m_doc->setAnnotationContents(page, idx, alt);  // what a screen reader says
+            m_view->selectAnnotation(page, idx);
+        }
+        emit statusMessage(stamp ? tr("Stamp placed. Drag it to move it, or drag a corner to change its size.")
+                                 : tr("Signature placed. Drag it to move it, or drag a corner to change its size."));
         return;
     }
     QString path = QFileDialog::getOpenFileName(this, tr("Insert image"), Settings::instance().lastDirectory(),

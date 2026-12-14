@@ -231,6 +231,9 @@ void MainWindow::createActions() {
     m_mySignatureAct = act("signature", tr("My signature..."), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
     m_mySignatureAct->setToolTip(tr("My signature: place your handwritten signature on the page (Ctrl+Shift+G)"));
     onTab(m_mySignatureAct, [](DocumentTab* t) { t->placeMySignature(); });
+    m_stampAct = act("stamp", tr("Stamp..."));
+    m_stampAct->setToolTip(tr("Stamp: Received, Approved, True copy... with the date"));
+    onTab(m_stampAct, [](DocumentTab* t) { t->placeStamp(); });
 }
 
 void MainWindow::createToolBar() {
@@ -373,6 +376,7 @@ void MainWindow::createToolBar() {
     tb->addWidget(m_colorBtn);
     tb->addSeparator();
     tb->addAction(m_mySignatureAct);
+    tb->addAction(m_stampAct);
     tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
     QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find));
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
@@ -620,6 +624,7 @@ void MainWindow::createMenus() {
                    PdfView::Tool::Ink, PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Image})
         comment->addAction(m_toolActions[int(t)]);
     comment->addAction(m_mySignatureAct);
+    comment->addAction(m_stampAct);
     comment->addSeparator();
     QAction* list = act("message", tr("Comments list"));
     onTab(list, [](DocumentTab* t) { t->showSidebarPage(2); });
