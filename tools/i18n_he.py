@@ -1146,4 +1146,10 @@ HE = {
 "The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.": "החוברת נפתחה בלשונית חדשה. להדפסה: בחרו הדפסה דו-צדדית עם היפוך בצד הקצר, ואז קפלו את הערימה באמצע.",
 "Booklet (to fold)...": "חוברת (לקיפול)...",
 "Two pages on each side of a sheet, in order for folding into a booklet": "שני עמודים בכל צד של דף, בסדר שמתאים לקיפול לחוברת",
+"Files of at most (for e-mail):": "קבצים בגודל של עד (למייל):",
+" MB": " MB",
+"Pages in each file": "עמודים בכל קובץ",
+"Page ranges": "טווחי עמודים",
+"Largest file size in megabytes": "גודל הקובץ המרבי במגה-בייט",
+"%n page(s) are bigger than the size asked for even alone, so their files are bigger too. \"Make the file smaller\" (Tools) can shrink the pictures in them.": "%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. \"הקטנת הקובץ\" (בכלים) יכולה להקטין את התמונות בהם.",
 }

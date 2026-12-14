@@ -1915,6 +1915,14 @@ Continue?</source>
         <source>The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.</source>
         <translation>Брошюра открыта в новой вкладке. Для печати выберите двустороннюю печать с переворотом по короткому краю, затем сложите стопку пополам.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n page(s) are bigger than the size asked for even alone, so their files are bigger too. "Make the file smaller" (Tools) can shrink the pictures in them.</source>
+        <translation>
+            <numerusform>Страниц больше заданного размера даже по отдельности: %n, их файлы тоже больше. «Уменьшить файл» (Инструменты) может сжать изображения в них.</numerusform>
+            <numerusform>Страниц больше заданного размера даже по отдельности: %n, их файлы тоже больше. «Уменьшить файл» (Инструменты) может сжать изображения в них.</numerusform>
+            <numerusform>Страниц больше заданного размера даже по отдельности: %n, их файлы тоже больше. «Уменьшить файл» (Инструменты) может сжать изображения в них.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4569,6 +4577,26 @@ Open it in your browser?</source>
     <message>
         <source>Split</source>
         <translation>Разделить</translation>
+    </message>
+    <message>
+        <source>Files of at most (for e-mail):</source>
+        <translation>Файлы размером не более (для почты):</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> МБ</translation>
+    </message>
+    <message>
+        <source>Pages in each file</source>
+        <translation>Страниц в каждом файле</translation>
+    </message>
+    <message>
+        <source>Page ranges</source>
+        <translation>Диапазоны страниц</translation>
+    </message>
+    <message>
+        <source>Largest file size in megabytes</source>
+        <translation>Наибольший размер файла в мегабайтах</translation>
     </message>
 </context>
 <context>

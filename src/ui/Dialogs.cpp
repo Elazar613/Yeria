@@ -717,17 +717,32 @@ SplitDialog::SplitDialog(int pageCount, bool hasBookmarks, QWidget* parent) : QD
     m_rangeEdit->setLayoutDirection(Qt::LeftToRight);
     m_bookmarks = new QRadioButton(tr("At top-level bookmarks"), this);
     m_bookmarks->setEnabled(hasBookmarks);
+    // for e-mail: most mail services refuse attachments over 20-25 MB
+    m_size = new QRadioButton(tr("Files of at most (for e-mail):"), this);
+    m_mb = new QDoubleSpinBox(this);
+    m_mb->setRange(0.5, 1000);
+    m_mb->setDecimals(1);
+    m_mb->setValue(20);
+    m_mb->setSuffix(tr(" MB"));
+    m_n->setAccessibleName(tr("Pages in each file"));
+    m_rangeEdit->setAccessibleName(tr("Page ranges"));
+    m_mb->setAccessibleName(tr("Largest file size in megabytes"));
+    connect(m_mb, &QDoubleSpinBox::valueChanged, this, [this] { m_size->setChecked(true); });
+    connect(m_n, &QSpinBox::valueChanged, this, [this] { m_every->setChecked(true); });
     m_every->setChecked(true);
     grid->addWidget(m_every, 0, 0);
     grid->addWidget(m_n, 0, 1);
     grid->addWidget(m_ranges, 1, 0);
     grid->addWidget(m_rangeEdit, 1, 1);
     grid->addWidget(m_bookmarks, 2, 0, 1, 2);
+    grid->addWidget(m_size, 3, 0);
+    grid->addWidget(m_mb, 3, 1);
     lay->addLayout(grid);
     connect(m_rangeEdit, &QLineEdit::textEdited, this, [this] { m_ranges->setChecked(true); });
     lay->addWidget(okCancel(this, tr("Split")));
 }
-int SplitDialog::mode() const { return m_every->isChecked() ? 0 : m_ranges->isChecked() ? 1 : 2; }
+int SplitDialog::mode() const { return m_every->isChecked() ? 0 : m_ranges->isChecked() ? 1 : m_size->isChecked() ? 3 : 2; }
+qint64 SplitDialog::maxBytes() const { return qint64(m_mb->value() * 1024 * 1024); }
 int SplitDialog::every() const { return m_n->value(); }
 QList<QList<int>> SplitDialog::ranges(int pageCount, bool* ok) const {
     QList<QList<int>> out;

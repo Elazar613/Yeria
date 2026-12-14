@@ -1894,6 +1894,13 @@ Continue?</source>
         <source>The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.</source>
         <translation>החוברת נפתחה בלשונית חדשה. להדפסה: בחרו הדפסה דו-צדדית עם היפוך בצד הקצר, ואז קפלו את הערימה באמצע.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n page(s) are bigger than the size asked for even alone, so their files are bigger too. "Make the file smaller" (Tools) can shrink the pictures in them.</source>
+        <translation>
+            <numerusform>%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בהם.</numerusform>
+            <numerusform>%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בהם.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4539,6 +4546,26 @@ Open it in your browser?</source>
     <message>
         <source>Split</source>
         <translation>פיצול</translation>
+    </message>
+    <message>
+        <source>Files of at most (for e-mail):</source>
+        <translation>קבצים בגודל של עד (למייל):</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> MB</translation>
+    </message>
+    <message>
+        <source>Pages in each file</source>
+        <translation>עמודים בכל קובץ</translation>
+    </message>
+    <message>
+        <source>Page ranges</source>
+        <translation>טווחי עמודים</translation>
+    </message>
+    <message>
+        <source>Largest file size in megabytes</source>
+        <translation>גודל הקובץ המרבי במגה-בייט</translation>
     </message>
 </context>
 <context>

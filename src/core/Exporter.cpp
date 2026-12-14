@@ -145,6 +145,43 @@ QStringList splitEvery(const PdfDocument& doc, int n, const QString& dir, const 
     return out;
 }
 
+QStringList splitBySize(const PdfDocument& doc, qint64 maxBytes, const QString& dir, const QString& baseName, int* oversized) {
+    QStringList out;
+    if (oversized) *oversized = 0;
+    const int total = doc.pageCount();
+    auto sizeOf = [&](const QList<int>& pages) -> qint64 {
+        auto sub = doc.extractPages(pages);
+        return sub ? sub->saveToBytes().size() : 0;
+    };
+    // what each page costs alone (an overestimate when pages share fonts and pictures)
+    QVector<qint64> one(total);
+    for (int p = 0; p < total; ++p) one[p] = sizeOf({p});
+    int part = 0;
+    int start = 0;
+    while (start < total) {
+        QList<int> pages{start};
+        qint64 sum = one[start];
+        int next = start + 1;
+        while (next < total && sum + one[next] <= maxBytes) {
+            sum += one[next];
+            pages << next++;
+        }
+        // the shared parts make the real file smaller; take more pages while it still fits
+        while (next < total) {
+            QList<int> more = pages;
+            more << next;
+            if (sizeOf(more) > maxBytes) break;
+            pages = more;
+            ++next;
+        }
+        if (pages.size() == 1 && one[start] > maxBytes && oversized) ++*oversized;
+        const QString file = QDir(dir).filePath(QStringLiteral("%1-part%2.pdf").arg(safeName(baseName)).arg(++part, 3, 10, QChar('0')));
+        if (writeSubset(doc, pages, file)) out << file;
+        start = next;
+    }
+    return out;
+}
+
 QStringList splitRanges(const PdfDocument& doc, const QList<QList<int>>& ranges, const QString& dir, const QString& baseName) {
     QStringList out;
     int part = 0;

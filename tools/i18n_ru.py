@@ -1146,4 +1146,10 @@ RU = {
 "The booklet is open in a new tab. To print it: choose printing on both sides, flipped on the short edge; then fold the pile in the middle.": "Брошюра открыта в новой вкладке. Для печати выберите двустороннюю печать с переворотом по короткому краю, затем сложите стопку пополам.",
 "Booklet (to fold)...": "Брошюра (для сгиба)...",
 "Two pages on each side of a sheet, in order for folding into a booklet": "Две страницы на каждой стороне листа в порядке для сгиба в брошюру",
+"Files of at most (for e-mail):": "Файлы размером не более (для почты):",
+" MB": " МБ",
+"Pages in each file": "Страниц в каждом файле",
+"Page ranges": "Диапазоны страниц",
+"Largest file size in megabytes": "Наибольший размер файла в мегабайтах",
+"%n page(s) are bigger than the size asked for even alone, so their files are bigger too. \"Make the file smaller\" (Tools) can shrink the pictures in them.": "Страниц больше заданного размера даже по отдельности: %n, их файлы тоже больше. «Уменьшить файл» (Инструменты) может сжать изображения в них.",
 }

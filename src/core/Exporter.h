@@ -32,5 +32,8 @@ QStringList splitEvery(const PdfDocument& doc, int n, const QString& dir, const 
 QStringList splitRanges(const PdfDocument& doc, const QList<QList<int>>& ranges, const QString& dir, const QString& baseName);
 // Splits at top-level bookmarks.
 QStringList splitByBookmarks(const PdfDocument& doc, const QString& dir, const QString& baseName);
+// Files of at most maxBytes each (for e-mail limits), keeping pages in order. A single page that is
+// bigger by itself gets a file of its own; *oversized counts those.
+QStringList splitBySize(const PdfDocument& doc, qint64 maxBytes, const QString& dir, const QString& baseName, int* oversized = nullptr);
 
 }  // namespace yeria

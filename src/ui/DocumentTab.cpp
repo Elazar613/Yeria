@@ -888,8 +888,10 @@ void DocumentTab::splitDialog() {
     QString base = QFileInfo(m_doc->displayName()).completeBaseName();
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QStringList files;
+    int oversized = 0;
     if (d.mode() == 0) files = splitEvery(*m_doc, d.every(), dir, base);
     else if (d.mode() == 2) files = splitByBookmarks(*m_doc, dir, base);
+    else if (d.mode() == 3) files = splitBySize(*m_doc, d.maxBytes(), dir, base, &oversized);
     else {
         bool ok;
         auto ranges = d.ranges(m_doc->pageCount(), &ok);
@@ -902,6 +904,10 @@ void DocumentTab::splitDialog() {
     }
     QApplication::restoreOverrideCursor();
     QMessageBox::information(this, tr("Split"), tr("%n file(s) created in:\n%1", "", int(files.size())).arg(shownPath(dir)));
+    if (oversized > 0)
+        QMessageBox::warning(this, tr("Split"),
+                             tr("%n page(s) are bigger than the size asked for even alone, so their files are bigger too. "
+                                "\"Make the file smaller\" (Tools) can shrink the pictures in them.", "", oversized));
 }
 
 void DocumentTab::cropDialog() {

@@ -187,12 +187,14 @@ class SplitDialog : public QDialog {
     Q_OBJECT
 public:
     SplitDialog(int pageCount, bool hasBookmarks, QWidget* parent = nullptr);
-    int mode() const;  // 0 = every N, 1 = ranges, 2 = bookmarks
+    int mode() const;  // 0 = every N, 1 = ranges, 2 = bookmarks, 3 = size
     int every() const;
+    qint64 maxBytes() const;
     QList<QList<int>> ranges(int pageCount, bool* ok) const;
 private:
-    QRadioButton *m_every, *m_ranges, *m_bookmarks;
+    QRadioButton *m_every, *m_ranges, *m_bookmarks, *m_size;
     QSpinBox* m_n;
+    QDoubleSpinBox* m_mb;
     QLineEdit* m_rangeEdit;
 };
 
