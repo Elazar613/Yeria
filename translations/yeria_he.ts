@@ -4202,8 +4202,8 @@ Open it in your browser?</source>
     <message numerus="yes">
         <source>Yeria closed unexpectedly while %n document(s) had changes that were not saved.</source>
         <translation>
-            <numerusform>יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.</numerusform>
-            <numerusform>יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.</numerusform>
+            <numerusform>יריעה נסגרה באופן לא צפוי, ובמסמכים שלמטה היו שינויים שלא נשמרו.</numerusform>
+            <numerusform>יריעה נסגרה באופן לא צפוי, ובמסמכים שלמטה היו שינויים שלא נשמרו.</numerusform>
         </translation>
     </message>
     <message>

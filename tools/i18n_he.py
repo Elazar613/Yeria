@@ -1154,7 +1154,7 @@ HE = {
 "%n page(s) are bigger than the size asked for even alone, so their files are bigger too. \"Make the file smaller\" (Tools) can shrink the pictures in them.": "%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. \"הקטנת הקובץ\" (בכלים) יכולה להקטין את התמונות בהם.",
 "• %1 (kept at %2)": "• %1 (נשמר ב-%2)",
 "Recover documents": "שחזור מסמכים",
-"Yeria closed unexpectedly while %n document(s) had changes that were not saved.": "יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.",
+"Yeria closed unexpectedly while %n document(s) had changes that were not saved.": "יריעה נסגרה באופן לא צפוי, ובמסמכים שלמטה היו שינויים שלא נשמרו.",
 "A copy was kept of:\n%1\n\nOpen them now? After checking them, save them as usual.": "נשמר עותק של:\n%1\n\nלפתוח אותם עכשיו? אחרי שבודקים אותם, שומרים כרגיל.",
 "Open the documents": "פתיחת המסמכים",
 "Not now": "לא עכשיו",

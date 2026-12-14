@@ -344,7 +344,7 @@ int DocumentTab::lastViewedPage(const QString& path) {
 }
 
 void DocumentTab::rememberViewedPage() {
-    if (m_doc->filePath().isEmpty()) return;
+    if (!m_doc || m_doc->filePath().isEmpty()) return;
     QSettings& s = Settings::instance().raw();
     QVariantMap m = s.value(QStringLiteral("view/lastPages")).toMap();
     QStringList order = s.value(QStringLiteral("view/lastPagesOrder")).toStringList();
@@ -834,14 +834,14 @@ void DocumentTab::insertFiles(const QStringList& files, int at) {
     for (const QString& f : files) {
         std::unique_ptr<PdfDocument> src;
         if (f.endsWith(".pdf", Qt::CaseInsensitive)) {
+            // only the document: a whole hidden window would start background work (thumbnails,
+            // signature checks) on a document that is gone a moment later
             QString err;
-            std::unique_ptr<DocumentTab> tmp(DocumentTab::openFile(f, nullptr, &err));
-            if (!tmp) {
-                if (!err.isEmpty()) QMessageBox::warning(this, tr("Insert"), QStringLiteral("%1\n%2").arg(f, err));
+            src = openDocument(f, this, &err);
+            if (!src) {
+                if (!err.isEmpty()) QMessageBox::warning(this, tr("Insert"), QStringLiteral("%1\n%2").arg(shownPath(f), err));
                 continue;
             }
-            src = std::move(tmp->m_doc);
-            tmp->m_view->setDocument(nullptr);
         } else {
             QString err;
             src = tools::imagesToPdf({f}, m_doc->pageSize(m_view->currentPage()), 18, &err);
