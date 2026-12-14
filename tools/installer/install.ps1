@@ -43,6 +43,15 @@ try {
     New-Item -Force "$cls\Applications\yeria.exe\shell\open\command" | Out-Null
     Set-ItemProperty "$cls\Applications\yeria.exe\shell\open\command" -Name '(default)' -Value "`"$exe`" `"%1`""
 
+    # known to Windows as a PDF program, so it can be chosen as the default in Settings > Apps > Default apps
+    $cap = 'HKCU:\Software\Yeria\Capabilities'
+    New-Item -Force "$cap\FileAssociations" | Out-Null
+    Set-ItemProperty $cap -Name 'ApplicationName' -Value 'יריעה (Yeria)'
+    Set-ItemProperty $cap -Name 'ApplicationDescription' -Value 'עריכת PDF, טפסים, חתימות והמרות'
+    Set-ItemProperty "$cap\FileAssociations" -Name '.pdf' -Value 'Yeria.PDF'
+    New-Item -Force 'HKCU:\Software\RegisteredApplications' | Out-Null
+    Set-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name 'Yeria' -Value 'Software\Yeria\Capabilities'
+
     # Windows' list of installed apps
     $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Yeria'
     New-Item -Force $un | Out-Null

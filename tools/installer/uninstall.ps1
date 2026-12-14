@@ -11,6 +11,8 @@ $cls = 'HKCU:\Software\Classes'
 Remove-Item -Recurse -Force "$cls\Yeria.PDF", "$cls\Applications\yeria.exe" -ErrorAction SilentlyContinue
 Remove-ItemProperty "$cls\.pdf\OpenWithProgids" -Name 'Yeria.PDF' -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Yeria' -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force 'HKCU:\Software\Yeria\Capabilities' -ErrorAction SilentlyContinue
+Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name 'Yeria' -ErrorAction SilentlyContinue
 # this script is inside the folder: remove the folder a moment after it ends
 Start-Process cmd.exe -WindowStyle Hidden -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$dest`""
 [System.Windows.Forms.MessageBox]::Show('יריעה הוסרה.', $title, 'OK', 'Information') | Out-Null
