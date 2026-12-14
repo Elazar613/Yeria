@@ -273,6 +273,11 @@ void PdfView::goToPage(int page, double yPt) {
     viewport()->update();
 }
 
+double PdfView::viewTopPt() const {
+    if (m_pageRects.isEmpty() || m_currentPage < 0 || m_currentPage >= m_pageRects.size()) return 0;
+    return std::max(0.0, (verticalScrollBar()->value() - m_pageRects[m_currentPage].top()) / pxPerPt());
+}
+
 void PdfView::nextPage() { goToPage(m_currentPage + (m_layout == LayoutMode::Facing ? 2 : 1)); }
 void PdfView::prevPage() { goToPage(m_currentPage - (m_layout == LayoutMode::Facing ? 2 : 1)); }
 

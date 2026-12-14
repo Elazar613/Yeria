@@ -418,7 +418,12 @@ static void readOutline(FPDF_DOCUMENT doc, FPDF_BOOKMARK parent, QVector<Outline
             FPDF_ACTION act = FPDFBookmark_GetAction(bm);
             if (act && FPDFAction_GetType(act) == PDFACTION_GOTO) dest = FPDFAction_GetDest(doc, act);
         }
-        if (dest) n.page = FPDFDest_GetDestPageIndex(doc, dest);
+        if (dest) {
+            n.page = FPDFDest_GetDestPageIndex(doc, dest);
+            FPDF_BOOL hasX = false, hasY = false, hasZoom = false;
+            FS_FLOAT x = 0, y = 0, zoom = 0;
+            if (FPDFDest_GetLocationInPage(dest, &hasX, &hasY, &hasZoom, &x, &y, &zoom) && hasY) n.top = y;
+        }
         readOutline(doc, bm, n.children, depth + 1, budget);
         out.push_back(std::move(n));
         bm = FPDFBookmark_GetNextSibling(doc, bm);

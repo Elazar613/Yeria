@@ -3363,6 +3363,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
             <numerusform>Отсканировано страниц: %n</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Add &amp;bookmark</source>
+        <translation>Добавить &amp;закладку</translation>
+    </message>
+    <message>
+        <source>A bookmark to this page, named after the selected text</source>
+        <translation>Закладка на эту страницу с названием из выделенного текста</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3474,6 +3482,86 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>%1 (page %2)</source>
         <translation>%1 (страница %2)</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Закладки</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Без названия</translation>
+    </message>
+    <message>
+        <source>Rename bookmark</source>
+        <translation>Переименовать закладку</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Add bookmark</source>
+        <translation>Добавить закладку</translation>
+    </message>
+    <message>
+        <source>Delete bookmark</source>
+        <translation>Удалить закладку</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete "%1" and the %n bookmark(s) under it?</source>
+        <translation>
+            <numerusform>Удалить «%1» и вложенные закладки (%n)?</numerusform>
+            <numerusform>Удалить «%1» и вложенные закладки (%n)?</numerusform>
+            <numerusform>Удалить «%1» и вложенные закладки (%n)?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move bookmark</source>
+        <translation>Переместить закладку</translation>
+    </message>
+    <message>
+        <source>Make sub-bookmark</source>
+        <translation>Сделать вложенной закладкой</translation>
+    </message>
+    <message>
+        <source>Move bookmark out</source>
+        <translation>Поднять закладку на уровень</translation>
+    </message>
+    <message>
+        <source>Set bookmark destination</source>
+        <translation>Изменить назначение закладки</translation>
+    </message>
+    <message>
+        <source>Add bookmark here (current page)</source>
+        <translation>Добавить закладку здесь (текущая страница)</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименовать</translation>
+    </message>
+    <message>
+        <source>Point to the current page</source>
+        <translation>Указать на текущую страницу</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Вниз</translation>
+    </message>
+    <message>
+        <source>Make it a sub-bookmark of the one above</source>
+        <translation>Вложить в закладку выше</translation>
+    </message>
+    <message>
+        <source>Move it out one level</source>
+        <translation>Поднять на уровень выше</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
     </message>
 </context>
 <context>

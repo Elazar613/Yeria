@@ -261,7 +261,29 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
     connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
     connect(m_thumbs, &ThumbnailPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
-    connect(m_outline, &OutlinePanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
+    connect(m_outline, &OutlinePanel::pageActivated, m_view, [this](int p, double top) {
+        // a bookmark to a place on the page: that place near the top of the window
+        const double h = m_doc->pageSize(p).height();
+        m_view->goToPage(p, top >= 0 && top <= h ? h - top : -1);
+    });
+    m_outline->setPlaceProvider([this](int* page, double* top, QString* name) {
+        *page = m_view->currentPage();
+        const double y = m_view->viewTopPt();
+        *top = y > 1 ? std::max(0.0, m_doc->pageSize(*page).height() - y) : -1;
+        *name = m_view->selectedText().section(QLatin1Char('\n'), 0, 0).simplified();
+    });
+    connect(m_outline, &OutlinePanel::outlineEdited, this, [this](const QVector<OutlineNode>& outline, const QString& label) {
+        if (!checkPermission(kPermModify, tr("edit the document"))) {
+            m_outline->setDocument(m_doc.get());  // back to what the document has
+            return;
+        }
+        const auto r = access::setOutline(m_doc->saveToBytes(), m_doc->password(), outline);
+        if (!r.ok()) {
+            QMessageBox::warning(this, label, r.error);
+            return;
+        }
+        applyBytes(r.data, label);
+    });
     connect(m_annots, &AnnotationPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
     connect(m_annots, &AnnotationPanel::annotationActivated, this, &DocumentTab::onAnnotationActivated);
     connect(m_signatures, &SignaturePanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
@@ -397,6 +419,14 @@ bool DocumentTab::saveCopy() {
         return false;
     }
     return true;
+}
+
+void DocumentTab::addBookmark() {
+    // the panel shows, so the new bookmark can be named right away
+    m_sidebar->setCurrentWidget(m_outline);
+    if (m_splitter->sizes().value(0) == 0) m_splitter->setSizes({220, std::max(400, width() - 220)});
+    m_outline->setFocus();
+    m_outline->addBookmark();
 }
 
 void DocumentTab::saveAsPdfA() {

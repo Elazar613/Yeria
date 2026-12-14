@@ -456,6 +456,11 @@ void MainWindow::createMenus() {
     connect(findFolder, &QAction::triggered, this, &MainWindow::searchInFolder);
     edit->addActions({find, findNext, findPrev, findFolder});
     edit->addSeparator();
+    QAction* bookmark = act("bookmark-plus", tr("Add &bookmark"), QKeySequence(Qt::CTRL | Qt::Key_B));
+    bookmark->setToolTip(tr("A bookmark to this page, named after the selected text"));
+    onTab(bookmark, [](DocumentTab* t) { t->addBookmark(); });
+    edit->addAction(bookmark);
+    edit->addSeparator();
     QAction* editObj = m_toolActions[int(PdfView::Tool::EditObjects)];
     edit->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
     edit->addAction(editObj);

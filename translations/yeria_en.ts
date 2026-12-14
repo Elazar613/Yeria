@@ -185,6 +185,16 @@ Save the document to keep the result.</source>
     </message>
 </context>
 <context>
+    <name>yeria::OutlinePanel</name>
+    <message numerus="yes">
+        <source>Delete &quot;%1&quot; and the %n bookmark(s) under it?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::SignaturePanel</name>
     <message numerus="yes">
         <source>%n signature(s); %1 valid and trusted.</source>

@@ -3336,6 +3336,14 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
             <numerusform>נסרקו %n עמודים</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Add &amp;bookmark</source>
+        <translation>הוספת &amp;סימנייה</translation>
+    </message>
+    <message>
+        <source>A bookmark to this page, named after the selected text</source>
+        <translation>סימנייה לעמוד הזה, בשם הטקסט המסומן</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3447,6 +3455,85 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>%1 (page %2)</source>
         <translation>%1 (עמוד %2)</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>סימניות</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>ללא שם</translation>
+    </message>
+    <message>
+        <source>Rename bookmark</source>
+        <translation>שינוי שם סימנייה</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>Add bookmark</source>
+        <translation>הוספת סימנייה</translation>
+    </message>
+    <message>
+        <source>Delete bookmark</source>
+        <translation>מחיקת סימנייה</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete "%1" and the %n bookmark(s) under it?</source>
+        <translation>
+            <numerusform>למחוק את "%1" ואת %n הסימניות שתחתיה?</numerusform>
+            <numerusform>למחוק את "%1" ואת %n הסימניות שתחתיה?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move bookmark</source>
+        <translation>הזזת סימנייה</translation>
+    </message>
+    <message>
+        <source>Make sub-bookmark</source>
+        <translation>הפיכה לסימניית משנה</translation>
+    </message>
+    <message>
+        <source>Move bookmark out</source>
+        <translation>הוצאת סימנייה רמה אחת החוצה</translation>
+    </message>
+    <message>
+        <source>Set bookmark destination</source>
+        <translation>שינוי יעד הסימנייה</translation>
+    </message>
+    <message>
+        <source>Add bookmark here (current page)</source>
+        <translation>הוספת סימנייה כאן (העמוד הנוכחי)</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>שינוי שם</translation>
+    </message>
+    <message>
+        <source>Point to the current page</source>
+        <translation>הפניה לעמוד הנוכחי</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>הזזה למעלה</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>הזזה למטה</translation>
+    </message>
+    <message>
+        <source>Make it a sub-bookmark of the one above</source>
+        <translation>הפיכה לסימניית משנה של זו שמעליה</translation>
+    </message>
+    <message>
+        <source>Move it out one level</source>
+        <translation>הוצאה רמה אחת החוצה</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
     </message>
 </context>
 <context>

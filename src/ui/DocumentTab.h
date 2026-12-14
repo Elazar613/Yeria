@@ -85,6 +85,7 @@ public slots:
     void compress();
     void ocr();
     void accessibilityCheck();
+    void addBookmark();  // at the current page, named from the selected text (Ctrl+B)
     // protect
     void encrypt();
     void decrypt();

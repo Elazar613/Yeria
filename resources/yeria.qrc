@@ -42,6 +42,10 @@
     <file>icons/git-compare.svg</file>
     <file>icons/accessible.svg</file>
     <file>icons/archive.svg</file>
+    <file>icons/target-arrow.svg</file>
+    <file>icons/bookmark-plus.svg</file>
+    <file>icons/arrow-down.svg</file>
+    <file>icons/arrow-up.svg</file>
     <file>icons/file-symlink.svg</file>
     <file>icons/file-text.svg</file>
     <file>icons/file-zip.svg</file>

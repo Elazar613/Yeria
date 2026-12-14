@@ -4,6 +4,10 @@
 #include "core/RenderWorker.h"
 #include "core/Tools.h"
 
+#include <QContextMenuEvent>
+#include <QDropEvent>
+#include <QSet>
+#include <QTreeWidgetItemIterator>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDragEnterEvent>
@@ -242,20 +246,246 @@ OutlinePanel::OutlinePanel(QWidget* parent) : QTreeWidget(parent) {
     setFrameShape(QFrame::NoFrame);
     setUniformRowHeights(true);
     setExpandsOnDoubleClick(false);
-    connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* it) {
-        int p = it->data(0, Qt::UserRole).toInt();
-        if (p >= 0) emit pageActivated(p);
+    setEditTriggers(QAbstractItemView::EditKeyPressed | QAbstractItemView::DoubleClicked);
+    setDragDropMode(QAbstractItemView::InternalMove);
+    setDefaultDropAction(Qt::MoveAction);
+    setAccessibleName(tr("Bookmarks"));
+    auto go = [this](QTreeWidgetItem* it) {
+        if (!it) return;
+        const int p = it->data(0, Qt::UserRole).toInt();
+        if (p >= 0) emit pageActivated(p, it->data(0, Qt::UserRole + 1).toDouble());
+    };
+    connect(this, &QTreeWidget::itemClicked, this, go);
+    connect(this, &QTreeWidget::itemActivated, this, go);  // Enter, for the keyboard
+    // a renamed bookmark is saved when the editing ends
+    connect(this, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* it, int) {
+        if (m_building) return;
+        if (it->text(0).trimmed().isEmpty()) {
+            m_building = true;
+            it->setText(0, m_renameFrom.isEmpty() ? tr("Untitled") : m_renameFrom);
+            m_building = false;
+        }
+        commit(tr("Rename bookmark"));
     });
+    connect(this, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* it) { m_renameFrom = it ? it->text(0) : QString(); });
+    // the selected bookmark is remembered by its place, to select it again after a rebuild
+    connect(this, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* it) {
+        if (m_building) return;
+        m_selectPath.clear();
+        for (; it; it = it->parent()) m_selectPath.prepend(it->parent() ? it->parent()->indexOfChild(it) : indexOfTopLevelItem(it));
+    });
+}
+
+QVector<OutlineNode> OutlinePanel::collect() const {
+    std::function<QVector<OutlineNode>(QTreeWidgetItem*)> kids = [&](QTreeWidgetItem* parent) {
+        QVector<OutlineNode> out;
+        const int n = parent ? parent->childCount() : topLevelItemCount();
+        for (int i = 0; i < n; ++i) {
+            QTreeWidgetItem* it = parent ? parent->child(i) : topLevelItem(i);
+            OutlineNode node;
+            node.title = it->text(0).trimmed();
+            node.page = it->data(0, Qt::UserRole).toInt();
+            node.top = it->data(0, Qt::UserRole + 1).toDouble();
+            node.children = kids(it);
+            out << node;
+        }
+        return out;
+    };
+    return kids(nullptr);
+}
+
+void OutlinePanel::commit(const QString& label) {
+    if (!m_doc || m_building) return;
+    // the selected bookmark by its place in the tree, which is its place in the new outline
+    m_selectPath.clear();
+    for (QTreeWidgetItem* it = currentItem(); it; it = it->parent())
+        m_selectPath.prepend(it->parent() ? it->parent()->indexOfChild(it) : indexOfTopLevelItem(it));
+    emit outlineEdited(collect(), label);  // the panel is rebuilt when the document has it (maybe later)
+}
+
+void OutlinePanel::addBookmark() {
+    if (!m_doc) return;
+    int page = 0;
+    double top = -1;
+    QString name;
+    if (m_place) m_place(&page, &top, &name);
+    if (name.trimmed().isEmpty()) name = tr("Page %1").arg(page + 1);
+    m_building = true;
+    QTreeWidgetItem* sel = currentItem();
+    QTreeWidgetItem* it;
+    if (sel && sel->parent()) {
+        it = new QTreeWidgetItem();
+        sel->parent()->insertChild(sel->parent()->indexOfChild(sel) + 1, it);
+    } else if (sel) {
+        it = new QTreeWidgetItem();
+        insertTopLevelItem(indexOfTopLevelItem(sel) + 1, it);
+    } else {
+        it = new QTreeWidgetItem(this);
+    }
+    it->setText(0, name.simplified().left(120));
+    it->setData(0, Qt::UserRole, page);
+    it->setData(0, Qt::UserRole + 1, top);
+    it->setFlags(it->flags() | Qt::ItemIsEditable);
+    m_building = false;
+    setCurrentItem(it);
+    commit(tr("Add bookmark"));
+    // the outline was read back from the document with the new one selected: let its name be typed
+    if (QTreeWidgetItem* now = currentItem()) {
+        scrollToItem(now);
+        m_renameFrom = now->text(0);
+        editItem(now);
+    }
+}
+
+void OutlinePanel::removeSelected() {
+    QTreeWidgetItem* it = currentItem();
+    if (!it) return;
+    if (it->childCount() > 0 &&
+        QMessageBox::question(this, tr("Delete bookmark"), tr("Delete \"%1\" and the %n bookmark(s) under it?", nullptr, it->childCount()).arg(it->text(0))) !=
+            QMessageBox::Yes)
+        return;
+    m_building = true;
+    delete it;
+    m_building = false;
+    commit(tr("Delete bookmark"));
+}
+
+void OutlinePanel::moveSelected(int delta) {
+    QTreeWidgetItem* it = currentItem();
+    if (!it) return;
+    QTreeWidgetItem* parent = it->parent();
+    const int i = parent ? parent->indexOfChild(it) : indexOfTopLevelItem(it);
+    const int count = parent ? parent->childCount() : topLevelItemCount();
+    const int to = i + delta;
+    if (to < 0 || to >= count) return;
+    m_building = true;
+    QTreeWidgetItem* taken = parent ? parent->takeChild(i) : takeTopLevelItem(i);
+    if (parent) parent->insertChild(to, taken);
+    else insertTopLevelItem(to, taken);
+    setCurrentItem(taken);  // taking it out made another one current
+    m_building = false;
+    commit(tr("Move bookmark"));
+}
+
+void OutlinePanel::indentSelected(bool in) {
+    QTreeWidgetItem* it = currentItem();
+    if (!it) return;
+    QTreeWidgetItem* parent = it->parent();
+    const int i = parent ? parent->indexOfChild(it) : indexOfTopLevelItem(it);
+    m_building = true;
+    if (in) {  // under the bookmark above it
+        if (i == 0) {
+            m_building = false;
+            return;
+        }
+        QTreeWidgetItem* above = parent ? parent->child(i - 1) : topLevelItem(i - 1);
+        QTreeWidgetItem* taken = parent ? parent->takeChild(i) : takeTopLevelItem(i);
+        above->addChild(taken);
+        above->setExpanded(true);  // so it can be seen where it went
+        setCurrentItem(taken);
+    } else {  // one level up, right after its parent
+        if (!parent) {
+            m_building = false;
+            return;
+        }
+        QTreeWidgetItem* grand = parent->parent();
+        QTreeWidgetItem* taken = parent->takeChild(i);
+        if (grand) grand->insertChild(grand->indexOfChild(parent) + 1, taken);
+        else insertTopLevelItem(indexOfTopLevelItem(parent) + 1, taken);
+        setCurrentItem(taken);
+    }
+    m_building = false;
+    commit(in ? tr("Make sub-bookmark") : tr("Move bookmark out"));
+}
+
+void OutlinePanel::setSelectedHere() {
+    QTreeWidgetItem* it = currentItem();
+    if (!it || !m_place) return;
+    int page = 0;
+    double top = -1;
+    QString name;
+    m_place(&page, &top, &name);
+    m_building = true;
+    it->setData(0, Qt::UserRole, page);
+    it->setData(0, Qt::UserRole + 1, top);
+    m_building = false;
+    commit(tr("Set bookmark destination"));
+}
+
+void OutlinePanel::dropEvent(QDropEvent* e) {
+    m_building = true;
+    QTreeWidget::dropEvent(e);
+    m_building = false;
+    commit(tr("Move bookmark"));
+}
+
+void OutlinePanel::keyPressEvent(QKeyEvent* e) {
+    if (e->key() == Qt::Key_Delete && currentItem() && state() != QAbstractItemView::EditingState) {
+        removeSelected();
+        return;
+    }
+    if (e->modifiers() & Qt::AltModifier) {
+        // Alt+arrows move a bookmark; Alt+Left/Right change its level (mirrored in Hebrew)
+        const bool rtl = layoutDirection() == Qt::RightToLeft;
+        switch (e->key()) {
+        case Qt::Key_Up: moveSelected(-1); return;
+        case Qt::Key_Down: moveSelected(1); return;
+        case Qt::Key_Right: indentSelected(!rtl); return;
+        case Qt::Key_Left: indentSelected(rtl); return;
+        default: break;
+        }
+    }
+    if (e->key() == Qt::Key_F2 && currentItem()) m_renameFrom = currentItem()->text(0);
+    QTreeWidget::keyPressEvent(e);
+}
+
+void OutlinePanel::contextMenuEvent(QContextMenuEvent* e) {
+    if (!m_doc) return;
+    QTreeWidgetItem* it = itemAt(viewport()->mapFromGlobal(e->globalPos()));
+    if (it) setCurrentItem(it);
+    QMenu m(this);
+    m.addAction(Icons::get("bookmark-plus"), tr("Add bookmark here (current page)"), QKeySequence(Qt::CTRL | Qt::Key_B), this, &OutlinePanel::addBookmark);
+    if (it) {
+        m.addAction(Icons::get("pencil"), tr("Rename"), QKeySequence(Qt::Key_F2), this, [this, it] {
+            m_renameFrom = it->text(0);
+            editItem(it);
+        });
+        m.addAction(Icons::get("target-arrow"), tr("Point to the current page"), this, &OutlinePanel::setSelectedHere);
+        m.addSeparator();
+        QAction* up = m.addAction(Icons::get("arrow-up"), tr("Move up"), QKeySequence(Qt::ALT | Qt::Key_Up), this, [this] { moveSelected(-1); });
+        QAction* down = m.addAction(Icons::get("arrow-down"), tr("Move down"), QKeySequence(Qt::ALT | Qt::Key_Down), this, [this] { moveSelected(1); });
+        QAction* in = m.addAction(tr("Make it a sub-bookmark of the one above"), this, [this] { indentSelected(true); });
+        QAction* out = m.addAction(tr("Move it out one level"), this, [this] { indentSelected(false); });
+        QTreeWidgetItem* parent = it->parent();
+        const int i = parent ? parent->indexOfChild(it) : indexOfTopLevelItem(it);
+        const int count = parent ? parent->childCount() : topLevelItemCount();
+        up->setEnabled(i > 0);
+        down->setEnabled(i + 1 < count);
+        in->setEnabled(i > 0);
+        out->setEnabled(parent != nullptr);
+        m.addSeparator();
+        m.addAction(Icons::get("trash"), tr("Delete"), QKeySequence(QKeySequence::Delete), this, &OutlinePanel::removeSelected);
+    }
+    m.exec(e->globalPos());
 }
 
 void OutlinePanel::setDocument(PdfDocument* doc) {
     if (m_doc) disconnect(m_doc, nullptr, this, nullptr);
     m_doc = doc;
     if (m_doc) connect(m_doc, &PdfDocument::structureChanged, this, &OutlinePanel::rebuild);
+    if (doc != m_lastDoc) m_selectPath.clear();
+    m_lastDoc = doc;
     rebuild();
 }
 
 void OutlinePanel::rebuild() {
+    // keep what was open and selected
+    QSet<QString> open;
+    QString selected = currentItem() ? currentItem()->text(0) : QString();
+    for (QTreeWidgetItemIterator i(this); *i; ++i)
+        if ((*i)->isExpanded()) open.insert((*i)->text(0));
+    const bool hadItems = topLevelItemCount() > 0;
+    m_building = true;
     clear();
     if (!m_doc) return;
     std::function<void(QTreeWidgetItem*, const QVector<OutlineNode>&)> add = [&](QTreeWidgetItem* parent, const QVector<OutlineNode>& nodes) {
@@ -264,11 +494,29 @@ void OutlinePanel::rebuild() {
             it->setText(0, n.title);
             it->setToolTip(0, n.page >= 0 ? tr("%1 (page %2)").arg(n.title).arg(n.page + 1) : n.title);
             it->setData(0, Qt::UserRole, n.page);
+            it->setData(0, Qt::UserRole + 1, n.top);
+            it->setFlags(it->flags() | Qt::ItemIsEditable);
             add(it, n.children);
         }
     };
     add(nullptr, m_doc->outline());
-    if (topLevelItemCount() < 15) expandToDepth(0);
+    if (!hadItems && topLevelItemCount() < 15) expandToDepth(0);
+    for (QTreeWidgetItemIterator i(this); *i; ++i)
+        if (open.contains((*i)->text(0))) (*i)->setExpanded(true);
+    QTreeWidgetItem* pick = nullptr;
+    for (int k = 0; k < m_selectPath.size(); ++k) {
+        const int at = m_selectPath[k];
+        pick = k == 0 ? topLevelItem(at) : (pick && at < pick->childCount() ? pick->child(at) : nullptr);
+        if (!pick) break;
+    }
+    if (!pick && !selected.isEmpty())
+        for (QTreeWidgetItemIterator i(this); *i && !pick; ++i)
+            if ((*i)->text(0) == selected) pick = *i;
+    if (pick) {
+        for (QTreeWidgetItem* up = pick->parent(); up; up = up->parent()) up->setExpanded(true);
+        setCurrentItem(pick);
+    }
+    m_building = false;
 }
 
 // =============================================================== AnnotationPanel

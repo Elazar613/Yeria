@@ -36,6 +36,7 @@ public:
     PdfDocument* document() const { return m_doc; }
 
     int currentPage() const { return m_currentPage; }
+    double viewTopPt() const;  // points from the top of the current page to the top of the window
     void goToPage(int page, double yPt = -1);
     void nextPage();
     void prevPage();

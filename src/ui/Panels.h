@@ -5,6 +5,7 @@
 #include "core/Signer.h"
 
 #include <QListWidget>
+#include <functional>
 #include <QPointer>
 #include <QTimer>
 #include <QTreeWidget>
@@ -57,18 +58,39 @@ private:
     QHash<int, bool> m_have;
 };
 
+// The bookmarks: click to go there; add (the current page), rename, delete, move and indent
+// them like in Acrobat. Changes are sent as a whole new outline (one undo step each).
 class OutlinePanel : public QTreeWidget {
     Q_OBJECT
 public:
     explicit OutlinePanel(QWidget* parent = nullptr);
     void setDocument(PdfDocument* doc);
     bool isEmpty() const { return topLevelItemCount() == 0; }
+    // where a new bookmark points: page, PDF y (-1: whole page), and its suggested name
+    void setPlaceProvider(std::function<void(int* page, double* top, QString* name)> f) { m_place = std::move(f); }
+    void addBookmark();  // after the selected one, named and ready to rename
 signals:
-    void pageActivated(int page);
+    void pageActivated(int page, double top);
+    void outlineEdited(const QVector<OutlineNode>& outline, const QString& undoLabel);
+protected:
+    void contextMenuEvent(QContextMenuEvent* e) override;
+    void keyPressEvent(QKeyEvent* e) override;
+    void dropEvent(QDropEvent* e) override;
 private slots:
     void rebuild();
 private:
+    QVector<OutlineNode> collect() const;
+    void commit(const QString& label);
+    void moveSelected(int delta);
+    void indentSelected(bool in);
+    void removeSelected();
+    void setSelectedHere();
     QPointer<PdfDocument> m_doc;
+    std::function<void(int*, double*, QString*)> m_place;
+    bool m_building = false;
+    QString m_renameFrom;
+    QVector<int> m_selectPath;
+    const void* m_lastDoc = nullptr;  // to select after the outline comes back from the document
 };
 
 class AnnotationPanel : public QTreeWidget {
