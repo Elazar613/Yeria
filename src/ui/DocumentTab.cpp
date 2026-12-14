@@ -197,7 +197,13 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     m_sidebar->setTabToolTip(3, tr("Attachments"));
     m_sidebar->setTabToolTip(4, tr("Signatures"));
     m_sidebar->setTabToolTip(5, tr("AI assistant (local)"));
+    // the tabs show only icons: their names for screen readers are the tool tips
+    for (int i = 0; i < m_sidebar->count(); ++i) m_sidebar->tabBar()->setAccessibleTabName(i, m_sidebar->tabToolTip(i));
+    m_sidebar->setAccessibleName(tr("Side panel"));
+    m_thumbs->setAccessibleName(tr("Pages"));
+    m_annots->setAccessibleName(tr("Comments"));
     m_view = new PdfView(m_splitter);
+    m_view->setAccessibleName(tr("Document"));
     m_splitter->addWidget(m_sidebar);
     m_splitter->addWidget(m_view);
     m_splitter->setStretchFactor(1, 1);

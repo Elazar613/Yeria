@@ -1127,4 +1127,7 @@ HE = {
 "Page number: type a page and press Enter": "מספר עמוד: הקלידו עמוד והקישו Enter",
 "Shapes": "צורות",
 "Back to page %1, where you stopped last time": "חזרה לעמוד %1, שבו הפסקתם בפעם הקודמת",
+"Side panel": "חלונית צד",
+"Open documents": "מסמכים פתוחים",
+"Home": "דף הבית",
 }

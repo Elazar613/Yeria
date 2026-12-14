@@ -1831,6 +1831,14 @@ Continue?</source>
         <source>Back to page %1, where you stopped last time</source>
         <translation>חזרה לעמוד %1, שבו הפסקתם בפעם הקודמת</translation>
     </message>
+    <message>
+        <source>Side panel</source>
+        <translation>חלונית צד</translation>
+    </message>
+    <message>
+        <source>Document</source>
+        <translation>מסמך</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -2343,6 +2351,10 @@ Continue?</source>
     <message>
         <source>Display size %1 percent</source>
         <translation>גודל התצוגה %1 אחוז</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>דף הבית</translation>
     </message>
 </context>
 <context>
@@ -3395,6 +3407,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Shapes</source>
         <translation>צורות</translation>
+    </message>
+    <message>
+        <source>Open documents</source>
+        <translation>מסמכים פתוחים</translation>
     </message>
 </context>
 <context>

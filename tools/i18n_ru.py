@@ -1127,4 +1127,7 @@ RU = {
 "Page number: type a page and press Enter": "Номер страницы: введите страницу и нажмите Enter",
 "Shapes": "Фигуры",
 "Back to page %1, where you stopped last time": "Возврат на страницу %1, где вы остановились в прошлый раз",
+"Side panel": "Боковая панель",
+"Open documents": "Открытые документы",
+"Home": "Главная",
 }

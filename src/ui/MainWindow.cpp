@@ -79,6 +79,7 @@ MainWindow::MainWindow() {
 
     m_stack = new QStackedWidget(this);
     m_tabs = new QTabWidget(m_stack);
+    m_tabs->setAccessibleName(tr("Open documents"));
     m_tabs->setDocumentMode(true);
     m_tabs->setTabsClosable(true);
     m_tabs->setMovable(true);
@@ -261,6 +262,7 @@ void MainWindow::createToolBar() {
     m_zoomCombo->setEditable(true);
     m_zoomCombo->setAccessibleName(tr("Zoom"));  // screen readers say what the box is for
     m_zoomCombo->setToolTip(tr("Zoom"));
+    if (m_zoomCombo->lineEdit()) m_zoomCombo->lineEdit()->setAccessibleName(tr("Zoom"));
     m_zoomCombo->setInsertPolicy(QComboBox::NoInsert);
     m_zoomCombo->setMinimumContentsLength(6);
     m_zoomCombo->addItem(tr("Fit width"), "fit-width");
