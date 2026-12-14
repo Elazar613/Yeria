@@ -29,6 +29,8 @@ public:
     MainWindow();
     void openFiles(const QStringList& files);
     DocumentTab* currentTab() const;
+    // shows a document that was brought back after a crash (see Recovery)
+    void addRecoveredTab(DocumentTab* tab) { addTab(tab); }
 
 protected:
     void closeEvent(QCloseEvent* e) override;
@@ -96,6 +98,7 @@ private:
     QAction* m_reading = nullptr;
     QSlider* m_zoomSlider = nullptr;
     QToolButton *m_zoomOutBtn = nullptr, *m_zoomInBtn = nullptr;
+    QAction* m_mySignatureAct = nullptr;
 };
 
 }  // namespace yeria

@@ -1901,6 +1901,14 @@ Continue?</source>
             <numerusform>%n עמודים גדולים מהגודל שביקשתם גם לבדם, ולכן הקבצים שלהם גדולים יותר. "הקטנת הקובץ" (בכלים) יכולה להקטין את התמונות בהם.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Click on the signature line (or drag a rectangle) where the signature should go</source>
+        <translation>לחצו על שורת החתימה (או גררו מלבן) במקום שבו תופיע החתימה</translation>
+    </message>
+    <message>
+        <source>Signature placed. Drag it to move it, or drag a corner to change its size.</source>
+        <translation>החתימה הוצבה. גוררים אותה כדי להזיז, או גוררים פינה כדי לשנות את הגודל.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -2499,10 +2507,6 @@ Continue?</source>
     <message>
         <source>Add image</source>
         <translation>הוספת תמונה</translation>
-    </message>
-    <message>
-        <source>Sign</source>
-        <translation>חתימה</translation>
     </message>
     <message>
         <source>Mark for redaction</source>
@@ -3482,6 +3486,18 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Two pages on each side of a sheet, in order for folding into a booklet</source>
         <translation>שני עמודים בכל צד של דף, בסדר שמתאים לקיפול לחוברת</translation>
     </message>
+    <message>
+        <source>Sign with a digital ID</source>
+        <translation>חתימה בתעודה דיגיטלית</translation>
+    </message>
+    <message>
+        <source>My signature...</source>
+        <translation>החתימה שלי...</translation>
+    </message>
+    <message>
+        <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
+        <translation>החתימה שלי: הצבת החתימה שלכם בכתב יד על הדף (Ctrl+Shift+G)</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3520,6 +3536,57 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</source>
         <translation>PDF ותמונות (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MySignatureDialog</name>
+    <message>
+        <source>My signature</source>
+        <translation>החתימה שלי</translation>
+    </message>
+    <message>
+        <source>Your handwritten signature, to place on documents. After choosing it, click on the signature line in the document.</source>
+        <translation>החתימה שלכם בכתב יד, להצבה על מסמכים. אחרי הבחירה לוחצים על שורת החתימה במסמך.</translation>
+    </message>
+    <message>
+        <source>Signature preview</source>
+        <translation>תצוגה מקדימה של החתימה</translation>
+    </message>
+    <message>
+        <source>Draw a new signature...</source>
+        <translation>ציור חתימה חדשה...</translation>
+    </message>
+    <message>
+        <source>From a scanned picture...</source>
+        <translation>מתמונה סרוקה...</translation>
+    </message>
+    <message>
+        <source>Keep my signature on this computer for next time</source>
+        <translation>לשמור את החתימה שלי במחשב הזה לפעם הבאה</translation>
+    </message>
+    <message>
+        <source>Place the signature</source>
+        <translation>הצבת החתימה</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Signature picture</source>
+        <translation>תמונת החתימה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>No signature was found in this picture.</source>
+        <translation>לא נמצאה חתימה בתמונה הזו.</translation>
+    </message>
+    <message>
+        <source>No signature yet</source>
+        <translation>עדיין אין חתימה</translation>
     </message>
 </context>
 <context>
@@ -4120,6 +4187,58 @@ Open it in your browser?</source>
     <message>
         <source>This document has no text to show. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
         <translation>אין במסמך הזה טקסט להצגה. אם זה מסמך סרוק, צריך קודם להפעיל את כלים ואז זיהוי טקסט.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::Recovery</name>
+    <message>
+        <source>• %1 (kept at %2)</source>
+        <translation>• %1 (נשמר ב-%2)</translation>
+    </message>
+    <message>
+        <source>Recover documents</source>
+        <translation>שחזור מסמכים</translation>
+    </message>
+    <message numerus="yes">
+        <source>Yeria closed unexpectedly while %n document(s) had changes that were not saved.</source>
+        <translation>
+            <numerusform>יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.</numerusform>
+            <numerusform>יריעה נסגרה באופן לא צפוי, כשב-%n מסמכים היו שינויים שלא נשמרו.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A copy was kept of:
+%1
+
+Open them now? After checking them, save them as usual.</source>
+        <translation>נשמר עותק של:
+%1
+
+לפתוח אותם עכשיו? אחרי שבודקים אותם, שומרים כרגיל.</translation>
+    </message>
+    <message>
+        <source>Open the documents</source>
+        <translation>פתיחת המסמכים</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>לא עכשיו</translation>
+    </message>
+    <message>
+        <source>Delete the copies</source>
+        <translation>מחיקת העותקים</translation>
+    </message>
+    <message>
+        <source>The copies will be deleted and the unsaved changes will be lost. Delete them?</source>
+        <translation>העותקים יימחקו והשינויים שלא נשמרו יאבדו. למחוק אותם?</translation>
+    </message>
+    <message>
+        <source>Recovered document</source>
+        <translation>מסמך משוחזר</translation>
+    </message>
+    <message>
+        <source>Some of the documents could not be opened. Keep their copies for another try?</source>
+        <translation>חלק מהמסמכים לא נפתחו. לשמור את העותקים שלהם לניסיון נוסף?</translation>
     </message>
 </context>
 <context>

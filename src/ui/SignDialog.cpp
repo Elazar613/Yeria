@@ -4,6 +4,7 @@
 #include "app/Settings.h"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QCheckBox>
 #include <QRegularExpression>
 #include <QComboBox>
@@ -116,6 +117,114 @@ SignaturePad::SignaturePad(QWidget* parent) : QDialog(parent) {
 QImage SignaturePad::image() const {
     auto* pad = static_cast<PadWidget*>(findChild<QWidget*>("pad"));
     return pad ? pad->render() : QImage();
+}
+
+// ============================================================ MySignatureDialog
+QImage MySignatureDialog::saved() {
+    QImage img;
+    img.loadFromData(Settings::instance().raw().value("sign/myImage").toByteArray(), "PNG");
+    return img;
+}
+
+void MySignatureDialog::save(const QImage& img) {
+    QByteArray png;
+    QBuffer b(&png);
+    b.open(QIODevice::WriteOnly);
+    img.save(&b, "PNG");
+    Settings::instance().raw().setValue("sign/myImage", png);
+}
+
+void MySignatureDialog::forget() { Settings::instance().raw().remove("sign/myImage"); }
+
+QImage MySignatureDialog::cleanScan(const QImage& src) {
+    QImage img = src.convertToFormat(QImage::Format_ARGB32);
+    // paper (light) -> transparent, ink -> kept with a soft edge
+    QRect ink;
+    for (int y = 0; y < img.height(); ++y) {
+        auto* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = row[x];
+            const int l = qGray(c);
+            const int a = l >= 215 ? 0 : l <= 150 ? 255 : (215 - l) * 255 / 65;
+            row[x] = qRgba(qRed(c), qGreen(c), qBlue(c), qAlpha(c) * a / 255);
+            if (qAlpha(row[x]) > 60) ink = ink.isNull() ? QRect(x, y, 1, 1) : ink.united(QRect(x, y, 1, 1));
+        }
+    }
+    if (ink.isNull()) return {};
+    return img.copy(ink.adjusted(-4, -4, 4, 4).intersected(img.rect()));
+}
+
+MySignatureDialog::MySignatureDialog(QWidget* parent) : QDialog(parent) {
+    setWindowTitle(tr("My signature"));
+    auto* lay = new QVBoxLayout(this);
+    auto* info = new QLabel(tr("Your handwritten signature, to place on documents. After choosing it, click on the signature line in the document."), this);
+    info->setWordWrap(true);
+    lay->addWidget(info);
+    m_preview = new QLabel(this);
+    m_preview->setMinimumSize(420, 150);
+    m_preview->setAlignment(Qt::AlignCenter);
+    m_preview->setStyleSheet("background: white; color: #555; border: 1px solid #999");
+    m_preview->setAccessibleName(tr("Signature preview"));
+    lay->addWidget(m_preview, 1);
+    auto* row = new QHBoxLayout;
+    auto* draw = new QPushButton(Icons::get("signature"), tr("Draw a new signature..."), this);
+    auto* load = new QPushButton(Icons::get("photo"), tr("From a scanned picture..."), this);
+    row->addWidget(draw);
+    row->addWidget(load);
+    row->addStretch();
+    lay->addLayout(row);
+    m_keep = new QCheckBox(tr("Keep my signature on this computer for next time"), this);
+    m_keep->setChecked(true);
+    lay->addWidget(m_keep);
+    auto* bb = new QDialogButtonBox(this);
+    m_place = bb->addButton(tr("Place the signature"), QDialogButtonBox::AcceptRole);
+    bb->addButton(tr("Cancel"), QDialogButtonBox::RejectRole);
+    m_place->setDefault(true);
+    lay->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, this, [this] {
+        if (m_image.isNull()) return;
+        if (m_keep->isChecked()) save(m_image);
+        else forget();
+        accept();
+    });
+    connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(draw, &QPushButton::clicked, this, [this] {
+        SignaturePad pad(this);
+        if (pad.exec() == QDialog::Accepted && !pad.image().isNull()) setImage(pad.image());
+    });
+    connect(load, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tr("Signature picture"), Settings::instance().lastDirectory(),
+                                                          tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)"));
+        if (path.isEmpty()) return;
+        QImageReader r(path);
+        r.setAutoTransform(true);
+        const QImage img = cleanScan(r.read());
+        if (img.isNull()) {
+            QMessageBox::warning(this, tr("My signature"), tr("No signature was found in this picture."));
+            return;
+        }
+        setImage(img);
+    });
+    setImage(saved());
+    if (m_image.isNull()) QMetaObject::invokeMethod(draw, &QPushButton::click, Qt::QueuedConnection);  // first time: draw right away
+    resize(540, 320);
+}
+
+void MySignatureDialog::setImage(const QImage& img) {
+    m_image = img;
+    m_place->setEnabled(!img.isNull());
+    if (img.isNull()) {
+        m_preview->setPixmap({});
+        m_preview->setText(tr("No signature yet"));
+        return;
+    }
+    // shown on white, as it will look on the paper
+    QImage shown(img.size(), QImage::Format_ARGB32);
+    shown.fill(Qt::white);
+    QPainter p(&shown);
+    p.drawImage(0, 0, img);
+    p.end();
+    m_preview->setPixmap(QPixmap::fromImage(shown).scaled(QSize(400, 130), Qt::KeepAspectRatio, Qt::SmoothTransformation));
 }
 
 // ============================================================ CreateIdDialog
@@ -286,7 +395,10 @@ SignDialog::SignDialog(QWidget* parent, bool hasVisibleRect) : QDialog(parent), 
         if (p.isEmpty()) return;
         QImageReader r(p);
         r.setAutoTransform(true);
-        m_handwritten = r.read();
+        const QImage img = r.read();
+        // a scan on white paper: only the ink, so the signature does not cover the line under it
+        const QImage clean = MySignatureDialog::cleanScan(img);
+        m_handwritten = clean.isNull() ? img : clean;
         updatePreview();
     });
     connect(none, &QPushButton::clicked, this, [this] {
@@ -330,6 +442,7 @@ SignDialog::SignDialog(QWidget* parent, bool hasVisibleRect) : QDialog(parent), 
     });
     reloadCertificates();
     m_location->setText(Settings::instance().raw().value("sign/location").toString());
+    if (m_visible) m_handwritten = MySignatureDialog::saved();  // the signature kept under "My signature"
     updatePreview();
 }
 

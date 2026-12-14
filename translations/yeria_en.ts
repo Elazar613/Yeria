@@ -209,6 +209,16 @@ Save the document to keep the result.</source>
     </message>
 </context>
 <context>
+    <name>yeria::Recovery</name>
+    <message numerus="yes">
+        <source>Yeria closed unexpectedly while %n document(s) had changes that were not saved.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::SignaturePanel</name>
     <message numerus="yes">
         <source>%n signature(s); %1 valid and trusted.</source>

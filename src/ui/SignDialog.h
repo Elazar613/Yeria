@@ -10,6 +10,7 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSpinBox;
 
 namespace yeria {
@@ -19,6 +20,27 @@ class SignaturePad : public QDialog {
 public:
     explicit SignaturePad(QWidget* parent = nullptr);
     QImage image() const;
+};
+
+// "My signature": a handwritten signature (drawn, or a scanned picture) that is kept on this
+// computer and placed on documents with one click - no digital ID needed (Acrobat's Fill & Sign).
+class MySignatureDialog : public QDialog {
+    Q_OBJECT
+public:
+    explicit MySignatureDialog(QWidget* parent = nullptr);
+    QImage image() const { return m_image; }
+    static QImage saved();
+    static void save(const QImage& img);
+    static void forget();
+    // a scanned signature on white paper: the paper becomes transparent, the ink is kept
+    static QImage cleanScan(const QImage& img);
+
+private:
+    void setImage(const QImage& img);
+    QImage m_image;
+    QLabel* m_preview;
+    QCheckBox* m_keep;
+    QPushButton* m_place;
 };
 
 class CreateIdDialog : public QDialog {

@@ -5,6 +5,7 @@
 #include "ui/PdfView.h"
 
 #include <QFutureWatcher>
+#include <QImage>
 #include <QWidget>
 
 #include <memory>
@@ -97,6 +98,7 @@ public slots:
     void searchAndRedact();
     void signInvisible();
     void startSignature();
+    void placeMySignature();  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 
 signals:
@@ -156,6 +158,7 @@ private:
     QWidget* m_infoBar;
     QLabel* m_infoText;
     QPushButton *m_infoAction1, *m_infoAction2;
+    QImage m_pendingSignature;  // "my signature" waiting for a click on the page
 };
 
 }  // namespace yeria

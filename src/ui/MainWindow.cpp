@@ -1,3 +1,4 @@
+#include "ui/Recovery.h"
 #include "ui/MainWindow.h"
 #include "app/ShownPath.h"
 
@@ -63,6 +64,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QTabBar>
+#include <QTimer>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
@@ -159,6 +161,8 @@ MainWindow::MainWindow() {
             if (QFileInfo::exists(f)) files << f;
         if (!files.isEmpty()) QMetaObject::invokeMethod(this, [this, files] { openFiles(files); }, Qt::QueuedConnection);
     }
+    // documents left by a Yeria that closed unexpectedly (once the window is on the screen)
+    QTimer::singleShot(400, this, [this] { Recovery::instance().offer(this); });
 }
 
 DocumentTab* MainWindow::currentTab() const { return qobject_cast<DocumentTab*>(m_tabs->currentWidget()); }
@@ -212,7 +216,7 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Line, "line", tr("Line"));
     toolAction(PdfView::Tool::Arrow, "arrow-narrow-right", tr("Arrow"));
     toolAction(PdfView::Tool::Image, "photo", tr("Add image"));
-    toolAction(PdfView::Tool::Signature, "signature", tr("Sign"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
+    toolAction(PdfView::Tool::Signature, "certificate", tr("Sign with a digital ID"));
     toolAction(PdfView::Tool::Redact, "eraser", tr("Mark for redaction"));
     toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
     toolAction(PdfView::Tool::EditText, "file-pencil", tr("Edit text"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_E))
@@ -222,6 +226,10 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::FormField, "forms", tr("Add form field"))
         ->setToolTip(tr("Add form field: draw a box on the page. Click a field to delete it."));
     m_toolActions[int(PdfView::Tool::Hand)]->setChecked(true);
+    // the everyday signature: drawn once, kept, placed with a click (no digital ID needed)
+    m_mySignatureAct = act("signature", tr("My signature..."), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
+    m_mySignatureAct->setToolTip(tr("My signature: place your handwritten signature on the page (Ctrl+Shift+G)"));
+    onTab(m_mySignatureAct, [](DocumentTab* t) { t->placeMySignature(); });
 }
 
 void MainWindow::createToolBar() {
@@ -363,7 +371,7 @@ void MainWindow::createToolBar() {
     m_colorBtn->setMenu(colorMenu);
     tb->addWidget(m_colorBtn);
     tb->addSeparator();
-    tb->addAction(m_toolActions[int(PdfView::Tool::Signature)]);
+    tb->addAction(m_mySignatureAct);
     tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
     QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find));
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
@@ -610,6 +618,7 @@ void MainWindow::createMenus() {
     for (auto t : {PdfView::Tool::Highlight, PdfView::Tool::Underline, PdfView::Tool::Strikeout, PdfView::Tool::Note, PdfView::Tool::TextBox,
                    PdfView::Tool::Ink, PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Image})
         comment->addAction(m_toolActions[int(t)]);
+    comment->addAction(m_mySignatureAct);
     comment->addSeparator();
     QAction* list = act("message", tr("Comments list"));
     onTab(list, [](DocumentTab* t) { t->showSidebarPage(2); });
@@ -662,6 +671,7 @@ void MainWindow::createMenus() {
     onTab(signInv, [](DocumentTab* t) { t->signInvisible(); });
     QAction* verify = act("circle-check", tr("Verify signatures"));
     onTab(verify, [](DocumentTab* t) { t->verifySignatures(); });
+    protect->addAction(m_mySignatureAct);
     protect->addActions({signVis, signInv, verify});
     QAction* ids = act("id-badge", tr("My digital IDs folder"));
     connect(ids, &QAction::triggered, this, [] {
@@ -747,7 +757,7 @@ void MainWindow::createWelcome() {
         {"file-pencil", view, tr("Edit text"), tr("Change words and paragraphs in a PDF"),
          [this] { runOnPdf(tr("Edit text"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::EditText); }); }},
         {"signature", view, tr("Fill and sign"), tr("Fill in a form and add a signature"),
-         [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Hand); t->startSignature(); }); }},
+         [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Hand); t->placeMySignature(); }); }},
         {"file-text", convert, tr("PDF to Word"), tr("An editable Word document"),
          [this] { runOnPdf(tr("PDF to Word"), [this](DocumentTab*) { convertPdfToWord(); }); }},
         {"table-export", convert, tr("PDF tables to Excel"), tr("Tables become a spreadsheet you can calculate with"),
@@ -882,6 +892,7 @@ void MainWindow::addTab(DocumentTab* tab) {
     connect(tab, &DocumentTab::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 5000); });
     connect(tab, &DocumentTab::openDataRequested, this, &MainWindow::openData);
     connect(tab, &DocumentTab::openFileRequested, this, [this](const QString& f) { openFiles({f}); });
+    Recovery::instance().watch(tab);
     tab->view()->setFocus();
     updateActions();
 }
@@ -1435,6 +1446,7 @@ void MainWindow::closeEvent(QCloseEvent* e) {
         }
     }
     Settings::instance().setSessionFiles(session);
+    Recovery::instance().finish();
     Settings::instance().setWindowGeometry(saveGeometry());
     Settings::instance().setWindowState(saveState());
     e->accept();

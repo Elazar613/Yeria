@@ -1923,6 +1923,14 @@ Continue?</source>
             <numerusform>Страниц больше заданного размера даже по отдельности: %n, их файлы тоже больше. «Уменьшить файл» (Инструменты) может сжать изображения в них.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Click on the signature line (or drag a rectangle) where the signature should go</source>
+        <translation>Щёлкните по строке подписи (или растяните прямоугольник) там, где должна быть подпись</translation>
+    </message>
+    <message>
+        <source>Signature placed. Drag it to move it, or drag a corner to change its size.</source>
+        <translation>Подпись поставлена. Перетащите её, чтобы переместить, или потяните за угол, чтобы изменить размер.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -2526,10 +2534,6 @@ Continue?</source>
     <message>
         <source>Add image</source>
         <translation>Добавить изображение</translation>
-    </message>
-    <message>
-        <source>Sign</source>
-        <translation>Подписать</translation>
     </message>
     <message>
         <source>Mark for redaction</source>
@@ -3511,6 +3515,18 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Two pages on each side of a sheet, in order for folding into a booklet</source>
         <translation>Две страницы на каждой стороне листа в порядке для сгиба в брошюру</translation>
     </message>
+    <message>
+        <source>Sign with a digital ID</source>
+        <translation>Подписать цифровым удостоверением</translation>
+    </message>
+    <message>
+        <source>My signature...</source>
+        <translation>Моя подпись...</translation>
+    </message>
+    <message>
+        <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
+        <translation>Моя подпись: поставить рукописную подпись на странице (Ctrl+Shift+G)</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -3549,6 +3565,57 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>PDF and images (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</source>
         <translation>PDF и изображения (*.pdf *.png *.jpg *.jpeg *.bmp *.tif *.tiff)</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::MySignatureDialog</name>
+    <message>
+        <source>My signature</source>
+        <translation>Моя подпись</translation>
+    </message>
+    <message>
+        <source>Your handwritten signature, to place on documents. After choosing it, click on the signature line in the document.</source>
+        <translation>Ваша рукописная подпись для документов. После выбора щёлкните по строке подписи в документе.</translation>
+    </message>
+    <message>
+        <source>Signature preview</source>
+        <translation>Предпросмотр подписи</translation>
+    </message>
+    <message>
+        <source>Draw a new signature...</source>
+        <translation>Нарисовать новую подпись...</translation>
+    </message>
+    <message>
+        <source>From a scanned picture...</source>
+        <translation>Из отсканированного изображения...</translation>
+    </message>
+    <message>
+        <source>Keep my signature on this computer for next time</source>
+        <translation>Сохранить мою подпись на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Place the signature</source>
+        <translation>Поставить подпись</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Signature picture</source>
+        <translation>Изображение подписи</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)</translation>
+    </message>
+    <message>
+        <source>No signature was found in this picture.</source>
+        <translation>На этом изображении подпись не найдена.</translation>
+    </message>
+    <message>
+        <source>No signature yet</source>
+        <translation>Подписи пока нет</translation>
     </message>
 </context>
 <context>
@@ -4150,6 +4217,59 @@ Open it in your browser?</source>
     <message>
         <source>This document has no text to show. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
         <translation>В документе нет текста. Если это скан, сначала выполните Инструменты &gt; Распознать текст (OCR).</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::Recovery</name>
+    <message>
+        <source>• %1 (kept at %2)</source>
+        <translation>• %1 (сохранено в %2)</translation>
+    </message>
+    <message>
+        <source>Recover documents</source>
+        <translation>Восстановление документов</translation>
+    </message>
+    <message numerus="yes">
+        <source>Yeria closed unexpectedly while %n document(s) had changes that were not saved.</source>
+        <translation>
+            <numerusform>Yeria неожиданно закрылась, когда в документах (%n) были несохранённые изменения.</numerusform>
+            <numerusform>Yeria неожиданно закрылась, когда в документах (%n) были несохранённые изменения.</numerusform>
+            <numerusform>Yeria неожиданно закрылась, когда в документах (%n) были несохранённые изменения.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A copy was kept of:
+%1
+
+Open them now? After checking them, save them as usual.</source>
+        <translation>Сохранена копия:
+%1
+
+Открыть их сейчас? После проверки сохраните их как обычно.</translation>
+    </message>
+    <message>
+        <source>Open the documents</source>
+        <translation>Открыть документы</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Не сейчас</translation>
+    </message>
+    <message>
+        <source>Delete the copies</source>
+        <translation>Удалить копии</translation>
+    </message>
+    <message>
+        <source>The copies will be deleted and the unsaved changes will be lost. Delete them?</source>
+        <translation>Копии будут удалены, а несохранённые изменения потеряны. Удалить?</translation>
+    </message>
+    <message>
+        <source>Recovered document</source>
+        <translation>Восстановленный документ</translation>
+    </message>
+    <message>
+        <source>Some of the documents could not be opened. Keep their copies for another try?</source>
+        <translation>Некоторые документы не удалось открыть. Сохранить их копии для новой попытки?</translation>
     </message>
 </context>
 <context>

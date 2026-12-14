@@ -258,6 +258,9 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::selectionChanged, this, &DocumentTab::stateChanged);
     connect(m_view, &PdfView::requestTextBox, this, &DocumentTab::onRequestTextBox);
     connect(m_view, &PdfView::requestImage, this, &DocumentTab::onRequestImage);
+    connect(m_view, &PdfView::toolChanged, this, [this] {
+        if (m_view->tool() != PdfView::Tool::Image) m_pendingSignature = QImage();
+    });
     connect(m_view, &PdfView::requestNote, this, &DocumentTab::onRequestNote);
     connect(m_view, &PdfView::requestSignature, this, &DocumentTab::onRequestSignature);
     connect(m_view, &PdfView::requestCrop, this, &DocumentTab::onRequestCrop);
@@ -1384,8 +1387,39 @@ void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
     m_view->selectAnnotation(page, index);
 }
 
+void DocumentTab::placeMySignature() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    MySignatureDialog d(this);
+    if (d.exec() != QDialog::Accepted || d.image().isNull()) return;
+    m_view->setTool(PdfView::Tool::Image);
+    m_pendingSignature = d.image();
+    emit statusMessage(tr("Click on the signature line (or drag a rectangle) where the signature should go"));
+}
+
 void DocumentTab::onRequestImage(int page, QRectF rect) {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    if (!m_pendingSignature.isNull()) {
+        const QImage img = m_pendingSignature;
+        m_pendingSignature = QImage();
+        QSizeF s = QSizeF(img.size());
+        QRectF target;
+        if (rect.size() == QSizeF(150, 150)) {
+            // a click: the signature sits on the line that was clicked, centred on the click,
+            // about the size of a signature written by hand
+            s.scale(QSizeF(150, 50), Qt::KeepAspectRatio);
+            const QPointF at = rect.topLeft();
+            target = QRectF(at.x() - s.width() / 2, at.y() - s.height() * 0.85, s.width(), s.height());
+        } else {
+            s.scale(rect.size(), Qt::KeepAspectRatio);
+            target = QRectF(rect.center() - QPointF(s.width() / 2, s.height() / 2), s);
+        }
+        const int before = int(m_doc->annotations(page).size());
+        tools::addImage(*m_doc, page, target, img);
+        m_view->setTool(PdfView::Tool::Hand);
+        if (int(m_doc->annotations(page).size()) > before) m_view->selectAnnotation(page, int(m_doc->annotations(page).size()) - 1);
+        emit statusMessage(tr("Signature placed. Drag it to move it, or drag a corner to change its size."));
+        return;
+    }
     QString path = QFileDialog::getOpenFileName(this, tr("Insert image"), Settings::instance().lastDirectory(),
                                                 tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff)"));
     if (path.isEmpty()) return;
