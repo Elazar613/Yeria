@@ -1,6 +1,7 @@
 #include "ui/TextBoxEditor.h"
 
 #include "app/Icons.h"
+#include "app/SpellCheck.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
@@ -10,6 +11,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QContextMenuEvent>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QTimer>
@@ -39,6 +41,13 @@ protected:
     void focusOutEvent(QFocusEvent* e) override {
         QPlainTextEdit::focusOutEvent(e);
         if (e->reason() != Qt::PopupFocusReason && onFocusOut) onFocusOut();
+    }
+    // right-click on a word with a red line: the suggested spellings come first
+    void contextMenuEvent(QContextMenuEvent* e) override {
+        QMenu* m = createStandardContextMenu(e->pos());
+        addSpellingSuggestions(this, e->pos(), m);
+        m->exec(e->globalPos());
+        delete m;
     }
 };
 
@@ -72,6 +81,7 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
     edit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     edit->document()->setDocumentMargin(2);
     edit->setAccessibleName(tr("Text box"));
+    new SpellHighlighter(edit->document());  // red wavy line under misspelled words (Windows dictionaries)
     edit->setPlainText(text);
     edit->onFinish = [this] {
         if (!m_done) {

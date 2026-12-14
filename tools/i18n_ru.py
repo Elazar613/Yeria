@@ -1322,4 +1322,7 @@ RU = {
 "Open PDF files with Yeria from now on?": "Открывать PDF-файлы в Yeria?",
 "Windows will ask you to confirm it in its settings. You can change this later in Edit > Preferences.": "Windows попросит подтвердить это в своих параметрах. Изменить можно позже: Правка > Настройки.",
 "Yes, open them with Yeria": "Да, открывать в Yeria",
+"(no suggestions)": "(нет вариантов)",
+"Add \"%1\" to the dictionary": "Добавить «%1» в словарь",
+"Ignore": "Пропустить",
 }

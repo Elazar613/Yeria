@@ -98,6 +98,7 @@ qt_add_executable(yeria WIN32
     src/app/SendMail.cpp
     src/app/Speech.cpp
     src/app/ShellIntegration.cpp
+    src/app/SpellCheck.cpp
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
     src/ui/TextBoxEditor.cpp

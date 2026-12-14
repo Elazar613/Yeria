@@ -1322,4 +1322,7 @@ HE = {
 "Open PDF files with Yeria from now on?": "לפתוח מעכשיו קובצי PDF ביריעה?",
 "Windows will ask you to confirm it in its settings. You can change this later in Edit > Preferences.": "Windows יבקש לאשר זאת בהגדרות שלו. אפשר לשנות את זה אחר כך בעריכה > הגדרות.",
 "Yes, open them with Yeria": "כן, לפתוח ביריעה",
+"(no suggestions)": "(אין הצעות)",
+"Add \"%1\" to the dictionary": "הוספת \"%1\" למילון",
+"Ignore": "התעלמות",
 }

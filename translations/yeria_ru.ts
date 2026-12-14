@@ -357,6 +357,18 @@ Enter the password to open it:</source>
         <source>Edit PDF files, forms and signatures</source>
         <translation>Редактирование PDF, форм и подписей</translation>
     </message>
+    <message>
+        <source>(no suggestions)</source>
+        <translation>(нет вариантов)</translation>
+    </message>
+    <message>
+        <source>Add "%1" to the dictionary</source>
+        <translation>Добавить «%1» в словарь</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>Пропустить</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>

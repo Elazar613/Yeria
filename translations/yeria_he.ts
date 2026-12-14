@@ -356,6 +356,18 @@ Enter the password to open it:</source>
         <source>Edit PDF files, forms and signatures</source>
         <translation>עריכת קובצי PDF, טפסים וחתימות</translation>
     </message>
+    <message>
+        <source>(no suggestions)</source>
+        <translation>(אין הצעות)</translation>
+    </message>
+    <message>
+        <source>Add "%1" to the dictionary</source>
+        <translation>הוספת "%1" למילון</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>התעלמות</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
