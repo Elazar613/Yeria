@@ -1130,4 +1130,7 @@ RU = {
 "Side panel": "Боковая панель",
 "Open documents": "Открытые документы",
 "Home": "Главная",
+"Working on the document...": "Обработка документа...",
+"Working on the document... %1%": "Обработка документа... %1%",
+"Cancelled.": "Отменено.",
 }

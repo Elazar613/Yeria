@@ -10,6 +10,8 @@
 #include <QString>
 #include <QVector>
 
+#include <functional>
+
 namespace yeria::access {
 
 enum class Status { Passed, Failed, Manual, NotApplicable };
@@ -60,6 +62,9 @@ qpdftools::Result describeFields(PdfDocument& doc);
 // decoration as artifacts), so screen readers know its structure and reading order. Also sets
 // the language when missing and the tab order. For documents without tags.
 qpdftools::Result autoTag(PdfDocument& doc);
+// Long documents take a while to tag: progress(done, total) is called along the way (on the
+// calling thread); returning false cancels. Empty: no progress.
+void setProgress(std::function<bool(int done, int total)> progress);
 
 // One automatic fix (not OCR or security); `value` is the title or language (empty: the suggestion).
 qpdftools::Result applyFix(PdfDocument& doc, Fix fix, const QString& value = {});

@@ -1859,6 +1859,14 @@ Continue?</source>
         <source>Document</source>
         <translation>Документ</translation>
     </message>
+    <message>
+        <source>Working on the document...</source>
+        <translation>Обработка документа...</translation>
+    </message>
+    <message>
+        <source>Working on the document... %1%</source>
+        <translation>Обработка документа... %1%</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -5014,6 +5022,10 @@ Open it in your browser?</source>
             <numerusform>Списков: %n.</numerusform>
             <numerusform>Списков: %n.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancelled.</source>
+        <translation>Отменено.</translation>
     </message>
 </context>
 <context>

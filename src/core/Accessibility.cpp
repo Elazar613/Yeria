@@ -324,11 +324,36 @@ QString suggestTitle(PdfDocument& doc) {
     return QFileInfo(doc.filePath()).completeBaseName();
 }
 
+namespace {
+std::function<bool(int, int)> g_progress;
+bool g_cancelled = false;
+
+// the layout of every page, reporting progress page by page (the first half of the work)
+QVector<layout::Page> analyzeAll(PdfDocument& doc, const layout::Options& opt, int phases) {
+    QVector<layout::Page> out;
+    const int n = doc.pageCount();
+    if (!g_progress) return layout::analyze(doc, {}, opt);
+    for (int p = 0; p < n; ++p) {
+        if (!g_progress(p, n * phases)) {
+            g_cancelled = true;
+            return {};
+        }
+        out += layout::analyze(doc, {p}, opt);
+    }
+    return out;
+}
+}  // namespace
+
+void setProgress(std::function<bool(int, int)> progress) {
+    g_progress = std::move(progress);
+    g_cancelled = false;
+}
+
 QVector<OutlineNode> headingsOutline(PdfDocument& doc) {
     layout::Options opt;
     opt.images = false;
     opt.tables = false;
-    const auto laid = layout::analyze(doc, {}, opt);
+    const auto laid = analyzeAll(doc, opt, 1);
     QVector<OutlineNode> top;
     // the current chain of open levels
     for (int p = 0; p < laid.size(); ++p)
@@ -624,13 +649,21 @@ Result autoTag(PdfDocument& doc) {
     layout::Options opt;
     opt.images = true;
     opt.tables = true;
-    const QVector<layout::Page> laid = layout::analyze(*copy, {}, opt);
+    const QVector<layout::Page> laid = analyzeAll(*copy, opt, 2);
+    if (g_cancelled) {
+        r.error = tr("Cancelled.");
+        return r;
+    }
     QVector<QVector<Elem>> pagesElems(laid.size());
     QVector<int> mcidCount(laid.size(), 0);
     {
         YERIA_PDFIUM_LOCK;
         auto core = copy->core();
         for (int p = 0; p < laid.size(); ++p) {
+            if (g_progress && !g_progress(int(laid.size()) + p, int(laid.size()) * 2)) {
+                r.error = tr("Cancelled.");
+                return r;
+            }
             pagesElems[p] = pageElements(laid[p], p);
             QVector<Elem*> leaves;
             leavesOf(pagesElems[p], leaves);

@@ -1130,4 +1130,7 @@ HE = {
 "Side panel": "חלונית צד",
 "Open documents": "מסמכים פתוחים",
 "Home": "דף הבית",
+"Working on the document...": "עובד על המסמך...",
+"Working on the document... %1%": "עובד על המסמך... %1%",
+"Cancelled.": "בוטל.",
 }

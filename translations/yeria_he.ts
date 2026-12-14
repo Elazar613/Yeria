@@ -1839,6 +1839,14 @@ Continue?</source>
         <source>Document</source>
         <translation>מסמך</translation>
     </message>
+    <message>
+        <source>Working on the document...</source>
+        <translation>עובד על המסמך...</translation>
+    </message>
+    <message>
+        <source>Working on the document... %1%</source>
+        <translation>עובד על המסמך... %1%</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4978,6 +4986,10 @@ Open it in your browser?</source>
             <numerusform>%n רשימות.</numerusform>
             <numerusform>%n רשימות.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancelled.</source>
+        <translation>בוטל.</translation>
     </message>
 </context>
 <context>

@@ -1187,9 +1187,25 @@ void DocumentTab::accessibilityCheck() {
             QMessageBox::warning(this, label, tr("This document is signed. Changing it will invalidate the existing signatures.\n\nContinue?"),
                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return false;
+        // a long document takes a while: a progress window that can be cancelled, not a frozen one
+        QProgressDialog prog(tr("Working on the document..."), tr("Cancel"), 0, 100, this);
+        prog.setWindowTitle(label);
+        prog.setWindowModality(Qt::WindowModal);
+        prog.setMinimumDuration(800);
+        access::setProgress([&prog](int done, int total) {
+            prog.setMaximum(std::max(1, total));
+            prog.setValue(std::min(done, total));
+            if (total > 0) prog.setLabelText(tr("Working on the document... %1%").arg(int(100.0 * done / total)));
+            QApplication::processEvents();
+            return !prog.wasCanceled();
+        });
         QApplication::setOverrideCursor(Qt::WaitCursor);
         const qpdftools::Result r = fn();
         QApplication::restoreOverrideCursor();
+        access::setProgress({});
+        const bool cancelled = prog.wasCanceled();
+        prog.close();
+        if (cancelled) return false;
         if (!r.ok()) {
             QMessageBox::warning(this, label, r.error);
             return false;
