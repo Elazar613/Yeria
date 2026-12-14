@@ -419,8 +419,19 @@ bool DocumentTab::save() {
     if (m_doc->filePath().isEmpty()) return saveAs();
     QString err;
     if (!m_doc->save(&err)) {
-        QMessageBox::critical(this, tr("Save"), tr("Could not save the file:\n%1").arg(err));
-        return false;
+        // most often the file is open in another program, or the folder cannot be written to:
+        // say so in plain words and offer to save it somewhere else, so no work is lost
+        QMessageBox box(QMessageBox::Warning, tr("Save"),
+                        tr("\"%1\" could not be saved. It may be open in another program, or the folder may not allow saving.")
+                            .arg(m_doc->displayName()),
+                        QMessageBox::NoButton, this);
+        box.setInformativeText(tr("Save it under another name or in another folder?"));
+        box.setDetailedText(err);
+        QPushButton* other = box.addButton(tr("Save as..."), QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(other);
+        box.exec();
+        return box.clickedButton() == other && saveAs();
     }
     Settings::instance().addRecentFile(m_doc->filePath());
     emit statusMessage(tr("Saved"));

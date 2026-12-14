@@ -1133,4 +1133,7 @@ HE = {
 "Working on the document...": "עובד על המסמך...",
 "Working on the document... %1%": "עובד על המסמך... %1%",
 "Cancelled.": "בוטל.",
+"\"%1\" could not be saved. It may be open in another program, or the folder may not allow saving.": "לא ניתן היה לשמור את \"%1\". ייתכן שהקובץ פתוח בתוכנה אחרת, או שאין הרשאה לשמור בתיקייה.",
+"Save it under another name or in another folder?": "לשמור אותו בשם אחר או בתיקייה אחרת?",
+"Save as...": "שמירה בשם...",
 }

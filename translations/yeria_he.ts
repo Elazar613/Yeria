@@ -1847,6 +1847,18 @@ Continue?</source>
         <source>Working on the document... %1%</source>
         <translation>עובד על המסמך... %1%</translation>
     </message>
+    <message>
+        <source>"%1" could not be saved. It may be open in another program, or the folder may not allow saving.</source>
+        <translation>לא ניתן היה לשמור את "%1". ייתכן שהקובץ פתוח בתוכנה אחרת, או שאין הרשאה לשמור בתיקייה.</translation>
+    </message>
+    <message>
+        <source>Save it under another name or in another folder?</source>
+        <translation>לשמור אותו בשם אחר או בתיקייה אחרת?</translation>
+    </message>
+    <message>
+        <source>Save as...</source>
+        <translation>שמירה בשם...</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>

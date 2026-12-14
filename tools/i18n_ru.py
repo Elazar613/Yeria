@@ -1133,4 +1133,7 @@ RU = {
 "Working on the document...": "Обработка документа...",
 "Working on the document... %1%": "Обработка документа... %1%",
 "Cancelled.": "Отменено.",
+"\"%1\" could not be saved. It may be open in another program, or the folder may not allow saving.": "Не удалось сохранить «%1». Возможно, файл открыт в другой программе или в папку нельзя сохранять.",
+"Save it under another name or in another folder?": "Сохранить под другим именем или в другой папке?",
+"Save as...": "Сохранить как...",
 }
