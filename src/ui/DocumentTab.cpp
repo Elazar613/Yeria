@@ -32,6 +32,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPageRanges>
 #include <QPainter>
 #include <QPrintDialog>
 #include <QPrinter>
@@ -645,16 +646,25 @@ void DocumentTab::print(const QList<int>& pagesIn) {
     QPrintDialog dlg(&printer, this);
     dlg.setOption(QAbstractPrintDialog::PrintCurrentPage, true);
     dlg.setOption(QAbstractPrintDialog::PrintSelection, false);
-    if (!pagesIn.isEmpty()) {
+    if (!pagesIn.isEmpty()) {  // the pages chosen in the thumbnails, exactly (2 and 5, not 2 to 5)
         printer.setPrintRange(QPrinter::PageRange);
-        printer.setFromTo(pagesIn.first() + 1, pagesIn.last() + 1);
+        QPageRanges chosen;
+        for (int p : pagesIn) chosen.addPage(p + 1);
+        printer.setPageRanges(chosen);
     }
     if (dlg.exec() != QDialog::Accepted) return;
     QList<int> pages;
     switch (printer.printRange()) {
-    case QPrinter::PageRange:
-        for (int i = printer.fromPage(); i <= printer.toPage(); ++i) pages << i - 1;
+    case QPrinter::PageRange: {
+        // "1,3,5-7" in the print window: only those pages (not everything from 1 to 7)
+        const QList<QPageRanges::Range> ranges = printer.pageRanges().toRangeList();
+        if (ranges.isEmpty())
+            for (int i = printer.fromPage(); i <= printer.toPage(); ++i) pages << i - 1;
+        for (const QPageRanges::Range& r : ranges)
+            for (int i = r.from; i <= r.to; ++i)
+                if (i >= 1 && i <= m_doc->pageCount()) pages << i - 1;
         break;
+    }
     case QPrinter::CurrentPage: pages << m_view->currentPage(); break;
     default:
         for (int i = 0; i < m_doc->pageCount(); ++i) pages << i;
