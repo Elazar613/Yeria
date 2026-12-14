@@ -2231,6 +2231,30 @@ Continue?</source>
         <source>Stamp placed. Drag it to move it, or drag a corner to change its size.</source>
         <translation>החותמת הוטבעה. גוררים אותה כדי להזיז, או גוררים פינה כדי לשנות את הגודל.</translation>
     </message>
+    <message>
+        <source>Send by e-mail</source>
+        <translation>שליחה בדוא"ל</translation>
+    </message>
+    <message>
+        <source>The document could not be prepared for sending.</source>
+        <translation>לא ניתן היה להכין את המסמך לשליחה.</translation>
+    </message>
+    <message>
+        <source>Opening a new e-mail with the document attached...</source>
+        <translation>פותח הודעת דוא"ל חדשה עם המסמך מצורף...</translation>
+    </message>
+    <message>
+        <source>No e-mail program is set up on this computer.</source>
+        <translation>במחשב הזה לא מוגדרת תוכנת דוא"ל.</translation>
+    </message>
+    <message>
+        <source>If you send e-mail in the browser (Gmail, Outlook.com), open a new message there and drag the file into it. The file is shown in its folder.</source>
+        <translation>אם שולחים דוא"ל בדפדפן (ג'ימייל, Outlook.com), פותחים שם הודעה חדשה וגוררים אליה את הקובץ. הקובץ מוצג בתיקייה שלו.</translation>
+    </message>
+    <message>
+        <source>Show the file</source>
+        <translation>הצגת הקובץ</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3851,6 +3875,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Stamp: Received, Approved, True copy... with the date</source>
         <translation>חותמת: התקבל, אושר, העתק נאמן למקור... עם התאריך</translation>
+    </message>
+    <message>
+        <source>Send by e-&amp;mail...</source>
+        <translation>שליחה ב&amp;דוא"ל...</translation>
+    </message>
+    <message>
+        <source>A new e-mail message with this document attached</source>
+        <translation>הודעת דוא"ל חדשה עם המסמך הזה מצורף</translation>
+    </message>
+    <message>
+        <source>Send by e-mail</source>
+        <translation>שליחה בדוא"ל</translation>
+    </message>
+    <message>
+        <source>A new message with the document attached</source>
+        <translation>הודעה חדשה עם המסמך מצורף</translation>
     </message>
 </context>
 <context>

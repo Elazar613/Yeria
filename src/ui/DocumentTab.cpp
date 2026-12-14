@@ -1,4 +1,5 @@
 #include "ui/DocumentTab.h"
+#include "app/SendMail.h"
 #include "app/ShownPath.h"
 
 #include "app/Icons.h"
@@ -42,6 +43,8 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QtConcurrent>
+#include <QDateTime>
 #include <QSet>
 #include <QSettings>
 #include <QShortcut>
@@ -1399,6 +1402,49 @@ void DocumentTab::placeMySignature() {
     m_pendingText = tr("Signature");
     m_pendingStamp = false;
     emit statusMessage(tr("Click on the signature line (or drag a rectangle) where the signature should go"));
+}
+
+void DocumentTab::sendByMail() {
+    // what is on the screen is sent, unsaved changes too, under the document's own name
+    const QByteArray bytes = m_doc->saveToBytes();
+    if (bytes.isEmpty()) {
+        QMessageBox::warning(this, tr("Send by e-mail"), tr("The document could not be prepared for sending."));
+        return;
+    }
+    QString name = m_doc->displayName();
+    if (!name.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive)) name += QStringLiteral(".pdf");
+    static const QRegularExpression bad(QStringLiteral("[\\\\/:*?\"<>|]"));
+    name.replace(bad, QStringLiteral("_"));
+    const QString dir = QDir::temp().filePath(QStringLiteral("Yeria-mail/%1").arg(QDateTime::currentMSecsSinceEpoch()));
+    QDir().mkpath(dir);
+    const QString path = QDir(dir).filePath(name);
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+        QMessageBox::warning(this, tr("Send by e-mail"), f.errorString());
+        return;
+    }
+    emit statusMessage(tr("Opening a new e-mail with the document attached..."));
+    const QString subject = QFileInfo(name).completeBaseName();
+    // the e-mail program keeps its window open until the message is sent or closed: wait for
+    // it away from this window, which stays usable
+    auto* watcher = new QFutureWatcher<MailResult>(this);
+    connect(watcher, &QFutureWatcher<MailResult>::finished, this, [this, watcher, path] {
+        const MailResult r = watcher->result();
+        watcher->deleteLater();
+        if (r == MailResult::Opened || r == MailResult::Cancelled) return;
+        // no e-mail program (Gmail or Outlook on the web): the file is shown, to drag into the message
+        QMessageBox box(QMessageBox::Information, tr("Send by e-mail"),
+                        tr("No e-mail program is set up on this computer."), QMessageBox::NoButton, this);
+        box.setInformativeText(tr("If you send e-mail in the browser (Gmail, Outlook.com), open a new message there and drag the file into it. "
+                                  "The file is shown in its folder."));
+        QPushButton* show = box.addButton(tr("Show the file"), QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Close);
+        box.setDefaultButton(show);
+        box.exec();
+        if (box.clickedButton() == show)
+            QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+    });
+    watcher->setFuture(QtConcurrent::run([path, subject] { return sendFileByMail(path, subject); }));
 }
 
 void DocumentTab::placeStamp() {

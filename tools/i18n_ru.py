@@ -1275,4 +1275,13 @@ RU = {
 "Stamp placed. Drag it to move it, or drag a corner to change its size.": "Штамп поставлен. Перетащите его, чтобы переместить, или потяните за угол, чтобы изменить размер.",
 "Stamp...": "Штамп...",
 "Stamp: Received, Approved, True copy... with the date": "Штамп: Получено, Утверждено, Копия верна... с датой",
+"Send by e-mail": "Отправить по почте",
+"The document could not be prepared for sending.": "Не удалось подготовить документ к отправке.",
+"Opening a new e-mail with the document attached...": "Открывается новое письмо с вложенным документом...",
+"No e-mail program is set up on this computer.": "На этом компьютере не настроена почтовая программа.",
+"If you send e-mail in the browser (Gmail, Outlook.com), open a new message there and drag the file into it. The file is shown in its folder.": "Если вы пишете письма в браузере (Gmail, Outlook.com), откройте там новое письмо и перетащите в него файл. Файл показан в его папке.",
+"Show the file": "Показать файл",
+"Send by e-&mail...": "Отправить по &почте...",
+"A new e-mail message with this document attached": "Новое письмо с этим документом во вложении",
+"A new message with the document attached": "Новое письмо с вложенным документом",
 }

@@ -1275,4 +1275,13 @@ HE = {
 "Stamp placed. Drag it to move it, or drag a corner to change its size.": "החותמת הוטבעה. גוררים אותה כדי להזיז, או גוררים פינה כדי לשנות את הגודל.",
 "Stamp...": "חותמת...",
 "Stamp: Received, Approved, True copy... with the date": "חותמת: התקבל, אושר, העתק נאמן למקור... עם התאריך",
+"Send by e-mail": "שליחה בדוא\"ל",
+"The document could not be prepared for sending.": "לא ניתן היה להכין את המסמך לשליחה.",
+"Opening a new e-mail with the document attached...": "פותח הודעת דוא\"ל חדשה עם המסמך מצורף...",
+"No e-mail program is set up on this computer.": "במחשב הזה לא מוגדרת תוכנת דוא\"ל.",
+"If you send e-mail in the browser (Gmail, Outlook.com), open a new message there and drag the file into it. The file is shown in its folder.": "אם שולחים דוא\"ל בדפדפן (ג'ימייל, Outlook.com), פותחים שם הודעה חדשה וגוררים אליה את הקובץ. הקובץ מוצג בתיקייה שלו.",
+"Show the file": "הצגת הקובץ",
+"Send by e-&mail...": "שליחה ב&דוא\"ל...",
+"A new e-mail message with this document attached": "הודעת דוא\"ל חדשה עם המסמך הזה מצורף",
+"A new message with the document attached": "הודעה חדשה עם המסמך מצורף",
 }

@@ -99,7 +99,8 @@ public slots:
     void signInvisible();
     void startSignature();
     void placeMySignature();
-    void placeStamp();        // "Received", "Approved" ... with the date
+    void placeStamp();
+    void sendByMail();  // a new e-mail with this document attached        // "Received", "Approved" ... with the date
     void prepareForm();  // fields from the lines and boxes of a printed form  // handwritten signature, no digital ID (Fill & Sign)
     void verifySignatures();
 

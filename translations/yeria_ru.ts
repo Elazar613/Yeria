@@ -2258,6 +2258,30 @@ Continue?</source>
         <source>Stamp placed. Drag it to move it, or drag a corner to change its size.</source>
         <translation>Штамп поставлен. Перетащите его, чтобы переместить, или потяните за угол, чтобы изменить размер.</translation>
     </message>
+    <message>
+        <source>Send by e-mail</source>
+        <translation>Отправить по почте</translation>
+    </message>
+    <message>
+        <source>The document could not be prepared for sending.</source>
+        <translation>Не удалось подготовить документ к отправке.</translation>
+    </message>
+    <message>
+        <source>Opening a new e-mail with the document attached...</source>
+        <translation>Открывается новое письмо с вложенным документом...</translation>
+    </message>
+    <message>
+        <source>No e-mail program is set up on this computer.</source>
+        <translation>На этом компьютере не настроена почтовая программа.</translation>
+    </message>
+    <message>
+        <source>If you send e-mail in the browser (Gmail, Outlook.com), open a new message there and drag the file into it. The file is shown in its folder.</source>
+        <translation>Если вы пишете письма в браузере (Gmail, Outlook.com), откройте там новое письмо и перетащите в него файл. Файл показан в его папке.</translation>
+    </message>
+    <message>
+        <source>Show the file</source>
+        <translation>Показать файл</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3885,6 +3909,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Stamp: Received, Approved, True copy... with the date</source>
         <translation>Штамп: Получено, Утверждено, Копия верна... с датой</translation>
+    </message>
+    <message>
+        <source>Send by e-&amp;mail...</source>
+        <translation>Отправить по &amp;почте...</translation>
+    </message>
+    <message>
+        <source>A new e-mail message with this document attached</source>
+        <translation>Новое письмо с этим документом во вложении</translation>
+    </message>
+    <message>
+        <source>Send by e-mail</source>
+        <translation>Отправить по почте</translation>
+    </message>
+    <message>
+        <source>A new message with the document attached</source>
+        <translation>Новое письмо с вложенным документом</translation>
     </message>
 </context>
 <context>

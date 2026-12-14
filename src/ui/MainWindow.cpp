@@ -436,6 +436,10 @@ void MainWindow::createMenus() {
     QAction* print = act("printer", tr("&Print..."), QKeySequence::Print);
     onTab(print, [](DocumentTab* t) { t->print(); });
     file->addAction(print);
+    QAction* mail = act("mail", tr("Send by e-&mail..."));
+    mail->setToolTip(tr("A new e-mail message with this document attached"));
+    onTab(mail, [](DocumentTab* t) { t->sendByMail(); });
+    file->addAction(mail);
     QAction* props = act("file-info", tr("P&roperties..."), QKeySequence(Qt::CTRL | Qt::Key_D));
     onTab(props, [](DocumentTab* t) { t->properties(); });
     file->addAction(props);
@@ -799,6 +803,8 @@ void MainWindow::createWelcome() {
          [this] { runOnPdf(tr("Make the file smaller"), [](DocumentTab* t) { t->compress(); }); }},
         {"text-recognition", tools, tr("Recognize text in a scan"), tr("Make a scanned page searchable"),
          [this] { runOnPdf(tr("Recognize text in a scan"), [](DocumentTab* t) { t->ocr(); }); }},
+        {"mail", tools, tr("Send by e-mail"), tr("A new message with the document attached"),
+         [this] { runOnPdf(tr("Send by e-mail"), [](DocumentTab* t) { t->sendByMail(); }); }},
         {"files", tools, tr("Many files at once"), tr("Compress, convert or number a whole folder"), [this] { batchFiles(); }},
     };
     m_home->setTasks(tasks);
