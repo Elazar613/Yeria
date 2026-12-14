@@ -1118,4 +1118,9 @@ HE = {
 "Paper from the scanner, page after page": "דפים מהסורק, עמוד אחרי עמוד",
 "Archive copy (PDF/A)": "עותק לארכיון (PDF/A)",
 "For keeping for years, as archives require": "לשמירה לאורך שנים, כפי שארכיונים דורשים",
+"Picture description": "תיאור התמונה",
+"Describe the picture for people who cannot see it (a screen reader reads this):": "תארו את התמונה עבור מי שאינו רואה אותה (קורא מסך יקריא את התיאור):",
+"Picture description...": "תיאור התמונה...",
+"Delete text box": "מחיקת תיבת הטקסט",
+"Delete picture": "מחיקת התמונה",
 }

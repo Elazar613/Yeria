@@ -127,6 +127,24 @@ int main(int argc, char** argv) {
         const int again = tools::addTextBox(*doc, 0, second, QStringLiteral("טקסט חדש"), back, idx);
         check(again >= 0 && doc->annotations(0).size() == before + 1 && doc->annotations(0).value(again).contents == QStringLiteral("טקסט חדש"),
               "the text box is edited in place");
+        // a picture is a layer too: added, moved, described for screen readers
+        {
+            QImage pic(120, 60, QImage::Format_RGB32);
+            pic.fill(QColor(20, 40, 200));
+            const QRectF at(60, 500, 120, 60), moved(60, 600, 120, 60);
+            const int n = int(doc->annotations(0).size());
+            check(tools::addImage(*doc, 0, at, pic) && int(doc->annotations(0).size()) == n + 1, "add a picture as a layer");
+            const int pi = n;
+            const AnnotInfo pinfo = doc->annotations(0).value(pi);
+            check(pinfo.layer == tools::imageLayerTag() && !tools::isTextLayer(pinfo.layer), "the picture layer is marked as a picture");
+            tools::TextStyle none;
+            check(!tools::decodeTextStyle(pinfo.layer, &none), "a picture is not taken for a text box");
+            check(inkIn(at) > 1000, QStringLiteral("the picture is drawn (%1)").arg(inkIn(at)));
+            check(doc->setAnnotationRect(0, pi, moved) && inkIn(moved) > 1000 && inkIn(at) < 50, "the picture moves");
+            check(doc->setAnnotationContents(0, pi, QStringLiteral("לוגו החברה")) && doc->annotations(0).value(pi).contents == QStringLiteral("לוגו החברה"),
+                  "the picture gets a description");
+            doc->removeAnnotation(0, pi);
+        }
         const QSizeF fit = tools::textBoxSize(QStringLiteral("Hello world"), ts);
         check(fit.width() > 60 && fit.width() < 150 && fit.height() > 14 && fit.height() < 30,
               QStringLiteral("text box size %1 x %2").arg(fit.width()).arg(fit.height()));

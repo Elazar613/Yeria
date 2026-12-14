@@ -34,7 +34,12 @@ QString encodeTextStyle(const TextStyle& style);
 bool decodeTextStyle(const QString& data, TextStyle* style);
 // The size a text box needs: `width` > 0 keeps the width and finds the height; 0 fits the longest line.
 QSizeF textBoxSize(const QString& text, const TextStyle& style, double width = 0);
+// A picture as a layer the hand tool can move and resize (a stamp comment, like Acrobat's
+// image stamps); the page content is not changed.
 bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity = 1.0);
+// The layer data of a picture layer, and whether a layer is a text box (else a picture)
+QString imageLayerTag();
+bool isTextLayer(const QString& layer);
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow);
 
 struct WatermarkOptions {

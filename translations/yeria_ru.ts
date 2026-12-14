@@ -1827,6 +1827,26 @@ Continue?</source>
         <source>Show in folder</source>
         <translation>Показать в папке</translation>
     </message>
+    <message>
+        <source>Picture description</source>
+        <translation>Описание изображения</translation>
+    </message>
+    <message>
+        <source>Describe the picture for people who cannot see it (a screen reader reads this):</source>
+        <translation>Опишите изображение для тех, кто его не видит (это прочтёт экранный диктор):</translation>
+    </message>
+    <message>
+        <source>Picture description...</source>
+        <translation>Описание изображения...</translation>
+    </message>
+    <message>
+        <source>Delete text box</source>
+        <translation>Удалить текстовое поле</translation>
+    </message>
+    <message>
+        <source>Delete picture</source>
+        <translation>Удалить изображение</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>

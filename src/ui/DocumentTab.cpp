@@ -1264,6 +1264,9 @@ void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
         m_view->selectAnnotation(page, again);
         return;
     }
+    // a picture keeps its proportions when a corner is dragged
+    if (info.layer == tools::imageLayerTag() && info.rect.width() > 0 && std::abs(rect.width() - info.rect.width()) > 0.5)
+        rect.setHeight(rect.width() * info.rect.height() / info.rect.width());
     m_doc->setAnnotationRect(page, index, rect);
     m_view->selectAnnotation(page, index);
 }
@@ -1282,8 +1285,11 @@ void DocumentTab::onRequestImage(int page, QRectF rect) {
     }
     QSizeF s = QSizeF(img.size()).scaled(rect.size(), Qt::KeepAspectRatio);
     QRectF target(rect.center() - QPointF(s.width() / 2, s.height() / 2), s);
+    const int before = int(m_doc->annotations(page).size());
     tools::addImage(*m_doc, page, target, img);
     m_view->setTool(PdfView::Tool::Hand);
+    // selected, with its handles: it can be moved and sized right away
+    if (int(m_doc->annotations(page).size()) > before) m_view->selectAnnotation(page, int(m_doc->annotations(page).size()) - 1);
 }
 
 void DocumentTab::onRequestNote(int page, QPointF pos) {
@@ -1395,6 +1401,13 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
         return;
     }
     bool ok;
+    if (info.layer == tools::imageLayerTag()) {  // a picture: what a screen reader says for it
+        const QString alt = QInputDialog::getText(this, tr("Picture description"),
+                                                  tr("Describe the picture for people who cannot see it (a screen reader reads this):"),
+                                                  QLineEdit::Normal, info.contents, &ok).trimmed();
+        if (ok && alt != info.contents) m_doc->setAnnotationContents(page, index, alt);
+        return;
+    }
     QString text = QInputDialog::getMultiLineText(this, annotSubtypeName(info.subtype),
                                                   info.author.isEmpty() ? tr("Comment:") : tr("Comment by %1:").arg(info.author), info.contents, &ok);
     if (ok && text != info.contents) m_doc->setAnnotationContents(page, index, text);
@@ -1405,18 +1418,23 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
     int annotPage = -1;
     int annot = m_view->selectedAnnotation(&annotPage);
     if (annot >= 0 && annotPage == page) {
-        const bool textBox = !m_doc->annotations(page).value(annot).layer.isEmpty();
+        const QString layer = m_doc->annotations(page).value(annot).layer;
+        const bool textBox = tools::isTextLayer(layer);
+        const bool picture = layer == tools::imageLayerTag();
         if (textBox) {
             m.addAction(Icons::get("pencil"), tr("Edit text"), this, [=, this] { onAnnotationActivated(page, annot); });
             m.addAction(Icons::get("typography"), tr("Text box formatting..."), this, [=, this] { textBoxFormatting(page, annot); });
+        } else if (picture) {
+            m.addAction(Icons::get("accessible"), tr("Picture description..."), this, [=, this] { onAnnotationActivated(page, annot); });
         } else {
             m.addAction(Icons::get("pencil"), tr("Edit comment..."), this, [=, this] { onAnnotationActivated(page, annot); });
+            m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
+                QColor c = QColorDialog::getColor(m_view->color(), this);
+                if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
+            });
         }
-        m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
-            QColor c = QColorDialog::getColor(m_view->color(), this);
-            if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
-        });
-        m.addAction(Icons::get("trash"), tr("Delete comment"), this, [=, this] { m_doc->removeAnnotation(page, annot); });
+        m.addAction(Icons::get("trash"), textBox ? tr("Delete text box") : picture ? tr("Delete picture") : tr("Delete comment"), this,
+                    [=, this] { m_doc->removeAnnotation(page, annot); });
         m.addSeparator();
     }
     if (m_view->hasSelection()) {

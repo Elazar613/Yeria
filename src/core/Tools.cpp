@@ -47,9 +47,16 @@ QString encodeTextStyle(const TextStyle& st) {
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
 
+QString imageLayerTag() { return QStringLiteral("{\"kind\":\"image\"}"); }
+
+bool isTextLayer(const QString& layer) {
+    if (layer.isEmpty()) return false;
+    return QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("kind")).toString() != QLatin1String("image");
+}
+
 bool decodeTextStyle(const QString& data, TextStyle* st) {
     const QJsonObject o = QJsonDocument::fromJson(data.toUtf8()).object();
-    if (o.isEmpty()) return false;
+    if (o.isEmpty() || o.value(QStringLiteral("kind")).toString() == QLatin1String("image")) return false;
     st->font.fromString(o.value(QStringLiteral("font")).toString());
     st->color = QColor::fromString(o.value(QStringLiteral("color")).toString());
     st->background = QColor::fromString(o.value(QStringLiteral("background")).toString());
@@ -111,7 +118,9 @@ bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& 
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         p.drawImage(QRectF(QPointF(0, 0), size), image);
     };
-    return applyStamps(doc, {it}, tr("Add image"));
+    const QByteArray pdf = paintToPdf({it});
+    if (pdf.isEmpty()) return false;
+    return doc.addTextLayer(page, viewRect, pdf, QString(), imageLayerTag(), -1, tr("Add image")) >= 0;
 }
 
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow) {

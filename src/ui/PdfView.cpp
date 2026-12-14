@@ -910,7 +910,7 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
     // the text tool on a text box that is already there: type in it
     if (m_tool == Tool::TextBox && m_pressPage >= 0) {
         const int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
-        if (ai >= 0 && !m_doc->annotations(m_pressPage).value(ai).layer.isEmpty()) {
+        if (ai >= 0 && tools::isTextLayer(m_doc->annotations(m_pressPage).value(ai).layer)) {
             emit annotationActivated(m_pressPage, ai);
             return;
         }

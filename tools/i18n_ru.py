@@ -1118,4 +1118,9 @@ RU = {
 "Paper from the scanner, page after page": "Бумага со сканера, страница за страницей",
 "Archive copy (PDF/A)": "Архивная копия (PDF/A)",
 "For keeping for years, as archives require": "Для хранения на годы, как требуют архивы",
+"Picture description": "Описание изображения",
+"Describe the picture for people who cannot see it (a screen reader reads this):": "Опишите изображение для тех, кто его не видит (это прочтёт экранный диктор):",
+"Picture description...": "Описание изображения...",
+"Delete text box": "Удалить текстовое поле",
+"Delete picture": "Удалить изображение",
 }

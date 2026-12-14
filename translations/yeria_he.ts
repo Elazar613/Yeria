@@ -1807,6 +1807,26 @@ Continue?</source>
         <source>Show in folder</source>
         <translation>הצגה בתיקייה</translation>
     </message>
+    <message>
+        <source>Picture description</source>
+        <translation>תיאור התמונה</translation>
+    </message>
+    <message>
+        <source>Describe the picture for people who cannot see it (a screen reader reads this):</source>
+        <translation>תארו את התמונה עבור מי שאינו רואה אותה (קורא מסך יקריא את התיאור):</translation>
+    </message>
+    <message>
+        <source>Picture description...</source>
+        <translation>תיאור התמונה...</translation>
+    </message>
+    <message>
+        <source>Delete text box</source>
+        <translation>מחיקת תיבת הטקסט</translation>
+    </message>
+    <message>
+        <source>Delete picture</source>
+        <translation>מחיקת התמונה</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
