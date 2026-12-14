@@ -56,6 +56,7 @@ private slots:
     void scanToPdf();
     void createFromClipboard();
     void combineFiles();
+    void batchFiles();
     bool closeTab(int index);
     void onTabChanged();
     void updateActions();

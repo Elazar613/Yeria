@@ -634,6 +634,285 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>yeria::BatchDialog</name>
+    <message>
+        <source>Work on many files at once</source>
+        <translation>עבודה על הרבה קבצים בבת אחת</translation>
+    </message>
+    <message>
+        <source>&amp;1. The files (or drag them here):</source>
+        <translation>&amp;1. הקבצים (או גררו אותם לכאן):</translation>
+    </message>
+    <message>
+        <source>The files</source>
+        <translation>הקבצים</translation>
+    </message>
+    <message>
+        <source>Add files...</source>
+        <translation>הוספת קבצים...</translation>
+    </message>
+    <message>
+        <source>Add a folder...</source>
+        <translation>הוספת תיקייה...</translation>
+    </message>
+    <message>
+        <source>Remove from the list</source>
+        <translation>הסרה מהרשימה</translation>
+    </message>
+    <message>
+        <source>What to do</source>
+        <translation>מה לעשות</translation>
+    </message>
+    <message>
+        <source>Make smaller (compress)</source>
+        <translation>הקטנה (דחיסה)</translation>
+    </message>
+    <message>
+        <source> - small</source>
+        <translation> - קטן</translation>
+    </message>
+    <message>
+        <source>Archive copy (PDF/A)</source>
+        <translation>עותק לארכיון (PDF/A)</translation>
+    </message>
+    <message>
+        <source> - archive</source>
+        <translation> - ארכיון</translation>
+    </message>
+    <message>
+        <source>Convert to Word</source>
+        <translation>המרה לוורד</translation>
+    </message>
+    <message>
+        <source>Tables to Excel</source>
+        <translation>טבלאות לאקסל</translation>
+    </message>
+    <message>
+        <source>Recognize text in scans (OCR)</source>
+        <translation>זיהוי טקסט בסריקות (OCR)</translation>
+    </message>
+    <message>
+        <source> - searchable</source>
+        <translation> - ניתן לחיפוש</translation>
+    </message>
+    <message>
+        <source>Make accessible (automatic fixes)</source>
+        <translation>הנגשה (תיקונים אוטומטיים)</translation>
+    </message>
+    <message>
+        <source> - accessible</source>
+        <translation> - נגיש</translation>
+    </message>
+    <message>
+        <source>Add page numbers</source>
+        <translation>הוספת מספרי עמודים</translation>
+    </message>
+    <message>
+        <source> - numbered</source>
+        <translation> - ממוספר</translation>
+    </message>
+    <message>
+        <source>Add a watermark</source>
+        <translation>הוספת סימן מים</translation>
+    </message>
+    <message>
+        <source> - watermark</source>
+        <translation> - סימן מים</translation>
+    </message>
+    <message>
+        <source>Protect with a password</source>
+        <translation>הגנה בסיסמה</translation>
+    </message>
+    <message>
+        <source> - protected</source>
+        <translation> - מוגן</translation>
+    </message>
+    <message>
+        <source>Remove hidden information</source>
+        <translation>הסרת מידע מוסתר</translation>
+    </message>
+    <message>
+        <source> - clean</source>
+        <translation> - נקי</translation>
+    </message>
+    <message>
+        <source>Prepare forms automatically</source>
+        <translation>הכנת טפסים אוטומטית</translation>
+    </message>
+    <message>
+        <source> - fillable</source>
+        <translation> - למילוי</translation>
+    </message>
+    <message>
+        <source>Word, Excel or PowerPoint to PDF</source>
+        <translation>וורד, אקסל או פאוורפוינט ל-PDF</translation>
+    </message>
+    <message>
+        <source>&amp;2. What to do:</source>
+        <translation>&amp;2. מה לעשות:</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>העתקה</translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation>טקסט סימן המים:</translation>
+    </message>
+    <message>
+        <source>Password to open:</source>
+        <translation>סיסמה לפתיחה:</translation>
+    </message>
+    <message>
+        <source>Again:</source>
+        <translation>שוב:</translation>
+    </message>
+    <message>
+        <source>Bottom, in the middle</source>
+        <translation>למטה, באמצע</translation>
+    </message>
+    <message>
+        <source>Bottom, at the side</source>
+        <translation>למטה, בצד</translation>
+    </message>
+    <message>
+        <source>Top, in the middle</source>
+        <translation>למעלה, באמצע</translation>
+    </message>
+    <message>
+        <source>Where:</source>
+        <translation>איפה:</translation>
+    </message>
+    <message>
+        <source>Folder for the results</source>
+        <translation>תיקייה לתוצאות</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>בחירה...</translation>
+    </message>
+    <message>
+        <source>&amp;3. Save the results in:</source>
+        <translation>&amp;3. לשמור את התוצאות ב:</translation>
+    </message>
+    <message>
+        <source>The original files are not changed.</source>
+        <translation>הקבצים המקוריים לא משתנים.</translation>
+    </message>
+    <message>
+        <source>Progress</source>
+        <translation>התקדמות</translation>
+    </message>
+    <message>
+        <source>What was done</source>
+        <translation>מה נעשה</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>התחלה</translation>
+    </message>
+    <message>
+        <source>Open the folder</source>
+        <translation>פתיחת התיקייה</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>Add files</source>
+        <translation>הוספת קבצים</translation>
+    </message>
+    <message>
+        <source>PDF, Word, Excel and PowerPoint files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;All files (*)</source>
+        <translation>קובצי PDF, וורד, אקסל ופאוורפוינט (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Add a folder</source>
+        <translation>הוספת תיקייה</translation>
+    </message>
+    <message>
+        <source>Save the results in</source>
+        <translation>לשמור את התוצאות ב</translation>
+    </message>
+    <message>
+        <source>Yeria results</source>
+        <translation>תוצאות יריעה</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) to work on</source>
+        <translation>
+            <numerusform>%n קבצים לעבודה</numerusform>
+            <numerusform>%n קבצים לעבודה</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n not suitable for this action</source>
+        <translation>
+            <numerusform>%n לא מתאימים לפעולה הזו</numerusform>
+            <numerusform>%n לא מתאימים לפעולה הזו</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Type the password.</source>
+        <translation>הקלידו את הסיסמה.</translation>
+    </message>
+    <message>
+        <source>The two passwords are not the same.</source>
+        <translation>שתי הסיסמאות אינן זהות.</translation>
+    </message>
+    <message>
+        <source>Type the watermark text.</source>
+        <translation>הקלידו את טקסט סימן המים.</translation>
+    </message>
+    <message>
+        <source>The folder for the results cannot be created. Choose another folder.</source>
+        <translation>אי אפשר ליצור את התיקייה לתוצאות. בחרו תיקייה אחרת.</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>עצירה</translation>
+    </message>
+    <message>
+        <source>File %1 of %2: %3</source>
+        <translation>קובץ %1 מתוך %2: %3</translation>
+    </message>
+    <message>
+        <source>the file is protected by a password</source>
+        <translation>הקובץ מוגן בסיסמה</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) done.</source>
+        <translation>
+            <numerusform>%n קבצים הושלמו.</numerusform>
+            <numerusform>%n קבצים הושלמו.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Stopped before the end.</source>
+        <translation>נעצר לפני הסוף.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) could not be done:</source>
+        <translation>
+            <numerusform>%n קבצים לא הושלמו:</numerusform>
+            <numerusform>%n קבצים לא הושלמו:</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Finished. The results are in the folder you chose.</source>
+        <translation>הסתיים. התוצאות בתיקייה שבחרתם.</translation>
+    </message>
+    <message>
+        <source>Finished, with problems - see the list below.</source>
+        <translation>הסתיים, עם בעיות - ראו את הרשימה למטה.</translation>
+    </message>
+    <message>
+        <source>Stopping after this file...</source>
+        <translation>עוצר אחרי הקובץ הזה...</translation>
+    </message>
+</context>
+<context>
     <name>yeria::Certificate</name>
     <message>
         <source>Not a PFX/P12 certificate file</source>
@@ -3536,6 +3815,22 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Finds the places to fill in (lines, boxes, check boxes) and makes them fields you can type in</source>
         <translation>מוצא את המקומות למילוי (קווים, תיבות, תיבות סימון) והופך אותם לשדות שאפשר להקליד בהם</translation>
+    </message>
+    <message>
+        <source>Work on many files at once...</source>
+        <translation>עבודה על הרבה קבצים בבת אחת...</translation>
+    </message>
+    <message>
+        <source>Compress, convert, number or protect a whole list or folder of files in one go</source>
+        <translation>דחיסה, המרה, מספור או הגנה של רשימה או תיקייה שלמה של קבצים בפעולה אחת</translation>
+    </message>
+    <message>
+        <source>Many files at once</source>
+        <translation>הרבה קבצים בבת אחת</translation>
+    </message>
+    <message>
+        <source>Compress, convert or number a whole folder</source>
+        <translation>דחיסה, המרה או מספור של תיקייה שלמה</translation>
     </message>
 </context>
 <context>

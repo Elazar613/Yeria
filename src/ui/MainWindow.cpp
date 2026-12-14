@@ -1,3 +1,4 @@
+#include "ui/BatchDialog.h"
 #include "ui/Recovery.h"
 #include "ui/MainWindow.h"
 #include "app/ShownPath.h"
@@ -700,6 +701,10 @@ void MainWindow::createMenus() {
     onTab(comp, [](DocumentTab* t) { t->compress(); });
     tools->addActions({ocr, comp});
     tools->addAction(combine);
+    QAction* batch = act("files", tr("Work on many files at once..."));
+    batch->setToolTip(tr("Compress, convert, number or protect a whole list or folder of files in one go"));
+    connect(batch, &QAction::triggered, this, &MainWindow::batchFiles);
+    tools->addAction(batch);
     QAction* ai = act("robot", tr("AI assistant (local)"));
     onTab(ai, [](DocumentTab* t) { t->showSidebarPage(5); });
     tools->addAction(ai);
@@ -789,12 +794,21 @@ void MainWindow::createWelcome() {
          [this] { runOnPdf(tr("Make the file smaller"), [](DocumentTab* t) { t->compress(); }); }},
         {"text-recognition", tools, tr("Recognize text in a scan"), tr("Make a scanned page searchable"),
          [this] { runOnPdf(tr("Recognize text in a scan"), [](DocumentTab* t) { t->ocr(); }); }},
+        {"files", tools, tr("Many files at once"), tr("Compress, convert or number a whole folder"), [this] { batchFiles(); }},
     };
     m_home->setTasks(tasks);
     m_home->setScale(Settings::instance().uiScale());
     connect(m_home, &HomePage::openRecent, this, [this](const QString& f) { openFiles({f}); });
     connect(m_home, &HomePage::scaleRequested, this, &MainWindow::setUiScale);
     updateRecentMenu();
+}
+
+void MainWindow::batchFiles() {
+    auto* d = new BatchDialog(this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    // the open document is a likely first file
+    if (DocumentTab* t = currentTab(); t && !t->doc()->filePath().isEmpty()) d->addFiles({t->doc()->filePath()});
+    d->show();
 }
 
 void MainWindow::setUiScale(int percent) {

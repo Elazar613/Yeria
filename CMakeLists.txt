@@ -92,6 +92,7 @@ qt_add_executable(yeria WIN32
     src/app/ShownPath.h
     src/ui/MainWindow.cpp
     src/ui/Recovery.cpp
+    src/ui/BatchDialog.cpp
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
     src/ui/TextBoxEditor.cpp
