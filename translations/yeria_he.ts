@@ -2592,6 +2592,18 @@ Continue?</source>
         <source>The header or footer is on every page. Click it to change it; the change goes to all the pages.</source>
         <translation>הכותרת מופיעה בכל הדפים. לוחצים עליה כדי לשנות, והשינוי עובר לכל הדפים.</translation>
     </message>
+    <message>
+        <source>Turn right (90 degrees)</source>
+        <translation>סיבוב ימינה (90 מעלות)</translation>
+    </message>
+    <message>
+        <source>Turn left (90 degrees)</source>
+        <translation>סיבוב שמאלה (90 מעלות)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4774,6 +4786,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Drag to make the paragraph wider or narrower</source>
         <translation>גוררים כדי להרחיב או להצר את הפסקה</translation>
     </message>
+    <message>
+        <source>As a box: drag, stretch, enlarge or turn the whole text</source>
+        <translation>כקופסה: גרירה, מתיחה, הגדלה או סיבוב של כל הטקסט</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PdfDocument</name>
@@ -5013,6 +5029,18 @@ Open it in your browser?</source>
     <message>
         <source>A picture or drawing of the page is selected: drag to move, a corner to resize; right-click for more. (Edit objects)</source>
         <translation>נבחרה תמונה או ציור של הדף: גוררים כדי להזיז, פינה כדי לשנות גודל; קליק ימני לעוד. (עריכת אובייקטים)</translation>
+    </message>
+    <message>
+        <source>The text is a box now: drag it, its sides re-wrap it, its corners enlarge it, the round handle turns it.</source>
+        <translation>הטקסט הוא תיבה עכשיו: גוררים כדי להזיז, הצדדים משנים את רוחב השורות, הפינות מגדילות, והידית העגולה מסובבת.</translation>
+    </message>
+    <message>
+        <source>Turned %1 degrees</source>
+        <translation>סובב %1 מעלות</translation>
+    </message>
+    <message>
+        <source>Turn object</source>
+        <translation>סיבוב אובייקט</translation>
     </message>
 </context>
 <context>
@@ -6906,6 +6934,22 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Header or footer</source>
         <translation>כותרת עליונה או תחתונה</translation>
+    </message>
+    <message>
+        <source>Turn picture</source>
+        <translation>סיבוב תמונה</translation>
+    </message>
+    <message>
+        <source>Change shape</source>
+        <translation>שינוי צורה</translation>
+    </message>
+    <message>
+        <source>White-out</source>
+        <translation>טיפקס</translation>
+    </message>
+    <message>
+        <source>Add shape</source>
+        <translation>הוספת צורה</translation>
     </message>
 </context>
 <context>

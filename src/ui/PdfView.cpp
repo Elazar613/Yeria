@@ -497,12 +497,21 @@ int PdfView::annotHandleAt(QPoint pos) const {
     const QRectF vr = toViewport(m_selAnnotPage, r);
     if (resizable) {
         const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
-        for (int k = 0; k < 4; ++k)
-            if (QLineF(corners[k], pos).length() <= 9) return 2 + k;
         const QPointF sides[4] = {QPointF(vr.center().x(), vr.top()), QPointF(vr.right(), vr.center().y()), QPointF(vr.center().x(), vr.bottom()),
                                   QPointF(vr.left(), vr.center().y())};
-        for (int k = 0; k < 4; ++k)
-            if (QLineF(sides[k], pos).length() <= 8) return 10 + k;
+        int best = 0;
+        double bestDist = 9.5;
+        for (int k = 0; k < 4; ++k) {  // the nearest handle (a short box has corners and sides close together)
+            if (QLineF(corners[k], pos).length() < bestDist) {
+                bestDist = QLineF(corners[k], pos).length();
+                best = 2 + k;
+            }
+            if (QLineF(sides[k], pos).length() <= bestDist) {
+                bestDist = QLineF(sides[k], pos).length();
+                best = 10 + k;
+            }
+        }
+        if (best) return best;
         // a layer Yeria made can be turned
         for (const auto& a : m_doc->annotations(m_selAnnotPage))
             if (a.index == m_selAnnot && !a.layer.isEmpty() && QLineF(QPointF(vr.center().x(), vr.top() - 26), pos).length() <= 10) return 9;
@@ -524,16 +533,26 @@ int PdfView::objHandleAt(QPoint pos) const {
     const QRectF vr = toViewport(m_selObjPage, m_selObjRect);
     const QPointF turn(vr.center().x(), vr.top() - 26);
     if (QLineF(turn, pos).length() <= 10) return 9;
+    // the nearest handle (on a short box, a corner and a side are close together)
     const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
-    for (int k = 0; k < 4; ++k)
-        if (QLineF(corners[k], pos).length() <= 9) return 2 + k;
     const QPointF sides[4] = {QPointF(vr.center().x(), vr.top()), QPointF(vr.right(), vr.center().y()), QPointF(vr.center().x(), vr.bottom()),
                               QPointF(vr.left(), vr.center().y())};
+    int best = 0;
+    double bestDist = 9.5;
     for (int k = 0; k < 4; ++k) {
+        const double dc = QLineF(corners[k], pos).length();
+        if (dc < bestDist) {
+            bestDist = dc;
+            best = 2 + k;
+        }
         if (m_selPara.valid() && (k == 0 || k == 2)) continue;  // text: only its width changes
-        if (QLineF(sides[k], pos).length() <= 9) return 10 + k;
+        const double ds = QLineF(sides[k], pos).length();
+        if (ds <= bestDist) {
+            bestDist = ds;
+            best = 10 + k;
+        }
     }
-    return 0;
+    return best;
 }
 
 void PdfView::selectObject(int page, int index) {
@@ -561,6 +580,18 @@ void PdfView::selectObject(int page, int index) {
                 m_selPara = para;
                 m_selGroup.clear();
                 for (const auto& l : para.lines) m_selGroup += l.objects + l.underlines;
+                // the number or bullet of a list item goes with it (it is often drawn apart, beside the words)
+                for (const auto& o : objs) {
+                    if (o.type != FPDF_PAGEOBJ_TEXT || m_selGroup.contains(o.index)) continue;
+                    for (const auto& l : para.lines) {
+                        const double size = l.fontSize;
+                        const double gap = std::max(o.rect.left() - l.viewRect.right(), l.viewRect.left() - o.rect.right());
+                        if (std::abs(o.rect.center().y() - l.viewRect.center().y()) < size * 0.5 && gap < size * 3 && o.rect.width() < size * 3) {
+                            m_selGroup << o.index;
+                            break;
+                        }
+                    }
+                }
                 for (const auto& o : objs)
                     if (m_selGroup.contains(o.index)) m_selObjRect = m_selObjRect.united(o.rect);
             }
@@ -907,7 +938,7 @@ void PdfView::paintEvent(QPaintEvent* e) {
             QPointF la, lb;
             if (movable && selectedLine(&la, &lb, m_annotGrab == 1 ? m_annotRect : QRectF())) {
                 const QColor hl = pal.color(QPalette::Highlight);
-                if (m_annotGrab >= 6) {
+                if (m_annotGrab == 6 || m_annotGrab == 7) {
                     la = m_lineA;
                     lb = m_lineB;
                 }
@@ -1185,7 +1216,7 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             annotMovable(m_selAnnotPage, m_selAnnot, &m_annotStart);
             m_annotRect = m_annotStart;
             m_annotGrab = grab;
-            if (grab >= 6) selectedLine(&m_lineA, &m_lineB);
+            if (grab == 6 || grab == 7) selectedLine(&m_lineA, &m_lineB);
             return;
         }
         int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
@@ -1196,7 +1227,7 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             if (annotMovable(m_pressPage, ai, &m_annotStart)) {
                 m_annotRect = m_annotStart;
                 m_annotGrab = annotHandleAt(pos) ? annotHandleAt(pos) : 1;
-                if (m_annotGrab >= 6) selectedLine(&m_lineA, &m_lineB);
+                if (m_annotGrab == 6 || m_annotGrab == 7) selectedLine(&m_lineA, &m_lineB);
                 QPointF la, lb;
                 const int sub = m_doc->annotations(m_pressPage).value(ai).subtype;
                 if (selectedLine(&la, &lb))
@@ -1345,7 +1376,7 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
     QPoint pos = e->position().toPoint();
     QPoint delta = pos - m_lastPos;
     m_lastPos = pos;
-    if (m_annotGrab >= 6 && (e->buttons() & Qt::LeftButton)) {
+    if ((m_annotGrab == 6 || m_annotGrab == 7) && (e->buttons() & Qt::LeftButton)) {
         const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
         QPointF a, b;
         if (selectedLine(&a, &b, m_annotStart)) {
@@ -1575,7 +1606,7 @@ void PdfView::finishRubberBand(QPoint endPos) {
 void PdfView::mouseReleaseEvent(QMouseEvent* e) {
     if (!m_doc) return;
     QPoint pos = e->position().toPoint();
-    if (m_annotGrab >= 6) {  // a line's end was dragged: the line is drawn again
+    if (m_annotGrab == 6 || m_annotGrab == 7) {  // a line's end was dragged: the line is drawn again
         m_annotGrab = 0;
         QPointF a, b;
         if ((pos - m_pressPos).manhattanLength() > 2 && selectedLine(&a, &b, m_annotStart)) {
