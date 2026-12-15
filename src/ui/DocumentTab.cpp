@@ -998,8 +998,13 @@ void DocumentTab::addWatermark() {
     auto o = d.options();
     if (o.text.isEmpty() && o.image.isNull()) return;
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    tools::addWatermark(*m_doc, o);
+    // words above the page: a layer that is grabbed, moved, turned and changed; behind the page or
+    // a picture: drawn into the page
+    if (!o.text.isEmpty() && !o.behind) tools::addWatermarkLayers(*m_doc, o);
+    else tools::addWatermark(*m_doc, o);
     QApplication::restoreOverrideCursor();
+    if (!o.text.isEmpty() && !o.behind)
+        emit statusMessage(tr("The watermark is on the pages. Click it to move, enlarge or turn it; double-click to change its words on all pages."));
 }
 
 // Header and footer as Acrobat's edit mode does it: typed on the page, shown on every page.

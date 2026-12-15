@@ -971,9 +971,22 @@ void PdfView::paintEvent(QPaintEvent* e) {
                     p.setBrush(fill);
                     p.drawPolygon(t.map(QPolygonF(vr)));
                 }
-                p.setPen(QPen(hl, 2, Qt::DashLine));
+                p.setPen(QPen(hl, 1, Qt::DotLine));
                 p.setBrush(Qt::NoBrush);
                 p.drawRect(vr);
+                // a turned layer: its own turned box, which is what is grabbed
+                for (const auto& a : m_doc->annotations(i))
+                    if (a.index == m_selAnnot && std::abs(tools::layerRotation(a.layer)) > 0.01 && m_annotGrab != 9) {
+                        const QRectF own = tools::layerOwnRect(a.layer, m_annotGrab ? m_annotRect : a.rect);
+                        QTransform t;
+                        t.translate(own.center().x(), own.center().y());
+                        t.rotate(tools::layerRotation(a.layer));
+                        t.translate(-own.center().x(), -own.center().y());
+                        QPolygonF poly;
+                        for (const QPointF& c : t.map(QPolygonF(own))) poly << toViewport(i, QRectF(c, QSizeF())).topLeft();
+                        p.setPen(QPen(hl, 2, Qt::DashLine));
+                        p.drawPolygon(poly);
+                    }
                 if (resizable) {
                     p.setPen(QPen(hl, 1.5));
                     p.setBrush(pal.color(QPalette::Base));
@@ -1220,6 +1233,14 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             return;
         }
         int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
+        if (ai >= 0) {
+            // a turned layer is there only inside its turned box; a watermark gives way to the text under it
+            const AnnotInfo hit = m_doc->annotations(m_pressPage).value(ai);
+            tools::TextStyle hs;
+            if (!hit.layer.isEmpty() && !tools::layerContains(hit.layer, hit.rect, m_pressPt)) ai = -1;
+            else if (tools::decodeTextStyle(hit.layer, &hs) && hs.watermark && m_tool == Tool::Select && m_doc->charIndexAt(m_pressPage, m_pressPt, 1.0) >= 0)
+                ai = -1;
+        }
         if (ai >= 0) {
             m_selAnnotPage = m_pressPage;
             m_selAnnot = ai;

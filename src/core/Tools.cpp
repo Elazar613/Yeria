@@ -52,6 +52,7 @@ QString encodeTextStyle(const TextStyle& st, const QSizeF& own) {
         o[QStringLiteral("repeat")] = st.repeat;
         o[QStringLiteral("group")] = st.group;
     }
+    if (st.watermark) o[QStringLiteral("wm")] = true;
     if (std::abs(st.rotation) > 0.01) {
         o[QStringLiteral("rot")] = st.rotation;
         o[QStringLiteral("box")] = QJsonArray{own.width(), own.height()};
@@ -89,6 +90,17 @@ QRectF layerOwnRect(const QString& layer, const QRectF& bound) {
     if (expected.width() > 0 && expected.height() > 0)
         own = QSizeF(own.width() * bound.width() / expected.width(), own.height() * bound.height() / expected.height());
     return QRectF(bound.center() - QPointF(own.width() / 2, own.height() / 2), own);
+}
+
+bool layerContains(const QString& layer, const QRectF& bound, QPointF pos) {
+    const double rot = layerRotation(layer);
+    if (std::abs(rot) < 0.01) return bound.contains(pos);
+    const QRectF own = layerOwnRect(layer, bound);
+    QTransform t;
+    t.translate(own.center().x(), own.center().y());
+    t.rotate(rot);
+    t.translate(-own.center().x(), -own.center().y());
+    return t.map(QPolygonF(own)).containsPoint(pos, Qt::OddEvenFill);
 }
 
 StampItem turned(StampItem it, double deg) {
@@ -219,6 +231,7 @@ bool decodeTextStyle(const QString& data, TextStyle* st) {
     st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
     st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
     st->rotation = o.value(QStringLiteral("rot")).toDouble(0);
+    st->watermark = o.value(QStringLiteral("wm")).toBool();
     st->repeat = o.value(QStringLiteral("repeat")).toString();
     st->group = o.value(QStringLiteral("group")).toString();
     const QString dir = o.value(QStringLiteral("dir")).toString();
@@ -539,6 +552,43 @@ bool addWatermark(PdfDocument& doc, const WatermarkOptions& o) {
         items.push_back(std::move(it));
     }
     return applyStamps(doc, items, tr("Watermark"));
+}
+
+int addWatermarkLayers(PdfDocument& doc, const WatermarkOptions& o) {
+    if (o.text.trimmed().isEmpty()) return 0;
+    static QImage probe = [] {  // metrics in points
+        QImage img(1, 1, QImage::Format_ARGB32);
+        img.setDotsPerMeterX(int(std::lround(72 / 0.0254)));
+        img.setDotsPerMeterY(int(std::lround(72 / 0.0254)));
+        return img;
+    }();
+    const QString group = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    doc.beginUndoGroup(tr("Watermark"));
+    int added = 0;
+    for (int pg : allPagesIfEmpty(o.pages, doc.pageCount())) {
+        const QSizeF ps = doc.pageSize(pg);
+        const double diag = std::hypot(ps.width(), ps.height());
+        QFont f = o.font;
+        f.setPointSizeF(100);
+        const double w = std::max(1.0, QFontMetricsF(f, &probe).horizontalAdvance(o.text));
+        const double pt = std::clamp(100.0 * diag * o.relativeSize / w, 6.0, 400.0);
+        TextStyle st;
+        st.font = o.font;
+        st.font.setPointSizeF(pt);
+        st.color = o.color;
+        st.opacity = o.opacity;
+        st.rotation = -o.angle;
+        st.align = Qt::AlignHCenter | Qt::AlignVCenter;
+        st.direction = Qt::LayoutDirectionAuto;
+        st.repeat = o.text;
+        st.group = group;
+        st.watermark = true;
+        const QSizeF sz = textBoxSize(o.text, st) + QSizeF(pt * 0.4, 4);
+        const QRectF own(QPointF(ps.width() / 2 - sz.width() / 2, ps.height() / 2 - sz.height() / 2), sz);
+        added += addTextBox(doc, pg, own, o.text, st) >= 0 ? 1 : 0;
+    }
+    doc.endUndoGroup();
+    return added;
 }
 
 QString expandTokens(const QString& t, int n, int total, const QString& file, const QString& title, const QString& bates) {

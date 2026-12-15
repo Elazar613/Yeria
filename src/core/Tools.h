@@ -33,7 +33,10 @@ struct TextStyle {
     QString repeat, group;
     double rotation = 0;  // degrees, clockwise on the page
     QSizeF box;           // its size before it was turned (when turned)
+    bool watermark = false;  // words across the page: a click on the page's text under it is for the text
 };
+// Whether `viewPos` is on the layer itself (a turned layer: inside its turned box, not its corners).
+bool layerContains(const QString& layer, const QRectF& bound, QPointF viewPos);
 // The text of a repeated box on one page ({page} = 1-based page number).
 QString expandRepeat(const QString& tpl, int page, int pages);
 // Adds the text on every page at `rect` (of page `page`; other pages: at the same place, by their
@@ -120,6 +123,9 @@ struct WatermarkOptions {
     QList<int> pages;  // empty = all
 };
 bool addWatermark(PdfDocument& doc, const WatermarkOptions& opt);
+// A text watermark as a layer on each page (above the content): grabbed, moved, turned, and its
+// words changed on one page for all of them. Returns how many pages got it.
+int addWatermarkLayers(PdfDocument& doc, const WatermarkOptions& opt);
 
 struct HeaderFooterOptions {
     QString headerLeft, headerCenter, headerRight;

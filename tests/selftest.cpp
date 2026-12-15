@@ -575,6 +575,17 @@ int main(int argc, char** argv) {
             check(boxes == n && !hd->search(QStringLiteral("דף %1").arg(n), false, false).isEmpty() && hd->search(QStringLiteral("מתוך"), false, false).isEmpty(),
                   "changed on one page, every page changes");
             check(hd->undo() && !hd->search(QStringLiteral("מתוך"), false, false).isEmpty(), "one undo takes the change back");
+            // a watermark: a turned layer on every page, there only where its words are
+            tools::WatermarkOptions wo;
+            wo.text = QStringLiteral("סודי");
+            const int before = int(hd->annotations(0).size());
+            check(tools::addWatermarkLayers(*hd, wo) == n && int(hd->annotations(0).size()) == before + 1, "the watermark is a layer on every page");
+            const AnnotInfo w = hd->annotations(0).last();
+            tools::TextStyle ws;
+            check(tools::decodeTextStyle(w.layer, &ws) && ws.watermark && std::abs(ws.rotation + 45) < 0.01 && !hd->search(QStringLiteral("סודי"), false, false).isEmpty(),
+                  "turned 45 degrees, and found by search");
+            check(tools::layerContains(w.layer, w.rect, w.rect.center()) && !tools::layerContains(w.layer, w.rect, w.rect.topLeft() + QPointF(3, 3)),
+                  "it is grabbed on its words, not in the empty corners of its box");
         }
     }
 
