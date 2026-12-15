@@ -145,8 +145,24 @@ Enter the password to open it:</source>
         <translation>О программе Yeria</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free, open source PDF editor.&lt;/p&gt;&lt;p&gt;Built with PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
-        <translation>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;Бесплатный редактор PDF с открытым исходным кодом.&lt;/p&gt;&lt;p&gt;Создан с использованием PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) и Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;Лицензия: GNU GPL версии 3 или новее.&lt;/p&gt;</translation>
+        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free PDF editor, made for Hebrew from the start.&lt;/p&gt;</source>
+        <translation>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;Бесплатный редактор PDF, созданный для иврита с самого начала.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p style='font-size:15pt'&gt;&lt;b&gt;Dedicated to the people of Israel&lt;/b&gt;&lt;/p&gt;&lt;p style='font-size:12pt'&gt;and to the one who dreamed of it and pushed for it to be simple, readable and kind to everyone who works with documents.&lt;/p&gt;</source>
+        <translation>&lt;p style='font-size:15pt'&gt;&lt;b&gt;Посвящается народу Израиля&lt;/b&gt;&lt;/p&gt;&lt;p style='font-size:12pt'&gt;и тому, кто мечтал о ней и добивался, чтобы она была простой, понятной и доброй ко всем, кто работает с документами.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Создано с PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) и Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;Лицензия: GNU GPL v3 или новее.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Licences</source>
+        <translation>Лицензии</translation>
     </message>
 </context>
 <context>
@@ -616,10 +632,6 @@ Enter the password to open it:</source>
         <translation>Нет моделей — выполните: ollama pull qwen2.5</translation>
     </message>
     <message>
-        <source>Start Ollama and install a model first (for example: ollama pull qwen2.5).</source>
-        <translation>Запустите Ollama и установите модель (например: ollama pull qwen2.5).</translation>
-    </message>
-    <message>
         <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
         <translation>Внимание: сервер находится не на этом компьютере (%1). Текст документа будет отправлен туда.</translation>
     </message>
@@ -646,6 +658,22 @@ Enter the password to open it:</source>
     <message>
         <source>Error: %1</source>
         <translation>Ошибка: %1</translation>
+    </message>
+    <message>
+        <source>Starting Ollama...</source>
+        <translation>Запуск Ollama...</translation>
+    </message>
+    <message>
+        <source>The assistant works with Ollama, a free program that runs AI on this computer (nothing is sent out). Install it from ollama.com, then a model, for example: ollama pull gemma3. Or connect Claude or another AI program: Tools &gt; Connect AI programs.</source>
+        <translation>Помощник работает с Ollama — бесплатной программой, которая запускает ИИ на этом компьютере (ничего не отправляется наружу). Установите её с ollama.com, затем модель, например: ollama pull gemma3. Или подключите Claude или другую программу ИИ: Инструменты &gt; Подключить программы ИИ.</translation>
+    </message>
+    <message>
+        <source>One moment, getting the assistant ready...</source>
+        <translation>Минутку, помощник готовится...</translation>
+    </message>
+    <message>
+        <source>Ollama stopped. Ask again and it will be started.</source>
+        <translation>Ollama остановилась. Спросите ещё раз, и она будет запущена.</translation>
     </message>
 </context>
 <context>
@@ -2474,6 +2502,110 @@ Continue?</source>
         <source>"%1" is only in scanned pages, where the words are a picture, so it cannot be replaced there. To change a word on a scan, cover it with Comment &gt; Add text (white background).</source>
         <translation>«%1» есть только на сканах, где слова — изображение, поэтому его нельзя заменить. Чтобы изменить слово на скане, закройте его: Комментарии &gt; Добавить текст (белый фон).</translation>
     </message>
+    <message>
+        <source>Reading aloud</source>
+        <translation>Чтение вслух</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Pause / go on</source>
+        <translation>Пауза / продолжить</translation>
+    </message>
+    <message>
+        <source>Stop reading (Ctrl+Shift+Space)</source>
+        <translation>Остановить чтение (Ctrl+Shift+Пробел)</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Без звука</translation>
+    </message>
+    <message>
+        <source>Volume:</source>
+        <translation>Громкость:</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Громкость</translation>
+    </message>
+    <message>
+        <source>Speed:</source>
+        <translation>Скорость:</translation>
+    </message>
+    <message>
+        <source>Reading speed</source>
+        <translation>Скорость чтения</translation>
+    </message>
+    <message>
+        <source>Go on</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Snapshot</source>
+        <translation>Снимок</translation>
+    </message>
+    <message>
+        <source>The picture of this area was copied. Paste it (Ctrl+V) into Word, an e-mail or a chat, or save it as a picture file.</source>
+        <translation>Изображение этой области скопировано. Вставьте его (Ctrl+V) в Word, письмо или чат, или сохраните как файл изображения.</translation>
+    </message>
+    <message>
+        <source>The snapshot</source>
+        <translation>Снимок</translation>
+    </message>
+    <message>
+        <source>Save as picture...</source>
+        <translation>Сохранить как изображение...</translation>
+    </message>
+    <message>
+        <source>Save the snapshot</source>
+        <translation>Сохранить снимок</translation>
+    </message>
+    <message>
+        <source>snapshot</source>
+        <translation>снимок</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg)</source>
+        <translation>Изображения (*.png *.jpg)</translation>
+    </message>
+    <message>
+        <source>Saved: %1</source>
+        <translation>Сохранено: %1</translation>
+    </message>
+    <message>
+        <source>The picture could not be saved there.</source>
+        <translation>Не удалось сохранить изображение туда.</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Толщина линии</translation>
+    </message>
+    <message>
+        <source>%1 pt</source>
+        <translation>%1 пт</translation>
+    </message>
+    <message>
+        <source>Remove the arrow head</source>
+        <translation>Убрать наконечник стрелки</translation>
+    </message>
+    <message>
+        <source>Add an arrow head</source>
+        <translation>Добавить наконечник стрелки</translation>
+    </message>
+    <message>
+        <source>Turn the arrow around</source>
+        <translation>Развернуть стрелку</translation>
+    </message>
+    <message>
+        <source>Delete arrow</source>
+        <translation>Удалить стрелку</translation>
+    </message>
+    <message>
+        <source>Delete line</source>
+        <translation>Удалить линию</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3079,10 +3211,6 @@ Continue?</source>
         <translation>Добавить изображение</translation>
     </message>
     <message>
-        <source>Mark for redaction</source>
-        <translation>Отметить для удаления</translation>
-    </message>
-    <message>
         <source>Edit objects (move/delete)</source>
         <translation>Правка объектов (перемещение/удаление)</translation>
     </message>
@@ -3092,7 +3220,7 @@ Continue?</source>
     </message>
     <message>
         <source>Snapshot</source>
-        <translation>Снимок области</translation>
+        <translation>Снимок</translation>
     </message>
     <message>
         <source>Main</source>
@@ -3459,10 +3587,6 @@ Continue?</source>
         <translation>ИИ-помощник (локальный)</translation>
     </message>
     <message>
-        <source>Connect to Claude / AI agents (MCP)...</source>
-        <translation>Подключить Claude / ИИ-агентов (MCP)...</translation>
-    </message>
-    <message>
         <source>Restart Yeria now to change the language?</source>
         <translation>Перезапустить Yeria сейчас, чтобы сменить язык?</translation>
     </message>
@@ -3531,38 +3655,8 @@ Continue?</source>
         <translation>Буфер обмена не содержит текста или изображения.</translation>
     </message>
     <message>
-        <source>Connect AI agents (MCP)</source>
-        <translation>Подключение ИИ-агентов (MCP)</translation>
-    </message>
-    <message>
-        <source>Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs (read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed below, never changes your original files, and cannot sign documents in your name.</source>
-        <translation>Yeria содержит MCP-сервер, поэтому ИИ-помощники, такие как Claude Desktop или Claude Code, могут работать с вашими PDF (чтение, поиск, объединение, разделение, защита, распознавание, удаление данных...). В целях безопасности он имеет доступ только к перечисленным ниже папкам, никогда не изменяет исходные файлы и не может подписывать документы от вашего имени.</translation>
-    </message>
-    <message>
-        <source>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</source>
-        <translation>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</translation>
-    </message>
-    <message>
         <source>Copy</source>
         <translation>Копировать</translation>
-    </message>
-    <message>
-        <source>Add to Claude Desktop</source>
-        <translation>Добавить в Claude Desktop</translation>
-    </message>
-    <message>
-        <source>The Claude Desktop configuration file is not valid JSON; please edit it manually:
-%1</source>
-        <translation>Файл настроек Claude Desktop содержит некорректный JSON; отредактируйте его вручную:
-%1</translation>
-    </message>
-    <message>
-        <source>Add Yeria to %1?</source>
-        <translation>Добавить Yeria в %1?</translation>
-    </message>
-    <message>
-        <source>Done. Restart Claude Desktop to use Yeria.</source>
-        <translation>Готово. Перезапустите Claude Desktop, чтобы использовать Yeria.</translation>
     </message>
     <message>
         <source>Add form field</source>
@@ -3868,7 +3962,7 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     </message>
     <message>
         <source>Normal</source>
-        <translation>Обычные</translation>
+        <translation>Обычный</translation>
     </message>
     <message>
         <source>Dark (light text on black)</source>
@@ -4173,6 +4267,95 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Change a word, a name or a date everywhere in the document at once</source>
         <translation>Заменить слово, имя или дату во всём документе сразу</translation>
+    </message>
+    <message>
+        <source>Black out for good (redaction)</source>
+        <translation>Закрасить навсегда (редактирование)</translation>
+    </message>
+    <message>
+        <source>Black out for good: mark what must not be seen; after "Apply" it is blacked out and removed from the file</source>
+        <translation>Закрасить навсегда: отметьте то, что нельзя показывать; после «Применить» это закрашивается и удаляется из файла</translation>
+    </message>
+    <message>
+        <source>Eraser (white-out)</source>
+        <translation>Ластик (замазка)</translation>
+    </message>
+    <message>
+        <source>Eraser: drag over what to hide; it is covered with white, like correction fluid. Can be moved or deleted.</source>
+        <translation>Ластик: проведите по тому, что нужно скрыть; оно закрывается белым, как корректором. Можно сдвинуть или удалить.</translation>
+    </message>
+    <message>
+        <source>Connect AI programs (Claude, Gemini, Cursor)...</source>
+        <translation>Подключить программы ИИ (Claude, Gemini, Cursor)...</translation>
+    </message>
+    <message>
+        <source>of %1</source>
+        <comment>page number of pages</comment>
+        <translation>из %1</translation>
+    </message>
+    <message>
+        <source>Connect AI programs to Yeria</source>
+        <translation>Подключение программ ИИ к Yeria</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;What is this?&lt;/b&gt; AI programs such as Claude, Gemini (Antigravity) or Cursor can read, search, merge, split, sign-check and convert your PDFs with Yeria's tools, when you ask them to.&lt;/p&gt;&lt;p&gt;Click &lt;b&gt;Connect&lt;/b&gt; next to your program, then close it and open it again. That is all: nothing has to keep running, the AI program opens Yeria by itself when it needs it.&lt;/p&gt;&lt;p&gt;For safety Yeria only reaches your Documents, Desktop and Downloads folders, never changes the original files, and cannot sign in your name.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Что это?&lt;/b&gt; Программы ИИ, такие как Claude, Gemini (Antigravity) или Cursor, могут читать, искать, объединять, разделять, проверять подписи и конвертировать ваши PDF с помощью инструментов Yeria, когда вы их об этом просите.&lt;/p&gt;&lt;p&gt;Нажмите &lt;b&gt;Подключить&lt;/b&gt; рядом с вашей программой, затем закройте и снова откройте её. Вот и всё: ничего не должно работать постоянно, программа ИИ сама открывает Yeria, когда нужно.&lt;/p&gt;&lt;p&gt;Для безопасности Yeria имеет доступ только к папкам «Документы», «Рабочий стол» и «Загрузки», никогда не изменяет исходные файлы и не может подписывать от вашего имени.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <source>Installed, not connected</source>
+        <translation>Установлено, не подключено</translation>
+    </message>
+    <message>
+        <source>Not installed on this computer</source>
+        <translation>Не установлено на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Отключить</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Подключить</translation>
+    </message>
+    <message>
+        <source>The settings file of %1 could not be read, so it was not changed:
+%2</source>
+        <translation>Не удалось прочитать файл настроек %1, поэтому он не изменён:
+%2</translation>
+    </message>
+    <message>
+        <source>%1 is no longer connected to Yeria.</source>
+        <translation>%1 больше не подключено к Yeria.</translation>
+    </message>
+    <message>
+        <source>Done. Close %1 and open it again; then ask it, for example: "merge the PDFs in my Downloads folder".</source>
+        <translation>Готово. Закройте %1 и откройте снова; затем попросите, например: «объедини PDF в папке Загрузки».</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Установлено</translation>
+    </message>
+    <message>
+        <source>Done. Claude Code can use Yeria in new sessions.</source>
+        <translation>Готово. Claude Code сможет использовать Yeria в новых сеансах.</translation>
+    </message>
+    <message>
+        <source>Claude Code did not take it:
+%1</source>
+        <translation>Claude Code не принял это:
+%1</translation>
+    </message>
+    <message>
+        <source>Technical details (for another program)</source>
+        <translation>Технические подробности (для другой программы)</translation>
+    </message>
+    <message>
+        <source>Programs that take MCP servers need these lines in their settings ("mcpServers"):</source>
+        <translation>Программам, поддерживающим серверы MCP, нужны эти строки в настройках («mcpServers»):</translation>
     </message>
 </context>
 <context>
@@ -4557,6 +4740,62 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Cancel (Esc)</source>
         <translation>Отмена (Esc)</translation>
     </message>
+    <message>
+        <source>Select words to change only them; with nothing selected the whole paragraph changes.</source>
+        <translation>Выделите слова, чтобы изменить только их; без выделения меняется весь абзац.</translation>
+    </message>
+    <message>
+        <source>Justify: even on both sides (Ctrl+J)</source>
+        <translation>По ширине: ровно с обеих сторон (Ctrl+J)</translation>
+    </message>
+    <message>
+        <source>More: letter spacing, letter width, paragraph width, lists</source>
+        <translation>Ещё: интервал букв, ширина букв, ширина абзаца, списки</translation>
+    </message>
+    <message>
+        <source>Letter spacing</source>
+        <translation>Интервал между буквами</translation>
+    </message>
+    <message>
+        <source>Tighter</source>
+        <translation>Плотнее</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Обычный</translation>
+    </message>
+    <message>
+        <source>Wider</source>
+        <translation>Шире</translation>
+    </message>
+    <message>
+        <source>Much wider</source>
+        <translation>Намного шире</translation>
+    </message>
+    <message>
+        <source>Letter width</source>
+        <translation>Ширина букв</translation>
+    </message>
+    <message>
+        <source>Make the paragraph wider</source>
+        <translation>Сделать абзац шире</translation>
+    </message>
+    <message>
+        <source>Make the paragraph narrower</source>
+        <translation>Сделать абзац уже</translation>
+    </message>
+    <message>
+        <source>Bulleted list (or back to plain lines)</source>
+        <translation>Маркированный список (или обратно в обычные строки)</translation>
+    </message>
+    <message>
+        <source>Numbered list (or back to plain lines)</source>
+        <translation>Нумерованный список (или обратно в обычные строки)</translation>
+    </message>
+    <message>
+        <source>Drag to make the paragraph wider or narrower</source>
+        <translation>Перетащите, чтобы сделать абзац шире или уже</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PdfDocument</name>
@@ -4599,6 +4838,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Pages per sheet</source>
         <translation>Страниц на листе</translation>
+    </message>
+    <message>
+        <source>Fill in the form</source>
+        <translation>Заполнение формы</translation>
     </message>
 </context>
 <context>
@@ -4780,6 +5023,18 @@ Open it in your browser?</source>
     <message>
         <source>%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.</source>
         <translation>Выбран объект «%1»: стрелки перемещают, Delete удаляет, клавиша меню показывает остальное; Tab — к следующему.</translation>
+    </message>
+    <message>
+        <source>Drag the line to move it, or a round end to change it. Right-click: colour, width, arrow head. Delete removes it.</source>
+        <translation>Перетащите линию, чтобы сдвинуть, или круглый конец, чтобы изменить. Правый щелчок: цвет, толщина, наконечник. Delete удаляет.</translation>
+    </message>
+    <message>
+        <source>Drag to move it, a corner to resize it. Right-click to change its colour. Delete removes it.</source>
+        <translation>Перетащите, чтобы сдвинуть, угол — чтобы изменить размер. Правый щелчок — сменить цвет. Delete удаляет.</translation>
+    </message>
+    <message>
+        <source>A picture or drawing of the page is selected: drag to move, a corner to resize; right-click for more. (Edit objects)</source>
+        <translation>Выбрано изображение или рисунок страницы: перетащите, чтобы сдвинуть, угол — чтобы изменить размер; правый щелчок — ещё. (Правка объектов)</translation>
     </message>
 </context>
 <context>
@@ -5944,6 +6199,26 @@ Open them now? After checking them, save them as usual.</source>
         <source>White background: covers what is under the box</source>
         <translation>Белый фон: закрывает то, что под рамкой</translation>
     </message>
+    <message>
+        <source>Writing direction</source>
+        <translation>Направление письма</translation>
+    </message>
+    <message>
+        <source>Right to left</source>
+        <translation>Справа налево</translation>
+    </message>
+    <message>
+        <source>Left to right</source>
+        <translation>Слева направо</translation>
+    </message>
+    <message>
+        <source>Writing right to left. Click to write left to right.</source>
+        <translation>Письмо справа налево. Нажмите, чтобы писать слева направо.</translation>
+    </message>
+    <message>
+        <source>Writing left to right. Click to write right to left.</source>
+        <translation>Письмо слева направо. Нажмите, чтобы писать справа налево.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -6053,6 +6328,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Add watermark</source>
         <translation>Добавить водяной знак</translation>
+    </message>
+    <message>
+        <source>Preview of the watermark on the page</source>
+        <translation>Предпросмотр водяного знака на странице</translation>
+    </message>
+    <message>
+        <source>Preview:</source>
+        <translation>Предпросмотр:</translation>
     </message>
 </context>
 <context>
@@ -6632,6 +6915,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Edit text box</source>
         <translation>Изменение текстового блока</translation>
+    </message>
+    <message>
+        <source>Change line</source>
+        <translation>Изменить линию</translation>
     </message>
 </context>
 <context>

@@ -144,8 +144,24 @@ Enter the password to open it:</source>
         <translation>אודות יריעה</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free, open source PDF editor.&lt;/p&gt;&lt;p&gt;Built with PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
-        <translation>&lt;h2&gt;יריעה %1&lt;/h2&gt;&lt;p&gt;עורך PDF חינמי בקוד פתוח.&lt;/p&gt;&lt;p&gt;נבנה בעזרת PDFium ‏(BSD), ‏qpdf %2 ‏(Apache 2.0), ‏Qt %3 ‏(LGPL) ו-Tabler Icons ‏(MIT).&lt;/p&gt;&lt;p&gt;רישיון: GNU GPL גרסה 3 ומעלה.&lt;/p&gt;</translation>
+        <source>&lt;h2&gt;Yeria %1&lt;/h2&gt;&lt;p&gt;A free PDF editor, made for Hebrew from the start.&lt;/p&gt;</source>
+        <translation>&lt;h2&gt;יריעה %1&lt;/h2&gt;&lt;p&gt;עורך PDF חינמי, שנבנה לעברית מהיסוד.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p style='font-size:15pt'&gt;&lt;b&gt;Dedicated to the people of Israel&lt;/b&gt;&lt;/p&gt;&lt;p style='font-size:12pt'&gt;and to the one who dreamed of it and pushed for it to be simple, readable and kind to everyone who works with documents.&lt;/p&gt;</source>
+        <translation>&lt;p style='font-size:15pt'&gt;&lt;b&gt;מוקדש לעם ישראל&lt;/b&gt;&lt;/p&gt;&lt;p style='font-size:12pt'&gt;ולמי שחלם עליה ודחף שתהיה פשוטה, קריאה וטובה לכל מי שעובד עם מסמכים.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>אודות</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;נבנתה עם PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) ו-Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;רישיון: GNU GPL גרסה 3 ואילך.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Licences</source>
+        <translation>רישיונות</translation>
     </message>
 </context>
 <context>
@@ -611,10 +627,6 @@ Enter the password to open it:</source>
         <translation>אין מודלים - הריצו: ollama pull qwen2.5</translation>
     </message>
     <message>
-        <source>Start Ollama and install a model first (for example: ollama pull qwen2.5).</source>
-        <translation>הפעילו את Ollama והתקינו מודל (לדוגמה: ollama pull qwen2.5).</translation>
-    </message>
-    <message>
         <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
         <translation>שימו לב: השרת אינו במחשב הזה (%1). טקסט המסמך יישלח אליו.</translation>
     </message>
@@ -641,6 +653,22 @@ Enter the password to open it:</source>
     <message>
         <source>Error: %1</source>
         <translation>שגיאה: %1</translation>
+    </message>
+    <message>
+        <source>Starting Ollama...</source>
+        <translation>מפעיל את Ollama...</translation>
+    </message>
+    <message>
+        <source>The assistant works with Ollama, a free program that runs AI on this computer (nothing is sent out). Install it from ollama.com, then a model, for example: ollama pull gemma3. Or connect Claude or another AI program: Tools &gt; Connect AI programs.</source>
+        <translation>העוזר עובד עם Ollama, תוכנה חינמית שמריצה בינה מלאכותית במחשב הזה (שום דבר לא נשלח החוצה). מתקינים אותה מ-ollama.com, ואחר כך מודל, לדוגמה: ollama pull gemma3. או מחברים את Claude או תוכנת AI אחרת: כלים &gt; חיבור תוכנות AI.</translation>
+    </message>
+    <message>
+        <source>One moment, getting the assistant ready...</source>
+        <translation>רגע, מכין את העוזר...</translation>
+    </message>
+    <message>
+        <source>Ollama stopped. Ask again and it will be started.</source>
+        <translation>Ollama נעצרה. שאלו שוב והיא תופעל.</translation>
     </message>
 </context>
 <context>
@@ -2444,6 +2472,110 @@ Continue?</source>
         <source>"%1" is only in scanned pages, where the words are a picture, so it cannot be replaced there. To change a word on a scan, cover it with Comment &gt; Add text (white background).</source>
         <translation>"%1" נמצא רק בדפים סרוקים, שבהם המילים הן תמונה, ולכן אי אפשר להחליף אותו שם. כדי לשנות מילה בסריקה מכסים אותה: הערות &gt; הוספת טקסט (עם רקע לבן).</translation>
     </message>
+    <message>
+        <source>Reading aloud</source>
+        <translation>הקראה בקול</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>השהיה</translation>
+    </message>
+    <message>
+        <source>Pause / go on</source>
+        <translation>השהיה / המשך</translation>
+    </message>
+    <message>
+        <source>Stop reading (Ctrl+Shift+Space)</source>
+        <translation>עצירת ההקראה (Ctrl+Shift+רווח)</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>השתקה</translation>
+    </message>
+    <message>
+        <source>Volume:</source>
+        <translation>עוצמה:</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>עוצמת קול</translation>
+    </message>
+    <message>
+        <source>Speed:</source>
+        <translation>מהירות:</translation>
+    </message>
+    <message>
+        <source>Reading speed</source>
+        <translation>מהירות ההקראה</translation>
+    </message>
+    <message>
+        <source>Go on</source>
+        <translation>המשך</translation>
+    </message>
+    <message>
+        <source>Snapshot</source>
+        <translation>צילום אזור</translation>
+    </message>
+    <message>
+        <source>The picture of this area was copied. Paste it (Ctrl+V) into Word, an e-mail or a chat, or save it as a picture file.</source>
+        <translation>התמונה של האזור הזה הועתקה. אפשר להדביק אותה (Ctrl+V) בוורד, בדואר אלקטרוני או בצ'אט, או לשמור אותה כקובץ תמונה.</translation>
+    </message>
+    <message>
+        <source>The snapshot</source>
+        <translation>הצילום</translation>
+    </message>
+    <message>
+        <source>Save as picture...</source>
+        <translation>שמירה כתמונה...</translation>
+    </message>
+    <message>
+        <source>Save the snapshot</source>
+        <translation>שמירת הצילום</translation>
+    </message>
+    <message>
+        <source>snapshot</source>
+        <translation>צילום</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg)</source>
+        <translation>תמונות (*.png *.jpg)</translation>
+    </message>
+    <message>
+        <source>Saved: %1</source>
+        <translation>נשמר: %1</translation>
+    </message>
+    <message>
+        <source>The picture could not be saved there.</source>
+        <translation>לא ניתן היה לשמור את התמונה שם.</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>עובי קו</translation>
+    </message>
+    <message>
+        <source>%1 pt</source>
+        <translation>%1 נק'</translation>
+    </message>
+    <message>
+        <source>Remove the arrow head</source>
+        <translation>הסרת ראש החץ</translation>
+    </message>
+    <message>
+        <source>Add an arrow head</source>
+        <translation>הוספת ראש חץ</translation>
+    </message>
+    <message>
+        <source>Turn the arrow around</source>
+        <translation>היפוך כיוון החץ</translation>
+    </message>
+    <message>
+        <source>Delete arrow</source>
+        <translation>מחיקת החץ</translation>
+    </message>
+    <message>
+        <source>Delete line</source>
+        <translation>מחיקת הקו</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -3044,10 +3176,6 @@ Continue?</source>
         <translation>הוספת תמונה</translation>
     </message>
     <message>
-        <source>Mark for redaction</source>
-        <translation>סימון להשחרה</translation>
-    </message>
-    <message>
         <source>Edit objects (move/delete)</source>
         <translation>עריכת אובייקטים (הזזה/מחיקה)</translation>
     </message>
@@ -3424,10 +3552,6 @@ Continue?</source>
         <translation>עוזר בינה מלאכותית (מקומי)</translation>
     </message>
     <message>
-        <source>Connect to Claude / AI agents (MCP)...</source>
-        <translation>חיבור ל-Claude ולסוכני AI ‏(MCP)...</translation>
-    </message>
-    <message>
         <source>Restart Yeria now to change the language?</source>
         <translation>להפעיל מחדש את יריעה עכשיו כדי להחליף שפה?</translation>
     </message>
@@ -3496,38 +3620,8 @@ Continue?</source>
         <translation>הלוח אינו מכיל טקסט או תמונה.</translation>
     </message>
     <message>
-        <source>Connect AI agents (MCP)</source>
-        <translation>חיבור סוכני AI ‏(MCP)</translation>
-    </message>
-    <message>
-        <source>Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs (read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed below, never changes your original files, and cannot sign documents in your name.</source>
-        <translation>יריעה כוללת שרת MCP, כך שעוזרי בינה מלאכותית כמו Claude Desktop או Claude Code יכולים לעבוד עם קובצי ה-PDF שלכם (קריאה, חיפוש, איחוד, פיצול, הגנה, זיהוי טקסט, השחרה...). מטעמי אבטחה יש לו גישה רק לתיקיות שבהמשך, הוא לעולם לא משנה את הקבצים המקוריים, ואינו יכול לחתום בשמכם.</translation>
-    </message>
-    <message>
-        <source>Claude Code: &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</source>
-        <translation>Claude Code:‏ &lt;code&gt;claude mcp add yeria -- "%1" mcp --root "%2"&lt;/code&gt;</translation>
-    </message>
-    <message>
         <source>Copy</source>
         <translation>העתקה</translation>
-    </message>
-    <message>
-        <source>Add to Claude Desktop</source>
-        <translation>הוספה ל-Claude Desktop</translation>
-    </message>
-    <message>
-        <source>The Claude Desktop configuration file is not valid JSON; please edit it manually:
-%1</source>
-        <translation>קובץ ההגדרות של Claude Desktop אינו JSON תקין; ערכו אותו ידנית:
-%1</translation>
-    </message>
-    <message>
-        <source>Add Yeria to %1?</source>
-        <translation>להוסיף את יריעה ל-%1?</translation>
-    </message>
-    <message>
-        <source>Done. Restart Claude Desktop to use Yeria.</source>
-        <translation>בוצע. הפעילו מחדש את Claude Desktop כדי להשתמש ביריעה.</translation>
     </message>
     <message>
         <source>Add form field</source>
@@ -4137,6 +4231,95 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Change a word, a name or a date everywhere in the document at once</source>
         <translation>שינוי מילה, שם או תאריך בכל המסמך בבת אחת</translation>
     </message>
+    <message>
+        <source>Black out for good (redaction)</source>
+        <translation>השחרה לצמיתות</translation>
+    </message>
+    <message>
+        <source>Black out for good: mark what must not be seen; after "Apply" it is blacked out and removed from the file</source>
+        <translation>השחרה לצמיתות: מסמנים את מה שאסור שיראו; אחרי "החלה" זה מושחר ונמחק מהקובץ</translation>
+    </message>
+    <message>
+        <source>Eraser (white-out)</source>
+        <translation>מחק (טיפקס)</translation>
+    </message>
+    <message>
+        <source>Eraser: drag over what to hide; it is covered with white, like correction fluid. Can be moved or deleted.</source>
+        <translation>מחק: גוררים על מה שרוצים להסתיר, והוא מכוסה בלבן, כמו טיפקס. אפשר להזיז או למחוק את הכיסוי.</translation>
+    </message>
+    <message>
+        <source>Connect AI programs (Claude, Gemini, Cursor)...</source>
+        <translation>חיבור תוכנות AI ‏(Claude,‏ Gemini,‏ Cursor)...</translation>
+    </message>
+    <message>
+        <source>of %1</source>
+        <comment>page number of pages</comment>
+        <translation>מתוך %1</translation>
+    </message>
+    <message>
+        <source>Connect AI programs to Yeria</source>
+        <translation>חיבור תוכנות בינה מלאכותית ליריעה</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;What is this?&lt;/b&gt; AI programs such as Claude, Gemini (Antigravity) or Cursor can read, search, merge, split, sign-check and convert your PDFs with Yeria's tools, when you ask them to.&lt;/p&gt;&lt;p&gt;Click &lt;b&gt;Connect&lt;/b&gt; next to your program, then close it and open it again. That is all: nothing has to keep running, the AI program opens Yeria by itself when it needs it.&lt;/p&gt;&lt;p&gt;For safety Yeria only reaches your Documents, Desktop and Downloads folders, never changes the original files, and cannot sign in your name.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;מה זה?&lt;/b&gt; תוכנות בינה מלאכותית כמו Claude,‏ Gemini ‏(Antigravity) או Cursor יכולות לקרוא, לחפש, לאחד, לפצל, לבדוק חתימות ולהמיר את קובצי ה-PDF שלך בעזרת הכלים של יריעה, כשמבקשים מהן.&lt;/p&gt;&lt;p&gt;לוחצים &lt;b&gt;חיבור&lt;/b&gt; ליד התוכנה שלך, סוגרים אותה ופותחים מחדש. זהו: שום דבר לא צריך לרוץ כל הזמן, תוכנת ה-AI פותחת את יריעה בעצמה כשהיא צריכה.&lt;/p&gt;&lt;p&gt;לביטחונך, יריעה מגיעה רק לתיקיות מסמכים, שולחן העבודה והורדות, אף פעם לא משנה את הקבצים המקוריים, ולא יכולה לחתום בשמך.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>מחובר</translation>
+    </message>
+    <message>
+        <source>Installed, not connected</source>
+        <translation>מותקן, לא מחובר</translation>
+    </message>
+    <message>
+        <source>Not installed on this computer</source>
+        <translation>לא מותקן במחשב הזה</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>ניתוק</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>חיבור</translation>
+    </message>
+    <message>
+        <source>The settings file of %1 could not be read, so it was not changed:
+%2</source>
+        <translation>קובץ ההגדרות של %1 לא נקרא, ולכן לא שונה:
+%2</translation>
+    </message>
+    <message>
+        <source>%1 is no longer connected to Yeria.</source>
+        <translation>%1 כבר לא מחובר ליריעה.</translation>
+    </message>
+    <message>
+        <source>Done. Close %1 and open it again; then ask it, for example: "merge the PDFs in my Downloads folder".</source>
+        <translation>בוצע. סוגרים את %1 ופותחים מחדש, ואז מבקשים ממנו, לדוגמה: "תאחד את קובצי ה-PDF בתיקיית ההורדות שלי".</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>מותקן</translation>
+    </message>
+    <message>
+        <source>Done. Claude Code can use Yeria in new sessions.</source>
+        <translation>בוצע. Claude Code יוכל להשתמש ביריעה בשיחות חדשות.</translation>
+    </message>
+    <message>
+        <source>Claude Code did not take it:
+%1</source>
+        <translation>Claude Code לא קיבל את זה:
+%1</translation>
+    </message>
+    <message>
+        <source>Technical details (for another program)</source>
+        <translation>פרטים טכניים (לתוכנה אחרת)</translation>
+    </message>
+    <message>
+        <source>Programs that take MCP servers need these lines in their settings ("mcpServers"):</source>
+        <translation>תוכנות שמקבלות שרתי MCP צריכות את השורות האלה בהגדרות שלהן ("mcpServers"):</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4519,6 +4702,62 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Cancel (Esc)</source>
         <translation>ביטול (Esc)</translation>
     </message>
+    <message>
+        <source>Select words to change only them; with nothing selected the whole paragraph changes.</source>
+        <translation>מסמנים מילים כדי לשנות רק אותן; בלי סימון משתנה כל הפסקה.</translation>
+    </message>
+    <message>
+        <source>Justify: even on both sides (Ctrl+J)</source>
+        <translation>יישור לשני הצדדים (Ctrl+J)</translation>
+    </message>
+    <message>
+        <source>More: letter spacing, letter width, paragraph width, lists</source>
+        <translation>עוד: מרווח אותיות, רוחב אותיות, רוחב הפסקה, רשימות</translation>
+    </message>
+    <message>
+        <source>Letter spacing</source>
+        <translation>מרווח בין אותיות</translation>
+    </message>
+    <message>
+        <source>Tighter</source>
+        <translation>צפוף יותר</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>רגיל</translation>
+    </message>
+    <message>
+        <source>Wider</source>
+        <translation>מרווח יותר</translation>
+    </message>
+    <message>
+        <source>Much wider</source>
+        <translation>מרווח מאוד</translation>
+    </message>
+    <message>
+        <source>Letter width</source>
+        <translation>רוחב אותיות</translation>
+    </message>
+    <message>
+        <source>Make the paragraph wider</source>
+        <translation>הרחבת הפסקה</translation>
+    </message>
+    <message>
+        <source>Make the paragraph narrower</source>
+        <translation>הצרת הפסקה</translation>
+    </message>
+    <message>
+        <source>Bulleted list (or back to plain lines)</source>
+        <translation>רשימת תבליטים (או חזרה לשורות רגילות)</translation>
+    </message>
+    <message>
+        <source>Numbered list (or back to plain lines)</source>
+        <translation>רשימה ממוספרת (או חזרה לשורות רגילות)</translation>
+    </message>
+    <message>
+        <source>Drag to make the paragraph wider or narrower</source>
+        <translation>גוררים כדי להרחיב או להצר את הפסקה</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PdfDocument</name>
@@ -4561,6 +4800,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Pages per sheet</source>
         <translation>דפים לגיליון</translation>
+    </message>
+    <message>
+        <source>Fill in the form</source>
+        <translation>מילוי הטופס</translation>
     </message>
 </context>
 <context>
@@ -4742,6 +4985,18 @@ Open it in your browser?</source>
     <message>
         <source>%1 is selected: the arrow keys move it, Delete removes it, the menu key shows what else can be done; Tab goes to the next one.</source>
         <translation>נבחרה %1: החצים מזיזים, Delete מוחק, מקש התפריט מראה מה עוד אפשר לעשות; Tab עובר לבא.</translation>
+    </message>
+    <message>
+        <source>Drag the line to move it, or a round end to change it. Right-click: colour, width, arrow head. Delete removes it.</source>
+        <translation>גוררים את הקו כדי להזיז אותו, או קצה עגול כדי לשנות אותו. קליק ימני: צבע, עובי, ראש חץ. Delete מוחק.</translation>
+    </message>
+    <message>
+        <source>Drag to move it, a corner to resize it. Right-click to change its colour. Delete removes it.</source>
+        <translation>גוררים כדי להזיז, פינה כדי לשנות גודל. קליק ימני לשינוי הצבע. Delete מוחק.</translation>
+    </message>
+    <message>
+        <source>A picture or drawing of the page is selected: drag to move, a corner to resize; right-click for more. (Edit objects)</source>
+        <translation>נבחרה תמונה או ציור של הדף: גוררים כדי להזיז, פינה כדי לשנות גודל; קליק ימני לעוד. (עריכת אובייקטים)</translation>
     </message>
 </context>
 <context>
@@ -5904,6 +6159,26 @@ Open them now? After checking them, save them as usual.</source>
         <source>White background: covers what is under the box</source>
         <translation>רקע לבן: מכסה את מה שמתחת לתיבה</translation>
     </message>
+    <message>
+        <source>Writing direction</source>
+        <translation>כיוון כתיבה</translation>
+    </message>
+    <message>
+        <source>Right to left</source>
+        <translation>מימין לשמאל</translation>
+    </message>
+    <message>
+        <source>Left to right</source>
+        <translation>משמאל לימין</translation>
+    </message>
+    <message>
+        <source>Writing right to left. Click to write left to right.</source>
+        <translation>כותבים מימין לשמאל. לחיצה: כתיבה משמאל לימין.</translation>
+    </message>
+    <message>
+        <source>Writing left to right. Click to write right to left.</source>
+        <translation>כותבים משמאל לימין. לחיצה: כתיבה מימין לשמאל.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -6013,6 +6288,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Add watermark</source>
         <translation>הוספת סימן מים</translation>
+    </message>
+    <message>
+        <source>Preview of the watermark on the page</source>
+        <translation>תצוגה מקדימה של סימן המים על הדף</translation>
+    </message>
+    <message>
+        <source>Preview:</source>
+        <translation>תצוגה מקדימה:</translation>
     </message>
 </context>
 <context>
@@ -6583,6 +6866,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Edit text box</source>
         <translation>עריכת תיבת טקסט</translation>
+    </message>
+    <message>
+        <source>Change line</source>
+        <translation>שינוי קו</translation>
     </message>
 </context>
 <context>

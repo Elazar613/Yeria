@@ -29,6 +29,7 @@
 #include <QHash>
 #include <cstdio>
 #include <QApplication>
+#include <QKeyEvent>
 #include <QGridLayout>
 #include <cmath>
 #include <QSlider>
@@ -78,7 +79,77 @@
 
 namespace yeria {
 
+namespace {
+// With a Hebrew (or Russian) keyboard, Ctrl+Z arrives as Ctrl+"ז": the shortcuts of the window and of
+// the widgets would not answer. The key is taken by its place on the keyboard, as in Word.
+class LatinShortcuts : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* o, QEvent* e) override {
+        if (e->type() != QEvent::KeyPress) return QObject::eventFilter(o, e);
+        auto* k = static_cast<QKeyEvent*>(e);
+        if (qEnvironmentVariableIsSet("YERIA_DEBUG_KEYS")) {
+            QFile log(QDir::temp().filePath(QStringLiteral("yeria-keys.txt")));
+            if (log.open(QIODevice::Append))
+                log.write(QStringLiteral("press key=%1 vk=%2 mods=%3 obj=%4\n").arg(k->key(), 0, 16).arg(k->nativeVirtualKey(), 0, 16).arg(int(k->modifiers()), 0, 16).arg(o->metaObject()->className()).toUtf8());
+        }
+        const Qt::KeyboardModifiers mods = k->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::MetaModifier);
+        if (!(mods & (Qt::ControlModifier | Qt::AltModifier)) || m_busy) return false;
+        // once per key, where it enters the window: a key press with Ctrl that gets this far was not
+        // taken by any shortcut (with a Hebrew keyboard Qt matches none, even when the key reads "Z")
+        if (!o->isWindowType()) return false;
+        const int key = k->key();
+        if (key >= Qt::Key_Escape && key != Qt::Key_unknown) return false;  // keys that are the same in every language
+        const quint32 vk = k->nativeVirtualKey();
+        int latin = 0;
+        if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) latin = int(vk);
+        else if (vk == 0xDB) latin = Qt::Key_BracketLeft;
+        else if (vk == 0xDD) latin = Qt::Key_BracketRight;
+        else if (vk == 0xBC) latin = Qt::Key_Comma;
+        else if (vk == 0xBE) latin = Qt::Key_Period;
+        else if (vk == 0xBB) latin = Qt::Key_Plus;
+        else if (vk == 0xBD) latin = Qt::Key_Minus;
+        if (!latin) return false;
+        m_busy = true;
+        // the widget with the focus first (a text field's own Ctrl+Z, the paragraph editor's Ctrl+B)
+        QWidget* focus = QApplication::focusWidget();
+        bool done = false;
+        if (focus) {
+            QKeyEvent over(QEvent::ShortcutOverride, latin, k->modifiers(), k->nativeScanCode(), vk, k->nativeModifiers(), QString());
+            over.ignore();
+            QApplication::sendEvent(focus, &over);
+            if (over.isAccepted()) {
+                QKeyEvent press(QEvent::KeyPress, latin, k->modifiers(), k->nativeScanCode(), vk, k->nativeModifiers(), QString());
+                QApplication::sendEvent(focus, &press);
+                done = true;
+            }
+        }
+        // then the window's commands
+        if (!done) {
+            const QKeySequence seq(QKeyCombination(mods, Qt::Key(latin)));
+            QWidget* win = QApplication::activeWindow();
+            QList<QAction*> acts;
+            if (win) acts = win->findChildren<QAction*>() + win->actions();
+            for (QAction* a : acts)
+                if (a->isEnabled() && a->shortcuts().contains(seq)) {
+                    a->trigger();
+                    done = true;
+                    break;
+                }
+        }
+        m_busy = false;
+        return done;
+    }
+
+private:
+    bool m_busy = false;
+};
+}  // namespace
+
 MainWindow::MainWindow() {
+    qApp->installEventFilter(new LatinShortcuts(this));
     setWindowTitle(QStringLiteral("Yeria"));
     setWindowIcon(Icons::appIcon());
     setAcceptDrops(true);
