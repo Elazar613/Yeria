@@ -347,6 +347,13 @@ ParagraphEditor::ParagraphEditor(QWidget* viewport, const textedit::Paragraph& p
     more->addAction(Icons::get("list-numbers"), tr("Numbered list (or back to plain lines)"), this, [toggleList] { toggleList(true); });
     m_more->setMenu(more);
 
+    auto* box = toolButton(bar, "rotate", {}, tr("As a box: drag, stretch, enlarge or turn the whole text"), false);
+    connect(box, &QToolButton::clicked, this, [this] {
+        if (!m_done) {
+            m_done = true;
+            emit boxRequested();
+        }
+    });
     m_move = toolButton(bar, "arrows-move", {}, tr("Move: drag this button, or Alt+arrow keys"), false);
     m_move->setCursor(Qt::SizeAllCursor);
     m_move->installEventFilter(this);
@@ -354,7 +361,7 @@ ParagraphEditor::ParagraphEditor(QWidget* viewport, const textedit::Paragraph& p
     auto* ok = toolButton(bar, "check", {}, tr("Keep the change (Enter)"), false);
     auto* cancel = toolButton(bar, "x", {}, tr("Cancel (Esc)"), false);
     for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, m_underline, m_color, m_right, m_center, m_left,
-                                                       m_justify, m_spacing, m_more, m_move, del, ok, cancel})
+                                                       m_justify, m_spacing, m_more, box, m_move, del, ok, cancel})
         lay->addWidget(w);
     bar->adjustSize();
 

@@ -283,6 +283,11 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     connect(m_view, &PdfView::formFieldClicked, this, &DocumentTab::onFormFieldClicked);
     connect(m_view, &PdfView::annotationActivated, this, &DocumentTab::onAnnotationActivated);
     connect(m_view, &PdfView::annotationGeometryRequested, this, &DocumentTab::onAnnotationGeometry);
+    connect(m_view, &PdfView::annotationTurnRequested, this, [this](int page, int index, double deg) {
+        if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
+        const int again = tools::turnLayer(*m_doc, page, index, deg);
+        if (again >= 0) m_view->selectAnnotation(page, again);
+    });
     connect(m_view, &PdfView::textBoxCommitted, this, &DocumentTab::onTextBoxCommitted);
     connect(m_view, &PdfView::contextMenuRequestedAt, this, &DocumentTab::onContextMenu);
     connect(m_view, &PdfView::redactionMarksChanged, this, &DocumentTab::updateInfoBar);
@@ -1449,7 +1454,7 @@ void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
         if (a.index == index) info = a;
     if (info.index < 0) return;
     tools::TextStyle st;
-    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {
+    if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st) && std::abs(st.rotation) < 0.01) {
         // a text box is laid out again in its new size (the lines wrap to the new width)
         if (std::abs(rect.width() - info.rect.width()) > 0.5)
             rect.setHeight(std::max(rect.height(), tools::textBoxSize(info.contents, st, rect.width()).height()));
@@ -1458,7 +1463,7 @@ void DocumentTab::onAnnotationGeometry(int page, int index, QRectF rect) {
         return;
     }
     // a picture keeps its proportions when a corner is dragged
-    if (info.layer == tools::imageLayerTag() && info.rect.width() > 0 && std::abs(rect.width() - info.rect.width()) > 0.5)
+    if (tools::isImageLayer(info.layer) && tools::layerRotation(info.layer) == 0 && info.rect.width() > 0 && std::abs(rect.width() - info.rect.width()) > 0.5)
         rect.setHeight(rect.width() * info.rect.height() / info.rect.width());
     m_doc->setAnnotationRect(page, index, rect);
     m_view->selectAnnotation(page, index);
@@ -2037,11 +2042,11 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
     if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {  // a text box: type in it, on the page
         if (!checkPermission(kPermModify, tr("edit the document"))) return;
         // a header or footer is edited as it was typed: with {page} where the page number goes
-        m_view->beginTextBox(page, info.rect, false, index, st.repeat.isEmpty() ? info.contents : st.repeat, st);
+        m_view->beginTextBox(page, tools::layerOwnRect(info.layer, info.rect), false, index, st.repeat.isEmpty() ? info.contents : st.repeat, st);
         return;
     }
     bool ok;
-    if (info.layer == tools::imageLayerTag()) {  // a picture: what a screen reader says for it
+    if (tools::isImageLayer(info.layer)) {  // a picture: what a screen reader says for it
         const QString alt = QInputDialog::getText(this, tr("Picture description"),
                                                   tr("Describe the picture for people who cannot see it (a screen reader reads this):"),
                                                   QLineEdit::Normal, info.contents, &ok).trimmed();
@@ -2060,7 +2065,7 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
     if (annot >= 0 && annotPage == page) {
         const QString layer = m_doc->annotations(page).value(annot).layer;
         const bool textBox = tools::isTextLayer(layer);
-        const bool picture = layer == tools::imageLayerTag();
+        const bool picture = tools::isImageLayer(layer);
         const AnnotInfo info = m_doc->annotations(page).value(annot);
         tools::LineShape line;
         const bool isLine = tools::decodeLineLayer(layer, info.rect, &line);
@@ -2108,7 +2113,30 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
                 if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
             });
         }
-        m.addAction(Icons::get("trash"), isLine ? (line.arrow ? tr("Delete arrow") : tr("Delete line")) : textBox ? tr("Delete text box") : picture ? tr("Delete picture") : tr("Delete comment"), this,
+        tools::ShapeStyle shape;
+        const bool isShape = tools::decodeShapeLayer(layer, &shape);
+        if (isShape) {  // a rectangle, an ellipse, a white-out: its colour
+            m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
+                const bool filled = shape.fill.alpha() > 0;
+                const QColor c = QColorDialog::getColor(filled ? shape.fill : shape.stroke, this);
+                if (!c.isValid()) return;
+                tools::ShapeStyle ns = shape;
+                if (filled) ns.fill = c;
+                else ns.stroke = c;
+                tools::addShapeLayer(*m_doc, page, tools::layerOwnRect(layer, info.rect), ns, annot);
+            });
+        }
+        if (!layer.isEmpty()) {  // anything Yeria put on the page turns
+            m.addAction(Icons::get("rotate-clockwise"), tr("Turn right (90 degrees)"), this, [=, this] {
+                const int again = tools::turnLayer(*m_doc, page, annot, 90);
+                if (again >= 0) m_view->selectAnnotation(page, again);
+            });
+            m.addAction(Icons::get("rotate"), tr("Turn left (90 degrees)"), this, [=, this] {
+                const int again = tools::turnLayer(*m_doc, page, annot, -90);
+                if (again >= 0) m_view->selectAnnotation(page, again);
+            });
+        }
+        m.addAction(Icons::get("trash"), isShape ? tr("Delete") : isLine ? (line.arrow ? tr("Delete arrow") : tr("Delete line")) : textBox ? tr("Delete text box") : picture ? tr("Delete picture") : tr("Delete comment"), this,
                     [=, this] { m_doc->removeAnnotation(page, annot); });
         m.addSeparator();
     }

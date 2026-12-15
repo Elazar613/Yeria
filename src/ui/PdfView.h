@@ -114,6 +114,7 @@ signals:
     void textBoxCommitted(int page, int replaceIndex, QRectF rect, QString text, QString style);
     // a text box, shape or note was moved or resized (view coordinates of its new place)
     void annotationGeometryRequested(int page, int index, QRectF rect);
+    void annotationTurnRequested(int page, int index, double degrees);
     void redactionMarksChanged();
     void statusMessage(const QString& msg);
     void contextMenuRequestedAt(int page, QPointF pos, QPoint globalPos);
@@ -216,6 +217,7 @@ private:
     int m_annotGrab = 0;  // 1 move, 2-5 corners, 6-7 the ends of a line
     QRectF m_annotStart, m_annotRect;  // view coordinates (points)
     QPointF m_lineA, m_lineB;          // a line's ends while they are dragged (view coordinates)
+    double m_annotAngle = 0;           // degrees, while a layer is turned (grab 9; 10-13: a side)
     bool selectedLine(QPointF* a, QPointF* b, const QRectF& rect = QRectF()) const;
     bool annotMovable(int page, int index, QRectF* rect = nullptr, bool* resizable = nullptr) const;
     int annotHandleAt(QPoint viewportPos) const;  // 1 inside, 2..5 corner, 0 elsewhere
@@ -223,7 +225,15 @@ private:
     QRectF m_selObjRect;
     int m_selObjType = 0;     // FPDF_PAGEOBJ_* of the selected object
     QVector<int> m_selGroup;  // the objects selected together (a line of text: its words or letters)
-    int m_objGrab = 0;        // 0 none, 1 moving, 2..5 a corner (top-left, top-right, bottom-right, bottom-left)
+    int m_objGrab = 0;        // 0 none, 1 moving, 2..5 a corner (top-left, top-right, bottom-right, bottom-left),
+                              // 9 turning, 10..13 a side (top, right, bottom, left)
+    double m_objAngle = 0;    // degrees, while the object is turned
+    textedit::Paragraph m_selPara;  // the selected text, as a paragraph (its sides re-wrap it)
+    int objHandleAt(QPoint viewportPos) const;
+public:
+    // the paragraph as a box: moved, stretched, turned (Edit objects)
+    void selectParagraphAsBox(const textedit::Paragraph& para);
+private:
     QRectF m_objResize;       // the box while a corner is dragged
     class QTimer* m_nudgeTimer = nullptr;  // arrow keys: the move is kept once they stop
     void selectObject(int page, int index);

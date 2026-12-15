@@ -41,6 +41,7 @@ public:
 
 signals:
     void finished(bool commit);  // the editor is done (the owner deletes it)
+    void boxRequested();         // the paragraph as a box: moved, stretched, turned
 
 private:
     // changes the selected words, or (nothing selected) the whole paragraph

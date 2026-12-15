@@ -40,7 +40,7 @@ static Qt::LayoutDirection directionOf(const QString& text) {
     return text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
 }
 
-QString encodeTextStyle(const TextStyle& st) {
+QString encodeTextStyle(const TextStyle& st, const QSizeF& own) {
     QJsonObject o;
     o[QStringLiteral("font")] = st.font.toString();
     o[QStringLiteral("color")] = st.color.name(QColor::HexArgb);
@@ -52,6 +52,10 @@ QString encodeTextStyle(const TextStyle& st) {
         o[QStringLiteral("repeat")] = st.repeat;
         o[QStringLiteral("group")] = st.group;
     }
+    if (std::abs(st.rotation) > 0.01) {
+        o[QStringLiteral("rot")] = st.rotation;
+        o[QStringLiteral("box")] = QJsonArray{own.width(), own.height()};
+    }
     if (st.direction != Qt::LayoutDirectionAuto) o[QStringLiteral("dir")] = st.direction == Qt::RightToLeft ? QStringLiteral("rtl") : QStringLiteral("ltr");
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
@@ -61,7 +65,146 @@ QString imageLayerTag() { return QStringLiteral("{\"kind\":\"image\"}"); }
 bool isTextLayer(const QString& layer) {
     if (layer.isEmpty()) return false;
     const QString kind = QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("kind")).toString();
-    return kind != QLatin1String("image") && kind != QLatin1String("line");
+    return kind != QLatin1String("image") && kind != QLatin1String("line") && kind != QLatin1String("shape");
+}
+
+bool isImageLayer(const QString& layer) {
+    return !layer.isEmpty() && QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("kind")).toString() == QLatin1String("image");
+}
+
+double layerRotation(const QString& layer) {
+    return QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("rot")).toDouble(0);
+}
+
+QRectF layerOwnRect(const QString& layer, const QRectF& bound) {
+    const QJsonObject o = QJsonDocument::fromJson(layer.toUtf8()).object();
+    const double rot = o.value(QStringLiteral("rot")).toDouble(0);
+    const QJsonArray box = o.value(QStringLiteral("box")).toArray();
+    if (std::abs(rot) < 0.01 || box.size() != 2) return bound;
+    QSizeF own(box.at(0).toDouble(), box.at(1).toDouble());
+    // the layer may have been stretched since: its own box follows
+    QTransform t;
+    t.rotate(rot);
+    const QRectF expected = t.mapRect(QRectF(QPointF(0, 0), own));
+    if (expected.width() > 0 && expected.height() > 0)
+        own = QSizeF(own.width() * bound.width() / expected.width(), own.height() * bound.height() / expected.height());
+    return QRectF(bound.center() - QPointF(own.width() / 2, own.height() / 2), own);
+}
+
+StampItem turned(StampItem it, double deg) {
+    if (std::abs(deg) < 0.01) return it;
+    const QRectF own = it.viewRect;
+    QTransform t;
+    t.translate(own.center().x(), own.center().y());
+    t.rotate(deg);
+    t.translate(-own.center().x(), -own.center().y());
+    const QRectF bound = t.mapRect(own);
+    const auto inner = it.paint;
+    const QSizeF size = own.size();
+    it.viewRect = bound;
+    it.paint = [inner, size, bound, deg](QPainter& p, const QSizeF&) {
+        p.translate(bound.width() / 2, bound.height() / 2);
+        p.rotate(deg);
+        p.translate(-size.width() / 2, -size.height() / 2);
+        inner(p, size);
+    };
+    return it;
+}
+
+// the angle and own size of a turned layer, added to its data
+static QString withTurn(QJsonObject o, double rot, const QSizeF& own) {
+    if (std::abs(rot) > 0.01) {
+        o[QStringLiteral("rot")] = rot;
+        o[QStringLiteral("box")] = QJsonArray{own.width(), own.height()};
+    }
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+int addImageLayer(PdfDocument& doc, int page, const QRectF& ownRect, const QImage& image, double rotation, int replace, const QString& description) {
+    if (image.isNull()) return -1;
+    StampItem it;
+    it.page = page;
+    it.viewRect = ownRect;
+    it.paint = [image](QPainter& p, const QSizeF& size) {
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(QRectF(QPointF(0, 0), size), image);
+    };
+    it = turned(it, rotation);
+    const QByteArray pdf = paintToPdf({it});
+    if (pdf.isEmpty()) return -1;
+    QJsonObject o;
+    o[QStringLiteral("kind")] = QStringLiteral("image");
+    return doc.addTextLayer(page, it.viewRect, pdf, description, withTurn(o, rotation, ownRect.size()), replace,
+                            replace >= 0 ? tr("Turn picture") : tr("Add image"));
+}
+
+int addShapeLayer(PdfDocument& doc, int page, const QRectF& ownRect, const ShapeStyle& st, int replace) {
+    StampItem it;
+    it.page = page;
+    it.viewRect = ownRect;
+    it.paint = [st](QPainter& p, const QSizeF& size) {
+        const double w = st.stroke.alpha() > 0 ? st.width : 0;
+        const QRectF r = QRectF(QPointF(0, 0), size).adjusted(w / 2, w / 2, -w / 2, -w / 2);
+        p.setPen(w > 0 ? QPen(st.stroke, w, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin) : QPen(Qt::NoPen));
+        p.setBrush(st.fill.alpha() > 0 ? QBrush(st.fill) : QBrush(Qt::NoBrush));
+        if (st.shape == QLatin1String("ellipse")) p.drawEllipse(r);
+        else p.drawRect(r);
+    };
+    it = turned(it, st.rotation);
+    const QByteArray pdf = paintToPdf({it});
+    if (pdf.isEmpty()) return -1;
+    QJsonObject o;
+    o[QStringLiteral("kind")] = QStringLiteral("shape");
+    o[QStringLiteral("shape")] = st.shape;
+    o[QStringLiteral("stroke")] = st.stroke.name(QColor::HexArgb);
+    o[QStringLiteral("fill")] = st.fill.name(QColor::HexArgb);
+    o[QStringLiteral("width")] = st.width;
+    const bool whiteOut = st.fill == QColor(Qt::white) && st.stroke.alpha() == 0;
+    return doc.addTextLayer(page, it.viewRect, pdf, QString(), withTurn(o, st.rotation, ownRect.size()), replace,
+                            replace >= 0 ? tr("Change shape") : whiteOut ? tr("White-out") : tr("Add shape"));
+}
+
+bool decodeShapeLayer(const QString& layer, ShapeStyle* st) {
+    const QJsonObject o = QJsonDocument::fromJson(layer.toUtf8()).object();
+    if (o.value(QStringLiteral("kind")).toString() != QLatin1String("shape")) return false;
+    st->shape = o.value(QStringLiteral("shape")).toString(QStringLiteral("rect"));
+    st->stroke = QColor::fromString(o.value(QStringLiteral("stroke")).toString());
+    st->fill = QColor::fromString(o.value(QStringLiteral("fill")).toString());
+    st->width = o.value(QStringLiteral("width")).toDouble(2);
+    st->rotation = o.value(QStringLiteral("rot")).toDouble(0);
+    return true;
+}
+
+int turnLayer(PdfDocument& doc, int page, int index, double degrees) {
+    AnnotInfo info;
+    for (const auto& a : doc.annotations(page))
+        if (a.index == index) info = a;
+    if (info.index < 0 || info.layer.isEmpty()) return -1;
+    const QRectF own = layerOwnRect(info.layer, info.rect);
+    const double rot = std::fmod(layerRotation(info.layer) + degrees, 360.0);
+    TextStyle ts;
+    ShapeStyle ss;
+    LineShape ln;
+    if (decodeLineLayer(info.layer, info.rect, &ln)) {  // a line: its ends turn around its middle
+        QTransform t;
+        const QPointF c = (ln.a + ln.b) / 2;
+        t.translate(c.x(), c.y());
+        t.rotate(degrees);
+        t.translate(-c.x(), -c.y());
+        ln.a = t.map(ln.a);
+        ln.b = t.map(ln.b);
+        return addLineLayer(doc, page, ln, index);
+    }
+    if (decodeShapeLayer(info.layer, &ss)) {
+        ss.rotation = rot;
+        return addShapeLayer(doc, page, own, ss, index);
+    }
+    if (isImageLayer(info.layer)) return addImageLayer(doc, page, own, doc.annotationImage(page, index), rot, index, info.contents);
+    if (decodeTextStyle(info.layer, &ts)) {
+        ts.rotation = rot;
+        return addTextBox(doc, page, own, info.contents, ts, index);
+    }
+    return -1;
 }
 
 bool decodeTextStyle(const QString& data, TextStyle* st) {
@@ -75,6 +218,7 @@ bool decodeTextStyle(const QString& data, TextStyle* st) {
     st->border = QColor::fromString(o.value(QStringLiteral("border")).toString());
     st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
     st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
+    st->rotation = o.value(QStringLiteral("rot")).toDouble(0);
     st->repeat = o.value(QStringLiteral("repeat")).toString();
     st->group = o.value(QStringLiteral("group")).toString();
     const QString dir = o.value(QStringLiteral("dir")).toString();
@@ -258,13 +402,15 @@ int addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString
         opt.setTextDirection(textDirection(st, text));
         p.drawText(r.adjusted(2, 1, -2, -1), text, opt);
     };
+    it = turned(it, st.rotation);
     const QByteArray pdf = paintToPdf({it});
     if (pdf.isEmpty()) return -1;
-    return doc.addTextLayer(page, viewRect, pdf, text, encodeTextStyle(st), replace, replace >= 0 ? tr("Edit text box") : tr("Add text"));
+    return doc.addTextLayer(page, it.viewRect, pdf, text, encodeTextStyle(st, viewRect.size()), replace, replace >= 0 ? tr("Edit text box") : tr("Add text"));
 }
 
 bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& image, double opacity) {
     if (image.isNull()) return false;
+    if (opacity >= 0.999) return addImageLayer(doc, page, viewRect, image) >= 0;
     StampItem it;
     it.page = page;
     it.viewRect = viewRect;

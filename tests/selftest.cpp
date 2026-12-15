@@ -132,6 +132,38 @@ int main(int argc, char** argv) {
         check(again >= 0 && doc->annotations(0).size() == before + 1 && doc->annotations(0).value(again).contents == QStringLiteral("טקסט חדש"),
               "the text box is edited in place");
         check(!doc->search(QStringLiteral("חדש"), false, false).isEmpty(), "search finds words typed in a text box");
+        {  // everything Yeria puts on the page turns, and stays what it is (text stays text)
+            tools::TextStyle ts;
+            const QRectF own(300, 500, 150, 30);
+            const int tb = tools::addTextBox(*doc, 0, own, QStringLiteral("מסובב"), ts);
+            const int t1 = tools::turnLayer(*doc, 0, tb, 30);
+            const AnnotInfo ti = doc->annotations(0).value(t1);
+            const QRectF back = tools::layerOwnRect(ti.layer, ti.rect);
+            check(t1 >= 0 && ti.rect.height() > own.height() * 2 && std::abs(back.width() - own.width()) < 1 &&
+                      std::abs(tools::layerRotation(ti.layer) - 30) < 0.01 && ti.contents == QStringLiteral("מסובב"),
+                  QStringLiteral("a text box turns (box %1x%2, its own %3x%4)").arg(ti.rect.width()).arg(ti.rect.height()).arg(back.width()).arg(back.height()));
+            const int t2 = tools::turnLayer(*doc, 0, t1, -30);
+            check(t2 >= 0 && std::abs(doc->annotations(0).value(t2).rect.height() - own.height()) < 1, "and turns back straight");
+            QImage pic(80, 40, QImage::Format_RGB32);
+            pic.fill(Qt::blue);
+            const int im = tools::addImageLayer(*doc, 0, QRectF(100, 300, 80, 40), pic);
+            const QImage got = doc->annotationImage(0, im);
+            const int im2 = tools::turnLayer(*doc, 0, im, 90);
+            const AnnotInfo ii = doc->annotations(0).value(im2);
+            check(!got.isNull() && im2 >= 0 && std::abs(ii.rect.width() - 40) < 1 && std::abs(ii.rect.height() - 80) < 1 && tools::isImageLayer(ii.layer),
+                  "a picture turns a quarter (its pixels kept)");
+            tools::ShapeStyle ws;
+            ws.stroke = Qt::transparent;
+            ws.fill = Qt::white;
+            ws.width = 0;
+            const int wo = tools::addShapeLayer(*doc, 0, QRectF(50, 50, 100, 20), ws);
+            const int wo2 = tools::turnLayer(*doc, 0, wo, 45);
+            tools::ShapeStyle back2;
+            check(wo2 >= 0 && tools::decodeShapeLayer(doc->annotations(0).value(wo2).layer, &back2) && back2.fill == QColor(Qt::white) &&
+                      std::abs(back2.rotation - 45) < 0.01,
+                  "the eraser's white box turns");
+            for (int k : {wo2, im2, t2}) doc->removeAnnotation(0, k);
+        }
         {  // an arrow is a layer: its ends move with it, and it is drawn again in another colour
             const int n0 = int(doc->annotations(0).size());
             check(tools::addLine(*doc, 0, QPointF(100, 700), QPointF(200, 650), Qt::black, 2, true) && int(doc->annotations(0).size()) == n0 + 1,

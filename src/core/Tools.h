@@ -1,6 +1,8 @@
 // Yeria - higher level editing tools built on PdfDocument + Stamper.
 #pragma once
 
+#include "core/Stamper.h"
+
 #include <QColor>
 #include <QFont>
 #include <QImage>
@@ -29,6 +31,8 @@ struct TextStyle {
     // a header or footer: the same text box on every page; `repeat` is its text with {page},
     // {pages} and {date}, `group` ties the boxes of all the pages together
     QString repeat, group;
+    double rotation = 0;  // degrees, clockwise on the page
+    QSizeF box;           // its size before it was turned (when turned)
 };
 // The text of a repeated box on one page ({page} = 1-based page number).
 QString expandRepeat(const QString& tpl, int page, int pages);
@@ -59,7 +63,7 @@ TextPlace placeText(PdfDocument& doc, int page, QPointF click, const TextStyle& 
 double textBoxBaseline(const TextStyle& style);
 
 // The style kept in a text box (AnnotInfo::layer).
-QString encodeTextStyle(const TextStyle& style);
+QString encodeTextStyle(const TextStyle& style, const QSizeF& ownSize = QSizeF());
 bool decodeTextStyle(const QString& data, TextStyle* style);
 // The size a text box needs: `width` > 0 keeps the width and finds the height; 0 fits the longest line.
 QSizeF textBoxSize(const QString& text, const TextStyle& style, double width = 0);
@@ -69,6 +73,27 @@ bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& 
 // The layer data of a picture layer, and whether a layer is a text box (else a picture)
 QString imageLayerTag();
 bool isTextLayer(const QString& layer);
+bool isImageLayer(const QString& layer);
+// A layer turned by `degrees`: the box it is drawn in now (bigger than its own), and its own box
+// (the box it was made in, centred in `bound`), from the angle and size it keeps.
+double layerRotation(const QString& layer);
+QRectF layerOwnRect(const QString& layer, const QRectF& bound);
+// Draws `it` turned around its middle: its box becomes the box around the turned drawing.
+StampItem turned(StampItem it, double degrees);
+// A picture layer (also turned); returns its index or -1
+int addImageLayer(PdfDocument& doc, int page, const QRectF& ownRect, const QImage& image, double rotation = 0, int replace = -1,
+                  const QString& description = QString());
+// A rectangle, an ellipse, or a white-out (a white box covering what is under it), as a layer
+struct ShapeStyle {
+    QString shape = QStringLiteral("rect");  // "rect", "ellipse"
+    QColor stroke = Qt::black, fill = Qt::transparent;
+    double width = 2;
+    double rotation = 0;
+};
+int addShapeLayer(PdfDocument& doc, int page, const QRectF& ownRect, const ShapeStyle& st, int replace = -1);
+bool decodeShapeLayer(const QString& layer, ShapeStyle* st);
+// Turns any layer Yeria made (text box, picture, shape, line) by `degrees` more; returns its new index
+int turnLayer(PdfDocument& doc, int page, int index, double degrees);
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow);
 // A line or an arrow is a layer above the page too: selected, moved, its ends dragged, its colour
 // and width changed.

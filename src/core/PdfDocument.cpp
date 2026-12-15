@@ -3,6 +3,7 @@
 #include "core/Pdfium.h"
 
 #include <QCoreApplication>
+#include <functional>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -575,7 +576,7 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
         // the words of text boxes, notes and comments are found too (they are not page text)
         for (const AnnotInfo& a : annotations(p)) {
             if (a.contents.isEmpty() || a.subtype == FPDF_ANNOT_WIDGET || a.subtype == FPDF_ANNOT_LINK) continue;
-            if (a.layer == QStringLiteral("{\"kind\":\"image\"}")) continue;  // a picture's description
+            if (a.layer.contains(QStringLiteral("\"kind\":\"image\""))) continue;  // a picture's description
             if (a.contents.contains(query, matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive)) {
                 SearchHit h;
                 h.page = p;
@@ -1328,6 +1329,36 @@ QVector<int> PdfDocument::restackPageObjects(int page, const QVector<int>& indic
     }
     m_core->closePage(page);
     notifyPageChanged(page);
+    return out;
+}
+
+QImage PdfDocument::annotationImage(int page, int index) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_PAGE p = m_core->page(page);
+    AnnotScope s(p ? FPDFPage_GetAnnot(p, index) : nullptr);
+    if (!s.a) return {};
+    std::function<FPDF_PAGEOBJECT(FPDF_PAGEOBJECT)> findImage = [&](FPDF_PAGEOBJECT o) -> FPDF_PAGEOBJECT {
+        if (!o) return nullptr;
+        if (FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE) return o;
+        if (FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_FORM)
+            for (int k = 0; k < FPDFFormObj_CountObjects(o); ++k)
+                if (FPDF_PAGEOBJECT f = findImage(FPDFFormObj_GetObject(o, k))) return f;
+        return nullptr;
+    };
+    FPDF_PAGEOBJECT img = nullptr;
+    for (int i = 0; i < FPDFAnnot_GetObjectCount(s.a) && !img; ++i) img = findImage(FPDFAnnot_GetObject(s.a, i));
+    if (!img) return {};
+    FPDF_BITMAP bm = FPDFImageObj_GetBitmap(img);
+    if (!bm) return {};
+    const int w = FPDFBitmap_GetWidth(bm), h = FPDFBitmap_GetHeight(bm), stride = FPDFBitmap_GetStride(bm);
+    const int format = FPDFBitmap_GetFormat(bm);
+    QImage::Format f = format == FPDFBitmap_BGRA ? QImage::Format_ARGB32
+                     : format == FPDFBitmap_BGRx ? QImage::Format_RGB32
+                     : format == FPDFBitmap_BGR  ? QImage::Format_BGR888
+                                                 : QImage::Format_Grayscale8;
+    QImage out = QImage(static_cast<const uchar*>(FPDFBitmap_GetBuffer(bm)), w, h, stride, f).copy();
+    if (format == FPDFBitmap_BGR) out = out.rgbSwapped();
+    FPDFBitmap_Destroy(bm);
     return out;
 }
 

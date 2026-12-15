@@ -499,8 +499,41 @@ int PdfView::annotHandleAt(QPoint pos) const {
         const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
         for (int k = 0; k < 4; ++k)
             if (QLineF(corners[k], pos).length() <= 9) return 2 + k;
+        const QPointF sides[4] = {QPointF(vr.center().x(), vr.top()), QPointF(vr.right(), vr.center().y()), QPointF(vr.center().x(), vr.bottom()),
+                                  QPointF(vr.left(), vr.center().y())};
+        for (int k = 0; k < 4; ++k)
+            if (QLineF(sides[k], pos).length() <= 8) return 10 + k;
+        // a layer Yeria made can be turned
+        for (const auto& a : m_doc->annotations(m_selAnnotPage))
+            if (a.index == m_selAnnot && !a.layer.isEmpty() && QLineF(QPointF(vr.center().x(), vr.top() - 26), pos).length() <= 10) return 9;
     }
     return vr.adjusted(-3, -3, 3, 3).contains(pos) ? 1 : 0;
+}
+
+void PdfView::selectParagraphAsBox(const textedit::Paragraph& para) {
+    if (!para.valid()) return;
+    if (m_textEditor) endTextEdit(false);
+    setTool(Tool::EditObjects);
+    selectObject(para.page(), para.lines.first().objects.first());
+    emit statusMessage(tr("The text is a box now: drag it, its sides re-wrap it, its corners enlarge it, the round handle turns it."));
+}
+
+// The handles of the selected object: 2..5 corners, 10..13 sides, 9 the round handle that turns it.
+int PdfView::objHandleAt(QPoint pos) const {
+    if (m_selObj < 0) return 0;
+    const QRectF vr = toViewport(m_selObjPage, m_selObjRect);
+    const QPointF turn(vr.center().x(), vr.top() - 26);
+    if (QLineF(turn, pos).length() <= 10) return 9;
+    const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
+    for (int k = 0; k < 4; ++k)
+        if (QLineF(corners[k], pos).length() <= 9) return 2 + k;
+    const QPointF sides[4] = {QPointF(vr.center().x(), vr.top()), QPointF(vr.right(), vr.center().y()), QPointF(vr.center().x(), vr.bottom()),
+                              QPointF(vr.left(), vr.center().y())};
+    for (int k = 0; k < 4; ++k) {
+        if (m_selPara.valid() && (k == 0 || k == 2)) continue;  // text: only its width changes
+        if (QLineF(sides[k], pos).length() <= 9) return 10 + k;
+    }
+    return 0;
 }
 
 void PdfView::selectObject(int page, int index) {
@@ -518,11 +551,16 @@ void PdfView::selectObject(int page, int index) {
                 m_selObjType = o.type;
             }
         m_selGroup = {index};
-        // a piece of text: the whole line it belongs to (often one object per word, or per letter)
+        m_selPara = textedit::Paragraph();
+        // a piece of text: the whole paragraph it belongs to, as Acrobat's text box
         if (m_selObjType == FPDF_PAGEOBJ_TEXT) {
-            const textedit::TextLine line = textedit::lineAt(*m_doc, page, m_selObjRect.center(), true);
-            if (line.valid() && line.objects.contains(index)) {
-                m_selGroup = line.objects;
+            const textedit::Paragraph para = textedit::paragraphAt(*m_doc, page, m_selObjRect.center());
+            bool has = false;
+            for (const auto& l : para.lines) has = has || l.objects.contains(index);
+            if (para.valid() && has) {
+                m_selPara = para;
+                m_selGroup.clear();
+                for (const auto& l : para.lines) m_selGroup += l.objects + l.underlines;
                 for (const auto& o : objs)
                     if (m_selGroup.contains(o.index)) m_selObjRect = m_selObjRect.united(o.rect);
             }
@@ -889,7 +927,19 @@ void PdfView::paintEvent(QPaintEvent* e) {
                     p.fillRect(toViewport(i, m_annotRect), fill);
                     ar = m_annotRect;
                 }
-                const QRectF vr = toViewport(i, ar);
+                const QRectF vr = toViewport(i, m_annotGrab == 9 ? m_annotStart : ar);
+                p.setRenderHint(QPainter::Antialiasing);
+                if (m_annotGrab == 9) {  // where it goes while it is turned
+                    QTransform t;
+                    t.translate(vr.center().x(), vr.center().y());
+                    t.rotate(m_annotAngle);
+                    t.translate(-vr.center().x(), -vr.center().y());
+                    QColor fill = hl;
+                    fill.setAlpha(40);
+                    p.setPen(QPen(hl, 2, Qt::DashLine));
+                    p.setBrush(fill);
+                    p.drawPolygon(t.map(QPolygonF(vr)));
+                }
                 p.setPen(QPen(hl, 2, Qt::DashLine));
                 p.setBrush(Qt::NoBrush);
                 p.drawRect(vr);
@@ -897,19 +947,50 @@ void PdfView::paintEvent(QPaintEvent* e) {
                     p.setPen(QPen(hl, 1.5));
                     p.setBrush(pal.color(QPalette::Base));
                     for (const QPointF& c : {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()}) p.drawRect(QRectF(c - QPointF(5, 5), QSizeF(10, 10)));
+                    for (const QPointF& c : {QPointF(vr.center().x(), vr.top()), QPointF(vr.right(), vr.center().y()), QPointF(vr.center().x(), vr.bottom()),
+                                             QPointF(vr.left(), vr.center().y())})
+                        p.drawEllipse(c, 4.5, 4.5);
+                    bool layer = false;
+                    for (const auto& a : m_doc->annotations(i))
+                        if (a.index == m_selAnnot) layer = !a.layer.isEmpty();
+                    if (layer) {  // the round handle turns it
+                        const QPointF turn(vr.center().x(), vr.top() - 26);
+                        p.drawLine(QPointF(vr.center().x(), vr.top() - 2), turn + QPointF(0, 7));
+                        p.setBrush(hl);
+                        p.drawEllipse(turn, 7, 7);
+                    }
                     p.setBrush(Qt::NoBrush);
                 }
             }
         }
         if (m_selObjPage == i && m_selObj >= 0) {
-            const QRectF shown = m_objResize.isValid() && m_objGrab >= 2 ? m_objResize : m_selObjRect.translated(m_objDrag);
+            const QColor blue(0, 120, 215);
+            const QRectF shown = m_objResize.isValid() && m_objGrab >= 2 && m_objGrab != 9 ? m_objResize : m_selObjRect.translated(m_objDrag);
             const QRectF vr = toViewport(i, shown);
-            p.setPen(QPen(QColor(0, 120, 215), 1.5, Qt::DashLine));
+            p.setRenderHint(QPainter::Antialiasing);
+            if (m_objGrab == 9) {  // where it goes while it is turned
+                QTransform t;
+                t.translate(vr.center().x(), vr.center().y());
+                t.rotate(m_objAngle);
+                t.translate(-vr.center().x(), -vr.center().y());
+                p.setPen(QPen(blue, 2, Qt::DashLine));
+                p.setBrush(QColor(0, 120, 215, 30));
+                p.drawPolygon(t.map(QPolygonF(vr)));
+            }
+            p.setPen(QPen(blue, 1.5, Qt::DashLine));
             p.setBrush(Qt::NoBrush);
             p.drawRect(vr.adjusted(-2, -2, 2, 2));
-            p.setPen(QPen(QColor(0, 120, 215), 1.5));
+            p.setPen(QPen(blue, 1.5));
             p.setBrush(pal.color(QPalette::Base));
             for (const QPointF& c : {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()}) p.drawRect(QRectF(c - QPointF(5, 5), QSizeF(10, 10)));
+            // the sides (a paragraph: only its width), and the round handle that turns it
+            QVector<QPointF> sides{QPointF(vr.right(), vr.center().y()), QPointF(vr.left(), vr.center().y())};
+            if (!m_selPara.valid()) sides << QPointF(vr.center().x(), vr.top()) << QPointF(vr.center().x(), vr.bottom());
+            for (const QPointF& c : sides) p.drawEllipse(c, 4.5, 4.5);
+            const QPointF turn(vr.center().x(), vr.top() - 26);
+            p.drawLine(QPointF(vr.center().x(), vr.top() - 2), turn + QPointF(0, 7));
+            p.setBrush(blue);
+            p.drawEllipse(turn, 7, 7);
             p.setBrush(Qt::NoBrush);
         }
     }
@@ -1022,6 +1103,20 @@ void PdfView::updateCursor(QPoint pos) {
     case Tool::EditText: shape = Qt::IBeamCursor; break;
     default: shape = Qt::CrossCursor; break;
     }
+    if (m_tool == Tool::EditObjects && page >= 0 && page == m_selObjPage) {
+        switch (objHandleAt(pos)) {
+        case 9: viewport()->setCursor(Qt::CrossCursor); return;
+        case 2:
+        case 4: viewport()->setCursor(Qt::SizeFDiagCursor); return;
+        case 3:
+        case 5: viewport()->setCursor(Qt::SizeBDiagCursor); return;
+        case 10:
+        case 12: viewport()->setCursor(Qt::SizeVerCursor); return;
+        case 11:
+        case 13: viewport()->setCursor(Qt::SizeHorCursor); return;
+        default: break;
+        }
+    }
     if (page >= 0 && (m_tool == Tool::Hand || m_tool == Tool::Select) && page == m_selAnnotPage) {
         switch (annotHandleAt(pos)) {
         case 1: viewport()->setCursor(Qt::SizeAllCursor); return;
@@ -1030,7 +1125,12 @@ void PdfView::updateCursor(QPoint pos) {
         case 3:
         case 5: viewport()->setCursor(Qt::SizeBDiagCursor); return;
         case 6:
-        case 7: viewport()->setCursor(Qt::CrossCursor); return;
+        case 7:
+        case 9: viewport()->setCursor(Qt::CrossCursor); return;
+        case 10:
+        case 12: viewport()->setCursor(Qt::SizeVerCursor); return;
+        case 11:
+        case 13: viewport()->setCursor(Qt::SizeHorCursor); return;
         default: break;
         }
     }
@@ -1143,14 +1243,12 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
     case Tool::EditObjects: {
         commitObjectMove();  // a move made with the arrow keys
         if (m_selObj >= 0 && m_pressPage == m_selObjPage) {
-            const QRectF vr = toViewport(m_selObjPage, m_selObjRect);
-            const QPointF corners[4] = {vr.topLeft(), vr.topRight(), vr.bottomRight(), vr.bottomLeft()};
-            for (int k = 0; k < 4; ++k)
-                if (QLineF(corners[k], pos).length() <= 9) {
-                    m_objGrab = 2 + k;
-                    m_objResize = m_selObjRect;
-                    return;
-                }
+            if (const int h = objHandleAt(pos)) {
+                m_objGrab = h;
+                m_objResize = m_selObjRect;
+                m_objAngle = 0;
+                return;
+            }
         }
         if (m_pressPage >= 0) {
             selectObject(m_pressPage, m_doc->pageObjectAt(m_pressPage, m_pressPt));
@@ -1195,6 +1293,14 @@ void PdfView::beginTextEdit(const textedit::Paragraph& para) {
         viewport(), para, [this, page = para.page()](const QRectF& r) { return toViewport(page, r); }, [this] { return pxPerPt(); }, this);
     m_textEditor = ed;
     connect(ed, &ParagraphEditor::finished, this, [this](bool commit) { endTextEdit(commit); });
+    connect(ed, &ParagraphEditor::boxRequested, this, [this] {
+        // what was typed is kept, then the paragraph is taken as a box
+        const int page = m_editPara.page();
+        const QPointF at = m_editPara.lines.first().viewRect.center();
+        endTextEdit(true);
+        const textedit::Paragraph again = textedit::paragraphAt(*m_doc, page, at);
+        if (again.valid()) selectParagraphAsBox(again);
+    });
     emit statusMessage(para.lines.size() > 1
                            ? tr("Edit the paragraph and press Enter (Shift+Enter starts a new line). The bar above changes its look. Esc cancels.")
                            : tr("Type the new text and press Enter. The bar above changes its look. Esc cancels."));
@@ -1249,11 +1355,27 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
         viewport()->update();
         return;
     }
+    if (m_annotGrab == 9 && (e->buttons() & Qt::LeftButton)) {
+        const QPointF c = toViewport(m_selAnnotPage, m_annotStart).center();
+        double deg = (std::atan2(pos.y() - c.y(), pos.x() - c.x()) - std::atan2(m_pressPos.y() - c.y(), m_pressPos.x() - c.x())) * 180.0 / M_PI;
+        if (!(e->modifiers() & Qt::ShiftModifier)) {
+            const double snap = std::round(deg / 15.0) * 15.0;
+            if (std::abs(deg - snap) < 4) deg = snap;
+        }
+        m_annotAngle = deg;
+        emit statusMessage(tr("Turned %1 degrees").arg(std::lround(deg)));
+        viewport()->update();
+        return;
+    }
     if (m_annotGrab && (e->buttons() & Qt::LeftButton)) {
         const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
         QRectF r = m_annotStart;
         const double minSide = 8;
         switch (m_annotGrab) {
+        case 10: r.setTop(r.top() + d.y()); break;
+        case 11: r.setRight(r.right() + d.x()); break;
+        case 12: r.setBottom(r.bottom() + d.y()); break;
+        case 13: r.setLeft(r.left() + d.x()); break;
         case 1: r.translate(d); break;
         case 2: r.setTopLeft(r.topLeft() + d); break;
         case 3: r.setTopRight(r.topRight() + d); break;
@@ -1310,6 +1432,34 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
         viewport()->update();
         return;
     }
+    if (m_tool == Tool::EditObjects && m_selObj >= 0 && (e->buttons() & Qt::LeftButton) && m_objGrab == 9) {
+        const QPointF c = toViewport(m_selObjPage, m_selObjRect).center();
+        const double a0 = std::atan2(m_pressPos.y() - c.y(), m_pressPos.x() - c.x());
+        const double a1 = std::atan2(pos.y() - c.y(), pos.x() - c.x());
+        double deg = (a1 - a0) * 180.0 / M_PI;
+        if (!(e->modifiers() & Qt::ShiftModifier)) {  // to the nearest 15 degrees when close to it (Shift: freely)
+            const double snap = std::round(deg / 15.0) * 15.0;
+            if (std::abs(deg - snap) < 4) deg = snap;
+        }
+        m_objAngle = deg;
+        emit statusMessage(tr("Turned %1 degrees").arg(std::lround(deg)));
+        viewport()->update();
+        return;
+    }
+    if (m_tool == Tool::EditObjects && m_selObj >= 0 && (e->buttons() & Qt::LeftButton) && m_objGrab >= 10) {
+        const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
+        QRectF r = m_selObjRect;
+        switch (m_objGrab) {
+        case 10: r.setTop(r.top() + d.y()); break;
+        case 11: r.setRight(r.right() + d.x()); break;
+        case 12: r.setBottom(r.bottom() + d.y()); break;
+        case 13: r.setLeft(r.left() + d.x()); break;
+        }
+        r = r.normalized();
+        if (r.width() >= 4 && r.height() >= 4) m_objResize = r;
+        viewport()->update();
+        return;
+    }
     if (m_tool == Tool::EditObjects && m_selObj >= 0 && (e->buttons() & Qt::LeftButton) && m_objGrab >= 2) {
         const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
         QRectF r = m_selObjRect;
@@ -1357,11 +1507,23 @@ void PdfView::finishRubberBand(QPoint endPos) {
     const bool tiny = band.width() < 4 && band.height() < 4;
     switch (m_tool) {
     case Tool::Whiteout:
-        if (!tiny) m_doc->addShape(m_pressPage, FPDF_ANNOT_SQUARE, pt, Qt::white, Qt::white, 0);
+        if (!tiny) {
+            tools::ShapeStyle ws;
+            ws.stroke = Qt::transparent;
+            ws.fill = Qt::white;
+            ws.width = 0;
+            tools::addShapeLayer(*m_doc, m_pressPage, pt, ws);
+        }
         break;
     case Tool::Rect:
     case Tool::Ellipse:
-        if (!tiny) m_doc->addShape(m_pressPage, m_tool == Tool::Rect ? FPDF_ANNOT_SQUARE : FPDF_ANNOT_CIRCLE, pt, m_color, QColor(), m_strokeWidth);
+        if (!tiny) {
+            tools::ShapeStyle ss;
+            ss.shape = m_tool == Tool::Rect ? QStringLiteral("rect") : QStringLiteral("ellipse");
+            ss.stroke = m_color;
+            ss.width = m_strokeWidth;
+            tools::addShapeLayer(*m_doc, m_pressPage, pt, ss);
+        }
         break;
     case Tool::Line:
     case Tool::Arrow: {
@@ -1425,6 +1587,13 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
             const int idx = tools::addLineLayer(*m_doc, m_selAnnotPage, ln, m_selAnnot);
             if (idx >= 0) m_selAnnot = idx;
         }
+        viewport()->update();
+        return;
+    }
+    if (m_annotGrab == 9) {
+        m_annotGrab = 0;
+        if (std::abs(m_annotAngle) > 0.3) emit annotationTurnRequested(m_selAnnotPage, m_selAnnot, m_annotAngle);
+        m_annotAngle = 0;
         viewport()->update();
         return;
     }
@@ -1494,6 +1663,40 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
         viewport()->update();
         break;
     case Tool::EditObjects:
+        if (m_selObj >= 0 && m_objGrab == 9) {  // turned around its middle
+            if (std::abs(m_objAngle) > 0.3) {
+                const QPointF c = m_selObjRect.center();
+                QTransform t;
+                t.translate(c.x(), c.y());
+                t.rotate(m_objAngle);
+                t.translate(-c.x(), -c.y());
+                if (m_doc->transformPageObjects(m_selObjPage, m_selGroup, t, tr("Turn object"))) {
+                    m_selObjRect = t.mapRect(m_selObjRect);
+                    m_selPara = textedit::Paragraph();  // turned text is a box now
+                }
+            }
+            m_objAngle = 0;
+            m_objGrab = 0;
+            viewport()->update();
+            break;
+        }
+        if (m_selObj >= 0 && m_objGrab >= 10 && m_selPara.valid() && m_objResize.isValid()) {
+            // the sides of a paragraph: the lines wrap again at the new width
+            textedit::ParagraphFormat f = textedit::formatOf(m_selPara);
+            f.width = m_objResize.width();
+            f.offset = QPointF(m_selPara.alignRight || m_selPara.rtl ? m_objResize.right() - m_selObjRect.right() : m_objResize.left() - m_selObjRect.left(), 0);
+            const int page = m_selObjPage;
+            const QPointF at(m_objResize.right() - 2, m_selPara.lines.first().viewRect.center().y());
+            if (textedit::replaceParagraph(*m_doc, m_selPara, m_selPara.text, f) != textedit::EditResult::Failed) {
+                const textedit::Paragraph again = textedit::paragraphAt(*m_doc, page, m_selPara.rtl ? at : QPointF(m_objResize.left() + 2, at.y()));
+                if (again.valid()) selectObject(page, again.lines.first().objects.first());
+                else selectObject(-1, -1);
+            }
+            m_objResize = QRectF();
+            m_objGrab = 0;
+            viewport()->update();
+            break;
+        }
         if (m_selObj >= 0 && m_objGrab >= 2) {
             if (m_objResize.isValid() && m_objResize != m_selObjRect && m_selObjRect.width() > 0 && m_selObjRect.height() > 0) {
                 const QRectF& a = m_selObjRect;

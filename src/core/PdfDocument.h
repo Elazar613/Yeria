@@ -231,6 +231,8 @@ public:
     QVector<int> restackPageObjects(int page, const QVector<int>& indices, bool toFront);
     // a picture on the page: its pixels, and putting another picture in its place (same box)
     QImage pageObjectImage(int page, int index) const;
+    // the picture of a picture layer (an annotation drawn with a picture), or a null image
+    QImage annotationImage(int page, int index) const;
     bool replacePageObjectImage(int page, int index, const QImage& image);
 
     // ---- structure (implemented in PageOps.cpp)
