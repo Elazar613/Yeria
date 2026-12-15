@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QMenu>
 #include <QPlainTextEdit>
+#include <QTextEdit>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTextBlock>
@@ -157,7 +158,9 @@ void SpellHighlighter::highlightBlock(const QString& text) {
     }
 }
 
-bool addSpellingSuggestions(QPlainTextEdit* edit, const QPoint& pos, QMenu* menu) {
+namespace {
+template <typename Edit>
+bool spellingSuggestions(Edit* edit, const QPoint& pos, QMenu* menu) {
     SpellCheck& sc = SpellCheck::instance();
     if (!sc.available()) return false;
     QTextCursor c = edit->cursorForPosition(pos);
@@ -209,5 +212,9 @@ bool addSpellingSuggestions(QPlainTextEdit* edit, const QPoint& pos, QMenu* menu
     }
     return false;
 }
+}  // namespace
+
+bool addSpellingSuggestions(QPlainTextEdit* edit, const QPoint& pos, QMenu* menu) { return spellingSuggestions(edit, pos, menu); }
+bool addSpellingSuggestions(QTextEdit* edit, const QPoint& pos, QMenu* menu) { return spellingSuggestions(edit, pos, menu); }
 
 }  // namespace yeria

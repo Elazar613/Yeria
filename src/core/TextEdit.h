@@ -31,17 +31,22 @@ struct TextLine {
     bool bold = false;
     bool italic = false;
     bool serif = false;
+    QVector<int> underlines;  // drawn lines under the words (page object indices)
     bool valid() const { return page >= 0 && !objects.isEmpty(); }
 };
 
 // Consecutive lines of one paragraph (same size, even line spacing, aligned on the reading side).
 struct Paragraph {
     QVector<TextLine> lines;  // top to bottom
-    QString text;             // logical order, lines joined with spaces
+    QString text;             // logical order, lines joined with spaces; "\n" after a line that ends early
+                              // (a heading's lines, the items of a list)
     QRectF viewRect;
     double lineSpacing = 0;   // baseline to baseline (points)
     bool rtl = false;
     bool alignRight = false;  // lines share their right edge (else their left edge)
+    bool centered = false;    // lines share their middle (a heading)
+    bool list = false;        // the items of a bulleted or numbered list, edited together
+    double itemSpacing = 0;   // a list: baseline of one item's last line to the next item (points)
     bool valid() const { return !lines.isEmpty(); }
     int page() const { return lines.isEmpty() ? -1 : lines.first().page; }
 };
@@ -66,16 +71,34 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText);
 
 // How a paragraph looks, for changing it like in a word processor (Acrobat's "Format text").
+// Some of the words look different from the rest (bold, another colour ...): `start` and `length`
+// count in the text given to replaceParagraph (a new line is one character).
+struct TextRun {
+    int start = 0, length = 0;
+    QString family;  // empty: the paragraph's
+    double size = 0;  // 0: the paragraph's
+    QColor color;     // invalid: the paragraph's
+    bool bold = false, italic = false, underline = false;
+};
+
 struct ParagraphFormat {
     QString family;            // an installed font
     double size = 12;          // points
     QColor color = Qt::black;
     bool bold = false, italic = false, underline = false;
-    Qt::Alignment align = Qt::AlignLeft;  // AlignLeft, AlignHCenter or AlignRight (on the page, not mirrored)
+    Qt::Alignment align = Qt::AlignLeft;  // AlignLeft, AlignHCenter, AlignRight or AlignJustify (on the page, not mirrored)
     double lineSpacing = 0;    // baseline to baseline, points (0: the paragraph's own)
     QPointF offset;            // moves the paragraph (points)
     double width = 0;          // the width lines wrap at (0: the paragraph's own)
+    double letterSpacing = 0;  // extra space after each letter (points; may be negative)
+    int stretch = 100;         // the width of the letters (percent)
+    double itemSpacing = 0;    // between the lines the text starts anew ("\n"); 0: the line spacing
+    QVector<TextRun> runs;     // words that look different from the rest
 };
+// The marker that starts an item of a list ("1. ", "• ", "א. "), or an empty string.
+QString listMarker(const QString& line);
+// The marker of the item after `marker` (2. after 1., ב. after א., the same bullet).
+QString nextListMarker(const QString& marker);
 // What the paragraph looks like now (the closest installed font when its own is not installed).
 ParagraphFormat formatOf(const Paragraph& para);
 // Rewrites the paragraph with `text` in `format` (one undoable step). Text that is not changed

@@ -1152,8 +1152,11 @@ void PdfView::endTextEdit(bool commit) {
     if (!commit || !m_doc) return;
     if (!styled && text.trimmed() == m_editPara.text) return;
     // only the words changed: the document's own font is kept where it can be
-    const textedit::EditResult r = styled ? textedit::replaceParagraph(*m_doc, m_editPara, text, fmt)
-                                          : textedit::replaceParagraph(*m_doc, m_editPara, text);
+    // one line whose look is unchanged keeps the document's own font where it can; anything else is
+    // typeset with the editor's look (words in their own look, lists, headings)
+    const bool plainLine = !styled && m_editPara.lines.size() == 1 && !text.contains('\n');
+    const textedit::EditResult r = plainLine ? textedit::replaceParagraph(*m_doc, m_editPara, text)
+                                             : textedit::replaceParagraph(*m_doc, m_editPara, text, fmt);
     switch (r) {
     case textedit::EditResult::SameFont: emit statusMessage(tr("Text changed")); break;
     case textedit::EditResult::NewFont:

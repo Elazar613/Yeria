@@ -8,6 +8,7 @@
 
 class QMenu;
 class QPlainTextEdit;
+class QTextEdit;
 
 namespace yeria {
 
@@ -41,5 +42,6 @@ protected:
 // puts suggestions for the word under `pos` (viewport coordinates) at the top of `menu`;
 // returns true when the word is misspelled
 bool addSpellingSuggestions(QPlainTextEdit* edit, const QPoint& pos, QMenu* menu);
+bool addSpellingSuggestions(QTextEdit* edit, const QPoint& pos, QMenu* menu);
 
 }  // namespace yeria

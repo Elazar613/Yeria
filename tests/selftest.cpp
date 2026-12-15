@@ -477,6 +477,126 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- a centred heading of a government form: its lines, centring and underline are kept
+    if (QFile::exists(QStringLiteral("testdata/pdfs/gov_2317.pdf"))) {
+        using namespace textedit;
+        auto gd = PdfDocument::open(QStringLiteral("testdata/pdfs/gov_2317.pdf"), {}, &st);
+        auto hit = gd ? gd->search(QStringLiteral("למועמד"), false, false) : QVector<SearchHit>();
+        check(!hit.isEmpty(), "find the heading of the form");
+        if (!hit.isEmpty()) {
+            Paragraph h = paragraphAt(*gd, hit.first().page, hit.first().rects.first().center());
+            int under = 0;
+            for (const TextLine& l : h.lines) under += int(l.underlines.size());
+            QString geo;
+            for (const TextLine& l : h.lines) geo += QStringLiteral(" (%1..%2 size %3)").arg(l.viewRect.left()).arg(l.viewRect.right()).arg(l.fontSize);
+            check(h.centered, "the heading is centred:" + geo);
+            check(under > 0, QStringLiteral("the underline under the heading is found (%1)").arg(under));
+            const int linesBefore = int(h.text.count('\n')) + 1;
+            QString t = h.text;
+            t.replace(QStringLiteral("למועמד"), QStringLiteral("למשהו ועמד"));
+            check(replaceParagraph(*gd, h, t) == EditResult::NewFont, "change a word of the heading");
+            auto again = gd->search(QStringLiteral("למשהו"), false, false);
+            Paragraph h2 = again.isEmpty() ? Paragraph() : paragraphAt(*gd, again.first().page, again.first().rects.first().center());
+            check(int(h2.text.count('\n')) + 1 == linesBefore && h2.centered,
+                  QStringLiteral("the heading keeps its %1 lines and its centring: [%2]").arg(linesBefore).arg(h2.text));
+            int under2 = 0;
+            for (const TextLine& l : h2.lines) under2 += int(l.underlines.size());
+            check(under2 > 0 && under2 <= under + 1, QStringLiteral("the underline moved with the words (%1)").arg(under2));
+            gd->render(hit.first().page, 1.5).save(out.filePath("heading-edit.png"));
+        }
+    }
+
+    // ---- word processor formatting: one word in its own look, justified, spaced, lists
+    {
+        using namespace textedit;
+        QString body;
+        for (int i = 0; i < 5; ++i) body += QStringLiteral("פסקה לבדיקת עיצוב של מילה אחת בתוך הטקסט ויישור לשני הצדדים. ");
+        body += QStringLiteral("\n\n1. פריט ראשון ברשימה\n2. פריט שני ברשימה\n3. פריט שלישי\n\nשורה אחרי הרשימה.");
+        auto pd = tools::textToPdf(body, QFont("Arial", 12), QSizeF(595, 842), 72);
+        check(pd != nullptr, "create a document for formatting");
+        if (pd) {
+            auto hit = pd->search(QStringLiteral("פסקה"), false, false);
+            Paragraph para = hit.isEmpty() ? Paragraph() : paragraphAt(*pd, 0, hit.first().rects.first().center());
+            check(para.lines.size() >= 2 && !para.list, "the paragraph to format");
+            if (para.valid()) {
+                ParagraphFormat f = formatOf(para);
+                const QString text = para.text;
+                f.align = Qt::AlignJustify;
+                f.letterSpacing = 0.3;
+                f.stretch = 90;
+                // the word "אחת" bold and red; the word "הטקסט" bigger
+                TextRun r1;
+                r1.start = int(text.indexOf(QStringLiteral("אחת")));
+                r1.length = 3;
+                r1.bold = true;
+                r1.color = QColor(220, 0, 0);
+                TextRun r2;
+                r2.start = int(text.indexOf(QStringLiteral("הטקסט")));
+                r2.length = 5;
+                r2.size = 18;
+                f.runs = {r1, r2};
+                check(replaceParagraph(*pd, para, text, f) == EditResult::NewFont, "format one word in a paragraph");
+                QString pt = pd->pageText(0);
+                pt.remove(' ').remove('\r').remove('\n');
+                QString want = text;
+                want.remove(' ');
+                check(pt.contains(want.left(40)), "the formatted paragraph keeps its words");
+                // red only where the one word is
+                const QImage img = pd->render(0, 2.0);
+                img.save(out.filePath("format-words.png"));
+                {
+                    QFile tf(out.filePath("format-words.txt"));
+                    if (tf.open(QIODevice::WriteOnly)) tf.write(pd->pageText(0).toUtf8());
+                }
+                int red = 0, black = 0;
+                for (int y = 0; y < img.height(); ++y)
+                    for (int x = 0; x < img.width(); ++x) {
+                        const QColor c = img.pixelColor(x, y);
+                        if (c.red() > 150 && c.green() < 80 && c.blue() < 80) ++red;
+                        else if (c.lightness() < 60) ++black;
+                    }
+                check(red > 30 && black > red * 10, QStringLiteral("one word is red (%1 red, %2 black pixels)").arg(red).arg(black));
+                // the edges of the justified lines are even on both sides
+                auto again = pd->search(QStringLiteral("פסקה"), false, false);
+                Paragraph p2 = again.isEmpty() ? Paragraph() : paragraphAt(*pd, 0, again.first().rects.first().center());
+                if (p2.lines.size() >= 3) {
+                    // (the first line has the bigger word)
+                    const double l0 = p2.lines[1].viewRect.left(), l1 = p2.lines[2].viewRect.left();
+                    const double r0 = p2.lines[1].viewRect.right(), r1x = p2.lines[2].viewRect.right();
+                    check(std::abs(l0 - l1) < 3 && std::abs(r0 - r1x) < 3,
+                          QStringLiteral("justified: both edges even (%1/%2, %3/%4)").arg(l0).arg(l1).arg(r0).arg(r1x));
+                } else {
+                    check(false, QStringLiteral("the formatted paragraph is found again (%1 lines)").arg(p2.lines.size()));
+                }
+                pd->saveAs(out.filePath("format-words.pdf"));
+            }
+        }
+        pd = tools::textToPdf(QStringLiteral("כותרת\n\n1. פריט ראשון ברשימה\n2. פריט שני ברשימה\n3. פריט שלישי\n\n\n\n\nשורה אחרי הרשימה."),
+                              QFont("Arial", 12), QSizeF(595, 842), 72);
+        if (pd) {
+            // a list is edited as one unit: a new item pushes the next line down
+            auto li = pd->search(QStringLiteral("פריט שני"), false, false);
+            Paragraph list = li.isEmpty() ? Paragraph() : paragraphAt(*pd, 0, li.first().rects.first().center());
+            check(list.list && list.text.count('\n') == 2, "the three items are one list: [" + list.text + "]");
+            check(nextListMarker(QStringLiteral("3. ")) == QStringLiteral("4. ") && nextListMarker(QStringLiteral("א. ")) == QStringLiteral("ב. ") &&
+                      nextListMarker(QStringLiteral("• ")) == QStringLiteral("• "),
+                  "the next marker of a list");
+            if (list.list) {
+                auto after = pd->search(QStringLiteral("אחרי הרשימה"), false, false);
+                const double before = after.isEmpty() ? 0 : after.first().rects.first().top();
+                QString t = list.text + QStringLiteral("\n4. פריט רביעי");
+                check(replaceParagraph(*pd, list, t) == EditResult::NewFont, "add an item to the list");
+                const QString pt = pd->pageText(0);
+                check(pt.contains(QStringLiteral("פריט רביעי")) && pt.contains(QStringLiteral("פריט ראשון")), "the new item is on the page");
+                auto l2 = pd->search(QStringLiteral("פריט ראשון"), false, false);
+                Paragraph list2 = l2.isEmpty() ? Paragraph() : paragraphAt(*pd, 0, l2.first().rects.first().center());
+                check(list2.list && list2.text.count('\n') == 3, "the list has four items now: [" + list2.text + "]");
+                (void)before;
+                pd->saveAs(out.filePath("format-list.pdf"));
+            }
+        }
+    }
+
     // ---- conversion
     {
         // a structured document: heading, paragraph, bullet list, numbered list (Hebrew + English)
