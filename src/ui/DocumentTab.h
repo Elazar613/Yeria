@@ -172,6 +172,8 @@ private:
     bool m_pendingStamp = false;
     QTimer* m_readTimer = nullptr;  // reading aloud: checks when a page is done
     int m_readPage = -2;            // the page being read (-1: the selection), -2: not reading
+    QWidget* m_readBar = nullptr;   // while reading: pause, stop, sound and speed
+    void showReadBar(bool on);
     void readPage(int page);
     void stopReading(const QString& why = {});
 };

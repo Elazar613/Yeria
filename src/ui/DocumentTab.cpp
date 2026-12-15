@@ -24,6 +24,7 @@
 #include "ui/StampDialog.h"
 
 #include <QApplication>
+#include <QSlider>
 #include <QDialog>
 #include <QStandardPaths>
 #include <QCheckBox>
@@ -983,8 +984,12 @@ void DocumentTab::reversePages() {
 // ------------------------------------------------------------------ content tools
 void DocumentTab::addWatermark() {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
-    WatermarkDialog d(m_doc->pageCount(), m_view->currentPage(), this);
+    // a picture of the page for the preview, about 300 pixels high
+    const int cur = m_view->currentPage();
+    const double h = m_doc->pageSize(cur).height();
+    WatermarkDialog d(m_doc->pageCount(), cur, this, m_doc->render(cur, h > 0 ? 300.0 / h : 0.4, false));
     if (d.exec() != QDialog::Accepted) return;
+    d.remember();
     auto o = d.options();
     if (o.text.isEmpty() && o.image.isNull()) return;
     QApplication::setOverrideCursor(Qt::WaitCursor);
@@ -1424,6 +1429,7 @@ void DocumentTab::toggleReadAloud() {
         return;
     }
     sp.setRate(Settings::instance().raw().value("speech/rate", 0).toInt());
+    showReadBar(true);
     if (!m_readTimer) {
         m_readTimer = new QTimer(this);
         m_readTimer->setInterval(300);
@@ -1468,8 +1474,91 @@ void DocumentTab::readPage(int page) {
     m_readTimer->start();
 }
 
+// A bar at the bottom while reading aloud, like a player: pause, stop, mute, volume and speed.
+void DocumentTab::showReadBar(bool on) {
+    if (!on) {
+        if (m_readBar) m_readBar->hide();
+        return;
+    }
+    if (!m_readBar) {
+        m_readBar = new QWidget(this);
+        m_readBar->setObjectName(QStringLiteral("readBar"));
+        m_readBar->setAccessibleName(tr("Reading aloud"));
+        m_readBar->setAutoFillBackground(true);
+        auto* l = new QHBoxLayout(m_readBar);
+        l->setContentsMargins(10, 4, 10, 4);
+        auto* icon = new QLabel(m_readBar);
+        icon->setPixmap(Icons::get("volume").pixmap(22, 22));
+        auto* title = new QLabel(tr("Reading aloud"), m_readBar);
+        auto* pause = new QToolButton(m_readBar);
+        pause->setText(tr("Pause"));
+        pause->setToolTip(tr("Pause / go on"));
+        pause->setCheckable(true);
+        auto* stop = new QToolButton(m_readBar);
+        stop->setText(tr("Stop"));
+        stop->setToolTip(tr("Stop reading (Ctrl+Shift+Space)"));
+        auto* mute = new QToolButton(m_readBar);
+        mute->setText(tr("Mute"));
+        mute->setCheckable(true);
+        auto* volLabel = new QLabel(tr("Volume:"), m_readBar);
+        auto* vol = new QSlider(Qt::Horizontal, m_readBar);
+        vol->setRange(0, 100);
+        vol->setValue(Settings::instance().raw().value("speech/volume", 100).toInt());
+        vol->setMaximumWidth(140);
+        vol->setAccessibleName(tr("Volume"));
+        auto* rateLabel = new QLabel(tr("Speed:"), m_readBar);
+        auto* rate = new QSlider(Qt::Horizontal, m_readBar);
+        rate->setRange(-10, 10);
+        rate->setValue(Settings::instance().raw().value("speech/rate", 0).toInt());
+        rate->setMaximumWidth(120);
+        rate->setAccessibleName(tr("Reading speed"));
+        for (QToolButton* b : {pause, stop, mute}) {
+            b->setMinimumHeight(30);
+            b->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        }
+        l->addWidget(icon);
+        l->addWidget(title);
+        l->addSpacing(12);
+        l->addWidget(pause);
+        l->addWidget(stop);
+        l->addSpacing(12);
+        l->addWidget(mute);
+        l->addWidget(volLabel);
+        l->addWidget(vol);
+        l->addSpacing(12);
+        l->addWidget(rateLabel);
+        l->addWidget(rate);
+        l->addStretch();
+        connect(pause, &QToolButton::toggled, this, [pause](bool on) {
+            if (on) Speech::instance().pause();
+            else Speech::instance().resume();
+            pause->setText(on ? tr("Go on") : tr("Pause"));
+        });
+        connect(stop, &QToolButton::clicked, this, [this] { stopReading(tr("Reading stopped")); });
+        auto applyVolume = [mute, vol] { Speech::instance().setVolume(mute->isChecked() ? 0 : vol->value()); };
+        connect(mute, &QToolButton::toggled, this, applyVolume);
+        connect(vol, &QSlider::valueChanged, this, [applyVolume](int v) {
+            Settings::instance().raw().setValue("speech/volume", v);
+            applyVolume();
+        });
+        connect(rate, &QSlider::valueChanged, this, [](int v) {
+            Settings::instance().raw().setValue("speech/rate", v);
+            Speech::instance().setRate(v);  // (takes effect from the next page)
+        });
+        static_cast<QVBoxLayout*>(layout())->addWidget(m_readBar);
+        m_readBar->setProperty("pauseButton", QVariant::fromValue(static_cast<QObject*>(pause)));
+        m_readBar->setProperty("muteButton", QVariant::fromValue(static_cast<QObject*>(mute)));
+    }
+    // a new reading starts unpaused, with the chosen volume
+    if (auto* pause = qobject_cast<QToolButton*>(m_readBar->property("pauseButton").value<QObject*>())) pause->setChecked(false);
+    const auto* mute = qobject_cast<QToolButton*>(m_readBar->property("muteButton").value<QObject*>());
+    Speech::instance().setVolume(mute && mute->isChecked() ? 0 : Settings::instance().raw().value("speech/volume", 100).toInt());
+    m_readBar->show();
+}
+
 void DocumentTab::stopReading(const QString& why) {
     if (m_readPage == -2) return;
+    showReadBar(false);
     m_readPage = -2;
     if (m_readTimer) m_readTimer->stop();
     Speech::instance().stop();
@@ -1913,7 +2002,42 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
         const QString layer = m_doc->annotations(page).value(annot).layer;
         const bool textBox = tools::isTextLayer(layer);
         const bool picture = layer == tools::imageLayerTag();
-        if (textBox) {
+        const AnnotInfo info = m_doc->annotations(page).value(annot);
+        tools::LineShape line;
+        const bool isLine = tools::decodeLineLayer(layer, info.rect, &line);
+        if (isLine) {  // a line or an arrow: its colour, width and head
+            auto redraw = [=, this](const tools::LineShape& ln) {
+                const int idx = tools::addLineLayer(*m_doc, page, ln, annot);
+                Q_UNUSED(idx);
+            };
+            m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
+                const QColor c = QColorDialog::getColor(line.color, this);
+                if (!c.isValid()) return;
+                tools::LineShape ln = line;
+                ln.color = c;
+                redraw(ln);
+            });
+            QMenu* widths = m.addMenu(tr("Line width"));
+            for (double w : {1.0, 2.0, 3.0, 5.0, 8.0}) {
+                QAction* wa = widths->addAction(tr("%1 pt").arg(w), this, [=] {
+                    tools::LineShape ln = line;
+                    ln.width = w;
+                    redraw(ln);
+                });
+                wa->setCheckable(true);
+                wa->setChecked(std::abs(line.width - w) < 0.01);
+            }
+            m.addAction(line.arrow ? tr("Remove the arrow head") : tr("Add an arrow head"), this, [=] {
+                tools::LineShape ln = line;
+                ln.arrow = !ln.arrow;
+                redraw(ln);
+            });
+            m.addAction(tr("Turn the arrow around"), this, [=] {
+                tools::LineShape ln = line;
+                std::swap(ln.a, ln.b);
+                redraw(ln);
+            });
+        } else if (textBox) {
             m.addAction(Icons::get("pencil"), tr("Edit text"), this, [=, this] { onAnnotationActivated(page, annot); });
             m.addAction(Icons::get("typography"), tr("Text box formatting..."), this, [=, this] { textBoxFormatting(page, annot); });
         } else if (picture) {
@@ -1925,7 +2049,7 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
                 if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
             });
         }
-        m.addAction(Icons::get("trash"), textBox ? tr("Delete text box") : picture ? tr("Delete picture") : tr("Delete comment"), this,
+        m.addAction(Icons::get("trash"), isLine ? (line.arrow ? tr("Delete arrow") : tr("Delete line")) : textBox ? tr("Delete text box") : picture ? tr("Delete picture") : tr("Delete comment"), this,
                     [=, this] { m_doc->removeAnnotation(page, annot); });
         m.addSeparator();
     }

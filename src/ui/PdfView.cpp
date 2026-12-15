@@ -465,7 +465,32 @@ bool PdfView::annotMovable(int page, int index, QRectF* rect, bool* resizable) c
     return false;
 }
 
+// The selected annotation as a line (its ends in view coordinates), if it is a line layer.
+bool PdfView::selectedLine(QPointF* a, QPointF* b, const QRectF& rect) const {
+    if (!m_doc || m_selAnnot < 0 || m_selAnnotPage < 0) return false;
+    for (const auto& an : m_doc->annotations(m_selAnnotPage))
+        if (an.index == m_selAnnot) {
+            tools::LineShape ln;
+            if (!tools::decodeLineLayer(an.layer, rect.isNull() ? an.rect : rect, &ln)) return false;
+            *a = ln.a;
+            *b = ln.b;
+            return true;
+        }
+    return false;
+}
+
 int PdfView::annotHandleAt(QPoint pos) const {
+    // a line: its two ends are dragged, the line itself moves it
+    QPointF la, lb;
+    if (m_selAnnot >= 0 && selectedLine(&la, &lb)) {
+        const QPointF va = toViewport(m_selAnnotPage, QRectF(la, QSizeF())).topLeft(), vb = toViewport(m_selAnnotPage, QRectF(lb, QSizeF())).topLeft();
+        if (QLineF(va, pos).length() <= 9) return 6;
+        if (QLineF(vb, pos).length() <= 9) return 7;
+        const QLineF seg(va, vb);
+        const double len2 = std::max(1.0, seg.length() * seg.length());
+        const double t = std::clamp(QPointF::dotProduct(QPointF(pos) - va, vb - va) / len2, 0.0, 1.0);
+        return QLineF(va + t * (vb - va), pos).length() <= 7 ? 1 : 0;
+    }
     QRectF r;
     bool resizable = false;
     if (m_selAnnot < 0 || !annotMovable(m_selAnnotPage, m_selAnnot, &r, &resizable)) return 0;
@@ -841,7 +866,22 @@ void PdfView::paintEvent(QPaintEvent* e) {
                     p.setPen(QPen(pal.color(QPalette::Highlight), 1.5, Qt::DashLine));
                     p.drawRect(toViewport(i, a.rect).adjusted(-3, -3, 3, 3));
                 }
-            if (movable) {
+            QPointF la, lb;
+            if (movable && selectedLine(&la, &lb, m_annotGrab == 1 ? m_annotRect : QRectF())) {
+                const QColor hl = pal.color(QPalette::Highlight);
+                if (m_annotGrab >= 6) {
+                    la = m_lineA;
+                    lb = m_lineB;
+                }
+                const QPointF va = toViewport(i, QRectF(la, QSizeF())).topLeft(), vb = toViewport(i, QRectF(lb, QSizeF())).topLeft();
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(QPen(hl, 2, Qt::DashLine));
+                p.drawLine(va, vb);
+                p.setPen(QPen(hl, 1.5));
+                p.setBrush(pal.color(QPalette::Base));
+                for (const QPointF& c : {va, vb}) p.drawEllipse(c, 6, 6);
+                p.setBrush(Qt::NoBrush);
+            } else if (movable) {
                 const QColor hl = pal.color(QPalette::Highlight);
                 if (m_annotGrab) {  // where it goes
                     QColor fill = hl;
@@ -989,6 +1029,8 @@ void PdfView::updateCursor(QPoint pos) {
         case 4: viewport()->setCursor(Qt::SizeFDiagCursor); return;
         case 3:
         case 5: viewport()->setCursor(Qt::SizeBDiagCursor); return;
+        case 6:
+        case 7: viewport()->setCursor(Qt::CrossCursor); return;
         default: break;
         }
     }
@@ -1043,6 +1085,7 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             annotMovable(m_selAnnotPage, m_selAnnot, &m_annotStart);
             m_annotRect = m_annotStart;
             m_annotGrab = grab;
+            if (grab >= 6) selectedLine(&m_lineA, &m_lineB);
             return;
         }
         int ai = m_doc->annotationAt(m_pressPage, m_pressPt);
@@ -1053,6 +1096,13 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
             if (annotMovable(m_pressPage, ai, &m_annotStart)) {
                 m_annotRect = m_annotStart;
                 m_annotGrab = annotHandleAt(pos) ? annotHandleAt(pos) : 1;
+                if (m_annotGrab >= 6) selectedLine(&m_lineA, &m_lineB);
+                QPointF la, lb;
+                const int sub = m_doc->annotations(m_pressPage).value(ai).subtype;
+                if (selectedLine(&la, &lb))
+                    emit statusMessage(tr("Drag the line to move it, or a round end to change it. Right-click: colour, width, arrow head. Delete removes it."));
+                else if (sub == FPDF_ANNOT_SQUARE || sub == FPDF_ANNOT_CIRCLE)
+                    emit statusMessage(tr("Drag to move it, a corner to resize it. Right-click to change its colour. Delete removes it."));
             }
             viewport()->update();
             return;
@@ -1117,8 +1167,19 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         if (para.valid() && textedit::isScanText(*m_doc, m_pressPage, para.lines.first().objects.first())) emit scannedPageEdit(m_pressPage);
         else if (para.valid()) beginTextEdit(para);
         // a scanned page is a picture: its words are not text yet
-        else if (m_doc->charCount(m_pressPage) < 20) emit scannedPageEdit(m_pressPage);
-        else emit statusMessage(tr("There is no text here. Click on a line of text to edit it."));
+        else if (m_doc->charCount(m_pressPage) < 20) emit scannedPageEdit(m_pressPage);  // a scan: its picture is the page
+        else if (const int obj = m_doc->pageObjectAt(m_pressPage, m_pressPt); obj >= 0) {
+            // a picture or a drawing of the page, as in Acrobat's Edit: selected, to be moved
+            const int page = m_pressPage;
+            setTool(Tool::EditObjects);
+            selectObject(page, obj);
+            m_objGrab = m_selObj >= 0 ? 1 : 0;
+            emit statusMessage(tr("A picture or drawing of the page is selected: drag to move, a corner to resize; right-click for more. (Edit objects)"));
+        } else if (m_doc->charCount(m_pressPage) < 20) {
+            emit scannedPageEdit(m_pressPage);
+        } else {
+            emit statusMessage(tr("There is no text here. Click on a line of text to edit it."));
+        }
         break;
     }
     default:
@@ -1178,6 +1239,16 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
     QPoint pos = e->position().toPoint();
     QPoint delta = pos - m_lastPos;
     m_lastPos = pos;
+    if (m_annotGrab >= 6 && (e->buttons() & Qt::LeftButton)) {
+        const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
+        QPointF a, b;
+        if (selectedLine(&a, &b, m_annotStart)) {
+            m_lineA = m_annotGrab == 6 ? a + d : a;
+            m_lineB = m_annotGrab == 7 ? b + d : b;
+        }
+        viewport()->update();
+        return;
+    }
     if (m_annotGrab && (e->buttons() & Qt::LeftButton)) {
         const QPointF d = (QPointF(pos) - QPointF(m_pressPos)) / pxPerPt();
         QRectF r = m_annotStart;
@@ -1342,6 +1413,21 @@ void PdfView::finishRubberBand(QPoint endPos) {
 void PdfView::mouseReleaseEvent(QMouseEvent* e) {
     if (!m_doc) return;
     QPoint pos = e->position().toPoint();
+    if (m_annotGrab >= 6) {  // a line's end was dragged: the line is drawn again
+        m_annotGrab = 0;
+        QPointF a, b;
+        if ((pos - m_pressPos).manhattanLength() > 2 && selectedLine(&a, &b, m_annotStart)) {
+            tools::LineShape ln;
+            for (const auto& an : m_doc->annotations(m_selAnnotPage))
+                if (an.index == m_selAnnot) tools::decodeLineLayer(an.layer, an.rect, &ln);
+            ln.a = m_lineA;
+            ln.b = m_lineB;
+            const int idx = tools::addLineLayer(*m_doc, m_selAnnotPage, ln, m_selAnnot);
+            if (idx >= 0) m_selAnnot = idx;
+        }
+        viewport()->update();
+        return;
+    }
     if (m_annotGrab) {
         const int grab = m_annotGrab;
         m_annotGrab = 0;

@@ -60,6 +60,18 @@ bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& 
 QString imageLayerTag();
 bool isTextLayer(const QString& layer);
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow);
+// A line or an arrow is a layer above the page too: selected, moved, its ends dragged, its colour
+// and width changed.
+struct LineShape {
+    QPointF a, b;  // view coordinates (b: the arrow's head)
+    QColor color = Qt::black;
+    double width = 2;
+    bool arrow = false;
+};
+// Adds (or with `replace`, redraws) a line layer; returns its index or -1.
+int addLineLayer(PdfDocument& doc, int page, const LineShape& line, int replace = -1);
+// The line of a line layer drawn in `rect` (the layer's place now), or false.
+bool decodeLineLayer(const QString& layer, const QRectF& rect, LineShape* line);
 
 struct WatermarkOptions {
     QString text;

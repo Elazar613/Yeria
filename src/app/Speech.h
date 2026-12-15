@@ -18,12 +18,17 @@ public:
     void stop();
     bool isSpeaking();
     void setRate(int rate);  // -10 (slow) .. 10 (fast), 0 normal
+    void setVolume(int volume);  // 0 (silent) .. 100
+    void pause();
+    void resume();
+    bool isPaused() const { return m_paused; }
     // the voice for a language ("he", "en", "ru"); empty when Windows has none
     QString voiceName(const QString& lang);
 
 private:
     Speech() = default;
     bool init();
+    bool m_paused = false;
     struct Impl;
     Impl* d = nullptr;
 };

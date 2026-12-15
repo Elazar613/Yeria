@@ -132,6 +132,26 @@ int main(int argc, char** argv) {
         check(again >= 0 && doc->annotations(0).size() == before + 1 && doc->annotations(0).value(again).contents == QStringLiteral("טקסט חדש"),
               "the text box is edited in place");
         check(!doc->search(QStringLiteral("חדש"), false, false).isEmpty(), "search finds words typed in a text box");
+        {  // an arrow is a layer: its ends move with it, and it is drawn again in another colour
+            const int n0 = int(doc->annotations(0).size());
+            check(tools::addLine(*doc, 0, QPointF(100, 700), QPointF(200, 650), Qt::black, 2, true) && int(doc->annotations(0).size()) == n0 + 1,
+                  "an arrow is added as a layer");
+            const AnnotInfo ar = doc->annotations(0).last();
+            tools::LineShape ln;
+            check(tools::decodeLineLayer(ar.layer, ar.rect, &ln) && QLineF(ln.a, QPointF(100, 700)).length() < 0.5 && ln.arrow,
+                  "the arrow's ends are known");
+            doc->setAnnotationRect(0, ar.index, ar.rect.translated(30, 0));
+            const AnnotInfo moved = doc->annotations(0).value(ar.index);
+            tools::LineShape ln2;
+            check(tools::decodeLineLayer(moved.layer, moved.rect, &ln2) && QLineF(ln2.a, QPointF(130, 700)).length() < 0.5, "moved, its ends move with it");
+            ln2.color = Qt::red;
+            ln2.b = QPointF(260, 600);
+            const int again = tools::addLineLayer(*doc, 0, ln2, ar.index);
+            tools::LineShape ln3;
+            check(again >= 0 && int(doc->annotations(0).size()) == n0 + 1 && tools::decodeLineLayer(doc->annotations(0).value(again).layer, doc->annotations(0).value(again).rect, &ln3) &&
+                      ln3.color == QColor(Qt::red) && QLineF(ln3.b, QPointF(260, 600)).length() < 0.5 && !tools::isTextLayer(doc->annotations(0).value(again).layer),
+                  "its end dragged and its colour changed, it is the same one arrow");
+        }
         {
             tools::TextStyle ltr;
             ltr.direction = Qt::LeftToRight;

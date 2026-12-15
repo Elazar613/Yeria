@@ -134,7 +134,9 @@ void TaskTile::paintEvent(QPaintEvent*) {
     p.setRenderHint(QPainter::Antialiasing);
     const QPalette& pal = palette();
     const QColor window = pal.color(QPalette::Window);
-    const bool dark = window.lightness() < 128;
+    // dark or light by the text colour too (the window colour alone can be out of step with it
+    // while the theme changes), and the text always in contrast with the tile
+    const bool dark = window.lightness() < 128 && pal.color(QPalette::WindowText).lightness() > 128;
     const double s = m_scale;
     QColor bg = dark ? window.lighter(155) : QColor(Qt::white);
     if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : 0.10);
@@ -166,9 +168,10 @@ void TaskTile::paintEvent(QPaintEvent*) {
     const double pad = 10 * s;
     QRectF tr(r.left() + pad, circle.bottom() + 12 * s, r.width() - 2 * pad, 2 * tm.lineSpacing());
     p.setFont(tf);
-    p.setPen(pal.color(QPalette::WindowText));
+    const QColor text = bg.lightness() < 140 ? QColor(Qt::white) : QColor(20, 20, 20);
+    p.setPen(text);
     p.drawText(tr, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, m_title);
-    QColor muted = pal.color(QPalette::WindowText);
+    QColor muted = text;
     muted.setAlphaF(0.78f);
     QFont df = font();
     df.setPointSizeF(df.pointSizeF() * 1.05);

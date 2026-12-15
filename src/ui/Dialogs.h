@@ -1,10 +1,11 @@
-﻿// Yeria - tool dialogs.
+// Yeria - tool dialogs.
 #pragma once
 
 #include "core/QpdfTools.h"
 #include "core/Tools.h"
 
 #include <QDialog>
+#include <QImage>
 #include <QMap>
 
 class QCheckBox;
@@ -66,9 +67,14 @@ private:
 class WatermarkDialog : public QDialog {
     Q_OBJECT
 public:
-    WatermarkDialog(int pageCount, int current, QWidget* parent = nullptr);
+    // `page`: a picture of the current page, for the preview
+    WatermarkDialog(int pageCount, int current, QWidget* parent = nullptr, const QImage& page = QImage());
     tools::WatermarkOptions options() const;
+    void remember() const;  // the choices are offered again next time
 private:
+    void updatePreview();
+    QImage m_page;
+    QLabel* m_preview = nullptr;
     QRadioButton *m_textMode, *m_imageMode;
     QLineEdit* m_text;
     QLineEdit* m_imagePath;

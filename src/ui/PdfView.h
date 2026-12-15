@@ -213,8 +213,10 @@ private:
     // annotation / object selection
     int m_selAnnotPage = -1, m_selAnnot = -1;
     // moving / resizing the selected annotation: 0 none, 1 move, 2..5 a corner (top-left, top-right, bottom-right, bottom-left)
-    int m_annotGrab = 0;
+    int m_annotGrab = 0;  // 1 move, 2-5 corners, 6-7 the ends of a line
     QRectF m_annotStart, m_annotRect;  // view coordinates (points)
+    QPointF m_lineA, m_lineB;          // a line's ends while they are dragged (view coordinates)
+    bool selectedLine(QPointF* a, QPointF* b, const QRectF& rect = QRectF()) const;
     bool annotMovable(int page, int index, QRectF* rect = nullptr, bool* resizable = nullptr) const;
     int annotHandleAt(QPoint viewportPos) const;  // 1 inside, 2..5 corner, 0 elsewhere
     int m_selObjPage = -1, m_selObj = -1;

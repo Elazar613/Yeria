@@ -9,6 +9,10 @@
 #include "core/QpdfTools.h"
 
 #include <QApplication>
+#include <QPainter>
+#include <QFontMetricsF>
+#include <QSettings>
+#include <cmath>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QColorDialog>
@@ -34,6 +38,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -206,9 +211,11 @@ qpdftools::EncryptOptions EncryptDialog::options() const {
 }
 
 // ============================================================ WatermarkDialog
-WatermarkDialog::WatermarkDialog(int pageCount, int current, QWidget* parent) : QDialog(parent) {
+WatermarkDialog::WatermarkDialog(int pageCount, int current, QWidget* parent, const QImage& page) : QDialog(parent), m_page(page) {
     setWindowTitle(tr("Watermark"));
-    auto* lay = new QVBoxLayout(this);
+    auto* outer = new QHBoxLayout(this);
+    auto* lay = new QVBoxLayout;
+    outer->addLayout(lay, 1);
     auto* f = new QFormLayout;
     m_textMode = new QRadioButton(tr("Text"), this);
     m_imageMode = new QRadioButton(tr("Image"), this);
@@ -262,6 +269,82 @@ WatermarkDialog::WatermarkDialog(int pageCount, int current, QWidget* parent) : 
     pgl->addWidget(m_pages);
     lay->addWidget(pg);
     lay->addWidget(okCancel(this, tr("Add watermark")));
+
+    // the last choices, and a preview on the page that changes with them
+    QSettings& st = Settings::instance().raw();
+    st.beginGroup(QStringLiteral("watermark"));
+    m_text->setText(st.value(QStringLiteral("text"), m_text->text()).toString());
+    m_imagePath->setText(st.value(QStringLiteral("image")).toString());
+    if (st.value(QStringLiteral("imageMode"), false).toBool() && !m_imagePath->text().isEmpty()) m_imageMode->setChecked(true);
+    if (st.contains(QStringLiteral("font"))) m_font->setCurrentFont(QFont(st.value(QStringLiteral("font")).toString()));
+    m_color->setColor(QColor::fromString(st.value(QStringLiteral("color"), m_color->color().name()).toString()));
+    m_opacity->setValue(st.value(QStringLiteral("opacity"), m_opacity->value()).toInt());
+    m_angle->setValue(st.value(QStringLiteral("angle"), m_angle->value()).toInt());
+    m_size->setValue(st.value(QStringLiteral("size"), m_size->value()).toInt());
+    m_behind->setChecked(st.value(QStringLiteral("behind"), false).toBool());
+    st.endGroup();
+    if (!m_page.isNull()) {
+        m_preview = new QLabel(this);
+        m_preview->setAccessibleName(tr("Preview of the watermark on the page"));
+        m_preview->setFrameShape(QFrame::Box);
+        m_preview->setAlignment(Qt::AlignCenter);
+        auto* pv = new QVBoxLayout;
+        pv->addWidget(new QLabel(tr("Preview:"), this));
+        pv->addWidget(m_preview);
+        pv->addStretch();
+        outer->addLayout(pv);
+        for (QLineEdit* e : {m_text, m_imagePath}) connect(e, &QLineEdit::textChanged, this, &WatermarkDialog::updatePreview);
+        for (QSpinBox* b : {m_opacity, m_angle, m_size}) connect(b, &QSpinBox::valueChanged, this, &WatermarkDialog::updatePreview);
+        connect(m_font, &QFontComboBox::currentFontChanged, this, &WatermarkDialog::updatePreview);
+        connect(m_textMode, &QRadioButton::toggled, this, &WatermarkDialog::updatePreview);
+        connect(m_behind, &QCheckBox::toggled, this, &WatermarkDialog::updatePreview);
+        connect(m_color, &ColorButton::colorChanged, this, &WatermarkDialog::updatePreview);
+        updatePreview();
+    }
+}
+
+void WatermarkDialog::updatePreview() {
+    if (!m_preview || m_page.isNull()) return;
+    const tools::WatermarkOptions o = options();
+    QImage img = m_page.convertToFormat(QImage::Format_ARGB32);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.setOpacity(o.behind ? o.opacity * 0.6 : o.opacity);  // behind the content: partly hidden by it
+    p.translate(img.width() / 2.0, img.height() / 2.0);
+    p.rotate(-o.angle);
+    if (!o.text.isEmpty()) {
+        QFont f = o.font;
+        f.setPixelSize(100);
+        const double w = QFontMetricsF(f).horizontalAdvance(o.text);
+        const double want = std::hypot(img.width(), img.height()) * o.relativeSize;
+        f.setPixelSize(std::max(4, int(100 * want / std::max(1.0, w))));
+        p.setFont(f);
+        p.setPen(o.color);
+        const QFontMetricsF fm(f);
+        p.drawText(QPointF(-fm.horizontalAdvance(o.text) / 2, fm.ascent() / 2 - fm.descent() / 2), o.text);
+    } else if (!o.image.isNull()) {
+        const double w = img.width() * o.relativeSize;
+        const QImage im = o.image.scaledToWidth(std::max(1, int(w)), Qt::SmoothTransformation);
+        p.drawImage(QPointF(-im.width() / 2.0, -im.height() / 2.0), im);
+    }
+    p.end();
+    m_preview->setPixmap(QPixmap::fromImage(img));
+}
+
+void WatermarkDialog::remember() const {
+    QSettings& st = Settings::instance().raw();
+    st.beginGroup(QStringLiteral("watermark"));
+    st.setValue(QStringLiteral("text"), m_text->text());
+    st.setValue(QStringLiteral("image"), m_imagePath->text());
+    st.setValue(QStringLiteral("imageMode"), m_imageMode->isChecked());
+    st.setValue(QStringLiteral("font"), m_font->currentFont().family());
+    st.setValue(QStringLiteral("color"), m_color->color().name());
+    st.setValue(QStringLiteral("opacity"), m_opacity->value());
+    st.setValue(QStringLiteral("angle"), m_angle->value());
+    st.setValue(QStringLiteral("size"), m_size->value());
+    st.setValue(QStringLiteral("behind"), m_behind->isChecked());
+    st.endGroup();
 }
 
 tools::WatermarkOptions WatermarkDialog::options() const {
@@ -866,15 +949,49 @@ int InsertBlankDialog::count() const { return m_count->value(); }
 
 // ============================================================ about
 void showAbout(QWidget* parent) {
-    QMessageBox box(parent);
-    box.setWindowTitle(QDialog::tr("About Yeria"));
-    box.setIconPixmap(Icons::appIcon().pixmap(64, 64));
-    box.setTextFormat(Qt::RichText);
-    box.setText(QDialog::tr("<h2>Yeria %1</h2><p>A free, open source PDF editor.</p>"
-                            "<p>Built with PDFium (BSD), qpdf %2 (Apache 2.0), Qt %3 (LGPL) and Tabler Icons (MIT).</p>"
-                            "<p>License: GNU GPL v3 or later.</p>")
-                    .arg(YERIA_VERSION, qpdftools::version(), QString::fromLatin1(qVersion())));
-    box.exec();
+    QDialog dlg(parent);
+    dlg.setWindowTitle(QDialog::tr("About Yeria"));
+    auto* lay = new QVBoxLayout(&dlg);
+    auto* tabs = new QTabWidget(&dlg);
+    // ---- about, with the dedication
+    auto* about = new QWidget(tabs);
+    auto* al = new QVBoxLayout(about);
+    auto* head = new QHBoxLayout;
+    auto* icon = new QLabel(about);
+    icon->setPixmap(Icons::appIcon().pixmap(72, 72));
+    auto* title = new QLabel(QDialog::tr("<h2>Yeria %1</h2><p>A free PDF editor, made for Hebrew from the start.</p>").arg(YERIA_VERSION), about);
+    title->setTextFormat(Qt::RichText);
+    head->addWidget(icon);
+    head->addWidget(title, 1);
+    al->addLayout(head);
+    auto* dedication = new QLabel(about);
+    dedication->setTextFormat(Qt::RichText);
+    dedication->setWordWrap(true);
+    dedication->setAlignment(Qt::AlignCenter);
+    dedication->setText(QDialog::tr("<p style='font-size:15pt'><b>Dedicated to the people of Israel</b></p>"
+                                    "<p style='font-size:12pt'>and to the one who dreamed of it and pushed for it to be simple, "
+                                    "readable and kind to everyone who works with documents.</p>"));
+    dedication->setFrameShape(QFrame::StyledPanel);
+    dedication->setMargin(16);
+    al->addWidget(dedication);
+    al->addStretch();
+    tabs->addTab(about, QDialog::tr("About"));
+    // ---- licences
+    auto* lic = new QLabel(tabs);
+    lic->setTextFormat(Qt::RichText);
+    lic->setWordWrap(true);
+    lic->setAlignment(Qt::AlignTop | Qt::AlignLeading);
+    lic->setMargin(12);
+    lic->setText(QDialog::tr("<p>Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).</p>"
+                             "<p>License: GNU GPL v3 or later.</p>")
+                     .arg(qpdftools::version(), QString::fromLatin1(qVersion())));
+    tabs->addTab(lic, QDialog::tr("Licences"));
+    lay->addWidget(tabs);
+    auto* box = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
+    QObject::connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    lay->addWidget(box);
+    dlg.resize(520, 380);
+    dlg.exec();
 }
 
 // ===================================================================== FieldDialog

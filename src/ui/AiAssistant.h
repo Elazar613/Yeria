@@ -39,6 +39,11 @@ private:
     QString m_history;
     std::function<QString()> m_selection;
     QByteArray m_buffer;
+    // Ollama is started when it is not running, and a question asked meanwhile waits for it
+    bool startOllama();
+    int m_startTries = 0;
+    QString m_pending;
+    bool m_pendingDoc = false;
 };
 
 }  // namespace yeria

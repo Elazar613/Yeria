@@ -14,6 +14,7 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPageSize>
@@ -53,12 +54,15 @@ QString imageLayerTag() { return QStringLiteral("{\"kind\":\"image\"}"); }
 
 bool isTextLayer(const QString& layer) {
     if (layer.isEmpty()) return false;
-    return QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("kind")).toString() != QLatin1String("image");
+    const QString kind = QJsonDocument::fromJson(layer.toUtf8()).object().value(QStringLiteral("kind")).toString();
+    return kind != QLatin1String("image") && kind != QLatin1String("line");
 }
 
 bool decodeTextStyle(const QString& data, TextStyle* st) {
     const QJsonObject o = QJsonDocument::fromJson(data.toUtf8()).object();
-    if (o.isEmpty() || o.value(QStringLiteral("kind")).toString() == QLatin1String("image")) return false;
+    if (o.isEmpty() || o.value(QStringLiteral("kind")).toString() == QLatin1String("image") ||
+        o.value(QStringLiteral("kind")).toString() == QLatin1String("line"))
+        return false;
     st->font.fromString(o.value(QStringLiteral("font")).toString());
     st->color = QColor::fromString(o.value(QStringLiteral("color")).toString());
     st->background = QColor::fromString(o.value(QStringLiteral("background")).toString());
@@ -216,7 +220,56 @@ bool addImage(PdfDocument& doc, int page, const QRectF& viewRect, const QImage& 
     return doc.addTextLayer(page, viewRect, pdf, QString(), imageLayerTag(), -1, tr("Add image")) >= 0;
 }
 
+int addLineLayer(PdfDocument& doc, int page, const LineShape& ln, int replace) {
+    const double pad = ln.width * 4 + 6;
+    const QRectF bounds = QRectF(ln.a, ln.b).normalized().adjusted(-pad, -pad, pad, pad);
+    const QPointF la = ln.a - bounds.topLeft(), lb = ln.b - bounds.topLeft();
+    StampItem it;
+    it.page = page;
+    it.viewRect = bounds;
+    it.paint = [=](QPainter& p, const QSizeF&) {
+        p.setPen(QPen(ln.color, ln.width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(la, lb);
+        if (ln.arrow) {
+            const double ang = std::atan2(lb.y() - la.y(), lb.x() - la.x());
+            const double len = 6 + ln.width * 3;
+            const QPointF p1 = lb - QPointF(std::cos(ang - 0.45) * len, std::sin(ang - 0.45) * len);
+            const QPointF p2 = lb - QPointF(std::cos(ang + 0.45) * len, std::sin(ang + 0.45) * len);
+            p.setBrush(ln.color);
+            p.drawPolygon(QPolygonF({lb, p1, p2}));
+        }
+    };
+    const QByteArray pdf = paintToPdf({it});
+    if (pdf.isEmpty()) return -1;
+    // the ends as parts of the box, so they follow when the layer is moved or stretched
+    QJsonObject o;
+    o[QStringLiteral("kind")] = QStringLiteral("line");
+    o[QStringLiteral("a")] = QJsonArray{la.x() / bounds.width(), la.y() / bounds.height()};
+    o[QStringLiteral("b")] = QJsonArray{lb.x() / bounds.width(), lb.y() / bounds.height()};
+    o[QStringLiteral("color")] = ln.color.name(QColor::HexArgb);
+    o[QStringLiteral("width")] = ln.width;
+    o[QStringLiteral("arrow")] = ln.arrow;
+    return doc.addTextLayer(page, bounds, pdf, QString(), QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)), replace,
+                            replace >= 0 ? tr("Change line") : ln.arrow ? tr("Add arrow") : tr("Add line"));
+}
+
+bool decodeLineLayer(const QString& layer, const QRectF& rect, LineShape* ln) {
+    const QJsonObject o = QJsonDocument::fromJson(layer.toUtf8()).object();
+    if (o.value(QStringLiteral("kind")).toString() != QLatin1String("line")) return false;
+    const QJsonArray a = o.value(QStringLiteral("a")).toArray(), b = o.value(QStringLiteral("b")).toArray();
+    ln->a = rect.topLeft() + QPointF(a.at(0).toDouble() * rect.width(), a.at(1).toDouble() * rect.height());
+    ln->b = rect.topLeft() + QPointF(b.at(0).toDouble() * rect.width(), b.at(1).toDouble() * rect.height());
+    ln->color = QColor::fromString(o.value(QStringLiteral("color")).toString());
+    ln->width = o.value(QStringLiteral("width")).toDouble(2);
+    ln->arrow = o.value(QStringLiteral("arrow")).toBool();
+    return true;
+}
+
 bool addLine(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow) {
+    return addLineLayer(doc, page, {a, b, color, width, arrow}) >= 0;
+}
+
+[[maybe_unused]] static bool addLineStamped(PdfDocument& doc, int page, QPointF a, QPointF b, const QColor& color, double width, bool arrow) {
     double pad = width * 4 + 6;
     QRectF bounds = QRectF(a, b).normalized().adjusted(-pad, -pad, pad, pad);
     QPointF la = a - bounds.topLeft(), lb = b - bounds.topLeft();

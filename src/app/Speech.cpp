@@ -121,6 +121,7 @@ QString Speech::voiceName(const QString& lang) {
 bool Speech::speak(const QString& text) {
 #ifdef _WIN32
     if (!init()) return false;
+    if (m_paused) resume();
     const QString lang = textLanguage(text);
     ISpObjectToken* t = d->tokens.value(lang, d->tokens.value(QStringLiteral("en")));
     if (t && d->current != lang) {
@@ -136,6 +137,7 @@ bool Speech::speak(const QString& text) {
 }
 
 void Speech::stop() {
+    if (m_paused) resume();
 #ifdef _WIN32
     if (d && d->voice) d->voice->Speak(nullptr, SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
 #endif
@@ -148,6 +150,27 @@ bool Speech::isSpeaking() {
 #else
     return false;
 #endif
+}
+
+void Speech::setVolume(int volume) {
+#ifdef _WIN32
+    if (init()) d->voice->SetVolume(USHORT(std::clamp(volume, 0, 100)));
+#else
+    Q_UNUSED(volume);
+#endif
+}
+
+void Speech::pause() {
+#ifdef _WIN32
+    if (!m_paused && init() && SUCCEEDED(d->voice->Pause())) m_paused = true;
+#endif
+}
+
+void Speech::resume() {
+#ifdef _WIN32
+    if (m_paused && d && d->voice) d->voice->Resume();
+#endif
+    m_paused = false;
 }
 
 void Speech::setRate(int rate) {

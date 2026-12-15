@@ -5,6 +5,11 @@
 #include "core/PdfDocument.h"
 
 #include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTimer>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -113,10 +118,26 @@ void AiAssistant::refreshModels() {
         QString keep = m_model->currentText();
         m_model->clear();
         if (r->error() != QNetworkReply::NoError) {
-            m_model->addItem(tr("Ollama is not running"));
             m_model->setEnabled(false);
+            // not running: start it (it takes some seconds), and look again
+            if (m_startTries < 8 && (m_startTries > 0 || startOllama())) {
+                ++m_startTries;
+                m_model->addItem(tr("Starting Ollama..."));
+                QTimer::singleShot(2500, this, &AiAssistant::refreshModels);
+                return;
+            }
+            m_model->addItem(tr("Ollama is not running"));
+            if (!m_pending.isEmpty()) {
+                appendMessage(tr("Assistant"),
+                              tr("The assistant works with Ollama, a free program that runs AI on this computer (nothing is sent out). "
+                                 "Install it from ollama.com, then a model, for example: ollama pull gemma3. "
+                                 "Or connect Claude or another AI program: Tools > Connect AI programs."));
+                m_pending.clear();
+            }
+            m_startTries = 0;
             return;
         }
+        m_startTries = 0;
         m_model->setEnabled(true);
         const auto models = QJsonDocument::fromJson(r->readAll()).object().value("models").toArray();
         for (const auto& m : models) {
@@ -137,7 +158,31 @@ void AiAssistant::refreshModels() {
             }
         }
         if (idx >= 0) m_model->setCurrentIndex(idx);
+        if (!m_pending.isEmpty()) {  // the question that waited for Ollama
+            const QString q = m_pending;
+            m_pending.clear();
+            ask(q, m_pendingDoc);
+        }
     });
+}
+
+bool AiAssistant::startOllama() {
+    // Ollama's own tray program starts the server without a window
+    const QString tray = QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("Programs/Ollama/ollama app.exe"));
+    if (QFileInfo::exists(tray) && QProcess::startDetached(tray, {})) return true;
+    QString exe = QStandardPaths::findExecutable(QStringLiteral("ollama"));
+    if (exe.isEmpty()) {
+        const QString local = QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("Programs/Ollama/ollama.exe"));
+        if (QFileInfo::exists(local)) exe = local;
+    }
+    if (exe.isEmpty()) return false;
+    QProcess p;
+    p.setProgram(exe);
+    p.setArguments({QStringLiteral("serve")});
+#ifdef Q_OS_WIN
+    p.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; });  // CREATE_NO_WINDOW
+#endif
+    return p.startDetached();
 }
 
 QString AiAssistant::documentText(int maxChars) const {
@@ -156,7 +201,10 @@ void AiAssistant::appendMessage(const QString& who, const QString& text) {
 
 void AiAssistant::ask(const QString& question, bool includeDocument) {
     if (!m_model->isEnabled() || m_model->currentText().isEmpty()) {
-        appendMessage(tr("Assistant"), tr("Start Ollama and install a model first (for example: ollama pull qwen2.5)."));
+        // the answer comes once Ollama is up (it is started if needed)
+        if (m_pending.isEmpty()) appendMessage(tr("Assistant"), tr("One moment, getting the assistant ready..."));
+        m_pending = question;
+        m_pendingDoc = includeDocument;
         refreshModels();
         return;
     }
@@ -207,7 +255,9 @@ void AiAssistant::ask(const QString& question, bool includeDocument) {
     });
     connect(m_reply, &QNetworkReply::finished, this, [this] {
         if (m_reply->error() != QNetworkReply::NoError && m_reply->error() != QNetworkReply::OperationCanceledError)
-            appendMessage(tr("Assistant"), tr("Error: %1").arg(m_reply->errorString()));
+            appendMessage(tr("Assistant"), m_reply->error() == QNetworkReply::ConnectionRefusedError
+                                               ? tr("Ollama stopped. Ask again and it will be started.")
+                                               : tr("Error: %1").arg(m_reply->errorString()));
         m_history += m_answer + "\n";
         m_reply->deleteLater();
         m_send->setEnabled(true);

@@ -29,6 +29,7 @@
 #include <QHash>
 #include <cstdio>
 #include <QApplication>
+#include <QGridLayout>
 #include <cmath>
 #include <QSlider>
 #include <QDateTime>
@@ -759,7 +760,7 @@ void MainWindow::createMenus() {
         addin->setText(wordaddin::isInstalled() ? tr("Remove the Word add-in...") : tr("Install the Word add-in..."));
         addin->setEnabled(wordaddin::wordBitness() != 0);
     });
-    QAction* mcp = act("link", tr("Connect to Claude / AI agents (MCP)..."));
+    QAction* mcp = act("link", tr("Connect AI programs (Claude, Gemini, Cursor)..."));
     connect(mcp, &QAction::triggered, this, &MainWindow::mcpSetup);
     tools->addAction(mcp);
     QMenu* lang = tools->addMenu(Icons::get("language"), QStringLiteral("Language / שפה / Язык"));
@@ -942,7 +943,7 @@ void MainWindow::updateActions() {
         m_pageSpin->setRange(1, std::max(1, count));
         m_pageSpin->setValue(page + 1);
     }
-    m_pageCountLabel->setText(QStringLiteral(" / %1 ").arg(count));
+    m_pageCountLabel->setText(QStringLiteral(" ") + tr("of %1", "page number of pages").arg(count) + QStringLiteral(" "));
     m_pageLabel->setText(tr("Page %1 of %2").arg(page + 1).arg(count));
     QString z = QStringLiteral("%1%").arg(qRound(t->view()->zoom() * 100));
     m_zoomLabel->setText(z);
@@ -1473,61 +1474,150 @@ void MainWindow::preferences() {
 }
 
 void MainWindow::mcpSetup() {
-    QString cli = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/yeria-cli.exe");
-    QString docs = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
-    QString desktop = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
-    QString downloads = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
-    QJsonObject server{{"command", cli}, {"args", QJsonArray{"mcp", "--root", docs, "--root", desktop, "--root", downloads}}};
-    QJsonObject snippet{{"mcpServers", QJsonObject{{"yeria", server}}}};
-    QDialog d(this);
-    d.setWindowTitle(tr("Connect AI agents (MCP)"));
-    auto* lay = new QVBoxLayout(&d);
-    auto* info = new QLabel(tr("Yeria includes an MCP server, so AI assistants such as Claude Desktop or Claude Code can work with your PDFs "
-                               "(read, search, merge, split, protect, OCR, redact...). For security it can only access the folders listed "
-                               "below, never changes your original files, and cannot sign documents in your name."), &d);
-    info->setWordWrap(true);
-    lay->addWidget(info);
-    auto* text = new QPlainTextEdit(QString::fromUtf8(QJsonDocument(snippet).toJson()), &d);
-    text->setLayoutDirection(Qt::LeftToRight);
-    text->setReadOnly(true);
-    lay->addWidget(text);
-    auto* cmd = new QLabel(tr("Claude Code: <code>claude mcp add yeria -- \"%1\" mcp --root \"%2\"</code>").arg(cli.toHtmlEscaped(), docs.toHtmlEscaped()), &d);
-    cmd->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    cmd->setWordWrap(true);
-    lay->addWidget(cmd);
-    auto* bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
-    auto* copy = bb->addButton(tr("Copy"), QDialogButtonBox::ActionRole);
-    auto* install = bb->addButton(tr("Add to Claude Desktop"), QDialogButtonBox::ActionRole);
-    connect(copy, &QPushButton::clicked, &d, [text] { QApplication::clipboard()->setText(text->toPlainText()); });
-    connect(install, &QPushButton::clicked, &d, [&] {
-        QString cfgPath = QDir(qEnvironmentVariable("APPDATA")).filePath("Claude/claude_desktop_config.json");
+    const QString cli = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/yeria-cli.exe");
+    const QString docs = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    const QString desktop = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    const QString downloads = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    const QJsonObject server{{"command", cli}, {"args", QJsonArray{"mcp", "--root", docs, "--root", desktop, "--root", downloads}}};
+    const QJsonObject snippet{{"mcpServers", QJsonObject{{"yeria", server}}}};
+    const QString home = QDir::homePath();
+    const QString appData = qEnvironmentVariable("APPDATA");
+
+    // the AI programs that take Yeria the same way (an "mcpServers" list in their settings file)
+    struct App {
+        QString name, config, folder;  // folder: exists when the program is installed
+    };
+    QString claudeDesktop = QDir(appData).filePath("Claude/claude_desktop_config.json");
+    {  // Claude from the Microsoft Store keeps its settings in its own package folder
+        QDir pk(QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath("Packages"));
+        const QStringList store = pk.entryList({"Claude_*"}, QDir::Dirs);
+        if (!QFileInfo::exists(QFileInfo(claudeDesktop).absolutePath()) && !store.isEmpty())
+            claudeDesktop = pk.filePath(store.first() + "/LocalCache/Roaming/Claude/claude_desktop_config.json");
+    }
+    const QVector<App> apps = {
+        {QStringLiteral("Claude Desktop"), claudeDesktop, QFileInfo(claudeDesktop).absolutePath()},
+        {QStringLiteral("Google Antigravity"), QDir(home).filePath(".gemini/antigravity/mcp_config.json"), QDir(home).filePath(".gemini/antigravity")},
+        {QStringLiteral("Gemini CLI"), QDir(home).filePath(".gemini/settings.json"), QDir(home).filePath(".gemini")},
+        {QStringLiteral("Cursor"), QDir(home).filePath(".cursor/mcp.json"), QDir(home).filePath(".cursor")},
+        {QStringLiteral("Windsurf"), QDir(home).filePath(".codeium/windsurf/mcp_config.json"), QDir(home).filePath(".codeium/windsurf")},
+    };
+    auto readCfg = [](const QString& path, QJsonObject* cfg) {
+        QFile f(path);
+        if (!f.exists()) return true;
+        if (!f.open(QIODevice::ReadOnly)) return false;
+        const QByteArray bytes = f.readAll();
+        if (bytes.trimmed().isEmpty()) return true;
+        QJsonParseError pe;
+        const QJsonDocument jd = QJsonDocument::fromJson(bytes, &pe);
+        if (pe.error != QJsonParseError::NoError || !jd.isObject()) return false;
+        *cfg = jd.object();
+        return true;
+    };
+    auto connected = [&](const QString& path) {
         QJsonObject cfg;
-        QFile f(cfgPath);
-        if (f.open(QIODevice::ReadOnly)) {
-            QJsonParseError pe;
-            QJsonDocument jd = QJsonDocument::fromJson(f.readAll(), &pe);
-            f.close();
-            if (pe.error != QJsonParseError::NoError) {
-                QMessageBox::warning(&d, d.windowTitle(), tr("The Claude Desktop configuration file is not valid JSON; please edit it manually:\n%1").arg(cfgPath));
+        return readCfg(path, &cfg) && cfg.value("mcpServers").toObject().contains("yeria");
+    };
+
+    QDialog d(this);
+    d.setWindowTitle(tr("Connect AI programs to Yeria"));
+    auto* lay = new QVBoxLayout(&d);
+    auto* info = new QLabel(tr("<p><b>What is this?</b> AI programs such as Claude, Gemini (Antigravity) or Cursor can read, search, "
+                               "merge, split, sign-check and convert your PDFs with Yeria's tools, when you ask them to.</p>"
+                               "<p>Click <b>Connect</b> next to your program, then close it and open it again. That is all: nothing has to "
+                               "keep running, the AI program opens Yeria by itself when it needs it.</p>"
+                               "<p>For safety Yeria only reaches your Documents, Desktop and Downloads folders, never changes the original "
+                               "files, and cannot sign in your name.</p>"),
+                            &d);
+    info->setWordWrap(true);
+    info->setTextFormat(Qt::RichText);
+    lay->addWidget(info);
+    auto* grid = new QGridLayout;
+    lay->addLayout(grid);
+    int row = 0;
+    for (const App& app : apps) {
+        auto* name = new QLabel(QStringLiteral("<b>%1</b>").arg(app.name), &d);
+        auto* state = new QLabel(&d);
+        auto* btn = new QPushButton(&d);
+        btn->setMinimumHeight(30);
+        auto refresh = [=] {
+            const bool installed = QFileInfo::exists(app.folder);
+            const bool on = connected(app.config);
+            state->setText(on ? tr("Connected") : installed ? tr("Installed, not connected") : tr("Not installed on this computer"));
+            btn->setText(on ? tr("Disconnect") : tr("Connect"));
+            btn->setEnabled(installed || on);
+        };
+        refresh();
+        connect(btn, &QPushButton::clicked, &d, [=, &d] {
+            QJsonObject cfg;
+            if (!readCfg(app.config, &cfg)) {
+                QMessageBox::warning(&d, d.windowTitle(), tr("The settings file of %1 could not be read, so it was not changed:\n%2").arg(app.name, shownPath(app.config)));
                 return;
             }
-            cfg = jd.object();
-        }
-        if (QMessageBox::question(&d, d.windowTitle(), tr("Add Yeria to %1?").arg(shownPath(cfgPath))) != QMessageBox::Yes) return;
-        QJsonObject servers = cfg.value("mcpServers").toObject();
-        servers["yeria"] = server;
-        cfg["mcpServers"] = servers;
-        QDir().mkpath(QFileInfo(cfgPath).absolutePath());
-        QSaveFile out(cfgPath);
-        QByteArray bytes = QJsonDocument(cfg).toJson();
-        if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())
-            QMessageBox::information(&d, d.windowTitle(), tr("Done. Restart Claude Desktop to use Yeria."));
-        else
-            QMessageBox::warning(&d, d.windowTitle(), out.errorString());
-    });
+            QJsonObject servers = cfg.value("mcpServers").toObject();
+            const bool on = servers.contains("yeria");
+            if (on) servers.remove("yeria");
+            else servers["yeria"] = server;
+            cfg["mcpServers"] = servers;
+            QDir().mkpath(QFileInfo(app.config).absolutePath());
+            QSaveFile out(app.config);
+            const QByteArray bytes = QJsonDocument(cfg).toJson();
+            if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())
+                QMessageBox::information(&d, d.windowTitle(), on ? tr("%1 is no longer connected to Yeria.").arg(app.name)
+                                                                 : tr("Done. Close %1 and open it again; then ask it, for example: \"merge the PDFs in my Downloads folder\".").arg(app.name));
+            else
+                QMessageBox::warning(&d, d.windowTitle(), out.errorString());
+            refresh();
+        });
+        grid->addWidget(name, row, 0);
+        grid->addWidget(state, row, 1);
+        grid->addWidget(btn, row, 2);
+        ++row;
+    }
+    // Claude Code takes it with a command of its own
+    {
+        const QString claude = QStandardPaths::findExecutable(QStringLiteral("claude"));
+        auto* name = new QLabel(QStringLiteral("<b>Claude Code</b>"), &d);
+        auto* state = new QLabel(claude.isEmpty() ? tr("Not installed on this computer") : tr("Installed"), &d);
+        auto* btn = new QPushButton(tr("Connect"), &d);
+        btn->setMinimumHeight(30);
+        btn->setEnabled(!claude.isEmpty());
+        connect(btn, &QPushButton::clicked, &d, [=, &d] {
+            QProcess pr;
+            pr.start(claude, {"mcp", "add", "--scope", "user", "yeria", "--", cli, "mcp", "--root", docs, "--root", desktop, "--root", downloads});
+            const bool ok = pr.waitForFinished(30000) && pr.exitCode() == 0;
+            if (ok) state->setText(tr("Connected"));
+            QMessageBox::information(&d, d.windowTitle(), ok ? tr("Done. Claude Code can use Yeria in new sessions.")
+                                                             : tr("Claude Code did not take it:\n%1").arg(QString::fromLocal8Bit(pr.readAllStandardError() + pr.readAllStandardOutput()).trimmed()));
+        });
+        grid->addWidget(name, row, 0);
+        grid->addWidget(state, row, 1);
+        grid->addWidget(btn, row, 2);
+    }
+    // the details, for another program or for people who know
+    auto* more = new QPushButton(tr("Technical details (for another program)"), &d);
+    more->setCheckable(true);
+    more->setFlat(true);
+    lay->addWidget(more, 0, Qt::AlignLeading);
+    auto* details = new QWidget(&d);
+    auto* dl = new QVBoxLayout(details);
+    dl->setContentsMargins(0, 0, 0, 0);
+    auto* expl = new QLabel(tr("Programs that take MCP servers need these lines in their settings (\"mcpServers\"):"), details);
+    expl->setWordWrap(true);
+    dl->addWidget(expl);
+    auto* text = new QPlainTextEdit(QString::fromUtf8(QJsonDocument(snippet).toJson()), details);
+    text->setLayoutDirection(Qt::LeftToRight);
+    text->setReadOnly(true);
+    dl->addWidget(text);
+    auto* copy = new QPushButton(tr("Copy"), details);
+    connect(copy, &QPushButton::clicked, &d, [text] { QApplication::clipboard()->setText(text->toPlainText()); });
+    dl->addWidget(copy, 0, Qt::AlignLeading);
+    details->hide();
+    connect(more, &QPushButton::toggled, details, &QWidget::setVisible);
+    lay->addWidget(details);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
     connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
     lay->addWidget(bb);
-    d.resize(640, 420);
+    d.resize(640, 460);
     d.exec();
 }
 
