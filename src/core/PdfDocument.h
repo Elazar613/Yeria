@@ -179,6 +179,9 @@ public:
     bool formKeyDown(int page, int vkey, int modifiers);
     bool formKeyUp(int page, int vkey, int modifiers);
     bool formChar(int page, uint ch, int modifiers);
+    // Tab in a form: the next (or previous) field in reading order, on this page or the next ones.
+    // Returns the page of the field that has the focus now (-1: there are no fields); `rect` gets it.
+    int focusNextField(bool forward, QRectF* rect = nullptr);
     bool formHasFocus() const;
     void formKillFocus();
     // ---- filling forms without a window (tools, automation)
@@ -294,6 +297,8 @@ private:
     QByteArray m_password;
     QString m_author;
     bool m_modified = false;
+    bool m_formTyping = false;  // an undo step was taken for the typing in the focused field
+    int m_formRtl = -1;         // the fields are read right to left (-1: not known yet)
     int m_undoGroup = 0;
     QVector<QByteArray> m_undo, m_redo;
     QStringList m_undoLabels, m_redoLabels;

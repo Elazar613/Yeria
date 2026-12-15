@@ -61,7 +61,7 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
     if (m_style.font.pointSizeF() <= 0) m_style.font.setPointSizeF(12);
     // where the box stays while it grows: right-to-left text grows to the left
     m_fixedSide = growLeft >= 0;  // beside a label the side is known, whatever is typed (also numbers)
-    const bool rtl = m_fixedSide ? growLeft == 1 : text.isEmpty() ? QApplication::layoutDirection() == Qt::RightToLeft : text.isRightToLeft();
+    const bool rtl = m_fixedSide ? growLeft == 1 : tools::textDirection(m_style, text) == Qt::RightToLeft;
     if (newBox) {
         m_width = box.width() > 8 ? box.width() : 0;
         m_rtlAnchor = rtl && m_width == 0;
@@ -95,7 +95,7 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
         if (m_original.isNull() && m_width == 0 && !m_fixedSide) {
             const QString t = this->text();
             if (!t.isEmpty()) {
-                const bool rtl = t.isRightToLeft();
+                const bool rtl = tools::textDirection(m_style, t) == Qt::RightToLeft;
                 if (rtl != m_rtlAnchor) {
                     const QRectF r = boxRect();
                     m_rtlAnchor = rtl;
@@ -187,8 +187,24 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
         applyStyle();
         focus();
     });
-    for (QToolButton* b : {m_bold, m_italic, color, cover}) b->setMinimumSize(30, 28);
-    for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, color, cover}) lay->addWidget(w);
+    // the writing direction: right to left (Hebrew) unless chosen otherwise
+    auto* dir = new QToolButton(bar);
+    dir->setCheckable(true);
+    dir->setAccessibleName(tr("Writing direction"));
+    auto showDir = [this, dir] {
+        const bool rtl = tools::textDirection(m_style, this->text()) == Qt::RightToLeft;
+        dir->setText(rtl ? tr("Right to left") : tr("Left to right"));
+        dir->setToolTip(rtl ? tr("Writing right to left. Click to write left to right.") : tr("Writing left to right. Click to write right to left."));
+    };
+    showDir();
+    connect(dir, &QToolButton::clicked, this, [this, showDir] {
+        m_style.direction = tools::textDirection(m_style, this->text()) == Qt::RightToLeft ? Qt::LeftToRight : Qt::RightToLeft;
+        showDir();
+        applyStyle();
+        focus();
+    });
+    for (QToolButton* b : {m_bold, m_italic, color, cover, dir}) b->setMinimumSize(30, 28);
+    for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, color, cover, dir}) lay->addWidget(w);
     bar->adjustSize();
 
     connect(m_font, &QFontComboBox::currentFontChanged, this, [this](const QFont& f) {
@@ -239,8 +255,10 @@ void TextBoxEditor::applyStyle() {
     f.setPixelSize(std::max(4, int(std::lround(m_style.font.pointSizeF() * m_pxPerPt))));
     m_edit->setFont(f);
     QTextOption opt = m_edit->document()->defaultTextOption();
-    opt.setTextDirection(Qt::LayoutDirectionAuto);
-    opt.setAlignment(Qt::Alignment(int(m_style.align) & int(Qt::AlignHorizontal_Mask)));  // "leading" follows the language
+    const Qt::LayoutDirection dir = tools::textDirection(m_style, text());
+    opt.setTextDirection(dir);
+    m_edit->setLayoutDirection(dir);
+    opt.setAlignment(Qt::Alignment(int(m_style.align) & int(Qt::AlignHorizontal_Mask)));  // "leading" follows the direction
     m_edit->document()->setDefaultTextOption(opt);
     const QColor bg = m_style.background.alpha() > 0 ? m_style.background : QColor(255, 255, 255, 0);
     m_edit->setStyleSheet(QStringLiteral("QPlainTextEdit { background: %1; color: %2; border: 1px dashed palette(highlight); }")

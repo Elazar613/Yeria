@@ -23,7 +23,8 @@ class PdfView : public QAbstractScrollArea {
 public:
     enum class Tool {
         Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
-        Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField, EditText
+        Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField, EditText,
+        Whiteout  // covers with white, like correction fluid (a box that can be moved or deleted)
     };
     Q_ENUM(Tool)
     enum class ZoomMode { Custom, FitWidth, FitPage };
@@ -184,7 +185,7 @@ private:
     QHash<int, QVector<LinkInfo>> m_links;
     QTimer m_renderTimer;
 
-    Tool m_tool = Tool::Hand;
+    Tool m_tool = Tool::Select;  // an arrow, and a text cursor over text (as in Acrobat)
     QColor m_color = QColor(255, 220, 0);
     double m_strokeWidth = 2.0;
 

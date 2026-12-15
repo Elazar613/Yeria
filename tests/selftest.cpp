@@ -130,6 +130,16 @@ int main(int argc, char** argv) {
         const int again = tools::addTextBox(*doc, 0, second, QStringLiteral("טקסט חדש"), back, idx);
         check(again >= 0 && doc->annotations(0).size() == before + 1 && doc->annotations(0).value(again).contents == QStringLiteral("טקסט חדש"),
               "the text box is edited in place");
+        check(!doc->search(QStringLiteral("חדש"), false, false).isEmpty(), "search finds words typed in a text box");
+        {
+            tools::TextStyle ltr;
+            ltr.direction = Qt::LeftToRight;
+            tools::TextStyle back2;
+            const int li = tools::addTextBox(*doc, 0, QRectF(300, 600, 120, 30), QStringLiteral("abc"), ltr);
+            check(li >= 0 && tools::decodeTextStyle(doc->annotations(0).value(li).layer, &back2) && back2.direction == Qt::LeftToRight &&
+                      tools::TextStyle().direction == Qt::RightToLeft,
+                  "a text box keeps its writing direction (right to left unless chosen)");
+        }
         // a picture is a layer too: added, moved, described for screen readers
         {
             QImage pic(120, 60, QImage::Format_RGB32);
@@ -1119,6 +1129,25 @@ int main(int argc, char** argv) {
                         ticked = ticked || (fi.name == QStringLiteral("בקשה חדשה") && fi.checked);
                     }
                 check(typed == 2 && name && ticked, "fill the new form in Hebrew, tick a box, and keep it after saving");
+                // Tab goes from field to field in reading order (right to left, then down), and back
+                QStringList order;
+                for (int i = 0; i < 4; ++i) {
+                    QRectF r;
+                    const int pg = again ? again->focusNextField(true, &r) : -1;
+                    for (const auto& fi : again->formFields())
+                        if (pg >= 0 && fi.page == pg && fi.rect == r) order << fi.name;
+                }
+                QRectF r0;
+                if (again) again->focusNextField(false, &r0);
+                check(order.size() == 4 && order.removeDuplicates() == 0 && order.first() != order.last(),
+                      "Tab moves through the fields: " + order.join(QStringLiteral(" > ")));
+                // typing in a field is one undo step
+                if (again) {
+                    const bool before = again->canUndo();
+                    again->formChar(0, QChar(u'א').unicode(), 0);
+                    again->formChar(0, QChar(u'ב').unicode(), 0);
+                    check(!before && again->canUndo() && again->undoLabel().size() > 0, "typing in a field can be undone (Ctrl+Z)");
+                }
             }
         }
         // many files at once: the same tools, one file after another, the originals untouched

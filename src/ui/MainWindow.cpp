@@ -224,7 +224,10 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Arrow, "arrow-narrow-right", tr("Arrow"));
     toolAction(PdfView::Tool::Image, "photo", tr("Add image"));
     toolAction(PdfView::Tool::Signature, "certificate", tr("Sign with a digital ID"));
-    toolAction(PdfView::Tool::Redact, "eraser", tr("Mark for redaction"));
+    toolAction(PdfView::Tool::Redact, "redact", tr("Black out for good (redaction)"))
+        ->setToolTip(tr("Black out for good: mark what must not be seen; after \"Apply\" it is blacked out and removed from the file"));
+    toolAction(PdfView::Tool::Whiteout, "eraser", tr("Eraser (white-out)"))
+        ->setToolTip(tr("Eraser: drag over what to hide; it is covered with white, like correction fluid. Can be moved or deleted."));
     toolAction(PdfView::Tool::EditObjects, "pointer", tr("Edit objects (move/delete)"));
     toolAction(PdfView::Tool::EditText, "file-pencil", tr("Edit text"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_E))
         ->setToolTip(tr("Edit text: click a line of text on the page and type"));
@@ -232,7 +235,7 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Snapshot, "scan", tr("Snapshot"));
     toolAction(PdfView::Tool::FormField, "forms", tr("Add form field"))
         ->setToolTip(tr("Add form field: draw a box on the page. Click a field to delete it."));
-    m_toolActions[int(PdfView::Tool::Hand)]->setChecked(true);
+    m_toolActions[int(PdfView::Tool::Select)]->setChecked(true);
     // the everyday signature: drawn once, kept, placed with a click (no digital ID needed)
     m_mySignatureAct = act("signature", tr("My signature..."), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
     m_mySignatureAct->setToolTip(tr("My signature: place your handwritten signature on the page (Ctrl+Shift+G)"));
@@ -383,6 +386,7 @@ void MainWindow::createToolBar() {
     tb->addSeparator();
     tb->addAction(m_mySignatureAct);
     tb->addAction(m_stampAct);
+    tb->addAction(m_toolActions[int(PdfView::Tool::Whiteout)]);
     tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
     QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find));
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
@@ -499,6 +503,7 @@ void MainWindow::createMenus() {
     edit->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
     edit->addAction(editObj);
     edit->addAction(m_toolActions[int(PdfView::Tool::Snapshot)]);
+    edit->addAction(m_toolActions[int(PdfView::Tool::Whiteout)]);
     edit->addSeparator();
     QAction* prefs = act("settings", tr("&Preferences..."), QKeySequence(Qt::CTRL | Qt::Key_Comma));
     connect(prefs, &QAction::triggered, this, &MainWindow::preferences);
@@ -813,7 +818,7 @@ void MainWindow::createWelcome() {
         {"file-pencil", view, tr("Edit text"), tr("Change words and paragraphs in a PDF"),
          [this] { runOnPdf(tr("Edit text"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::EditText); }); }},
         {"signature", view, tr("Fill and sign"), tr("Fill in a form and add a signature"),
-         [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Hand); t->placeMySignature(); }); }},
+         [this] { runOnPdf(tr("Fill and sign"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::Select); t->placeMySignature(); }); }},
         {"file-text", convert, tr("PDF to Word"), tr("An editable Word document"),
          [this] { runOnPdf(tr("PDF to Word"), [this](DocumentTab*) { convertPdfToWord(); }); }},
         {"table-export", convert, tr("PDF tables to Excel"), tr("Tables become a spreadsheet you can calculate with"),

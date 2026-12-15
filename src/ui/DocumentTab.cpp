@@ -24,6 +24,8 @@
 #include "ui/StampDialog.h"
 
 #include <QApplication>
+#include <QDialog>
+#include <QStandardPaths>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QColorDialog>
@@ -1245,7 +1247,7 @@ void DocumentTab::sign(int page, const QRectF& rect) {
     emit titleChanged();
     m_signatures->verify();
     showSidebarPage(4);
-    m_view->setTool(PdfView::Tool::Hand);
+    m_view->setTool(PdfView::Tool::Select);
 }
 
 void DocumentTab::accessibilityCheck() {
@@ -1555,7 +1557,7 @@ void DocumentTab::onRequestImage(int page, QRectF rect) {
         }
         const int before = int(m_doc->annotations(page).size());
         tools::addImage(*m_doc, page, target, img);
-        m_view->setTool(PdfView::Tool::Hand);
+        m_view->setTool(PdfView::Tool::Select);
         const int idx = int(m_doc->annotations(page).size()) - 1;
         if (idx >= before) {
             if (!alt.isEmpty()) m_doc->setAnnotationContents(page, idx, alt);  // what a screen reader says
@@ -1579,7 +1581,7 @@ void DocumentTab::onRequestImage(int page, QRectF rect) {
     QRectF target(rect.center() - QPointF(s.width() / 2, s.height() / 2), s);
     const int before = int(m_doc->annotations(page).size());
     tools::addImage(*m_doc, page, target, img);
-    m_view->setTool(PdfView::Tool::Hand);
+    m_view->setTool(PdfView::Tool::Select);
     // selected, with its handles: it can be moved and sized right away
     if (int(m_doc->annotations(page).size()) > before) m_view->selectAnnotation(page, int(m_doc->annotations(page).size()) - 1);
 }
@@ -1833,7 +1835,7 @@ void DocumentTab::onRequestCrop(int page, QRectF rect) {
     else if (box.clickedButton() == all)
         for (int i = 0; i < m_doc->pageCount(); ++i) pages << i;
     if (!pages.isEmpty()) m_doc->setCropBox(pages, rect);
-    m_view->setTool(PdfView::Tool::Hand);
+    m_view->setTool(PdfView::Tool::Select);
 }
 
 void DocumentTab::onRequestSnapshot(int page, QRectF rect) {
@@ -1842,6 +1844,41 @@ void DocumentTab::onRequestSnapshot(int page, QRectF rect) {
     QImage part = img.copy(QRectF(rect.topLeft() * scale, rect.size() * scale).toRect());
     QApplication::clipboard()->setImage(part);
     emit statusMessage(tr("Snapshot copied to the clipboard"));
+    // show what was taken, and what can be done with it (a copy alone is easy to miss)
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Snapshot"));
+    auto* lay = new QVBoxLayout(&dlg);
+    auto* msg = new QLabel(tr("The picture of this area was copied. Paste it (Ctrl+V) into Word, an e-mail or a chat, "
+                              "or save it as a picture file."), &dlg);
+    msg->setWordWrap(true);
+    lay->addWidget(msg);
+    auto* pic = new QLabel(&dlg);
+    pic->setPixmap(QPixmap::fromImage(part.width() > 640 || part.height() > 420 ? part.scaled(640, 420, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                                                               : part));
+    pic->setAlignment(Qt::AlignCenter);
+    pic->setFrameShape(QFrame::Box);
+    pic->setAccessibleName(tr("The snapshot"));
+    lay->addWidget(pic);
+    auto* box = new QDialogButtonBox(&dlg);
+    QPushButton* saveBtn = box->addButton(tr("Save as picture..."), QDialogButtonBox::ActionRole);
+    box->addButton(QDialogButtonBox::Close);
+    lay->addWidget(box);
+    connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(saveBtn, &QPushButton::clicked, &dlg, [&] {
+        const QString base = QFileInfo(m_doc->filePath()).completeBaseName();
+        const QString path = QFileDialog::getSaveFileName(&dlg, tr("Save the snapshot"),
+                                                          QDir(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation))
+                                                              .filePath((base.isEmpty() ? tr("snapshot") : base) + QStringLiteral(".png")),
+                                                          tr("Pictures (*.png *.jpg)"));
+        if (path.isEmpty()) return;
+        if (part.save(path)) {
+            emit statusMessage(tr("Saved: %1").arg(QDir::toNativeSeparators(path)));
+            dlg.accept();
+        } else {
+            QMessageBox::warning(&dlg, tr("Snapshot"), tr("The picture could not be saved there."));
+        }
+    });
+    dlg.exec();
 }
 
 void DocumentTab::onAnnotationActivated(int page, int index) {

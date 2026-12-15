@@ -24,7 +24,11 @@ struct TextStyle {
     QColor border = Qt::transparent;
     Qt::Alignment align = Qt::AlignLeading | Qt::AlignTop;
     double opacity = 1.0;
+    // the writing direction: right to left unless chosen otherwise (Auto: by the letters, for old boxes)
+    Qt::LayoutDirection direction = Qt::RightToLeft;
 };
+// The direction a text box is written in.
+Qt::LayoutDirection textDirection(const TextStyle& st, const QString& text);
 
 // Adds text as a box above the page (an annotation layer) that can be moved, resized and edited
 // again; `replace` is the index of the text box it replaces, or -1. Returns the box's index.

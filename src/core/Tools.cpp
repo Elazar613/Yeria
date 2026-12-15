@@ -45,6 +45,7 @@ QString encodeTextStyle(const TextStyle& st) {
     o[QStringLiteral("border")] = st.border.name(QColor::HexArgb);
     o[QStringLiteral("align")] = int(st.align);
     o[QStringLiteral("opacity")] = st.opacity;
+    if (st.direction != Qt::LayoutDirectionAuto) o[QStringLiteral("dir")] = st.direction == Qt::RightToLeft ? QStringLiteral("rtl") : QStringLiteral("ltr");
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
 
@@ -64,7 +65,13 @@ bool decodeTextStyle(const QString& data, TextStyle* st) {
     st->border = QColor::fromString(o.value(QStringLiteral("border")).toString());
     st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
     st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
+    const QString dir = o.value(QStringLiteral("dir")).toString();
+    st->direction = dir == QLatin1String("rtl") ? Qt::RightToLeft : dir == QLatin1String("ltr") ? Qt::LeftToRight : Qt::LayoutDirectionAuto;
     return true;
+}
+
+Qt::LayoutDirection textDirection(const TextStyle& st, const QString& text) {
+    return st.direction == Qt::LayoutDirectionAuto ? directionOf(text) : st.direction;
 }
 
 double textBoxBaseline(const TextStyle& st) {
@@ -180,13 +187,13 @@ int addTextBox(PdfDocument& doc, int page, const QRectF& viewRect, const QString
             p.setPen(QPen(st.border, 0.75));
             p.drawRect(r.adjusted(0.4, 0.4, -0.4, -0.4));
         }
-        p.setLayoutDirection(directionOf(text));
+        p.setLayoutDirection(textDirection(st, text));
         p.setFont(stampFont(st.font, st.font.pointSizeF() > 0 ? st.font.pointSizeF() : 12));
         p.setPen(st.color);
         QTextOption opt(st.align);
         opt.setUseDesignMetrics(true);
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        opt.setTextDirection(directionOf(text));
+        opt.setTextDirection(textDirection(st, text));
         p.drawText(r.adjusted(2, 1, -2, -1), text, opt);
     };
     const QByteArray pdf = paintToPdf({it});

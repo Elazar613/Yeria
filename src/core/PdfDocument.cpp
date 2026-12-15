@@ -562,8 +562,7 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
         FPDF_TEXTPAGE tp = m_core->textPage(p);
         if (!tp) continue;
         FPDF_SCHHANDLE sh = FPDFText_FindStart(tp, wide(query), flags, 0);
-        if (!sh) continue;
-        while (FPDFText_FindNext(sh)) {
+        while (sh && FPDFText_FindNext(sh)) {
             SearchHit h;
             h.page = p;
             h.charIndex = FPDFText_GetSchResultIndex(sh);
@@ -572,7 +571,19 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
             hits.push_back(std::move(h));
             if (hits.size() > 100000) break;
         }
-        FPDFText_FindClose(sh);
+        if (sh) FPDFText_FindClose(sh);
+        // the words of text boxes, notes and comments are found too (they are not page text)
+        for (const AnnotInfo& a : annotations(p)) {
+            if (a.contents.isEmpty() || a.subtype == FPDF_ANNOT_WIDGET || a.subtype == FPDF_ANNOT_LINK) continue;
+            if (a.layer == QStringLiteral("{\"kind\":\"image\"}")) continue;  // a picture's description
+            if (a.contents.contains(query, matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive)) {
+                SearchHit h;
+                h.page = p;
+                h.charIndex = -1;  // not in the page text
+                h.rects = {a.rect};
+                hits.push_back(std::move(h));
+            }
+        }
         // keep memory low on big documents: release text pages that are not displayed
         if (onlyPage < 0 && m_core->textPages.size() > 32) m_core->closePage(p);
     }
@@ -581,6 +592,15 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
 
 // ===================================================================== forms
 bool PdfDocument::formMouseDown(int page, QPointF v, int mods) {
+    // a click into another field: its typing is an undo step of its own; a click on a check box,
+    // a choice or a list changes it straight away
+    m_formTyping = false;
+    const int type = formFieldTypeAt(page, v);
+    if (type == FPDF_FORMFIELD_CHECKBOX || type == FPDF_FORMFIELD_RADIOBUTTON || type == FPDF_FORMFIELD_COMBOBOX ||
+        type == FPDF_FORMFIELD_LISTBOX) {
+        checkpoint(tr("Fill in the form"));
+        m_formTyping = true;
+    }
     YERIA_PDFIUM_LOCK;
     if (!m_core->form) return false;
     FPDF_PAGE p = m_core->page(page);
@@ -623,6 +643,10 @@ bool PdfDocument::formKeyUp(int page, int vkey, int mods) {
 }
 
 bool PdfDocument::formChar(int page, uint ch, int mods) {
+    if (!m_formTyping && formHasFocus()) {  // Ctrl+Z takes back what was typed in this field
+        checkpoint(tr("Fill in the form"));
+        m_formTyping = true;
+    }
     YERIA_PDFIUM_LOCK;
     if (!m_core->form) return false;
     return FORM_OnChar(m_core->form, m_core->page(page), int(ch), mods);
@@ -638,7 +662,61 @@ bool PdfDocument::formHasFocus() const {
     return has;
 }
 
+int PdfDocument::focusNextField(bool forward, QRectF* rectOut) {
+    QVector<FormFieldInfo> fields = formFields();
+    fields.erase(std::remove_if(fields.begin(), fields.end(), [](const FormFieldInfo& f) { return f.rect.width() < 1 || f.rect.height() < 1; }),
+                 fields.end());
+    if (fields.isEmpty()) return -1;
+    if (m_formRtl < 0) {  // which way the form is read: by the letters of its first page
+        const QString t = pageText(fields.first().page);
+        int he = 0, latin = 0;
+        for (QChar c : t) {
+            if (c.unicode() >= 0x0590 && c.unicode() <= 0x05FF) ++he;
+            else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ++latin;
+        }
+        m_formRtl = he >= latin ? 1 : 0;
+    }
+    const bool rtl = m_formRtl == 1;
+    // reading order: page, row (fields whose middles are at about the same height), then across
+    std::sort(fields.begin(), fields.end(), [rtl](const FormFieldInfo& a, const FormFieldInfo& b) {
+        if (a.page != b.page) return a.page < b.page;
+        const double tol = std::min(a.rect.height(), b.rect.height()) * 0.6;
+        if (std::abs(a.rect.center().y() - b.rect.center().y()) > tol) return a.rect.center().y() < b.rect.center().y();
+        return rtl ? a.rect.center().x() > b.rect.center().x() : a.rect.center().x() < b.rect.center().x();
+    });
+    int at = -1;
+    {
+        YERIA_PDFIUM_LOCK;
+        int focusPage = -1;
+        FPDF_ANNOTATION a = nullptr;
+        if (m_core->form && FORM_GetFocusedAnnot(m_core->form, &focusPage, &a) && a) {
+            FPDF_PAGE p = m_core->page(focusPage);
+            const int idx = p ? FPDFPage_GetAnnotIndex(p, a) : -1;
+            for (int i = 0; i < fields.size(); ++i)
+                if (fields[i].page == focusPage && fields[i].annotIndex == idx) at = i;
+        }
+        if (a) FPDFPage_CloseAnnot(a);
+    }
+    const int n = int(fields.size());
+    const int next = at < 0 ? (forward ? 0 : n - 1) : (at + (forward ? 1 : n - 1)) % n;
+    const FormFieldInfo& f = fields[next];
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = m_core->page(f.page);
+        FPDF_ANNOTATION a = p ? FPDFPage_GetAnnot(p, f.annotIndex) : nullptr;
+        if (!a) return -1;
+        FORM_ForceToKillFocus(m_core->form);
+        FORM_SetFocusedAnnot(m_core->form, a);
+        FPDFPage_CloseAnnot(a);
+    }
+    m_formTyping = false;
+    if (rectOut) *rectOut = f.rect;
+    emit pageChanged(f.page);
+    return f.page;
+}
+
 void PdfDocument::formKillFocus() {
+    m_formTyping = false;
     YERIA_PDFIUM_LOCK;
     if (m_core->form) FORM_ForceToKillFocus(m_core->form);
 }

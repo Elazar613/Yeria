@@ -934,8 +934,9 @@ void PdfView::changeEvent(QEvent* e) {
 }
 
 bool PdfView::focusNextPrevChild(bool next) {
-    // While a form field has focus, Tab belongs to the form (next/previous field).
-    if (m_doc && m_doc->formHasFocus()) return false;
+    // While a form field has focus, Tab belongs to the form (next/previous field); on a page with
+    // fields, Tab goes into the first one (see keyPressEvent)
+    if (m_doc && (m_doc->formHasFocus() || ((m_tool == Tool::Select || m_tool == Tool::Hand) && m_doc->hasForm()))) return false;
     // with Edit objects, Tab goes from object to object (see keyPressEvent), not out of the page
     if (m_tool == Tool::EditObjects && m_doc) return false;
     return QAbstractScrollArea::focusNextPrevChild(next);
@@ -971,7 +972,9 @@ void PdfView::updateCursor(QPoint pos) {
     Qt::CursorShape shape = Qt::ArrowCursor;
     switch (m_tool) {
     case Tool::Hand: shape = m_dragging ? Qt::ClosedHandCursor : Qt::OpenHandCursor; break;
-    case Tool::Select:
+    case Tool::Select:  // the arrow, a text cursor over words
+        shape = page >= 0 && m_doc->charIndexAt(page, pt, 2.0) >= 0 ? Qt::IBeamCursor : Qt::ArrowCursor;
+        break;
     case Tool::Highlight:
     case Tool::Underline:
     case Tool::Strikeout: shape = Qt::IBeamCursor; break;
@@ -1282,6 +1285,9 @@ void PdfView::finishRubberBand(QPoint endPos) {
     QRectF pt((r.topLeft() - pr.topLeft()) / pxPerPt(), r.size() / pxPerPt());
     const bool tiny = band.width() < 4 && band.height() < 4;
     switch (m_tool) {
+    case Tool::Whiteout:
+        if (!tiny) m_doc->addShape(m_pressPage, FPDF_ANNOT_SQUARE, pt, Qt::white, Qt::white, 0);
+        break;
     case Tool::Rect:
     case Tool::Ellipse:
         if (!tiny) m_doc->addShape(m_pressPage, m_tool == Tool::Rect ? FPDF_ANNOT_SQUARE : FPDF_ANNOT_CIRCLE, pt, m_color, QColor(), m_strokeWidth);
@@ -1510,6 +1516,19 @@ void PdfView::setPageColors(int mode) {
 }
 
 void PdfView::keyPressEvent(QKeyEvent* e) {
+    // Tab and Shift+Tab: from field to field in reading order (also into the form from the page)
+    if (m_doc && (e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) &&
+        (m_doc->formHasFocus() || ((m_tool == Tool::Select || m_tool == Tool::Hand) && m_doc->hasForm()))) {
+        QRectF r;
+        const bool back = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
+        const int page = m_doc->focusNextField(!back, &r);
+        if (page >= 0) {
+            m_formPage = page;
+            if (!viewport()->rect().contains(toViewport(page, r).toAlignedRect())) goToPage(page, std::max(0.0, r.top() - 60));
+            viewport()->update();
+            return;
+        }
+    }
     if (m_doc && m_doc->formHasFocus()) {
         int page = m_formPage >= 0 ? m_formPage : m_currentPage;
         int vk = int(e->nativeVirtualKey());
