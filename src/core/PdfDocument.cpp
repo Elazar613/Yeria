@@ -558,25 +558,45 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
     QVector<SearchHit> hits;
     if (query.isEmpty()) return hits;
     unsigned long flags = (matchCase ? FPDF_MATCHCASE : 0) | (wholeWord ? FPDF_MATCHWHOLEWORD : 0);
+    // Hebrew words are also looked for as old Hebrew fonts keep them: in the Windows or the Mac
+    // places of the letters, and in the order they are drawn (right to left: reversed)
+    QStringList forms{query};
+    {
+        static const ushort mac[27] = {0x2021, 0x00B7, 0x201A, 0x201E, 0x2030, 0x00C2, 0x00CA, 0x00C1, 0x00CB, 0x00C8, 0x00CD, 0x00CE, 0x00CF, 0x00CC,
+                                       0x00D3, 0x00D4, 0xF8FF, 0x00D2, 0x00DA, 0x00DB, 0x00D9, 0x0131, 0x02C6, 0x02DC, 0x00AF, 0x02D8, 0x02D9};
+        bool allHebrew = true;
+        for (QChar c : query) allHebrew = allHebrew && ((c.unicode() >= 0x05D0 && c.unicode() <= 0x05EA) || c == ' ');
+        if (allHebrew && query.size() >= 2) {
+            QString win, macForm;
+            for (int i = int(query.size()) - 1; i >= 0; --i) {
+                const ushort u = query[i].unicode();
+                win += u == ' ' ? QChar(' ') : QChar(ushort(0xE0 + (u - 0x05D0)));
+                macForm += u == ' ' ? QChar(' ') : QChar(mac[u - 0x05D0]);
+            }
+            forms << win << macForm;
+        }
+    }
     int first = onlyPage >= 0 ? onlyPage : 0;
     int last = onlyPage >= 0 ? onlyPage : pageCount() - 1;
     for (int p = first; p <= last; ++p) {
         FPDF_TEXTPAGE tp = m_core->textPage(p);
         if (!tp) continue;
-        FPDF_SCHHANDLE sh = FPDFText_FindStart(tp, wide(query), flags, 0);
         // words that cannot be seen (another page kept clipped away in this one) are not found
         const auto hidden = layout::hiddenLetters(*const_cast<PdfDocument*>(this), p);
-        while (sh && FPDFText_FindNext(sh)) {
-            SearchHit h;
-            h.page = p;
-            h.charIndex = FPDFText_GetSchResultIndex(sh);
-            h.charCount = FPDFText_GetSchCount(sh);
-            if (hidden(h.charIndex)) continue;
-            h.rects = textRects(p, h.charIndex, h.charCount);
-            hits.push_back(std::move(h));
-            if (hits.size() > 100000) break;
+        for (const QString& form : forms) {
+            FPDF_SCHHANDLE sh = FPDFText_FindStart(tp, wide(form), flags, 0);
+            while (sh && FPDFText_FindNext(sh)) {
+                SearchHit h;
+                h.page = p;
+                h.charIndex = FPDFText_GetSchResultIndex(sh);
+                h.charCount = FPDFText_GetSchCount(sh);
+                if (hidden(h.charIndex)) continue;
+                h.rects = textRects(p, h.charIndex, h.charCount);
+                hits.push_back(std::move(h));
+                if (hits.size() > 100000) break;
+            }
+            if (sh) FPDFText_FindClose(sh);
         }
-        if (sh) FPDFText_FindClose(sh);
         // the words of text boxes, notes and comments are found too (they are not page text)
         for (const AnnotInfo& a : annotations(p)) {
             if (a.contents.isEmpty() || a.subtype == FPDF_ANNOT_WIDGET || a.subtype == FPDF_ANNOT_LINK) continue;

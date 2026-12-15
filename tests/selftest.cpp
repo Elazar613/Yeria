@@ -559,6 +559,8 @@ int main(int argc, char** argv) {
         auto od = PdfDocument::open(QStringLiteral("corpus/local/D1F5AF9048-2851.pdf"), {}, &st);
         const QString m = od ? convert::pdfToMarkdown(*od) : QString();
         check(m.contains(QStringLiteral("בבא קמא")) && m.contains(QStringLiteral("לעיל")) && !m.contains(QStringLiteral("ìéòì")), "old Hebrew fonts are read as Hebrew");
+        check(od && !od->search(QStringLiteral("לעיל"), false, false).isEmpty() && !od->search(QStringLiteral("משפט"), false, false).isEmpty(),
+              "search finds Hebrew words written in old Hebrew fonts");
     }
     if (QFile::exists(QStringLiteral("testdata/pdfs/gov_medical.pdf"))) {
         auto gm = PdfDocument::open(QStringLiteral("testdata/pdfs/gov_medical.pdf"), {}, &st);
