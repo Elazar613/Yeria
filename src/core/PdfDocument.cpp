@@ -1,4 +1,5 @@
 #include "core/PdfDocument.h"
+#include "core/Layout.h"
 
 #include "core/Pdfium.h"
 
@@ -563,11 +564,14 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
         FPDF_TEXTPAGE tp = m_core->textPage(p);
         if (!tp) continue;
         FPDF_SCHHANDLE sh = FPDFText_FindStart(tp, wide(query), flags, 0);
+        // words that cannot be seen (another page kept clipped away in this one) are not found
+        const auto hidden = layout::hiddenLetters(*const_cast<PdfDocument*>(this), p);
         while (sh && FPDFText_FindNext(sh)) {
             SearchHit h;
             h.page = p;
             h.charIndex = FPDFText_GetSchResultIndex(sh);
             h.charCount = FPDFText_GetSchCount(sh);
+            if (hidden(h.charIndex)) continue;
             h.rects = textRects(p, h.charIndex, h.charCount);
             hits.push_back(std::move(h));
             if (hits.size() > 100000) break;

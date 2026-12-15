@@ -547,6 +547,28 @@ int main(int argc, char** argv) {
         check(m.contains(QStringLiteral("לאחר מאמצים רבים אוגדו חברות")) && !m.contains(QStringLiteral("ת ל הל")) &&
                   m.count(QStringLiteral("## חשוב לדעת")) == 1,
               "conversion reads only what is seen on each page, letter-spaced words whole");
+        if (md) {
+            QSet<int> pages;
+            for (const auto& h : md->search(QStringLiteral("חשוב לדעת"), false, false)) pages << h.page;
+            check(pages == QSet<int>{4}, "search finds words only on the page where they are seen");
+        }
+    }
+
+    // ---- old Hebrew fonts (letters where à..ú are), letters printed twice (fake bold), letter-spaced lines
+    if (QFile::exists(QStringLiteral("corpus/local/D1F5AF9048-2851.pdf"))) {
+        auto od = PdfDocument::open(QStringLiteral("corpus/local/D1F5AF9048-2851.pdf"), {}, &st);
+        const QString m = od ? convert::pdfToMarkdown(*od) : QString();
+        check(m.contains(QStringLiteral("בבא קמא")) && m.contains(QStringLiteral("לעיל")) && !m.contains(QStringLiteral("ìéòì")), "old Hebrew fonts are read as Hebrew");
+    }
+    if (QFile::exists(QStringLiteral("testdata/pdfs/gov_medical.pdf"))) {
+        auto gm = PdfDocument::open(QStringLiteral("testdata/pdfs/gov_medical.pdf"), {}, &st);
+        const QString m = gm ? convert::pdfToMarkdown(*gm) : QString();
+        check(m.contains(QStringLiteral("מדינת ישראל")) && !m.contains(QStringLiteral("מ מ ד ד")), "letters printed twice are read once");
+    }
+    if (QFile::exists(QStringLiteral("corpus/mail/mail-12.pdf"))) {
+        auto ml = PdfDocument::open(QStringLiteral("corpus/mail/mail-12.pdf"), {}, &st);
+        const QString m = ml ? convert::pdfToMarkdown(*ml) : QString();
+        check(m.contains(QStringLiteral("בכסלו")) && m.contains(QStringLiteral("13/11/2026")), "a line with a space after every letter is read as words");
     }
 
     // ---- a footer typed on the page: on every page with its number, changed in one place

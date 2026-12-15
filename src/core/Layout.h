@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QImage>
+#include <functional>
 #include <QLineF>
 #include <QRectF>
 #include <QString>
@@ -78,6 +79,9 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pages = {}, const Opti
 QVector<WordBox> pageWords(PdfDocument& doc, int page);
 // The lines of a page in reading order (no tables or blocks).
 QVector<Line> pageLines(PdfDocument& doc, int page);
+// Which letters of the page's text cannot be seen (clipped away, or off the page): a test by the
+// letter's index in the page text. Call with the PDFium lock held.
+std::function<bool(int)> hiddenLetters(PdfDocument& doc, int page);
 
 // Puts lines (sorted top to bottom) in the order people read them: columns of running text one
 // after the other (the right one first on a Hebrew page), the pieces of a row from the right on a

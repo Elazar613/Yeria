@@ -1995,7 +1995,7 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         clearSelection();
         m_rubber = QRect();
         m_selAnnot = m_selObj = -1;
-        if (m_tool != Tool::Hand) setTool(Tool::Hand);
+        if (m_tool != Tool::Select) setTool(Tool::Select);  // back to the arrow, the everyday tool
         viewport()->update();
         return;
     default: break;

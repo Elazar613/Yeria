@@ -32,6 +32,7 @@ struct Glyph {
     bool space = false;
     int turn = 0;  // text running upwards (1) or downwards (-1), as in a sideways label
     int word = 0;  // words as PDFium's text layer separates them (it knows the glyph advances)
+    bool spaced = false;  // a letter of a letter-spaced word (its gap is not a space)
 };
 
 QImage toImage(FPDF_BITMAP bmp) {
@@ -53,6 +54,66 @@ QImage toImage(FPDF_BITMAP bmp) {
     case FPDFBitmap_BGRA: return QImage(src, w, h, stride, QImage::Format_ARGB32).copy();
     default: return {};
     }
+}
+
+// Old Hebrew fonts (from DOS and early Windows) put the Hebrew letters where the Latin letters
+// à..ú are: "ìéòì" is "לעיל". On a page with many of them and few other accented Latin letters,
+// they are read as Hebrew (the order on the line is taken from their places, as for any Hebrew).
+void hebrewFromOldFonts(QVector<Glyph>& g) {
+    // the same old fonts read as Mac text: byte 0xE0 (א) .. 0xFA (ת) in the Mac character set
+    static const ushort mac[27] = {0x2021, 0x00B7, 0x201A, 0x201E, 0x2030, 0x00C2, 0x00CA, 0x00C1, 0x00CB, 0x00C8, 0x00CD, 0x00CE, 0x00CF, 0x00CC,
+                                   0x00D3, 0x00D4, 0xF8FF, 0x00D2, 0x00DA, 0x00DB, 0x00D9, 0x0131, 0x02C6, 0x02DC, 0x00AF, 0x02D8, 0x02D9};
+    auto hebrew = [](ushort u) -> int {  // the Hebrew letter, or 0
+        if (u >= 0xE0 && u <= 0xFA) return 0x05D0 + (u - 0xE0);
+        for (int k = 0; k < 27; ++k)
+            if (mac[k] == u) return 0x05D0 + k;
+        return 0;
+    };
+    int old = 0, latin = 0;
+    for (const Glyph& c : g) {
+        if (c.s.size() != 1) continue;
+        const ushort u = c.s[0].unicode();
+        if (hebrew(u)) ++old;
+        else if ((u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z')) ++latin;
+    }
+    // a page of such letters (French or Spanish has far more plain Latin letters than accented ones)
+    if (old < 20 || old < latin) return;
+    for (Glyph& c : g) {
+        if (c.s.size() != 1) continue;
+        if (const int h = hebrew(c.s[0].unicode())) c.s = QString(QChar(ushort(h)));
+    }
+}
+
+// Letters drawn twice or three times in the same place (a fake bold, a shadow, an outline under
+// the fill): one of each is kept.
+void dropDoubledLetters(QVector<Glyph>& g) {
+    // (the copies may be drawn far apart in the file: a whole line, then the line again)
+    QVector<Glyph> out;
+    out.reserve(g.size());
+    QHash<QString, QVector<int>> cells;  // letter + place (in cells of 4 points) -> kept glyphs
+    auto key = [](const Glyph& c, int dx, int dy) {
+        return c.s + QLatin1Char('|') + QString::number(int(std::floor(c.left / 4)) + dx) + QLatin1Char('|') +
+               QString::number(int(std::floor(c.bottom / 4)) + dy);
+    };
+    for (const Glyph& c : g) {
+        bool twin = false;
+        const double a = std::max(1e-6, (c.right - c.left) * (c.top - c.bottom));
+        for (int dx = -1; dx <= 1 && !twin; ++dx)
+            for (int dy = -1; dy <= 1 && !twin; ++dy)
+                for (int k : cells.value(key(c, dx, dy))) {
+                    const Glyph& o = out[k];
+                    const double w = std::min(c.right, o.right) - std::max(c.left, o.left);
+                    const double h = std::min(c.top, o.top) - std::max(c.bottom, o.bottom);
+                    if (w > 0 && h > 0 && w * h > a * 0.6) {
+                        twin = true;
+                        break;
+                    }
+                }
+        if (twin) continue;
+        cells[key(c, 0, 0)] << int(out.size());
+        out.push_back(c);
+    }
+    g = out;
 }
 
 // Letter-spaced text ("כ ו ת ר ת") comes out of PDF readers with a space between every two letters.
@@ -79,11 +140,19 @@ void joinSpacedLetters(QVector<Glyph>& g) {
             std::sort(sorted.begin(), sorted.end());
             const double median = sorted[sorted.size() / 2];
             const double size = g[i].size;
+            if (qEnvironmentVariableIsSet("YERIA_DEBUG_SPACED")) {
+                QString t;
+                for (int k = i; k < j; ++k) t += g[k].s;
+                fprintf(stderr, "run %s size %.1f median %.2f gaps:", t.toUtf8().constData(), size, median);
+                for (double x : gaps) fprintf(stderr, " %.1f", x);
+                fprintf(stderr, "\n");
+            }
             // most gaps are the letter spacing; a word gap is clearly wider
-            if (median > -size * 0.1 && median < size * 0.8) {
+            if (median > -size * 0.1 && median < size * 1.3) {
                 const double wordGap = std::max(median * 1.6, median + size * 0.15);
                 for (int k = i + 1; k < j; ++k)
                     if (gapOf(k) < wordGap) {
+                        g[k].spaced = true;
                         const int from = g[k].word;
                         for (int m = k; m < n && g[m].word == from; ++m) g[m].word = g[k - 1].word;
                     }
@@ -182,7 +251,7 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
             continue;
         }
         const unsigned u = FPDFText_GetUnicode(tp, i);
-        if (u == 0 || u == 0xFFFE || u == 0xFFFF || u == '\r' || u == '\n' || u == ' ' || u == 0xA0 || u == '\t' ||
+        if (u == 0 || u == 0xFFFD || u == 0xFFFE || u == 0xFFFF || u == '\r' || u == '\n' || u == ' ' || u == 0xA0 || u == '\t' ||
             FPDFText_IsGenerated(tp, i) == 1) {
             ++word;  // a word ends here
             continue;
@@ -238,6 +307,12 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         if (g.size <= 0) g.size = std::max(1.0, across);
         out.push_back(g);
     }
+    if (qEnvironmentVariableIsSet("YERIA_DEBUG_GLYPHS"))
+        for (int k = 0; k < std::min<int>(qEnvironmentVariableIntValue("YERIA_DEBUG_GLYPHS"), int(out.size())); ++k)
+            fprintf(stderr, "glyph %s U+%04X word %d box %.1f-%.1f x %.1f-%.1f\n", out[k].s.toUtf8().constData(), out[k].s.isEmpty() ? 0 : out[k].s[0].unicode(),
+                    out[k].word, out[k].left, out[k].right, out[k].bottom, out[k].top);
+    hebrewFromOldFonts(out);
+    dropDoubledLetters(out);
     joinSpacedLetters(out);
     return out;
 }
@@ -320,6 +395,28 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                 right = std::max(right, row[e].right);
                 ++e;
             }
+            // a letter-spaced line written with a space after every letter ("ג ' ב כ ס ל ו"): the
+            // spaces that are as wide as the spacing between the letters are not spaces
+            {
+                QVector<int> letters;
+                int singles = 0;
+                for (int m = k; m < e; ++m) {
+                    if (row[m].space) continue;
+                    const bool alone = (m == k || row[m - 1].space || row[m - 1].word != row[m].word) &&
+                                       (m + 1 >= e || row[m + 1].space || row[m + 1].word != row[m].word);
+                    singles += alone ? 1 : 0;
+                    letters << m;
+                }
+                if (letters.size() >= 5 && singles >= letters.size() * 0.7) {
+                    QVector<double> gaps;
+                    for (int t = 1; t < letters.size(); ++t) gaps << row[letters[t]].left - row[letters[t - 1]].right;
+                    QVector<double> sorted = gaps;
+                    std::sort(sorted.begin(), sorted.end());
+                    const double median = sorted[sorted.size() / 2];
+                    for (int t = 1; t < letters.size(); ++t)
+                        if (gaps[t - 1] < std::max(median * 1.6, median + row[letters[t]].size * 0.15)) row[letters[t]].spaced = true;
+                }
+            }
             QString visual;
             double prevRight = -1e9, sizeSum = 0, boldW = 0, italicW = 0, count = 0;
             QRectF pdf;
@@ -329,13 +426,25 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             for (int m = k; m < e; ++m) {
                 const Glyph& g = row[m];
                 if (g.space) {
+                    int next = m + 1;
+                    while (next < e && row[next].space) ++next;
+                    if (next < e && row[next].spaced) continue;  // a space of letter spacing
                     if (!visual.isEmpty() && !visual.endsWith(' ')) visual += ' ';
                     prevRight = std::max(prevRight, g.right);
                     wordOpen = false;
                     continue;
                 }
                 // a new word, or a gap far wider than any letter spacing
-                const bool newWord = m > k && (row[m - 1].word != g.word || g.left - prevRight > 0.6 * g.size);
+                bool bigGap = g.left - prevRight > 0.6 * g.size && !g.spaced;
+                if (bigGap && m > k && row[m - 1].word == g.word) {
+                    // inside one word, a gap like its neighbours' is letter spacing, not a space
+                    const double gap = g.left - prevRight;
+                    const double before = m - 1 > k ? row[m - 1].left - row[m - 2].right : -1;
+                    const double after = m + 1 < e ? row[m + 1].left - row[m].right : -1;
+                    const double ref = std::max(before, after);
+                    if (ref > 0.3 * g.size && gap < ref * 1.6) bigGap = false;
+                }
+                const bool newWord = m > k && ((row[m - 1].word != g.word && !g.spaced) || bigGap);
                 if (!visual.isEmpty() && !visual.endsWith(' ') && newWord) visual += ' ';
                 visual += g.s;
                 {
@@ -1125,6 +1234,29 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
             if (b.level) b.kind = Block::Kind::Heading;
         }
     return out;
+}
+
+std::function<bool(int)> hiddenLetters(PdfDocument& doc, int pg) {
+    auto core = doc.core();
+    FPDF_TEXTPAGE tp = core->textPage(pg);
+    const QHash<FPDF_PAGEOBJECT, QRectF> clips = clipAreas(core->page(pg));
+    const QRectF box = core->geom(pg).box;
+    if (!tp) return [](int) { return false; };
+    auto test = [tp, clips, box](int i) {
+        FS_RECTF r;
+        if (!FPDFText_GetLooseCharBox(tp, i, &r)) return false;
+        const QPointF m((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        if (!box.isEmpty() && !box.adjusted(-2, -2, 2, 2).contains(m)) return true;
+        const auto c = clips.constFind(FPDFText_GetTextObject(tp, i));
+        return c != clips.constEnd() && !c->adjusted(-2, -2, 2, 2).contains(m);
+    };
+    if (clips.isEmpty()) return test;
+    // when most of the page would be hidden, the clips are not understood: nothing is hidden
+    const int n = FPDFText_CountChars(tp);
+    int hidden = 0;
+    for (int i = 0; i < n; ++i) hidden += test(i) ? 1 : 0;
+    if (hidden > n * 0.75) return [](int) { return false; };
+    return test;
 }
 
 QVector<Line> pageLines(PdfDocument& doc, int pg) {
