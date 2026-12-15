@@ -1473,4 +1473,12 @@ HE = {
 "Preview of the watermark on the page": "תצוגה מקדימה של סימן המים על הדף",
 "Preview:": "תצוגה מקדימה:",
 "Change line": "שינוי קו",
+"Click at the top of the page (header) or at its bottom (footer) and type. It will be on every page. The buttons put in the page number, the number of pages or the date.": "לוחצים בראש הדף (כותרת עליונה) או בתחתיתו (כותרת תחתונה) ומקלידים. זה יופיע בכל הדפים. הכפתורים מוסיפים מספר עמוד, מספר העמודים או תאריך.",
+"More settings...": "הגדרות נוספות...",
+"Header or footer": "כותרת עליונה או תחתונה",
+"The header or footer is on every page. Click it to change it; the change goes to all the pages.": "הכותרת מופיעה בכל הדפים. לוחצים עליה כדי לשנות, והשינוי עובר לכל הדפים.",
+"Page number": "מספר עמוד",
+"Number of pages": "מספר העמודים",
+"Date": "תאריך",
+"Puts in %1: it shows on each page as it is there": "מוסיף %1: בכל דף יופיע הערך של אותו דף",
 }

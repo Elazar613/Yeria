@@ -170,6 +170,10 @@ private:
     QImage m_pendingSignature;  // "my signature" or a stamp, waiting for a click on the page
     QString m_pendingText;      // what it says (for screen readers)
     bool m_pendingStamp = false;
+    bool m_repeatNext = false;  // the next text box is a header or footer (on every page)
+public:
+    void headerFooterOnPage();
+private:
     QTimer* m_readTimer = nullptr;  // reading aloud: checks when a page is done
     int m_readPage = -2;            // the page being read (-1: the selection), -2: not reading
     QWidget* m_readBar = nullptr;   // while reading: pause, stop, sound and speed

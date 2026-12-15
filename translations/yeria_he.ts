@@ -2576,6 +2576,22 @@ Continue?</source>
         <source>Delete line</source>
         <translation>מחיקת הקו</translation>
     </message>
+    <message>
+        <source>Click at the top of the page (header) or at its bottom (footer) and type. It will be on every page. The buttons put in the page number, the number of pages or the date.</source>
+        <translation>לוחצים בראש הדף (כותרת עליונה) או בתחתיתו (כותרת תחתונה) ומקלידים. זה יופיע בכל הדפים. הכפתורים מוסיפים מספר עמוד, מספר העמודים או תאריך.</translation>
+    </message>
+    <message>
+        <source>More settings...</source>
+        <translation>הגדרות נוספות...</translation>
+    </message>
+    <message>
+        <source>Header or footer</source>
+        <translation>כותרת עליונה או תחתונה</translation>
+    </message>
+    <message>
+        <source>The header or footer is on every page. Click it to change it; the change goes to all the pages.</source>
+        <translation>הכותרת מופיעה בכל הדפים. לוחצים עליה כדי לשנות, והשינוי עובר לכל הדפים.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -6179,6 +6195,22 @@ Open them now? After checking them, save them as usual.</source>
         <source>Writing left to right. Click to write right to left.</source>
         <translation>כותבים משמאל לימין. לחיצה: כתיבה מימין לשמאל.</translation>
     </message>
+    <message>
+        <source>Page number</source>
+        <translation>מספר עמוד</translation>
+    </message>
+    <message>
+        <source>Number of pages</source>
+        <translation>מספר העמודים</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>תאריך</translation>
+    </message>
+    <message>
+        <source>Puts in %1: it shows on each page as it is there</source>
+        <translation>מוסיף %1: בכל דף יופיע הערך של אותו דף</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -6870,6 +6902,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Change line</source>
         <translation>שינוי קו</translation>
+    </message>
+    <message>
+        <source>Header or footer</source>
+        <translation>כותרת עליונה או תחתונה</translation>
     </message>
 </context>
 <context>

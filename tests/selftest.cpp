@@ -517,6 +517,35 @@ int main(int argc, char** argv) {
               "conversion reads only what is seen on each page, letter-spaced words whole");
     }
 
+    // ---- a footer typed on the page: on every page with its number, changed in one place
+    {
+        QString many;
+        for (int i = 0; i < 120; ++i) many += QStringLiteral("שורה %1 של מסמך ארוך\n").arg(i);
+        auto hd = tools::textToPdf(many, QFont("Arial", 12), QSizeF(595, 842), 72);
+        check(hd && hd->pageCount() >= 2, "a document of a few pages");
+        if (hd) {
+            const int n = hd->pageCount();
+            tools::TextStyle st;
+            st.group = QStringLiteral("pending");
+            const int added = tools::addRepeatedText(*hd, 0, QRectF(36, 800, 523, 24), QStringLiteral("עמוד {page} מתוך {pages}"), st);
+            check(added == n && !hd->search(QStringLiteral("עמוד %1 מתוך %1").arg(n), false, false).isEmpty(),
+                  QStringLiteral("the footer is on all %1 pages, each with its number").arg(n));
+            tools::TextStyle got;
+            const AnnotInfo f0 = hd->annotations(0).last();
+            check(tools::decodeTextStyle(f0.layer, &got) && got.repeat == QStringLiteral("עמוד {page} מתוך {pages}") && !got.group.isEmpty(),
+                  "the footer remembers how it was typed");
+            hd->beginUndoGroup(QStringLiteral("x"));
+            tools::removeRepeated(*hd, got.group, 0);
+            tools::addRepeatedText(*hd, 0, f0.rect, QStringLiteral("דף {page}"), got);
+            hd->endUndoGroup();
+            int boxes = 0;
+            for (int p = 0; p < n; ++p) boxes += int(hd->annotations(p).size());
+            check(boxes == n && !hd->search(QStringLiteral("דף %1").arg(n), false, false).isEmpty() && hd->search(QStringLiteral("מתוך"), false, false).isEmpty(),
+                  "changed on one page, every page changes");
+            check(hd->undo() && !hd->search(QStringLiteral("מתוך"), false, false).isEmpty(), "one undo takes the change back");
+        }
+    }
+
     // ---- a centred heading of a government form: its lines, centring and underline are kept
     if (QFile::exists(QStringLiteral("testdata/pdfs/gov_2317.pdf"))) {
         using namespace textedit;

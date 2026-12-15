@@ -719,7 +719,7 @@ void MainWindow::createMenus() {
     pages->addAction(booklet);
     pages->addSeparator();
     QAction* hf = act("list-numbers", tr("Header, footer and page numbers..."));
-    onTab(hf, [](DocumentTab* t) { t->headerFooter(); });
+    onTab(hf, [](DocumentTab* t) { t->headerFooterOnPage(); });
     QAction* bates = act({}, tr("Bates numbering..."));
     onTab(bates, [](DocumentTab* t) { t->batesNumbering(); });
     QAction* wm = act("droplet", tr("Watermark..."));

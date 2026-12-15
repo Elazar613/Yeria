@@ -26,7 +26,17 @@ struct TextStyle {
     double opacity = 1.0;
     // the writing direction: right to left unless chosen otherwise (Auto: by the letters, for old boxes)
     Qt::LayoutDirection direction = Qt::RightToLeft;
+    // a header or footer: the same text box on every page; `repeat` is its text with {page},
+    // {pages} and {date}, `group` ties the boxes of all the pages together
+    QString repeat, group;
 };
+// The text of a repeated box on one page ({page} = 1-based page number).
+QString expandRepeat(const QString& tpl, int page, int pages);
+// Adds the text on every page at `rect` (of page `page`; other pages: at the same place, by their
+// size), as one undo step. Returns how many boxes were added.
+int addRepeatedText(PdfDocument& doc, int page, const QRectF& rect, const QString& tpl, TextStyle style);
+// Removes the boxes of a header or footer from all pages; returns where it was on `page`.
+QRectF removeRepeated(PdfDocument& doc, const QString& group, int page);
 // The direction a text box is written in.
 Qt::LayoutDirection textDirection(const TextStyle& st, const QString& text);
 

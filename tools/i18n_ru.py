@@ -1473,4 +1473,12 @@ RU = {
 "Preview of the watermark on the page": "Предпросмотр водяного знака на странице",
 "Preview:": "Предпросмотр:",
 "Change line": "Изменить линию",
+"Click at the top of the page (header) or at its bottom (footer) and type. It will be on every page. The buttons put in the page number, the number of pages or the date.": "Щёлкните вверху страницы (верхний колонтитул) или внизу (нижний) и печатайте. Это появится на каждой странице. Кнопки вставляют номер страницы, число страниц или дату.",
+"More settings...": "Дополнительные настройки...",
+"Header or footer": "Колонтитул",
+"The header or footer is on every page. Click it to change it; the change goes to all the pages.": "Колонтитул есть на каждой странице. Щёлкните, чтобы изменить; изменение переходит на все страницы.",
+"Page number": "Номер страницы",
+"Number of pages": "Число страниц",
+"Date": "Дата",
+"Puts in %1: it shows on each page as it is there": "Вставляет %1: на каждой странице показывается своё значение",
 }

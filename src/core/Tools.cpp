@@ -15,6 +15,8 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QJsonArray>
+#include <QDate>
+#include <QUuid>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPageSize>
@@ -46,6 +48,10 @@ QString encodeTextStyle(const TextStyle& st) {
     o[QStringLiteral("border")] = st.border.name(QColor::HexArgb);
     o[QStringLiteral("align")] = int(st.align);
     o[QStringLiteral("opacity")] = st.opacity;
+    if (!st.repeat.isEmpty()) {
+        o[QStringLiteral("repeat")] = st.repeat;
+        o[QStringLiteral("group")] = st.group;
+    }
     if (st.direction != Qt::LayoutDirectionAuto) o[QStringLiteral("dir")] = st.direction == Qt::RightToLeft ? QStringLiteral("rtl") : QStringLiteral("ltr");
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
@@ -69,13 +75,65 @@ bool decodeTextStyle(const QString& data, TextStyle* st) {
     st->border = QColor::fromString(o.value(QStringLiteral("border")).toString());
     st->align = Qt::Alignment(o.value(QStringLiteral("align")).toInt(int(Qt::AlignLeading | Qt::AlignTop)));
     st->opacity = o.value(QStringLiteral("opacity")).toDouble(1.0);
+    st->repeat = o.value(QStringLiteral("repeat")).toString();
+    st->group = o.value(QStringLiteral("group")).toString();
     const QString dir = o.value(QStringLiteral("dir")).toString();
     st->direction = dir == QLatin1String("rtl") ? Qt::RightToLeft : dir == QLatin1String("ltr") ? Qt::LeftToRight : Qt::LayoutDirectionAuto;
     return true;
 }
 
+QString expandRepeat(const QString& tpl, int page, int pages) {
+    QString s = tpl;
+    s.replace(QLatin1String("{page}"), QString::number(page));
+    s.replace(QLatin1String("{pages}"), QString::number(pages));
+    s.replace(QLatin1String("{date}"), QDate::currentDate().toString(QStringLiteral("dd.MM.yyyy")));
+    return s;
+}
+
+int addRepeatedText(PdfDocument& doc, int page, const QRectF& rect, const QString& tpl, TextStyle st) {
+    if (tpl.trimmed().isEmpty()) return 0;
+    st.repeat = tpl;
+    if (st.group.isEmpty() || st.group == QLatin1String("pending")) st.group = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QSizeF ref = doc.pageSize(page);
+    const int n = doc.pageCount();
+    doc.beginUndoGroup(tr("Header or footer"));
+    int added = 0;
+    for (int p = 0; p < n; ++p) {
+        const QSizeF sz = doc.pageSize(p);
+        // the same place: from the same edge (a footer stays at the bottom of a longer page)
+        QRectF r = rect;
+        if (ref.width() > 0 && std::abs(sz.width() - ref.width()) > 1) r.moveLeft(rect.left() * sz.width() / ref.width());
+        if (rect.center().y() > ref.height() / 2) r.moveBottom(sz.height() - (ref.height() - rect.bottom()));
+        added += addTextBox(doc, p, r, expandRepeat(tpl, p + 1, n), st) >= 0 ? 1 : 0;
+    }
+    doc.endUndoGroup();
+    return added;
+}
+
+QRectF removeRepeated(PdfDocument& doc, const QString& group, int page) {
+    QRectF where;
+    if (group.isEmpty()) return where;
+    for (int p = 0; p < doc.pageCount(); ++p) {
+        const auto annots = doc.annotations(p);
+        for (int i = int(annots.size()) - 1; i >= 0; --i) {
+            TextStyle st;
+            if (annots[i].layer.isEmpty() || !decodeTextStyle(annots[i].layer, &st) || st.group != group) continue;
+            if (p == page) where = annots[i].rect;
+            doc.removeAnnotation(p, annots[i].index);
+        }
+    }
+    return where;
+}
+
 Qt::LayoutDirection textDirection(const TextStyle& st, const QString& text) {
-    return st.direction == Qt::LayoutDirectionAuto ? directionOf(text) : st.direction;
+    if (st.direction != Qt::LayoutDirectionAuto) return st.direction;
+    // by the first letter that has a direction; no letters yet: right to left
+    for (QChar c : text) {
+        const auto d = c.direction();
+        if (d == QChar::DirL) return Qt::LeftToRight;
+        if (d == QChar::DirR || d == QChar::DirAL) return Qt::RightToLeft;
+    }
+    return Qt::RightToLeft;
 }
 
 double textBoxBaseline(const TextStyle& st) {

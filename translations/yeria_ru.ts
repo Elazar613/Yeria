@@ -2606,6 +2606,22 @@ Continue?</source>
         <source>Delete line</source>
         <translation>Удалить линию</translation>
     </message>
+    <message>
+        <source>Click at the top of the page (header) or at its bottom (footer) and type. It will be on every page. The buttons put in the page number, the number of pages or the date.</source>
+        <translation>Щёлкните вверху страницы (верхний колонтитул) или внизу (нижний) и печатайте. Это появится на каждой странице. Кнопки вставляют номер страницы, число страниц или дату.</translation>
+    </message>
+    <message>
+        <source>More settings...</source>
+        <translation>Дополнительные настройки...</translation>
+    </message>
+    <message>
+        <source>Header or footer</source>
+        <translation>Колонтитул</translation>
+    </message>
+    <message>
+        <source>The header or footer is on every page. Click it to change it; the change goes to all the pages.</source>
+        <translation>Колонтитул есть на каждой странице. Щёлкните, чтобы изменить; изменение переходит на все страницы.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -6219,6 +6235,22 @@ Open them now? After checking them, save them as usual.</source>
         <source>Writing left to right. Click to write right to left.</source>
         <translation>Письмо слева направо. Нажмите, чтобы писать справа налево.</translation>
     </message>
+    <message>
+        <source>Page number</source>
+        <translation>Номер страницы</translation>
+    </message>
+    <message>
+        <source>Number of pages</source>
+        <translation>Число страниц</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Дата</translation>
+    </message>
+    <message>
+        <source>Puts in %1: it shows on each page as it is there</source>
+        <translation>Вставляет %1: на каждой странице показывается своё значение</translation>
+    </message>
 </context>
 <context>
     <name>yeria::ThumbnailPanel</name>
@@ -6919,6 +6951,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Change line</source>
         <translation>Изменить линию</translation>
+    </message>
+    <message>
+        <source>Header or footer</source>
+        <translation>Колонтитул</translation>
     </message>
 </context>
 <context>

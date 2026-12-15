@@ -205,6 +205,23 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
     });
     for (QToolButton* b : {m_bold, m_italic, color, cover, dir}) b->setMinimumSize(30, 28);
     for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, color, cover, dir}) lay->addWidget(w);
+    // a header or footer: what changes from page to page is put in with a button
+    if (!m_style.group.isEmpty()) {
+        const std::pair<const char*, const char*> fields[] = {
+            {QT_TR_NOOP("Page number"), "{page}"}, {QT_TR_NOOP("Number of pages"), "{pages}"}, {QT_TR_NOOP("Date"), "{date}"}};
+        for (const auto& f : fields) {
+            auto* b = new QToolButton(bar);
+            b->setText(tr(f.first));
+            b->setToolTip(tr("Puts in %1: it shows on each page as it is there").arg(QString::fromLatin1(f.second)));
+            b->setMinimumSize(30, 28);
+            const QString token = QString::fromLatin1(f.second);
+            connect(b, &QToolButton::clicked, this, [this, token] {
+                if (m_edit) m_edit->insertPlainText(token);
+                focus();
+            });
+            lay->addWidget(b);
+        }
+    }
     bar->adjustSize();
 
     connect(m_font, &QFontComboBox::currentFontChanged, this, [this](const QFont& f) {

@@ -997,6 +997,33 @@ void DocumentTab::addWatermark() {
     QApplication::restoreOverrideCursor();
 }
 
+// Header and footer as Acrobat's edit mode does it: typed on the page, shown on every page.
+void DocumentTab::headerFooterOnPage() {
+    if (!checkPermission(kPermModify, tr("edit the document"))) return;
+    m_repeatNext = true;
+    m_view->setTool(PdfView::Tool::TextBox);
+    disconnect(m_infoAction1, nullptr, nullptr, nullptr);
+    disconnect(m_infoAction2, nullptr, nullptr, nullptr);
+    m_infoText->setText(tr("Click at the top of the page (header) or at its bottom (footer) and type. It will be on every page. "
+                           "The buttons put in the page number, the number of pages or the date."));
+    m_infoAction1->setText(tr("Cancel"));
+    m_infoAction1->show();
+    m_infoAction2->setText(tr("More settings..."));
+    m_infoAction2->show();
+    connect(m_infoAction1, &QPushButton::clicked, this, [this] {
+        m_repeatNext = false;
+        m_infoBar->hide();
+        m_view->setTool(PdfView::Tool::Select);
+    });
+    connect(m_infoAction2, &QPushButton::clicked, this, [this] {
+        m_repeatNext = false;
+        m_infoBar->hide();
+        m_view->setTool(PdfView::Tool::Select);
+        headerFooter();
+    });
+    m_infoBar->show();
+}
+
 void DocumentTab::headerFooter() {
     if (!checkPermission(kPermModify, tr("edit the document"))) return;
     HeaderFooterDialog d(m_doc->pageCount(), m_view->currentPage(), this);
@@ -1342,6 +1369,16 @@ void DocumentTab::onRequestTextBox(int page, QRectF rect) {
     tools::decodeTextStyle(Settings::instance().raw().value(QStringLiteral("textbox/style")).toString(), &st);
     st.background = Qt::transparent;
     st.border = Qt::transparent;
+    st.repeat.clear();
+    st.group.clear();
+    if (m_repeatNext) {  // a header or footer: typed where it was clicked, the width of the page
+        st.group = QStringLiteral("pending");
+        const QSizeF ps = m_doc->pageSize(page);
+        const QRectF box(36, rect.top(), std::max(100.0, ps.width() - 72), 30);
+        st.align = Qt::AlignHCenter | Qt::AlignTop;
+        m_view->beginTextBox(page, box, true, -1, QString(), st);
+        return;
+    }
     // a click (no box drawn): the box grows with the text from where the click was
     const bool clicked = rect.size() == QSizeF(200, 40);
     if (clicked) {
@@ -1362,6 +1399,27 @@ void DocumentTab::onTextBoxCommitted(int page, int replaceIndex, QRectF rect, QS
     }
     tools::TextStyle st;
     tools::decodeTextStyle(style, &st);
+    if (!st.group.isEmpty()) {  // a header or footer: on every page, with each page's number
+        m_repeatNext = false;
+        m_infoBar->hide();
+        QRectF where = rect;
+        if (st.group != QLatin1String("pending")) {
+            // edited on one page: all the pages change (where it is on this page is kept)
+            m_doc->beginUndoGroup(tr("Header or footer"));
+            if (replaceIndex >= 0) {
+                const AnnotInfo was = m_doc->annotations(page).value(replaceIndex);
+                if (!was.rect.isNull()) where.moveTopLeft(was.rect.topLeft());
+            }
+            tools::removeRepeated(*m_doc, st.group, page);
+            tools::addRepeatedText(*m_doc, page, where, text, st);
+            m_doc->endUndoGroup();
+        } else {
+            tools::addRepeatedText(*m_doc, page, where, text, st);
+        }
+        m_view->setTool(PdfView::Tool::Select);
+        emit statusMessage(tr("The header or footer is on every page. Click it to change it; the change goes to all the pages."));
+        return;
+    }
     Settings::instance().raw().setValue(QStringLiteral("textbox/style"), style);
     const int index = tools::addTextBox(*m_doc, page, rect, text, st, replaceIndex);
     if (index >= 0 && m_view->tool() != PdfView::Tool::TextBox) m_view->selectAnnotation(page, index);
@@ -1978,7 +2036,8 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
     tools::TextStyle st;
     if (!info.layer.isEmpty() && tools::decodeTextStyle(info.layer, &st)) {  // a text box: type in it, on the page
         if (!checkPermission(kPermModify, tr("edit the document"))) return;
-        m_view->beginTextBox(page, info.rect, false, index, info.contents, st);
+        // a header or footer is edited as it was typed: with {page} where the page number goes
+        m_view->beginTextBox(page, info.rect, false, index, st.repeat.isEmpty() ? info.contents : st.repeat, st);
         return;
     }
     bool ok;
