@@ -10,6 +10,7 @@
 
 #include <fpdf_edit.h>
 #include <fpdf_text.h>
+#include <fpdf_transformpage.h>
 
 #include <algorithm>
 #include <cmath>
@@ -54,13 +55,132 @@ QImage toImage(FPDF_BITMAP bmp) {
     }
 }
 
-QVector<Glyph> glyphs(FPDF_TEXTPAGE tp) {
+// Letter-spaced text ("כ ו ת ר ת") comes out of PDF readers with a space between every two letters.
+// In a run of one-letter "words" on one line, only the gaps clearly wider than the usual one
+// between the letters are spaces.
+void joinSpacedLetters(QVector<Glyph>& g) {
+    const int n = int(g.size());
+    QVector<bool> single(n);
+    for (int k = 0; k < n; ++k) single[k] = (k == 0 || g[k - 1].word != g[k].word) && (k + 1 == n || g[k + 1].word != g[k].word);
+    int i = 0;
+    while (i < n) {
+        if (!single[i]) {
+            ++i;
+            continue;
+        }
+        // a run: consecutive glyphs, each a word of its own, on one line
+        int j = i + 1;
+        while (j < n && single[j] && std::abs(g[j].baseline - g[j - 1].baseline) < g[j].size * 0.3) ++j;
+        if (j - i >= 5) {
+            QVector<double> gaps;
+            auto gapOf = [&](int k) { return std::max(g[k].left, g[k - 1].left) - std::min(g[k].right, g[k - 1].right); };
+            for (int k = i + 1; k < j; ++k) gaps << gapOf(k);
+            QVector<double> sorted = gaps;
+            std::sort(sorted.begin(), sorted.end());
+            const double median = sorted[sorted.size() / 2];
+            const double size = g[i].size;
+            // most gaps are the letter spacing; a word gap is clearly wider
+            if (median > -size * 0.1 && median < size * 0.8) {
+                const double wordGap = std::max(median * 1.6, median + size * 0.15);
+                for (int k = i + 1; k < j; ++k)
+                    if (gapOf(k) < wordGap) {
+                        const int from = g[k].word;
+                        for (int m = k; m < n && g[m].word == from; ++m) g[m].word = g[k - 1].word;
+                    }
+            }
+        }
+        i = j;
+    }
+}
+
+// `box`: the page's crop box (PDF space); letters outside it are not on the page (some files keep
+// the next page's text in the same drawing, beside the visible area)
+// The area each text object can be seen in: the clip of the page-level drawing it belongs to
+// (designer files keep a whole other page in a drawing clipped down to a corner).
+QHash<FPDF_PAGEOBJECT, QRectF> clipAreas(FPDF_PAGE page) {
+    QHash<FPDF_PAGEOBJECT, QRectF> out;
+    if (!page) return out;
+    auto clipBox = [](FPDF_PAGEOBJECT o) {
+        FPDF_CLIPPATH cp = FPDFPageObj_GetClipPath(o);
+        if (!cp || FPDFClipPath_CountPaths(cp) <= 0) return QRectF();
+        QRectF all;
+        for (int pi = 0; pi < FPDFClipPath_CountPaths(cp); ++pi) {
+            double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (int k = 0; k < FPDFClipPath_CountPathSegments(cp, pi); ++k) {
+                float x, y;
+                if (FPDFPathSegment_GetPoint(FPDFClipPath_GetPathSegment(cp, pi, k), &x, &y)) {
+                    x0 = std::min(x0, double(x));
+                    y0 = std::min(y0, double(y));
+                    x1 = std::max(x1, double(x));
+                    y1 = std::max(y1, double(y));
+                }
+            }
+            if (x1 <= x0 || y1 <= y0) continue;
+            const QRectF r(QPointF(x0, y0), QPointF(x1, y1));
+            all = all.isNull() ? r : all.intersected(r);  // several clips: what is inside all of them
+        }
+        return all;
+    };
+    // the clips of the drawings a text is in, one inside the other (a drawing's own clip is taken in
+    // page space: drawings that hide a page are placed as they are)
+    std::function<void(FPDF_PAGEOBJECT, QRectF, int)> walk = [&](FPDF_PAGEOBJECT o, QRectF area, int depth) {
+        const int type = FPDFPageObj_GetType(o);
+        if (type == FPDF_PAGEOBJ_FORM && depth < 3) {
+            const QRectF own = clipBox(o);
+            if (!own.isNull()) area = area.isNull() ? own : area.intersected(own);
+        }
+        if (type == FPDF_PAGEOBJ_TEXT) {
+            if (!area.isNull()) out.insert(o, area);
+        } else if (type == FPDF_PAGEOBJ_FORM) {
+            for (int k = 0; k < FPDFFormObj_CountObjects(o); ++k) walk(FPDFFormObj_GetObject(o, k), area, depth + 1);
+        }
+    };
+    for (int i = 0; i < FPDFPage_CountObjects(page); ++i) walk(FPDFPage_GetObject(page, i), QRectF(), 0);
+    return out;
+}
+
+QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE page = nullptr) {
+    QHash<FPDF_PAGEOBJECT, QRectF> clips = clipAreas(page);
+    if (!clips.isEmpty()) {
+        int all = 0, hidden = 0;
+        for (int i = 0; i < FPDFText_CountChars(tp); ++i) {
+            const auto c = clips.constFind(FPDFText_GetTextObject(tp, i));
+            FS_RECTF r;
+            if (FPDFText_IsGenerated(tp, i) == 1 || !FPDFText_GetLooseCharBox(tp, i, &r)) continue;
+            ++all;
+            const QPointF m((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            if (c != clips.constEnd() && !c->adjusted(-2, -2, 2, 2).contains(m)) ++hidden;
+        }
+        if (qEnvironmentVariableIsSet("YERIA_DEBUG_CLIP")) {
+            QSet<QString> areas;
+            for (const QRectF& c : clips) areas << QStringLiteral("%1,%2 %3x%4").arg(c.x()).arg(c.y()).arg(c.width()).arg(c.height());
+            fprintf(stderr, "clips: %d objects, %d of %d letters hidden; areas %s\n", int(clips.size()), hidden, all,
+                    qPrintable(QStringList(areas.values()).join(QStringLiteral(" | "))));
+        }
+        if (hidden > all * 0.75) clips.clear();
+    }
     QVector<Glyph> out;
     const int n = FPDFText_CountChars(tp);
     out.reserve(n);
     char name[128];
     int word = 0;
+    // text drawn invisibly (hidden under the page, or a scan's recognized text): when the page
+    // has text that can be seen, the invisible text is left out (it would mix into the lines)
+    auto invisible = [&](int i) {
+        FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
+        if (!o) return false;
+        if (FPDFTextObj_GetTextRenderMode(o) == FPDF_TEXTRENDERMODE_INVISIBLE) return true;
+        unsigned r = 0, gg = 0, b = 0, a = 255;
+        return FPDFPageObj_GetFillColor(o, &r, &gg, &b, &a) && a == 0;
+    };
+    bool anyVisible = false;
+    for (int i = 0; i < n && !anyVisible; ++i)
+        if (FPDFText_GetUnicode(tp, i) > ' ' && FPDFText_IsGenerated(tp, i) != 1 && !invisible(i)) anyVisible = true;
     for (int i = 0; i < n; ++i) {
+        if (anyVisible && invisible(i)) {
+            ++word;
+            continue;
+        }
         const unsigned u = FPDFText_GetUnicode(tp, i);
         if (u == 0 || u == 0xFFFE || u == 0xFFFF || u == '\r' || u == '\n' || u == ' ' || u == 0xA0 || u == '\t' ||
             FPDFText_IsGenerated(tp, i) == 1) {
@@ -76,6 +196,15 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp) {
         FS_RECTF r;
         double ox = 0, oy = 0;
         if (!FPDFText_GetLooseCharBox(tp, i, &r) || !FPDFText_GetCharOrigin(tp, i, &ox, &oy)) continue;
+        {
+            const double cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+            auto outside = [&](const QRectF& b) { return cx < b.left() - 2 || cx > b.right() + 2 || cy < b.top() - 2 || cy > b.bottom() + 2; };
+            const auto clip = clips.constFind(FPDFText_GetTextObject(tp, i));
+            if ((!box.isEmpty() && outside(box)) || (clip != clips.constEnd() && outside(*clip))) {
+                ++word;
+                continue;
+            }
+        }
         Glyph g;
         g.s = s;
         g.space = s[0].isSpace();
@@ -109,6 +238,7 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp) {
         if (g.size <= 0) g.size = std::max(1.0, across);
         out.push_back(g);
     }
+    joinSpacedLetters(out);
     return out;
 }
 
@@ -912,7 +1042,7 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         }
         const PageGeom geom = core->geom(pg);
         page.size = geom.viewSize();
-        QVector<Glyph> gs = glyphs(tp);
+        QVector<Glyph> gs = glyphs(tp, geom.box, core->page(pg));
         QVector<Block> tables;
         if (opt.tables) tables = ruledTables(p, geom, gs);
         QVector<Line> lines = buildLines(gs, geom);
@@ -1003,7 +1133,7 @@ QVector<Line> pageLines(PdfDocument& doc, int pg) {
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return {};
     const PageGeom geom = core->geom(pg);
-    QVector<Line> lines = buildLines(glyphs(tp), geom);
+    QVector<Line> lines = buildLines(glyphs(tp, geom.box, core->page(pg)), geom);
     orderLines(lines, geom.viewSize().width());
     return lines;
 }
@@ -1015,7 +1145,7 @@ QVector<WordBox> pageWords(PdfDocument& doc, int pg) {
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return out;
     const PageGeom geom = core->geom(pg);
-    QVector<Line> lines = buildLines(glyphs(tp), geom);
+    QVector<Line> lines = buildLines(glyphs(tp, geom.box, core->page(pg)), geom);
     orderLines(lines, geom.viewSize().width());
     for (const Line& l : lines) out += l.words;
     return out;

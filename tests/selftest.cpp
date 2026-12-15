@@ -31,6 +31,7 @@
 #include <QPainter>
 #include <QPdfWriter>
 #include <fpdf_edit.h>
+#include <fpdf_transformpage.h>
 #include <QtCore/private/qzipreader_p.h>
 
 #include <fpdf_annot.h>
@@ -485,6 +486,15 @@ int main(int argc, char** argv) {
                 check(pd->saveAs(out.filePath("paragraph.pdf"), &err), "save paragraph.pdf " + err);
             }
         }
+    }
+
+    // ---- a designer's file: each page also holds the next page, clipped away; letter-spaced lines
+    if (QFile::exists(QStringLiteral("corpus/mail/mail-05.pdf"))) {
+        auto md = PdfDocument::open(QStringLiteral("corpus/mail/mail-05.pdf"), {}, &st);
+        const QString m = md ? convert::pdfToMarkdown(*md) : QString();
+        check(m.contains(QStringLiteral("לאחר מאמצים רבים אוגדו חברות")) && !m.contains(QStringLiteral("ת ל הל")) &&
+                  m.count(QStringLiteral("## חשוב לדעת")) == 1,
+              "conversion reads only what is seen on each page, letter-spaced words whole");
     }
 
     // ---- a centred heading of a government form: its lines, centring and underline are kept
