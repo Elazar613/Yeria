@@ -102,12 +102,13 @@ struct SignatureStatus {
     int docMdpPermission = 0;
     int page = -1;
     QRectF rect;  // view coords on `page`
-    QString error;
+    QString error;      // in plain words
+    QString technical;  // the system's own message, for a tooltip or a report
     QByteArray signerCertDer;
     qint64 signedRevisionLength = 0;  // byte length of the revision this signature covers
 };
 
-QVector<SignatureStatus> verifySignatures(const QByteArray& pdf);
+QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArray& password = {});
 
 // Returns the bytes of the document revision covered by a signature (for "view signed version").
 QByteArray signedRevision(const QByteArray& pdf, const SignatureStatus& s);

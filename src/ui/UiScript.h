@@ -7,6 +7,7 @@
 //   click <text>           ctrlclick <text>       dblclick <text>     (the first place the text is)
 //   type <text>            press <key>  (Enter, Escape, End, Home, Backspace, Delete, Left, Right, Tab)
 //   action <menu item>     shot <png file>        saveas <pdf file>   log <words>     quit
+//   answer <button>  (of the window asking)        title  (logs the window's title)   clickat <x> <y> (page points)
 #pragma once
 
 #include <QString>

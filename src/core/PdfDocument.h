@@ -303,6 +303,7 @@ private:
     int m_formRtl = -1;         // the fields are read right to left (-1: not known yet)
     int m_undoGroup = 0;
     QVector<QByteArray> m_undo, m_redo;
+    int m_cleanUndo = 0;  // how many undo steps there were when the file was opened or saved (-1: that state is gone)
     QStringList m_undoLabels, m_redoLabels;
 };
 

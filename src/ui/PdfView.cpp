@@ -1462,7 +1462,7 @@ void PdfView::endTextEdit(bool commit) {
                            : styled                 ? tr("Text changed")
                            : m_editPara.lines.size() > 1 || text.contains('\n')
                                ? tr("Text changed and re-wrapped to the paragraph width.")
-                               : tr("Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font."));
+                               : tr("Text changed. The document's font does not have all of these letters, so the words with new letters are in a similar font."));
         break;
     case textedit::EditResult::Failed: QMessageBox::warning(this, tr("Edit text"), tr("This text could not be changed.")); break;
     }

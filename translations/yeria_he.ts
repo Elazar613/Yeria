@@ -427,6 +427,14 @@ Enter the password to open it:</source>
         <source>Ignore</source>
         <translation>התעלמות</translation>
     </message>
+    <message>
+        <source>The signature is damaged: the document was changed or saved again after it was signed</source>
+        <translation>החתימה פגומה: המסמך שונה או נשמר מחדש אחרי שנחתם</translation>
+    </message>
+    <message>
+        <source>The signatures could not be checked: the file could not be read</source>
+        <translation>לא ניתן לבדוק את החתימות: לא הצלחנו לקרוא את הקובץ</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -2622,6 +2630,26 @@ Continue?</source>
     <message>
         <source>The watermark is on the pages. Click it to move, enlarge or turn it; double-click to change its words on all pages.</source>
         <translation>סימן המים נמצא על הדפים. לוחצים עליו כדי להזיז, להגדיל או לסובב; לחיצה כפולה משנה את המילים שלו בכל הדפים.</translation>
+    </message>
+    <message>
+        <source>A signed document</source>
+        <translation>מסמך חתום</translation>
+    </message>
+    <message>
+        <source>This document is digitally signed. Changing it cancels the signature: whoever gets the document will see that it was changed after it was signed.</source>
+        <translation>המסמך הזה חתום בחתימה דיגיטלית. שינוי שלו מבטל את החתימה: מי שיקבל את המסמך יראה שהוא שונה אחרי שנחתם.</translation>
+    </message>
+    <message>
+        <source>Keep the change?</source>
+        <translation>להשאיר את השינוי?</translation>
+    </message>
+    <message>
+        <source>Keep the change</source>
+        <translation>להשאיר את השינוי</translation>
+    </message>
+    <message>
+        <source>Undo the change</source>
+        <translation>לבטל את השינוי</translation>
     </message>
 </context>
 <context>
@@ -4986,10 +5014,6 @@ Open it in your browser?</source>
         <translation>הטקסט שונה</translation>
     </message>
     <message>
-        <source>Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.</source>
-        <translation>הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן השורה נכתבה מחדש בגופן דומה.</translation>
-    </message>
-    <message>
         <source>Edit text</source>
         <translation>עריכת טקסט</translation>
     </message>
@@ -5176,6 +5200,10 @@ Open it in your browser?</source>
     <message>
         <source>Format painter stopped.</source>
         <translation>מברשת העיצוב הופסקה.</translation>
+    </message>
+    <message>
+        <source>Text changed. The document's font does not have all of these letters, so the words with new letters are in a similar font.</source>
+        <translation>הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן המילים עם האותיות החדשות כתובות בגופן דומה.</translation>
     </message>
 </context>
 <context>

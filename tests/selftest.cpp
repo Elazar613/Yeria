@@ -650,6 +650,21 @@ int main(int argc, char** argv) {
             const auto g1 = cd->search(QStringLiteral("זכר"), false, false);
             check(!g0.isEmpty() && !g1.isEmpty() && QLineF(g0.first().rects.first().center(), g1.first().rects.first().center()).length() < 0.3,
                   "the cell beside it did not move");
+            // a letter the document's font does not have: only that word changes font, the number beside it stays
+            {
+                const auto zh = cd->search(QStringLiteral("זכר"), false, false);
+                const Paragraph again = zh.isEmpty() ? Paragraph() : paragraphAt(*cd, 0, zh.first().rects.first().center());
+                const auto n0 = cd->search(QStringLiteral("0502919364"), false, false);
+                QString t2 = again.text;
+                t2.replace(QStringLiteral("זכר"), QStringLiteral("זכרים"));
+                const EditResult er = replaceParagraph(*cd, again, t2);
+                check(er == EditResult::NewFont, QStringLiteral("a word with new letters is set in a similar font (%1, [%2] -> [%3])").arg(int(er)).arg(again.text, t2));
+                const auto n1 = cd->search(QStringLiteral("0502919364"), false, false);
+                check(!cd->search(QStringLiteral("זכרים"), false, false).isEmpty(), "the word with new letters is in the text");
+                check(!n0.isEmpty() && !n1.isEmpty() && QLineF(n0.first().rects.first().center(), n1.first().rects.first().center()).length() < 0.3,
+                      "the number beside it was not touched");
+                cd->undo();
+            }
             const auto t1 = cd->search(QStringLiteral("0502919364"), false, false);
             auto unite = [](const QVector<QRectF>& rs) {
                 QRectF u;

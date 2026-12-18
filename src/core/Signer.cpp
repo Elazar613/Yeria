@@ -980,12 +980,12 @@ static QString trustProblem(DWORD status) {
     return p.join(QStringLiteral("; "));
 }
 
-QVector<SignatureStatus> verifySignatures(const QByteArray& pdf) {
+QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArray& password) {
     QVector<SignatureStatus> out;
     try {
         QPDF q;
         q.setSuppressWarnings(true);
-        q.processMemoryFile("in.pdf", pdf.constData(), size_t(pdf.size()));
+        q.processMemoryFile("in.pdf", pdf.constData(), size_t(pdf.size()), password.isEmpty() ? nullptr : password.constData());
         QPDFAcroFormDocumentHelper af(q);
         auto pages = QPDFPageDocumentHelper(q).getAllPages();
         std::map<QPDFObjGen, int> annotPage;
@@ -1074,7 +1074,8 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf) {
                     s.signingTime = s.timestampTime;
                     CryptMemFree(ts);
                 } else {
-                    s.error = winError();
+                    s.technical = winError();
+                    s.error = tr("The signature is damaged: the document was changed or saved again after it was signed");
                 }
             } else if (s.subFilter == QLatin1String("adbe.pkcs7.sha1")) {
                 CRYPT_VERIFY_MESSAGE_PARA vp{sizeof(vp), kEnc, 0, nullptr, nullptr};
@@ -1097,8 +1098,10 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf) {
                     s.integrityOk = true;
                 } else {
                     DWORD e = GetLastError();
-                    s.error = (e == DWORD(NTE_BAD_SIGNATURE) || e == DWORD(CRYPT_E_HASH_VALUE)) ? tr("The document was changed after it was signed")
-                                                                                              : winError(e);
+                    s.error = (e == DWORD(NTE_BAD_SIGNATURE) || e == DWORD(CRYPT_E_HASH_VALUE))
+                                  ? tr("The document was changed after it was signed")
+                                  : tr("The signature is damaged: the document was changed or saved again after it was signed");
+                    s.technical = winError(e);
                 }
                 // signed attributes: signing time; unsigned: timestamp token
                 HCRYPTMSG dec = CryptMsgOpenToDecode(kEnc, CMSG_DETACHED_FLAG, 0, 0, nullptr, nullptr);
@@ -1162,7 +1165,8 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf) {
         }
     } catch (const std::exception& e) {
         SignatureStatus s;
-        s.error = QString::fromUtf8(e.what());
+        s.error = tr("The signatures could not be checked: the file could not be read");
+        s.technical = QString::fromUtf8(e.what());
         out << s;
     }
     return out;

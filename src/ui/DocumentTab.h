@@ -170,6 +170,7 @@ private:
     QImage m_pendingSignature;  // "my signature" or a stamp, waiting for a click on the page
     QString m_pendingText;      // what it says (for screen readers)
     bool m_pendingStamp = false;
+    bool m_signedAsked = false;  // the warning about changing a signed document was shown
     bool m_repeatNext = false;  // the next text box is a header or footer (on every page)
 public:
     void headerFooterOnPage();

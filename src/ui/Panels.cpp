@@ -717,7 +717,7 @@ void SignaturePanel::verify() {
     }
     QFile f(m_doc->filePath());
     if (!f.open(QIODevice::ReadOnly)) return;
-    m_results = verifySignatures(f.readAll());
+    m_results = verifySignatures(f.readAll(), m_doc->password());
     int good = 0;
     for (int i = 0; i < m_results.size(); ++i) {
         const auto& s = m_results[i];
@@ -730,6 +730,7 @@ void SignaturePanel::verify() {
         if (s.integrityOk && !s.coversWholeDocument) status += QStringLiteral("\n") + tr("The document was changed after this signature");
         QString title = s.isDocumentTimestamp ? tr("Document timestamp") : (s.isCertification ? tr("Certified by %1") : tr("Signed by %1")).arg(s.signerName);
         it->setText(0, QStringLiteral("%1\n%2\n%3").arg(title, QLocale().toString(s.signingTime, QLocale::ShortFormat), status));
+        if (!s.technical.isEmpty()) it->setToolTip(0, s.technical);
         it->setIcon(0, !s.integrityOk ? Icons::colored("circle-x", QColor(200, 30, 30))
                        : (ok && s.coversWholeDocument) ? Icons::colored("circle-check", QColor(20, 150, 60))
                                                       : Icons::colored("alert-triangle", QColor(220, 150, 0)));

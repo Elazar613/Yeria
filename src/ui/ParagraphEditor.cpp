@@ -708,10 +708,11 @@ void ParagraphEditor::place() {
         m_widthGrip->raise();
     }
     if (m_bar) {
-        // above the text, or under it near the top of the window; kept inside the window
+        // at the top of the window, so the words around the text (a table's titles above it) stay in
+        // sight; under the text when the text itself is at the top; kept inside the window
         QWidget* vp = m_edit->parentWidget();
-        QPoint at(m_para.rtl ? g.right() - m_bar->width() : g.left(), g.top() - m_bar->height() - 4);
-        if (at.y() < 2) at.setY(g.bottom() + 4);
+        QPoint at(m_para.rtl ? g.right() - m_bar->width() : g.left(), 2);
+        if (g.top() < m_bar->height() + 10) at.setY(g.bottom() + 4);
         at.setX(std::clamp(at.x(), 2, std::max(2, vp->width() - m_bar->width() - 2)));
         m_bar->move(at);
         m_bar->raise();

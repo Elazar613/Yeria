@@ -31,7 +31,7 @@
 namespace yeria {
 
 // ===================================================================== interface size
-QList<int> uiScaleSteps() { return {100, 125, 150, 175, 200, 250}; }
+QList<int> uiScaleSteps() { return {75, 85, 100, 125, 150, 175, 200, 250}; }  // (smaller than 100: a small or crowded screen)
 
 // The whole interface is scaled by Qt's own high-DPI machinery (the same that follows the
 // Windows display setting): text, icons, menus, dialogs and margins all grow together, and

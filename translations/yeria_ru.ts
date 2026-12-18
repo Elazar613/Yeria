@@ -428,6 +428,14 @@ Enter the password to open it:</source>
         <source>Ignore</source>
         <translation>Пропустить</translation>
     </message>
+    <message>
+        <source>The signature is damaged: the document was changed or saved again after it was signed</source>
+        <translation>Подпись повреждена: документ был изменён или пересохранён после подписания</translation>
+    </message>
+    <message>
+        <source>The signatures could not be checked: the file could not be read</source>
+        <translation>Не удалось проверить подписи: файл не читается</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -2652,6 +2660,26 @@ Continue?</source>
     <message>
         <source>The watermark is on the pages. Click it to move, enlarge or turn it; double-click to change its words on all pages.</source>
         <translation>Водяной знак на страницах. Щёлкните его, чтобы переместить, увеличить или повернуть; двойной щелчок меняет его текст на всех страницах.</translation>
+    </message>
+    <message>
+        <source>A signed document</source>
+        <translation>Подписанный документ</translation>
+    </message>
+    <message>
+        <source>This document is digitally signed. Changing it cancels the signature: whoever gets the document will see that it was changed after it was signed.</source>
+        <translation>Этот документ подписан цифровой подписью. Изменение отменяет подпись: получатель увидит, что документ изменён после подписания.</translation>
+    </message>
+    <message>
+        <source>Keep the change?</source>
+        <translation>Оставить изменение?</translation>
+    </message>
+    <message>
+        <source>Keep the change</source>
+        <translation>Оставить изменение</translation>
+    </message>
+    <message>
+        <source>Undo the change</source>
+        <translation>Отменить изменение</translation>
     </message>
 </context>
 <context>
@@ -5024,10 +5052,6 @@ Open it in your browser?</source>
         <translation>Текст изменён</translation>
     </message>
     <message>
-        <source>Text changed. The document's font does not have all of these letters, so the line was rewritten in a similar font.</source>
-        <translation>Текст изменён. В шрифте документа нет всех этих букв, поэтому строка набрана похожим шрифтом.</translation>
-    </message>
-    <message>
         <source>Edit text</source>
         <translation>Редактировать текст</translation>
     </message>
@@ -5214,6 +5238,10 @@ Open it in your browser?</source>
     <message>
         <source>Format painter stopped.</source>
         <translation>Копирование формата остановлено.</translation>
+    </message>
+    <message>
+        <source>Text changed. The document's font does not have all of these letters, so the words with new letters are in a similar font.</source>
+        <translation>Текст изменён. В шрифте документа нет всех этих букв, поэтому слова с новыми буквами набраны похожим шрифтом.</translation>
     </message>
 </context>
 <context>

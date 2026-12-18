@@ -1483,6 +1483,7 @@ bool PdfDocument::saveAs(const QString& path, QString* error) {
         return false;
     }
     m_path = QFileInfo(path).absoluteFilePath();
+    m_cleanUndo = int(m_undo.size());
     setModified(false);
     return true;
 }
@@ -1517,6 +1518,7 @@ void PdfDocument::checkpoint(const QString& label) {
     if (m_undoGroup > 0) return;  // inside a group: its one step covers this change
     QByteArray snap = saveToBytes();
     if (snap.isEmpty()) return;
+    if (int(m_undo.size()) < m_cleanUndo) m_cleanUndo = -1;  // the saved state was undone past: it cannot come back
     m_undo.push_back(snap);
     m_undoLabels.push_back(label);
     m_redo.clear();
@@ -1527,6 +1529,7 @@ void PdfDocument::checkpoint(const QString& label) {
         total -= m_undo.front().size();
         m_undo.pop_front();
         m_undoLabels.pop_front();
+        if (m_cleanUndo >= 0) --m_cleanUndo;  // (-1 when the saved state is dropped)
     }
     setModified(true);
     emit historyChanged();
@@ -1540,7 +1543,7 @@ bool PdfDocument::undo() {
     if (!reloadFromBytes(prev)) return false;
     m_redo.push_back(cur);
     m_redoLabels.push_back(label);
-    setModified(true);
+    setModified(int(m_undo.size()) != m_cleanUndo);  // everything undone: as saved
     emit historyChanged();
     return true;
 }
@@ -1553,7 +1556,7 @@ bool PdfDocument::redo() {
     if (!reloadFromBytes(next)) return false;
     m_undo.push_back(cur);
     m_undoLabels.push_back(label);
-    setModified(true);
+    setModified(int(m_undo.size()) != m_cleanUndo);
     emit historyChanged();
     return true;
 }

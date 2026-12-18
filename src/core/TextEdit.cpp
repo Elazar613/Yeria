@@ -451,9 +451,15 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
 
 // The installed font closest to the line's own font.
 QFont similarFont(const TextLine& line) {
-    QFont font(QFontDatabase::hasFamily(line.fontFamily) ? line.fontFamily
-               : line.serif                               ? QStringLiteral("Times New Roman")
-                                                          : QStringLiteral("Arial"));
+    // not installed: Arial for Arial and Helvetica, Times for a serif font, and Segoe UI (in every
+    // Windows, Hebrew included) for the modern sans fonts of web pages and forms (Open Sans, Heebo,
+    // Assistant, Rubik ...), which Arial's heavy Hebrew letters do not resemble
+    const QString fam = line.fontFamily;
+    const bool arialLike = fam.contains(QLatin1String("Arial"), Qt::CaseInsensitive) || fam.contains(QLatin1String("Helvetica"), Qt::CaseInsensitive);
+    QFont font(QFontDatabase::hasFamily(fam)                                     ? fam
+               : line.serif || fam.contains(QLatin1String("Times"), Qt::CaseInsensitive) ? QStringLiteral("Times New Roman")
+               : !arialLike && QFontDatabase::hasFamily(QStringLiteral("Segoe UI"))      ? QStringLiteral("Segoe UI")
+                                                                                         : QStringLiteral("Arial"));
     font.setBold(line.bold);
     font.setItalic(line.italic);
     return font;
@@ -477,6 +483,9 @@ double inkScale(const TextLine& line, const QFont& font) {
     }
     if (r.isEmpty()) return 1.0;
     std::sort(r.begin(), r.end());
+    if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
+        for (int i = 0; i < words.size(); ++i)
+            fprintf(stderr, "ink [%s] page %.2f font %.2f\n", words[i].toUtf8().constData(), line.wordRects[i].height(), fm.tightBoundingRect(words[i]).height());
     return std::clamp(r[r.size() / 2], 0.7, 1.15);
 }
 
@@ -847,6 +856,7 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
         const QStringList newWords = visual.split(' ', Qt::SkipEmptyParts);
         const QStringList oldWords = logicalToVisual(line.text, line.rtl).split(' ', Qt::SkipEmptyParts);
         QVector<FPDF_PAGEOBJECT> from;
+        QSet<int> missing;
         if (p && tp && !newWords.isEmpty() && newWords.size() == line.wordRects.size() && oldWords.size() == newWords.size()) {
             const QVector<TextObj> all = textObjects(p, tp);
             QHash<FPDF_FONT, QSet<QChar>> have;  // the letters each font already shows on the page
@@ -881,10 +891,12 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
                     for (QChar c : have.value(font)) h += c;
                     fprintf(stderr, "word %d [%s] font %s ok %d have [%s]\n", i, newWords[i].toUtf8().constData(), base, int(ok), h.toUtf8().constData());
                 }
-                if (!ok) break;
+                // a letter the font does not have: only this word is set in a similar font
+                if (!ok) missing.insert(i);
                 from << best;
             }
         }
+        if (missing.size() == from.size()) from.clear();  // nothing of the line's own font: as a whole line, below
         if (from.size() == newWords.size() && !newWords.isEmpty()) {
             QVector<WordStyle> styles;
             for (FPDF_PAGEOBJECT o : from) styles << styleOf(o);
@@ -925,7 +937,7 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
             FPDF_PAGE pg = core->page(line.page);
             QVector<FPDF_PAGEOBJECT> made;
             for (int i = 0; i < nw; ++i) {
-                if (!dirty[i]) continue;
+                if (!dirty[i] || missing.contains(i)) continue;
                 const WordStyle& st = styles[i];
                 FPDF_PAGEOBJECT o = FPDFPageObj_CreateTextObj(doc.handle(), st.font, st.fs);
                 if (!o) continue;
@@ -949,8 +961,23 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
             for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(pg, o);
             FPDFPage_GenerateContent(pg);
             core->closePage(line.page);
+            // the words with letters the font lacks: each in a similar installed font, in its place
+            const PageGeom g = core->geom(line.page);
+            const QFont font = similarFont(line);
+            const double fontSize = line.fontSize * inkScale(line, font);
+            const QFontMetricsF fm = pointMetrics(font, fontSize);
+            for (int i : std::as_const(missing)) {
+                const QString word = logicalToVisual(newWords[i], line.rtl);  // (a word: its own reading order)
+                const double width = fm.horizontalAdvance(word) + 2;
+                const QRectF at = g.toView(was[i].isNull() ? line.wordRects[i] : was[i]);
+                const double left = line.rtl ? at.right() - width + 1 : at.left() - 1;
+                placeTypeset(doc, line.page,
+                             typesetItem(line.page, {word}, font, fontSize, line.color, line.rtl, left, width, line.baselineY, 0,
+                                         line.rtl ? Qt::AlignRight : Qt::AlignLeft),
+                             {}, simpleScript(word));
+            }
             doc.notifyPageChanged(line.page);
-            return EditResult::SameFont;
+            return missing.isEmpty() ? EditResult::SameFont : EditResult::NewFont;
         }
     }
 

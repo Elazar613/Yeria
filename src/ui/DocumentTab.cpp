@@ -340,6 +340,26 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
         if (checkPermission(kPermAssemble, tr("move pages"))) m_doc->movePages(p, dest);
     });
     connect(m_doc.get(), &PdfDocument::modifiedChanged, this, &DocumentTab::titleChanged);
+    // the first change to a digitally signed document: its signature will not be valid any more (as Acrobat warns)
+    connect(m_doc.get(), &PdfDocument::modifiedChanged, this, [this](bool modified) {
+        if (!modified || m_signedAsked || m_doc->signatureCount() == 0) return;
+        m_signedAsked = true;
+        QTimer::singleShot(0, this, [this] {  // after the change is done
+            QMessageBox box(QMessageBox::Warning, tr("A signed document"),
+                            tr("This document is digitally signed. Changing it cancels the signature: whoever gets the "
+                               "document will see that it was changed after it was signed."),
+                            QMessageBox::NoButton, this);
+            box.setInformativeText(tr("Keep the change?"));
+            QPushButton* keep = box.addButton(tr("Keep the change"), QMessageBox::AcceptRole);
+            QPushButton* undo = box.addButton(tr("Undo the change"), QMessageBox::RejectRole);
+            box.setDefaultButton(undo);
+            box.exec();
+            if (box.clickedButton() != keep) {
+                m_doc->undo();
+                m_signedAsked = false;  // asked again at the next change
+            }
+        });
+    });
     connect(m_doc.get(), &PdfDocument::historyChanged, this, &DocumentTab::stateChanged);
     connect(m_doc.get(), &PdfDocument::structureChanged, this, [this] {
         emit pageInfoChanged(m_view->currentPage(), m_doc->pageCount());

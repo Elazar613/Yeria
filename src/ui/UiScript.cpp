@@ -5,15 +5,21 @@
 #include "ui/MainWindow.h"
 #include "ui/PdfView.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QTextStream>
+#include <QTextEdit>
 #include <QTimer>
+#include <QScrollBar>
+#include <QKeySequence>
+#include "ui/ParagraphEditor.h"
 
 #include <memory>
 
@@ -23,6 +29,7 @@ class UiScript : public QObject {  // (a friend of PdfView)
 public:
     UiScript(MainWindow* w, QStringList lines, const QString& logPath) : m_w(w), m_lines(std::move(lines)), m_log(logPath) {
         m_log.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text);
+        m_clock.start();
     }
     void next() {
         if (m_at >= m_lines.size()) {
@@ -42,9 +49,10 @@ private:
     int m_at = 0;
     QFile m_log;
     QMetaObject::Connection m_status;
+    QElapsedTimer m_clock;
 
     void say(const QString& s) {
-        m_log.write((s + '\n').toUtf8());
+        m_log.write((QStringLiteral("%1 ").arg(m_clock.elapsed(), 6) + s + QLatin1Char('\n')).toUtf8());
         m_log.flush();
     }
     PdfView* view() const { return m_w->currentTab() ? m_w->currentTab()->view() : nullptr; }
@@ -55,7 +63,17 @@ private:
         if (!v || !v->m_doc) return false;
         const auto hits = v->m_doc->search(text, false, false);
         if (hits.isEmpty() || hits.first().rects.isEmpty()) return false;
-        *at = v->toViewport(hits.first().page, hits.first().rects.first().center()).toPoint();
+        // scrolled to it first, as a person would
+        const int page = hits.first().page;
+        const QPointF pt = hits.first().rects.first().center();
+        QPoint p = v->toViewport(page, pt).toPoint();
+        if (!v->viewport()->rect().adjusted(20, 20, -20, -20).contains(p)) {
+            v->verticalScrollBar()->setValue(v->verticalScrollBar()->value() + p.y() - v->viewport()->height() / 2);
+            v->horizontalScrollBar()->setValue(v->horizontalScrollBar()->value() + p.x() - v->viewport()->width() / 2);
+            QCoreApplication::processEvents();
+            p = v->toViewport(page, pt).toPoint();
+        }
+        *at = p;
         return true;
     }
     void mouse(QEvent::Type t, QPoint at, Qt::KeyboardModifiers mods) {
@@ -64,12 +82,17 @@ private:
         QApplication::sendEvent(vp, &e);
     }
     QWidget* keyTarget() const {
+        // the text being edited (after a window closes, nothing may have the focus)
+        if (view()->m_textEditor)
+            if (auto* e = view()->m_textEditor->findChild<QTextEdit*>()) return e;
         QWidget* f = QApplication::focusWidget();
         return f ? f : view()->viewport();
     }
     void key(int k, const QString& text = {}, Qt::KeyboardModifiers mods = Qt::NoModifier) {
         QKeyEvent p(QEvent::KeyPress, k, mods, text), r(QEvent::KeyRelease, k, mods, text);
         QWidget* t = keyTarget();
+        if (qEnvironmentVariableIsSet("YERIA_UIDEBUG"))
+            say(QStringLiteral("  key to %1 %2").arg(QString::fromLatin1(t->metaObject()->className()), t->objectName()));
         QApplication::sendEvent(t, &p);
         QApplication::sendEvent(t, &r);
     }
@@ -78,6 +101,8 @@ private:
             QString t = a->text();
             t.remove('&');
             if (t.compare(name, Qt::CaseInsensitive) == 0 || a->objectName() == name) return a;
+            // or by its keys: "action Ctrl+Z"
+            if (!a->shortcut().isEmpty() && a->isEnabled() && a->shortcut() == QKeySequence::fromString(name)) return a;
         }
         return nullptr;
     }
@@ -111,13 +136,17 @@ private:
                 return 0;
             }
             const Qt::KeyboardModifiers mods = cmd == QLatin1String("ctrlclick") ? Qt::ControlModifier : Qt::NoModifier;
-            mouse(QEvent::MouseMove, at, mods);
-            mouse(QEvent::MouseButtonPress, at, mods);
-            mouse(QEvent::MouseButtonRelease, at, mods);
-            if (cmd == QLatin1String("dblclick")) {
-                mouse(QEvent::MouseButtonDblClick, at, mods);
+            const bool twice = cmd == QLatin1String("dblclick");
+            // (later: a click may open a window that waits for an answer)
+            QTimer::singleShot(0, this, [this, at, mods, twice] {
+                mouse(QEvent::MouseMove, at, mods);
+                mouse(QEvent::MouseButtonPress, at, mods);
                 mouse(QEvent::MouseButtonRelease, at, mods);
-            }
+                if (twice) {
+                    mouse(QEvent::MouseButtonDblClick, at, mods);
+                    mouse(QEvent::MouseButtonRelease, at, mods);
+                }
+            });
             return 600;
         }
         if (cmd == QLatin1String("type")) {
@@ -128,13 +157,49 @@ private:
             static const QHash<QString, int> keys{{"Enter", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"End", Qt::Key_End},
                                                   {"Home", Qt::Key_Home}, {"Backspace", Qt::Key_Backspace}, {"Delete", Qt::Key_Delete},
                                                   {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right}, {"Tab", Qt::Key_Tab}};
-            key(keys.value(arg, 0));
+            const int k = keys.value(arg, 0);
+            QTimer::singleShot(0, this, [this, k] { key(k); });  // (Enter may open a window that waits)
             return 800;
         }
         if (cmd == QLatin1String("action")) {
             QAction* a = actionNamed(arg);
             if (!a) say(QStringLiteral("  no such menu item: ") + arg);
-            else a->trigger();
+            else QTimer::singleShot(0, a, &QAction::trigger);  // (it may open a window that waits)
+            return 600;
+        }
+        if (cmd == QLatin1String("answer")) {  // a button of the window that is open over the program
+            QWidget* modal = QApplication::activeModalWidget();
+            if (!modal) {
+                say(QStringLiteral("  no window is asking"));
+                return 0;
+            }
+            say(QStringLiteral("  window: ") + modal->windowTitle());
+            for (QAbstractButton* b : modal->findChildren<QAbstractButton*>()) {
+                QString t = b->text();
+                t.remove('&');
+                if (t == arg) {
+                    QTimer::singleShot(0, b, &QAbstractButton::click);
+                    // the window is the active one again, as when a person closes a message
+                    QTimer::singleShot(200, m_w, [this] { QApplication::setActiveWindow(m_w); });
+                    return 600;
+                }
+            }
+            QStringList names;
+            for (QAbstractButton* b : modal->findChildren<QAbstractButton*>()) names << b->text();
+            say(QStringLiteral("  no such button: ") + arg + QStringLiteral(" (there are: ") + names.join(QStringLiteral(" | ")) + ')');
+            return 0;
+        }
+        if (cmd == QLatin1String("title")) {
+            say(QStringLiteral("  title: ") + m_w->windowTitle());
+            return 0;
+        }
+        if (cmd == QLatin1String("clickat")) {  // a point of the page, in points from its top left
+            const QPoint at = view()->toViewport(view()->currentPage(), QPointF(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble())).toPoint();
+            QTimer::singleShot(0, this, [this, at] {
+                mouse(QEvent::MouseMove, at, Qt::NoModifier);
+                mouse(QEvent::MouseButtonPress, at, Qt::NoModifier);
+                mouse(QEvent::MouseButtonRelease, at, Qt::NoModifier);
+            });
             return 600;
         }
         if (cmd == QLatin1String("shot")) {
