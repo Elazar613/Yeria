@@ -32,6 +32,7 @@ struct TextLine {
     bool italic = false;
     bool serif = false;
     QVector<int> underlines;  // drawn lines under the words (page object indices)
+    QVector<QRectF> wordRects;  // PDF coordinates, one per word of the visual text (left to right), when known
     bool valid() const { return page >= 0 && !objects.isEmpty(); }
 };
 

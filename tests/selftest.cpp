@@ -613,6 +613,57 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- a value in a table: the bold title above it is not part of it; changing one digit keeps
+    // the document's font and size, and the cell beside it (on the same line) does not move
+    {
+        using namespace textedit;
+        const QString cp = out.filePath("cells-src.pdf");
+        {
+            QPdfWriter w(cp);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            QFont b("Arial", 12);
+            b.setBold(true);
+            p.setFont(b);
+            p.drawText(QPointF(400, 100), QStringLiteral("פלאפון"));
+            p.drawText(QPointF(330, 100), QStringLiteral("מגדר"));
+            QFont f("Arial", 12);
+            p.setFont(f);
+            p.drawText(QPointF(400, 118), QStringLiteral("0502919363"));
+            p.drawText(QPointF(372, 118), QStringLiteral("זכר"));
+            p.drawText(QPointF(300, 160), QStringLiteral("שעה 07:04"));
+        }
+        auto cd = PdfDocument::open(cp, {}, &st);
+        auto ph = cd ? cd->search(QStringLiteral("0502919363"), false, false) : QVector<SearchHit>();
+        check(!ph.isEmpty(), "find the phone number in the table");
+        if (!ph.isEmpty()) {
+            Paragraph para = paragraphAt(*cd, 0, ph.first().rects.first().center());
+            check(para.lines.size() == 1 && !para.text.contains(QStringLiteral("פלאפון")),
+                  "a value in a table is not joined to the bold title above it: " + para.text);
+            const auto g0 = cd->search(QStringLiteral("זכר"), false, false);
+            QString t = para.text;
+            t.replace(QStringLiteral("0502919363"), QStringLiteral("0502919364"));
+            check(replaceParagraph(*cd, para, t) == EditResult::SameFont, "a digit changed in a table keeps the document's font");
+            check(!cd->search(QStringLiteral("0502919364"), false, false).isEmpty(), "the new number is in the text");
+            const auto g1 = cd->search(QStringLiteral("זכר"), false, false);
+            check(!g0.isEmpty() && !g1.isEmpty() && QLineF(g0.first().rects.first().center(), g1.first().rects.first().center()).length() < 0.3,
+                  "the cell beside it did not move");
+            const auto t1 = cd->search(QStringLiteral("0502919364"), false, false);
+            auto unite = [](const QVector<QRectF>& rs) {
+                QRectF u;
+                for (const QRectF& r : rs) u = u.isNull() ? r : u.united(r);
+                return u;
+            };
+            const QRectF before = unite(ph.first().rects), after = t1.isEmpty() ? QRectF() : unite(t1.first().rects);
+            // (the right edge: the line reads right to left; the test file's letters are spaced in whole points)
+            check(!t1.isEmpty() && std::abs(after.right() - before.right()) < 1.0 && std::abs(after.height() - before.height()) < 0.5,
+                  QStringLiteral("the changed number stays in its place, in its size (%1..%2 h %3 -> %4..%5 h %6)")
+                      .arg(before.left()).arg(before.right()).arg(before.height()).arg(after.left()).arg(after.right()).arg(after.height()));
+        }
+    }
+
     // ---- a centred heading of a government form: its lines, centring and underline are kept
     if (QFile::exists(QStringLiteral("testdata/pdfs/gov_2317.pdf"))) {
         using namespace textedit;

@@ -244,7 +244,7 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
     // the page (PDFium's own reading order is unreliable for mixed Hebrew/English lines).
     {
         const double mid = (pdfRect.top() + pdfRect.bottom()) / 2, half = std::max(1.0, pdfRect.height() / 4);
-        struct Glyph { double x; QString s; };
+        struct Glyph { double x, l, r, b, t; QString s; };
         QVector<QVector<Glyph>> words(1);
         const int n = FPDFText_CountChars(tp);
         for (int i = 0; i < n; ++i) {
@@ -264,19 +264,29 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
                 continue;
             }
             if (c.isMark() && !words.last().isEmpty()) words.last().last().s += c;  // vowel points stay on their letter
-            else words.last().push_back({cx, QString(c)});
+            else words.last().push_back({cx, l, r, b, t, QString(c)});
         }
-        QVector<QPair<double, QString>> placed;
+        struct Word { double x; QString s; QRectF box; };
+        QVector<Word> placed;
         for (auto& w : words) {
             if (w.isEmpty()) continue;
             std::sort(w.begin(), w.end(), [](const Glyph& a, const Glyph& b) { return a.x < b.x; });
             QString s;
-            for (const Glyph& gl : w) s += gl.s;
-            placed.push_back({w.first().x, s});
+            QRectF box;
+            for (const Glyph& gl : w) {
+                s += gl.s;
+                const QRectF gb(QPointF(gl.l, gl.b), QPointF(gl.r, gl.t));
+                box = box.isNull() ? gb.normalized() : box.united(gb.normalized());
+            }
+            placed.push_back({w.first().x, s, box});
         }
-        std::sort(placed.begin(), placed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::sort(placed.begin(), placed.end(), [](const Word& a, const Word& b) { return a.x < b.x; });
         QStringList parts;
-        for (const auto& pw : placed) parts << pw.second;
+        QVector<QRectF> boxes;
+        for (const Word& pw : placed) {
+            parts << pw.s;
+            boxes << pw.box;
+        }
         const QString fromLayer = parts.join(' ');
         // same letters (in any order: objects may report right-to-left words either way);
         // invisible direction marks (Word puts them around punctuation) do not count
@@ -288,7 +298,10 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
         std::sort(b.begin(), b.end());
         if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))
             fprintf(stderr, "lineAt: objects=[%s] layer=[%s] n=%d\n", visual.toUtf8().constData(), fromLayer.toUtf8().constData(), int(line.objects.size()));
-        if (!fromLayer.isEmpty() && a == b) visual = fromLayer;
+        if (!fromLayer.isEmpty() && a == b) {
+            visual = fromLayer;
+            line.wordRects = boxes;
+        }
     }
     line.page = page;
     line.rtl = visualLineIsRtl(visual);
@@ -301,7 +314,23 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
     const int flags = FPDFFont_GetFlags(h.font);
     line.serif = flags & (1 << 1);
     line.italic = flags & (1 << 6);
-    line.bold = FPDFFont_GetWeight(h.font) >= 600 || line.fontFamily.contains(QLatin1String("Bold"), Qt::CaseInsensitive);
+    auto isBold = [](FPDF_FONT f) {
+        char base[256] = {};
+        FPDFFont_GetBaseFontName(f, base, sizeof base);  // "OpenSansHebrewBold": the family name has no "Bold"
+        // Qt and wkhtmltopdf name the weight at the end: "Arial-0-700"
+        static const QRegularExpression weight(QStringLiteral("-\\d+-(\\d{3})$"));
+        const auto m = weight.match(QLatin1String(base));
+        if (m.hasMatch()) return m.captured(1).toInt() >= 600;
+        return FPDFFont_GetWeight(f) >= 600 || QLatin1String(base).contains(QLatin1String("Bold"), Qt::CaseInsensitive) ||
+               fontFamily(f).contains(QLatin1String("Bold"), Qt::CaseInsensitive);
+    };
+    // bold when most of the line is (a bold word in a plain line does not make the line bold)
+    double boldWidth = 0, allWidth = 0;
+    for (int i = first; i <= last; ++i) {
+        allWidth += same[i]->pdf.width();
+        if (isBold(same[i]->font)) boldWidth += same[i]->pdf.width();
+    }
+    line.bold = allWidth > 0 ? boldWidth > allWidth / 2 : isBold(h.font);
     return line;
 }
 
@@ -402,11 +431,21 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
     }
     removeObjects(p, line.objects);
     const double dx = made.isEmpty() ? 0 : line.rtl ? oldPdf.right() - right : oldPdf.left() - left;
-    if (line.rtl) std::reverse(made.begin(), made.end());  // content in reading order, as text extractors expect
-    for (FPDF_PAGEOBJECT o : made) {
-        if (std::abs(dx) > 0.01) FPDFPageObj_Transform(o, 1, 0, 0, 1, dx, 0);
-        FPDFPage_InsertObject(p, o);
+    // as many words as before: each word stays where it was (a changed digit does not move the
+    // words after it, and cells of a table on the same line keep their columns), lined up on its
+    // reading side; otherwise the words are set a space apart from the line's start
+    const bool inPlace = made.size() == line.wordRects.size() && !made.isEmpty();
+    for (int i = 0; i < made.size(); ++i) {
+        double shift = dx;
+        float l, b, r, t;
+        if (inPlace && FPDFPageObj_GetBounds(made[i], &l, &b, &r, &t)) {
+            const QRectF& was = line.wordRects[i];
+            shift = line.rtl ? was.right() - r : was.left() - l;
+        }
+        if (std::abs(shift) > 0.01) FPDFPageObj_Transform(made[i], 1, 0, 0, 1, shift, 0);
     }
+    if (line.rtl) std::reverse(made.begin(), made.end());  // content in reading order, as text extractors expect
+    for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(p, o);
 }
 
 // The installed font closest to the line's own font.
@@ -777,7 +816,123 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
     const QString visual = logicalToVisual(newText, line.rtl);
     auto core = doc.core();
 
-    // ---- 1. keep the document's own font when it can show every character
+    // ---- 1. word by word, as many words as before: each word in the font it had, in its place (a
+    // line may mix fonts - letters in one, digits in another - and its words may be cells of a table)
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE p = core->page(line.page);
+        FPDF_TEXTPAGE tp = core->textPage(line.page);
+        const QStringList newWords = visual.split(' ', Qt::SkipEmptyParts);
+        const QStringList oldWords = logicalToVisual(line.text, line.rtl).split(' ', Qt::SkipEmptyParts);
+        QVector<FPDF_PAGEOBJECT> from;
+        if (p && tp && !newWords.isEmpty() && newWords.size() == line.wordRects.size() && oldWords.size() == newWords.size()) {
+            const QVector<TextObj> all = textObjects(p, tp);
+            QHash<FPDF_FONT, QSet<QChar>> have;  // the letters each font already shows on the page
+            for (const TextObj& t : all)
+                for (QChar c : t.text) have[t.font].insert(c);
+            for (int i = 0; i < newWords.size(); ++i) {
+                const QRectF& w = line.wordRects[i];
+                FPDF_PAGEOBJECT best = nullptr;
+                double bestArea = 0;
+                for (int idx : line.objects) {
+                    FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, idx);
+                    float l, b, r, t;
+                    if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT || !FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) continue;
+                    const QRectF ob = QRectF(QPointF(l, b), QPointF(r, t)).normalized() & w.adjusted(-0.5, -0.5, 0.5, 0.5);
+                    const double area = ob.isEmpty() ? 0 : ob.width() * ob.height();
+                    if (area > bestArea) {
+                        bestArea = area;
+                        best = o;
+                    }
+                }
+                if (!best || FPDFTextObj_GetTextRenderMode(best) == FPDF_TEXTRENDERMODE_INVISIBLE) break;
+                FPDF_FONT font = FPDFTextObj_GetFont(best);
+                bool ok = newWords[i] == oldWords[i] || !FPDFFont_GetIsEmbedded(font);
+                if (!ok) {
+                    ok = true;
+                    for (QChar c : newWords[i]) ok = ok && have.value(font).contains(c);
+                }
+                if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT")) {
+                    char base[128] = {};
+                    FPDFFont_GetBaseFontName(font, base, sizeof base);
+                    QString h;
+                    for (QChar c : have.value(font)) h += c;
+                    fprintf(stderr, "word %d [%s] font %s ok %d have [%s]\n", i, newWords[i].toUtf8().constData(), base, int(ok), h.toUtf8().constData());
+                }
+                if (!ok) break;
+                from << best;
+            }
+        }
+        if (from.size() == newWords.size() && !newWords.isEmpty()) {
+            QVector<WordStyle> styles;
+            for (FPDF_PAGEOBJECT o : from) styles << styleOf(o);
+            // the words each object of the line draws
+            const int nw = int(newWords.size());
+            QVector<QVector<int>> wordsOf(line.objects.size());
+            QVector<QRectF> objBounds(line.objects.size());
+            for (int k = 0; k < line.objects.size(); ++k) {
+                FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, line.objects[k]);
+                float l, b, r, t;
+                if (!o || !FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) continue;
+                objBounds[k] = QRectF(QPointF(l, b), QPointF(r, t)).normalized();
+                const QRectF inner = objBounds[k].adjusted(0.3, 0, -0.3, 0);
+                for (int w = 0; w < nw; ++w)
+                    if (inner.left() < line.wordRects[w].right() && inner.right() > line.wordRects[w].left()) wordsOf[k] << w;
+            }
+            // the words to write again: the changed ones, and the words drawn by the same object as a
+            // changed word; everything else stays exactly as it was
+            QVector<bool> dirty(nw, false);
+            for (int w = 0; w < nw; ++w) dirty[w] = newWords[w] != oldWords[w];
+            for (bool grew = true; grew;) {
+                grew = false;
+                for (const auto& ws : wordsOf) {
+                    const bool any = std::any_of(ws.cbegin(), ws.cend(), [&](int w) { return dirty[w]; });
+                    for (int w : ws)
+                        if (any && !dirty[w]) dirty[w] = grew = true;
+                }
+            }
+            QVector<int> remove;
+            QVector<QRectF> was(nw);  // where each word was drawn, by its objects' bounds
+            for (int k = 0; k < line.objects.size(); ++k) {
+                const auto& ws = wordsOf[k];
+                if (ws.isEmpty() || !std::any_of(ws.cbegin(), ws.cend(), [&](int w) { return dirty[w]; })) continue;
+                remove << line.objects[k];
+                if (ws.size() == 1) was[ws.first()] = was[ws.first()].isNull() ? objBounds[k] : was[ws.first()].united(objBounds[k]);
+            }
+            doc.checkpoint(tr("Edit text"));  // (the lock is recursive)
+            FPDF_PAGE pg = core->page(line.page);
+            QVector<FPDF_PAGEOBJECT> made;
+            for (int i = 0; i < nw; ++i) {
+                if (!dirty[i]) continue;
+                const WordStyle& st = styles[i];
+                FPDF_PAGEOBJECT o = FPDFPageObj_CreateTextObj(doc.handle(), st.font, st.fs);
+                if (!o) continue;
+                std::u16string w = wide(newWords[i]);
+                FPDFText_SetText(o, reinterpret_cast<FPDF_WIDESTRING>(w.c_str()));
+                FS_MATRIX wm = st.m;
+                wm.e = float(line.wordRects[i].left());
+                FPDFPageObj_SetMatrix(o, &wm);
+                FPDFPageObj_SetFillColor(o, st.R, st.G, st.B, st.A);
+                if (st.mode != FPDF_TEXTRENDERMODE_UNKNOWN) FPDFTextObj_SetTextRenderMode(o, st.mode);
+                float l, b, r, t;
+                if (FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) {
+                    const QRectF& anchor = was[i].isNull() ? line.wordRects[i] : was[i];
+                    const double shift = line.rtl ? anchor.right() - r : anchor.left() - l;
+                    FPDFPageObj_Transform(o, 1, 0, 0, 1, shift, 0);
+                }
+                made << o;
+            }
+            removeObjects(pg, remove);
+            if (line.rtl) std::reverse(made.begin(), made.end());  // content in reading order
+            for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(pg, o);
+            FPDFPage_GenerateContent(pg);
+            core->closePage(line.page);
+            doc.notifyPageChanged(line.page);
+            return EditResult::SameFont;
+        }
+    }
+
+    // ---- 2. keep the document's own font when it can show every character
     bool sameFont = false;
     {
         YERIA_PDFIUM_LOCK;
@@ -805,7 +960,7 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
         return EditResult::SameFont;
     }
 
-    // ---- 2. typeset with a similar installed font (only the letters used are embedded)
+    // ---- 3. typeset with a similar installed font (only the letters used are embedded)
     const QFont font = similarFont(line);
     const QFontMetricsF fm = pointMetrics(font, line.fontSize);
     const double width = fm.horizontalAdvance(newText) + 2;
@@ -885,6 +1040,7 @@ Paragraph paragraphAtImpl(PdfDocument& doc, int page, QPointF viewPos, bool with
     };
     auto sameBlock = [&](const TextLine& b) {
         if (!b.valid() || std::abs(b.fontSize - size) > size * 0.15) return false;
+        if (b.bold != first.bold) return false;  // a heading (or a table's title row) and the text under it
         // a bullet or a number alone is not a line of the paragraph
         if (b.viewRect.width() < size * 1.5 || std::none_of(b.text.cbegin(), b.text.cend(), [](QChar c) { return c.isLetter(); })) return false;
         // aligned on either side (right-aligned, left-aligned or justified text)
@@ -1040,7 +1196,6 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     newText.replace(QLatin1String("\r\n"), QLatin1String("\n"));
     if (para.lines.size() == 1 && !newText.contains('\n')) return replaceLine(doc, para.lines.first(), newText);
     if (newText.trimmed() == para.text) return EditResult::SameFont;
-    // the words that look different keep their look where the text around them did not change
     ParagraphFormat f = formatOf(para);
     const QString nw = newText.trimmed(), old = para.text;
     const int common = int(std::min(nw.size(), old.size()));
@@ -1048,6 +1203,29 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     while (pre < common && nw[pre] == old[pre]) ++pre;
     while (suf < common - pre && nw[nw.size() - 1 - suf] == old[old.size() - 1 - suf]) ++suf;
     const int delta = int(nw.size() - old.size()), oldEnd = int(old.size()) - suf;
+    // the change is inside one line (a letter, a number, a word): only that line is rewritten, in
+    // the document's own font where it has the letters, the other lines are not touched (as in
+    // Acrobat); a change across lines, or a line grown past the paragraph, re-wraps the paragraph
+    if (!para.list) {
+        int at = 0;
+        for (const TextLine& l : para.lines) {
+            const int start = int(old.indexOf(l.text, at));
+            if (start < 0) break;
+            const int end = start + int(l.text.size());
+            at = end;
+            if (pre < start || oldEnd > end) continue;
+            const QString changed = nw.mid(start, l.text.size() + delta);
+            if (changed.contains('\n') || nw.left(start) != old.left(start) || nw.mid(start + changed.size()) != old.mid(end)) break;
+            // a centred heading keeps its centre only when its words stay where they are
+            if (para.centered && changed.split(' ', Qt::SkipEmptyParts).size() != l.text.split(' ', Qt::SkipEmptyParts).size()) break;
+            const QFontMetricsF fm = pointMetrics(similarFont(l), l.fontSize);
+            // the line's new width, by how much the similar font says it grows
+            const double grows = fm.horizontalAdvance(changed) / std::max(1.0, fm.horizontalAdvance(l.text));
+            if (l.viewRect.width() * grows > para.viewRect.width() + l.fontSize) break;
+            return replaceLine(doc, l, changed);
+        }
+    }
+    // the words that look different keep their look where the text around them did not change
     auto map = [&](int p) { return p <= pre ? p : p >= oldEnd ? p + delta : std::min(p, pre + int(nw.size() - old.size()) + (oldEnd - pre)); };
     for (TextRun& r : f.runs) {
         const int a = map(r.start), b = map(r.start + r.length);
