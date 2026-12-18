@@ -335,6 +335,7 @@ void PdfView::setLayoutMode(LayoutMode m) {
 
 void PdfView::setTool(Tool t) {
     if (m_tool == t) return;
+    m_painter = Painter::Off;
     if (m_textEditor) endTextEdit(true);
     finishTextBox();
     m_tool = t;
@@ -1132,6 +1133,14 @@ void PdfView::updateCursor(QPoint pos) {
         viewport()->unsetCursor();
         return;
     }
+    if (m_painter == Painter::Apply) {
+        viewport()->setCursor(QCursor(Icons::get("brush").pixmap(24), 4, 20));
+        return;
+    }
+    if (m_painter == Painter::PickSource) {
+        viewport()->setCursor(Qt::PointingHandCursor);
+        return;
+    }
     QPointF pt;
     int page = pageAtViewport(pos, &pt);
     Qt::CursorShape shape = Qt::ArrowCursor;
@@ -1313,6 +1322,10 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
     case Tool::EditText: {
         if (m_textEditor) endTextEdit(true);
         if (m_pressPage < 0) break;
+        if (m_painter != Painter::Off) {
+            paintAt(m_pressPage, m_pressPt, e->modifiers() & Qt::ControlModifier);
+            break;
+        }
         textedit::Paragraph para = textedit::paragraphAt(*m_doc, m_pressPage, m_pressPt);
         if (para.valid() && textedit::isScanText(*m_doc, m_pressPage, para.lines.first().objects.first())) emit scannedPageEdit(m_pressPage);
         else if (para.valid()) beginTextEdit(para);
@@ -1345,6 +1358,12 @@ void PdfView::beginTextEdit(const textedit::Paragraph& para) {
         viewport(), para, [this, page = para.page()](const QRectF& r) { return toViewport(page, r); }, [this] { return pxPerPt(); }, this);
     m_textEditor = ed;
     connect(ed, &ParagraphEditor::finished, this, [this](bool commit) { endTextEdit(commit); });
+    connect(ed, &ParagraphEditor::painterRequested, this, [this] {
+        const int page = m_editPara.page();
+        const QPointF at = m_editPara.lines.first().viewRect.center();
+        endTextEdit(true);
+        startPainter(page, at);
+    });
     connect(ed, &ParagraphEditor::boxRequested, this, [this] {
         // what was typed is kept, then the paragraph is taken as a box
         const int page = m_editPara.page();
@@ -1356,6 +1375,64 @@ void PdfView::beginTextEdit(const textedit::Paragraph& para) {
     emit statusMessage(para.lines.size() > 1
                            ? tr("Edit the paragraph and press Enter (Shift+Enter starts a new line). The bar above changes its look. Esc cancels.")
                            : tr("Type the new text and press Enter. The bar above changes its look. Esc cancels."));
+}
+
+// ------------------------------------------------------------------ format painter (as in Word)
+void PdfView::formatPainter() {
+    if (!m_doc) return;
+    if (m_textEditor) {  // the paragraph being edited is the look to copy
+        const int page = m_editPara.page();
+        const QPointF at = m_editPara.lines.first().viewRect.center();
+        endTextEdit(true);
+        startPainter(page, at);
+        return;
+    }
+    setTool(Tool::EditText);
+    m_painter = Painter::PickSource;
+    viewport()->setCursor(Qt::PointingHandCursor);
+    emit statusMessage(tr("Format painter: click the text whose look to copy (Esc stops)."));
+}
+
+void PdfView::startPainter(int page, QPointF at) {
+    setTool(Tool::EditText);
+    m_painter = Painter::Apply;
+    m_painterPage = page;
+    m_painterAt = at;
+    viewport()->setCursor(QCursor(Icons::get("brush").pixmap(24), 4, 20));
+    emit statusMessage(tr("Format painter: click the text that should look like this (Ctrl+click: more texts after it; Esc stops)."));
+}
+
+void PdfView::stopPainter() {
+    if (m_painter == Painter::Off) return;
+    m_painter = Painter::Off;
+    updateCursor(viewport()->mapFromGlobal(QCursor::pos()));
+}
+
+void PdfView::paintAt(int page, QPointF pt, bool keepOn) {
+    const textedit::Paragraph target = textedit::paragraphAt(*m_doc, page, pt);
+    if (!target.valid()) {
+        emit statusMessage(tr("There is no text here. Click on text (Esc stops the format painter)."));
+        return;
+    }
+    if (m_painter == Painter::PickSource) {
+        startPainter(page, target.lines.first().viewRect.center());
+        return;
+    }
+    const textedit::Paragraph source = textedit::paragraphAt(*m_doc, m_painterPage, m_painterAt);
+    if (!source.valid()) {
+        stopPainter();
+        emit statusMessage(tr("The text whose look was copied is not there any more."));
+        return;
+    }
+    const bool same = page == m_painterPage && source.lines.first().objects == target.lines.first().objects;
+    if (!same && textedit::copyLook(*m_doc, source, target) == textedit::EditResult::Failed)
+        QMessageBox::warning(this, tr("Format painter"), tr("This text could not be changed."));
+    if (keepOn) {
+        emit statusMessage(tr("Done. Click more text to give it the same look, or Esc to stop."));
+    } else {
+        stopPainter();
+        emit statusMessage(tr("Done: the text has the same look."));
+    }
 }
 
 void PdfView::placeTextEditor() {
@@ -2001,6 +2078,11 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         deleteSelected();
         return;
     case Qt::Key_Escape:
+        if (m_painter != Painter::Off) {  // first Esc: only the format painter stops
+            stopPainter();
+            emit statusMessage(tr("Format painter stopped."));
+            return;
+        }
         clearSelection();
         m_rubber = QRect();
         m_selAnnot = m_selObj = -1;

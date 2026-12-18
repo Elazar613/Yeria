@@ -1,5 +1,6 @@
 #include "core/FormDetect.h"
 #include "core/TextEdit.h"
+#include "core/Translate.h"
 #include "core/McpServer.h"
 
 #include "core/Accessibility.h"
@@ -167,6 +168,21 @@ QJsonArray McpServer::toolList() const {
                   {"match_case", prop("boolean", "Match capital and small letters (default false)")},
                   {"whole_word", prop("boolean", "Whole words only (default true)")}, {"output", output}, {"overwrite", overwrite}},
                  {"path", "find", "replace", "output"}, false);
+    t << toolDef("pdf_list_paragraphs", "List the paragraphs",
+                 "The paragraphs of a PDF's text, as Yeria edits and translates them (page, text), in reading order. "
+                 "To translate a document yourself: translate these, then call pdf_translate with 'translations'. 'fits_letters_per_line' "
+                 "and 'fits_lines' say about how much text fits in a paragraph's place: for a form's labels, choose a wording "
+                 "that fits (an abbreviation if needed), as a translator would.",
+                 {{"path", path}, {"password", password}, {"page", prop("integer", "Optional 1-based page (default: all)")}}, {"path"}, true);
+    t << toolDef("pdf_translate", "Translate a document",
+                 "Translate a PDF into another language in place: every paragraph is replaced by its translation, in the same "
+                 "place and look (smaller letters where a translation is longer), like a translated copy of the document. "
+                 "Give 'translations' (each paragraph's text from pdf_list_paragraphs -> its translation) to use your own "
+                 "translation; without it the AI on this computer (Ollama) translates, which takes about a minute a page.",
+                 {{"path", path}, {"password", password}, {"language", prop("string", "The language to translate into, in English: English, Russian, Hebrew, Arabic, French ...")},
+                  {"translations", prop("object", "Optional: paragraph text (exactly as pdf_list_paragraphs gave it) -> its translation")},
+                  {"model", prop("string", "Optional Ollama model, without 'translations' (default: the best installed one)")}, {"output", output}, {"overwrite", overwrite}},
+                 {"path", "language", "output"}, false);
     t << toolDef("pdf_list_fields", "List form fields",
                  "List the fillable fields of a PDF form: name, description, kind (text, check box, ...), current value and page.",
                  {{"path", path}, {"password", password}}, {"path"}, true);
@@ -428,6 +444,31 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 if (fd) text += QStringLiteral("\nAfter fixing (saved to %1):\n").arg(out) + describe(access::check(*fd));
             }
             return textResult(text);
+        }
+        if (name == "pdf_list_paragraphs") {
+            auto d = openDoc(inPath());
+            const int page = a.value("page").toInt(0) - 1;
+            QJsonArray list;
+            for (const auto& i : translate::paragraphs(*d, page))
+                list << QJsonObject{{"page", i.page + 1}, {"text", i.text}, {"fits_letters_per_line", i.lettersPerLine}, {"fits_lines", i.lines}};
+            return textResult(QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Indented)));
+        }
+        if (name == "pdf_translate") {
+            auto d = openDoc(inPath());
+            const QString out = outPath();
+            translate::Options o;
+            o.language = str(a, "language");
+            if (o.language.isEmpty()) throw ToolError("language: say which language to translate into");
+            static const QStringList rtl{"hebrew", "arabic", "persian", "farsi", "yiddish", "urdu"};
+            o.rightToLeft = rtl.contains(o.language.toLower());
+            QString err;
+            QHash<QString, QString> table;
+            const QJsonObject given = a.value("translations").toObject();
+            for (auto it = given.begin(); it != given.end(); ++it) table.insert(it.key(), it.value().toString());
+            const int n = translate::translateDocument(*d, table.isEmpty() ? translate::ollama(translate::ollamaUrl(), str(a, "model"), o.language) : translate::fromTable(table), o, &err);
+            if (n < 0) throw ToolError("The translation failed: " + err);
+            writeBytes(d->saveToBytes(), out);
+            return textResult(QStringLiteral("Translated %1 paragraph(s) into %2. Saved %3\n").arg(n).arg(o.language, out));
         }
         if (name == "pdf_replace_text") {
             auto d = openDoc(inPath());

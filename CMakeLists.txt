@@ -70,9 +70,10 @@ add_library(yeria_core STATIC
     src/core/Redactor.cpp
     src/core/McpServer.cpp
     src/core/Tools.cpp
+    src/core/Translate.cpp
 )
 target_include_directories(yeria_core PUBLIC src)
-target_link_libraries(yeria_core PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent pdfium qpdf
+target_link_libraries(yeria_core PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Network pdfium qpdf
     Qt6::CorePrivate
     crypt32 ncrypt bcrypt cryptui windowsapp ole32 oleaut32)
 target_compile_definitions(yeria_core PUBLIC YERIA_VERSION="${PROJECT_VERSION}")
@@ -113,6 +114,7 @@ qt_add_executable(yeria WIN32
     src/ui/Dialogs.cpp
     src/ui/SignDialog.cpp
     src/ui/PreferencesDialog.cpp
+    src/ui/UiScript.cpp
     resources/yeria.qrc
     resources/yeria.rc
 )

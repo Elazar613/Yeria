@@ -664,6 +664,43 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- format painter: a paragraph gets another's look, in the document's own font
+    {
+        using namespace textedit;
+        const QString fp = out.filePath("painter-src.pdf");
+        {
+            QPdfWriter w(fp);
+            w.setResolution(72);
+            w.setPageSize(QPageSize(QPageSize::A4));
+            w.setPageMargins(QMarginsF(0, 0, 0, 0));
+            QPainter p(&w);
+            QFont b("Arial", 16);
+            b.setBold(true);
+            p.setFont(b);
+            p.drawText(QPointF(380, 100), QStringLiteral("שלום עולם"));
+            QFont f("Times New Roman", 10);
+            p.setFont(f);
+            p.drawText(QPointF(380, 160), QStringLiteral("עולם שלום"));
+        }
+        auto pd2 = PdfDocument::open(fp, {}, &st);
+        const auto hs = pd2 ? pd2->search(QStringLiteral("שלום עולם"), false, false) : QVector<SearchHit>();
+        const auto ht = pd2 ? pd2->search(QStringLiteral("עולם שלום"), false, false) : QVector<SearchHit>();
+        check(!hs.isEmpty() && !ht.isEmpty(), "find the two lines for the format painter");
+        if (!hs.isEmpty() && !ht.isEmpty()) {
+            const QPointF at = ht.first().rects.first().center();
+            const Paragraph src = paragraphAt(*pd2, 0, hs.first().rects.first().center());
+            const Paragraph dst = paragraphAt(*pd2, 0, at);
+            check(copyLook(*pd2, src, dst) == EditResult::SameFont, "the format painter uses the document's own font");
+            const TextLine after = lineAt(*pd2, 0, at);
+            check(after.valid() && after.bold && std::abs(after.fontSize - 16) < 0.3 && after.fontFamily == src.lines.first().fontFamily,
+                  QStringLiteral("the painted text has the look (%1 %2 bold %3)").arg(after.fontFamily).arg(after.fontSize).arg(after.bold));
+            check(after.text == QStringLiteral("עולם שלום"), "the painted text keeps its words: " + after.text);
+            check(std::abs(after.viewRect.right() - dst.lines.first().viewRect.right()) < 1.0, "the painted line keeps its place");
+            pd2->undo();
+            check(std::abs(lineAt(*pd2, 0, at).fontSize - 10) < 0.3, "undo gives the old look back");
+        }
+    }
+
     // ---- a centred heading of a government form: its lines, centring and underline are kept
     if (QFile::exists(QStringLiteral("testdata/pdfs/gov_2317.pdf"))) {
         using namespace textedit;

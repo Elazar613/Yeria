@@ -18,6 +18,7 @@
 #include "core/Scanner.h"
 #include "core/Signer.h"
 #include "core/Tools.h"
+#include "core/Translate.h"
 #include "ui/CompareWindow.h"
 #include "ui/Dialogs.h"
 #include "ui/FolderSearchDialog.h"
@@ -68,6 +69,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStandardPaths>
+#include <QRadioButton>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTimer>
@@ -573,6 +575,10 @@ void MainWindow::createMenus() {
     edit->addSeparator();
     QAction* editObj = m_toolActions[int(PdfView::Tool::EditObjects)];
     edit->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
+    QAction* painter = act("brush", tr("Format &painter"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
+    painter->setToolTip(tr("Format painter: give text the look of other text, so the document looks the same throughout"));
+    onTab(painter, [](DocumentTab* t) { t->view()->formatPainter(); });
+    edit->addAction(painter);
     edit->addAction(editObj);
     edit->addAction(m_toolActions[int(PdfView::Tool::Snapshot)]);
     edit->addAction(m_toolActions[int(PdfView::Tool::Whiteout)]);
@@ -820,6 +826,10 @@ void MainWindow::createMenus() {
     batch->setToolTip(tr("Compress, convert, number or protect a whole list or folder of files in one go"));
     connect(batch, &QAction::triggered, this, &MainWindow::batchFiles);
     tools->addAction(batch);
+    QAction* translateAct = act("language", tr("Translate the document..."));
+    translateAct->setToolTip(tr("A copy of the document in another language, every paragraph in its place"));
+    connect(translateAct, &QAction::triggered, this, &MainWindow::translateDocument);
+    tools->addAction(translateAct);
     QAction* ai = act("robot", tr("AI assistant (local)"));
     onTab(ai, [](DocumentTab* t) { t->showSidebarPage(5); });
     tools->addAction(ai);
@@ -947,6 +957,113 @@ void MainWindow::askToBeDefault() {
     if (box.clickedButton() != yes) return;
     shell::registerApp();
     shell::openDefaultAppsSettings();
+}
+
+// A copy of the document in another language (like DeepL or Acrobat): by an AI program connected to
+// Yeria (Claude ...: nothing heavy runs here), or by the AI on this computer (Ollama).
+void MainWindow::translateDocument() {
+    DocumentTab* t = currentTab();
+    if (!t || !t->doc()) return;
+    QDialog d(this);
+    d.setWindowTitle(tr("Translate the document"));
+    auto* lay = new QVBoxLayout(&d);
+    lay->addWidget(new QLabel(tr("Into which language?"), &d));
+    auto* lang = new QComboBox(&d);
+    // shown in its own language; the AI is told the English name
+    const QList<std::pair<QString, QString>> langs{{"English", "English"}, {"Русский", "Russian"},   {"עברית", "Hebrew"},
+                                                   {"العربية", "Arabic"},  {"Français", "French"},   {"Español", "Spanish"},
+                                                   {"Deutsch", "German"},  {"Amharic", "Amharic"}};
+    for (const auto& [shown, name] : langs) lang->addItem(shown, name);
+    lay->addWidget(lang);
+    lay->addWidget(new QLabel(tr("Who translates?"), &d));
+    auto* byClaude = new QRadioButton(tr("Claude, or another AI program connected to Yeria (nothing heavy runs on this computer)"), &d);
+    auto* byLocal = new QRadioButton(tr("The AI on this computer (Ollama: private, but it uses the graphics card for some minutes)"), &d);
+    byClaude->setChecked(true);
+    lay->addWidget(byClaude);
+    lay->addWidget(byLocal);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    lay->addWidget(bb);
+    if (d.exec() != QDialog::Accepted) return;
+    const QString language = lang->currentData().toString();
+    static const QStringList rtl{"Hebrew", "Arabic"};
+
+    // the translation is a new file beside the document
+    if (t->doc()->isModified() || t->doc()->filePath().isEmpty()) {
+        QMessageBox::information(this, tr("Translate the document"), tr("First the document is saved, so the translation is made from what you see."));
+        if (!t->save()) return;
+    }
+    const QFileInfo fi(t->doc()->filePath());
+    QString out = fi.absolutePath() + '/' + fi.completeBaseName() + " - " + lang->currentText() + ".pdf";
+    for (int n = 2; QFileInfo::exists(out); ++n) out = fi.absolutePath() + '/' + fi.completeBaseName() + " - " + lang->currentText() + QStringLiteral(" (%1).pdf").arg(n);
+
+    if (byClaude->isChecked()) {
+        const QString ask = tr("With Yeria, translate the document \"%1\" into %2: read its paragraphs (pdf_list_paragraphs), translate "
+                               "them, and save the translation with pdf_translate as \"%3\".")
+                                .arg(QDir::toNativeSeparators(fi.absoluteFilePath()), language, QDir::toNativeSeparators(out));
+        QMessageBox box(QMessageBox::Information, tr("Translate the document"),
+                        tr("Paste this request into Claude (or another AI program connected to Yeria). When the translation is "
+                           "saved, it opens here from the folder of the document."),
+                        QMessageBox::NoButton, this);
+        box.setDetailedText(ask);
+        box.setInformativeText(ask);
+        QPushButton* copy = box.addButton(tr("Copy the request"), QMessageBox::AcceptRole);
+        QPushButton* connectBtn = box.addButton(tr("Connect AI programs..."), QMessageBox::ActionRole);
+        box.addButton(QMessageBox::Close);
+        box.exec();
+        if (box.clickedButton() == copy) {
+            QGuiApplication::clipboard()->setText(ask);
+            statusBar()->showMessage(tr("The request was copied. Paste it into Claude."), 8000);
+            // the translation opens when it is saved
+            auto* watch = new QTimer(this);
+            int tries = 0;
+            connect(watch, &QTimer::timeout, this, [this, watch, out, tries]() mutable {
+                if (QFileInfo::exists(out) && QFileInfo(out).size() > 0) {
+                    watch->deleteLater();
+                    QTimer::singleShot(1500, this, [this, out] { openFiles({out}); });
+                } else if (++tries > 600) {  // (half an hour)
+                    watch->deleteLater();
+                }
+            });
+            watch->start(3000);
+        } else if (box.clickedButton() == connectBtn) {
+            mcpSetup();
+        }
+        return;
+    }
+
+    PdfDocument::OpenStatus st;
+    auto copy = PdfDocument::fromData(t->doc()->saveToBytes(), t->doc()->password(), &st);
+    if (!copy) return;
+    QProgressDialog progress(tr("Translating... (the AI on this computer: about a minute a page)"), tr("Stop"), 0, 100, this);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setValue(0);
+    translate::Options o;
+    o.language = language;
+    o.rightToLeft = rtl.contains(language);
+    QString err;
+    const int n = translate::translateDocument(*copy, translate::ollama(Settings::instance().ollamaUrl(), Settings::instance().ollamaModel(), language), o, &err,
+                                               [&progress](int done, int total) {
+                                                   progress.setMaximum(std::max(1, total));
+                                                   progress.setValue(done);
+                                                   QCoreApplication::processEvents();
+                                                   return !progress.wasCanceled();
+                                               });
+    progress.close();
+    if (n < 0) {
+        QMessageBox::warning(this, tr("Translate the document"),
+                             tr("The AI on this computer did not translate: %1\n\nIs Ollama installed and running? Or choose Claude.").arg(err));
+        return;
+    }
+    QString saveErr;
+    if (!copy->saveAs(out, &saveErr)) {
+        QMessageBox::warning(this, tr("Translate the document"), saveErr);
+        return;
+    }
+    openFiles({out});
+    statusBar()->showMessage(tr("Translated %1 paragraphs. Saved as %2").arg(n).arg(QDir::toNativeSeparators(out)), 10000);
 }
 
 void MainWindow::batchFiles() {

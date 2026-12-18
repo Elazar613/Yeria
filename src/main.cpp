@@ -7,6 +7,7 @@
 #include "ui/DocumentTab.h"
 #include "ui/HomePage.h"
 #include "ui/MainWindow.h"
+#include "ui/UiScript.h"
 #include "ui/PdfView.h"
 #include "ui/PreferencesDialog.h"
 
@@ -120,6 +121,15 @@ int main(int argc, char* argv[]) {
             if (!findText.isEmpty()) t->searchFor(findText);
         }, Qt::QueuedConnection);
 
+    // a test without a screen: the script drives this window, no other Yeria is disturbed
+    if (qEnvironmentVariableIsSet("YERIA_UISCRIPT")) {
+        runUiScript(w, qEnvironmentVariable("YERIA_UISCRIPT"), qEnvironmentVariable("YERIA_UILOG"));
+        const int rc = app.exec();
+        delete w;
+        RenderWorker::shutdown();
+        shutdownPdfium();
+        return rc;
+    }
     // ---- single instance server
     QLocalServer server;
     QLocalServer::removeServer(instanceName());

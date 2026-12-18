@@ -8,6 +8,7 @@
 #include "core/Pdfium.h"
 #include "core/RenderWorker.h"
 
+#include <QFile>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -75,6 +76,14 @@ int main(int argc, char** argv) {
             else if (type == "number") a[key] = val.toDouble();
             else if (type == "boolean") a[key] = (val == "true" || val == "1" || val == "yes");
             else if (type == "array") a[key] = QJsonArray::fromStringList(val.split(';', Qt::SkipEmptyParts));
+            else if (type == "object") {  // JSON, or @file with JSON in it
+                QByteArray json = val.toUtf8();
+                if (val.startsWith('@')) {
+                    QFile f(val.mid(1));
+                    json = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+                }
+                a[key] = QJsonDocument::fromJson(json).object();
+            }
             else a[key] = val;
         }
         QJsonObject r = server.callTool(tool, a);

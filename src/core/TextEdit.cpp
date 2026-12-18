@@ -395,7 +395,8 @@ WordStyle styleOf(FPDF_PAGEOBJECT o) {
 // Replaces the line's objects with one text object per word (visual order, left to right),
 // about a space apart, so the font needs no space glyph. Right-to-left lines keep their right
 // edge, left-to-right lines their left edge.
-void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString& visual, const TextLine& line, const QRectF& oldPdf) {
+void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString& visual, const TextLine& line, const QRectF& oldPdf,
+                bool removeOld = true) {
     const double scaleX = std::sqrt(double(st.m.a) * st.m.a + double(st.m.b) * st.m.b);
     const double em = st.fs * scaleX;
     // advance widths from the font (in page units); PDFium measures word gaps from them
@@ -429,7 +430,7 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
         }
         made << o;
     }
-    removeObjects(p, line.objects);
+    if (removeOld) removeObjects(p, line.objects);
     const double dx = made.isEmpty() ? 0 : line.rtl ? oldPdf.right() - right : oldPdf.left() - left;
     // as many words as before: each word stays where it was (a changed digit does not move the
     // words after it, and cells of a table on the same line keep their columns), lined up on its
@@ -456,6 +457,27 @@ QFont similarFont(const TextLine& line) {
     font.setBold(line.bold);
     font.setItalic(line.italic);
     return font;
+}
+
+// Font metrics in points (a 72 dpi device: one pixel per point).
+QFontMetricsF pointMetrics(QFont font, double size);
+
+// An installed font in place of the document's (which is not installed) draws its letters taller or
+// shorter at the same size - Arial's Hebrew letters are much taller than Open Sans Hebrew's. The
+// factor that draws them as tall as the page's own letters (measured on the line's words).
+double inkScale(const TextLine& line, const QFont& font) {
+    if (QFontDatabase::hasFamily(line.fontFamily) || line.wordRects.isEmpty()) return 1.0;
+    const QStringList words = logicalToVisual(line.text, line.rtl).split(' ', Qt::SkipEmptyParts);
+    if (words.size() != line.wordRects.size()) return 1.0;
+    const QFontMetricsF fm = pointMetrics(font, line.fontSize);
+    QVector<double> r;
+    for (int i = 0; i < words.size(); ++i) {
+        const double want = line.wordRects[i].height(), got = fm.tightBoundingRect(words[i]).height();
+        if (want > 1 && got > 1) r << want / got;
+    }
+    if (r.isEmpty()) return 1.0;
+    std::sort(r.begin(), r.end());
+    return std::clamp(r[r.size() / 2], 0.7, 1.15);
 }
 
 // Font metrics in points (a 72 dpi device: one pixel per point).
@@ -962,12 +984,13 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
 
     // ---- 3. typeset with a similar installed font (only the letters used are embedded)
     const QFont font = similarFont(line);
-    const QFontMetricsF fm = pointMetrics(font, line.fontSize);
+    const double fontSize = line.fontSize * inkScale(line, font);  // as tall as the page's letters
+    const QFontMetricsF fm = pointMetrics(font, fontSize);
     const double width = fm.horizontalAdvance(newText) + 2;
     const double left = line.rtl ? line.viewRect.right() - width + 1 : line.viewRect.left() - 1;
     doc.checkpoint(tr("Edit text"));
     if (!placeTypeset(doc, line.page,
-                      typesetItem(line.page, {newText}, font, line.fontSize, line.color, line.rtl, left, width, line.baselineY, 0,
+                      typesetItem(line.page, {newText}, font, fontSize, line.color, line.rtl, left, width, line.baselineY, 0,
                                   line.rtl ? Qt::AlignRight : Qt::AlignLeft),
                       line.objects, simpleScript(newText)))
         return EditResult::Failed;
@@ -1393,20 +1416,54 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     font.setBold(f.bold);
     font.setItalic(f.italic);
     font.setUnderline(f.underline);
-    const double size = f.size > 0 ? f.size : first.fontSize;
+    // in place of the document's own font (not installed): letters as tall as the page's
+    const double ink = f.inkScale > 0 ? f.inkScale : f.family == similarFont(first).family() ? inkScale(first, font) : 1.0;
+    const double size = (f.size > 0 ? f.size : first.fontSize) * ink;
     RichSpec spec;
     spec.text = text;
     spec.f = f;
     spec.font = font;
     spec.size = size;
-    spec.rtl = para.rtl;
+    spec.rtl = f.direction == 1 ? false : f.direction == 2 ? true : para.rtl;
     spec.spacing = f.lineSpacing > 0 ? f.lineSpacing : (para.lines.size() > 1 ? para.lineSpacing : size * 1.2);
     spec.itemSpacing = f.itemSpacing > 0 ? f.itemSpacing : para.itemSpacing;
     QVector<int> remove;
-    for (const TextLine& l : para.lines) remove += l.objects + l.underlines;
+    if (!f.keepOld)
+        for (const TextLine& l : para.lines) remove += l.objects + l.underlines;
     // one line stays one line (it grows from its reading side); a paragraph wraps at its width
-    const bool oneLine = para.lines.size() == 1 && !text.contains('\n') && (f.width <= 0 || std::abs(f.width - para.viewRect.width()) < 0.5);
+    bool oneLine = para.lines.size() == 1 && !text.contains('\n') && (f.width <= 0 || std::abs(f.width - para.viewRect.width()) < 0.5);
     double width = f.width > 0 ? f.width : para.viewRect.width();
+    // a longer text (a translation) keeps to the paragraph's place: smaller letters, and a line that
+    // still does not fit wraps
+    if (f.fit) {
+        const double room = f.room > 0 ? std::max(f.room, para.viewRect.width()) : para.viewRect.width() * 1.15 + size;
+        const double tall = f.roomHeight > 0 ? std::max(f.roomHeight, para.viewRect.height()) : para.viewRect.height() + size * 0.6;
+        const double spacing0 = spec.spacing;
+        // the largest letters (down to half) with which it fits: on its line(s), or - a single line -
+        // in two lines where there is room under it
+        for (double k = 1.0; k >= 0.499; k -= 0.05) {
+            RichSpec t = spec;
+            t.size = size * k;
+            t.spacing = spacing0 * k;
+            spec.size = t.size;
+            spec.spacing = t.spacing;
+            if (!oneLine) {
+                t.width = width * 1.02 + 1;
+                const RichLines lay = layoutRich(t, &pointsDevice());
+                if (lay.bottom - lay.top <= tall || k < 0.69) break;  // (body text no smaller than 70%)
+                continue;
+            }
+            t.width = 0;
+            if (layoutRich(t, &pointsDevice()).naturalWidth <= room) break;
+            t.width = room;
+            const RichLines two = layoutRich(t, &pointsDevice());
+            if (k <= 0.86 && two.blocks.size() == 1 && two.blocks.front()->lineCount() <= 2 && two.bottom - two.top <= tall) {
+                oneLine = false;
+                width = room;
+                break;
+            }
+        }
+    }
     if (oneLine) {
         RichSpec natural = spec;
         natural.width = 0;
@@ -1434,6 +1491,74 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     }
     doc.notifyPageChanged(para.page());
     return EditResult::NewFont;
+}
+
+EditResult copyLook(PdfDocument& doc, const Paragraph& source, const Paragraph& target) {
+    if (!source.valid() || !target.valid() || isScanText(doc, target.page(), target.lines.first().objects.first())) return EditResult::Failed;
+    auto core = doc.core();
+    // ---- 1. in the source's own font (the document's, often not installed), where it has the letters
+    {
+        YERIA_PDFIUM_LOCK;
+        FPDF_PAGE sp = core->page(source.page());
+        FPDF_TEXTPAGE stp = core->textPage(source.page());
+        FPDF_PAGEOBJECT so = sp ? FPDFPage_GetObject(sp, source.lines.first().objects.first()) : nullptr;
+        if (so && stp && FPDFPageObj_GetType(so) == FPDF_PAGEOBJ_TEXT) {
+            const WordStyle src = styleOf(so);
+            bool fits = true;
+            if (FPDFFont_GetIsEmbedded(src.font)) {
+                QSet<QChar> have;
+                for (const TextObj& t : textObjects(sp, stp))
+                    if (t.font == src.font)
+                        for (QChar c : t.text) have.insert(c);
+                for (const TextLine& l : target.lines)
+                    for (QChar c : l.text)
+                        if (!c.isSpace() && !have.contains(c)) fits = false;
+            }
+            if (fits) {
+                doc.checkpoint(tr("Format painter"));
+                FPDF_PAGE tp = core->page(target.page());
+                QVector<int> old;
+                for (const TextLine& l : target.lines) {
+                    FPDF_PAGEOBJECT first = FPDFPage_GetObject(tp, l.objects.first());
+                    if (!first) continue;
+                    FS_MATRIX m{};
+                    FPDFPageObj_GetMatrix(first, &m);
+                    WordStyle st = src;
+                    st.m.e = m.e;
+                    st.m.f = m.f;  // on the target's own baseline
+                    TextLine plain = l;
+                    plain.wordRects.clear();  // set a space apart: the letters are of another size
+                    placeWords(doc.handle(), tp, st, logicalToVisual(l.text, l.rtl), plain, core->geom(target.page()).toPdf(l.viewRect), false);
+                    old += l.objects;
+                }
+                removeObjects(tp, old);
+                FPDFPage_GenerateContent(tp);
+                core->closePage(target.page());
+                doc.notifyPageChanged(target.page());
+                return EditResult::SameFont;
+            }
+        }
+    }
+    // ---- 2. typeset in the closest installed font, with the source's look
+    ParagraphFormat f = formatOf(target);
+    const ParagraphFormat s = formatOf(source);
+    {
+        QFont sf(s.family);
+        sf.setBold(s.bold);
+        sf.setItalic(s.italic);
+        f.inkScale = inkScale(source.lines.first(), sf);  // as tall as the source's letters
+    }
+    f.fit = true;  // a paragraph with bigger letters keeps to its place
+    f.family = s.family;
+    f.size = s.size;
+    f.color = s.color;
+    f.bold = s.bold;
+    f.italic = s.italic;
+    f.underline = s.underline;
+    f.letterSpacing = s.letterSpacing;
+    f.stretch = s.stretch;
+    f.runs.clear();
+    return replaceParagraph(doc, target, target.text, f);
 }
 
 }  // namespace yeria::textedit

@@ -95,6 +95,11 @@ struct ParagraphFormat {
     int stretch = 100;         // the width of the letters (percent)
     double itemSpacing = 0;    // between the lines the text starts anew ("\n"); 0: the line spacing
     QVector<TextRun> runs;     // words that look different from the rest
+    int direction = 0;         // 0: the paragraph's own, 1: left to right, 2: right to left (a translation)
+    bool fit = false;          // smaller letters (to 65%) so a longer text keeps to the paragraph's place
+    double inkScale = 0;       // the installed font's size for the same height of letters (0: measured on the paragraph)
+    bool keepOld = false;      // the old text stays (the caller removes it: many paragraphs changed at once)
+    double room = 0, roomHeight = 0;  // with fit: the free space around the paragraph (points; 0: about its own size)
 };
 // The marker that starts an item of a list ("1. ", "• ", "א. "), or an empty string.
 QString listMarker(const QString& line);
@@ -105,6 +110,11 @@ ParagraphFormat formatOf(const Paragraph& para);
 // Rewrites the paragraph with `text` in `format` (one undoable step). Text that is not changed
 // keeps its place when only the format changes.
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText, const ParagraphFormat& format);
+
+// Word's format painter: `target` gets the look of `source` (font, size, colour, bold ...), its
+// words staying where they are. The source's own font (the document's) is used where it has
+// the letters, so the document looks the same throughout. One undoable step.
+EditResult copyLook(PdfDocument& doc, const Paragraph& source, const Paragraph& target);
 
 // Replaces every `find` in the document's text with `replaceWith` (all pages, or one page), as one
 // undo step. Returns how many were replaced; `pagesChanged` gets the pages.

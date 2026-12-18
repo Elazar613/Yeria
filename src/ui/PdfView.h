@@ -20,6 +20,7 @@ namespace yeria {
 
 class PdfView : public QAbstractScrollArea {
     Q_OBJECT
+    friend class UiScript;  // tests without a screen
 public:
     enum class Tool {
         Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
@@ -231,6 +232,8 @@ private:
     textedit::Paragraph m_selPara;  // the selected text, as a paragraph (its sides re-wrap it)
     int objHandleAt(QPoint viewportPos) const;
 public:
+    // Word's format painter: copies the look of the text being edited (or of the text clicked next)
+    void formatPainter();
     // the paragraph as a box: moved, stretched, turned (Edit objects)
     void selectParagraphAsBox(const textedit::Paragraph& para);
 private:
@@ -257,6 +260,14 @@ private:
     QPointer<class TextBoxEditor> m_boxEditor;
     int m_formHoverPage = -1;  // the page whose form field the mouse is over
     textedit::Paragraph m_editPara;
+    // the format painter: the next click picks the look (PickSource) or gives it (Apply)
+    enum class Painter { Off, PickSource, Apply };
+    Painter m_painter = Painter::Off;
+    int m_painterPage = -1;
+    QPointF m_painterAt;  // a point on the paragraph whose look is copied (view coordinates)
+    void startPainter(int page, QPointF at);
+    void stopPainter();
+    void paintAt(int page, QPointF pt, bool keepOn);
 };
 
 }  // namespace yeria

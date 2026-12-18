@@ -183,6 +183,21 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>Translate</name>
+    <message>
+        <source>No AI model is installed (Ollama).</source>
+        <translation>לא מותקן מודל AI (Ollama).</translation>
+    </message>
+    <message>
+        <source>The AI did not answer with a translation of every paragraph.</source>
+        <translation>ה-AI לא החזיר תרגום לכל הפסקאות.</translation>
+    </message>
+    <message>
+        <source>Translate document</source>
+        <translation>תרגום המסמך</translation>
+    </message>
+</context>
+<context>
     <name>yeria</name>
     <message>
         <source>Note</source>
@@ -2604,6 +2619,10 @@ Continue?</source>
         <source>Delete</source>
         <translation>מחיקה</translation>
     </message>
+    <message>
+        <source>The watermark is on the pages. Click it to move, enlarge or turn it; double-click to change its words on all pages.</source>
+        <translation>סימן המים נמצא על הדפים. לוחצים עליו כדי להזיז, להגדיל או לסובב; לחיצה כפולה משנה את המילים שלו בכל הדפים.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -4348,6 +4367,86 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Programs that take MCP servers need these lines in their settings ("mcpServers"):</source>
         <translation>תוכנות שמקבלות שרתי MCP צריכות את השורות האלה בהגדרות שלהן ("mcpServers"):</translation>
     </message>
+    <message>
+        <source>Format &amp;painter</source>
+        <translation>&amp;מברשת עיצוב</translation>
+    </message>
+    <message>
+        <source>Format painter: give text the look of other text, so the document looks the same throughout</source>
+        <translation>מברשת עיצוב: נותנים לטקסט את המראה של טקסט אחר, כך שכל המסמך ייראה אחיד</translation>
+    </message>
+    <message>
+        <source>Translate the document...</source>
+        <translation>תרגום המסמך...</translation>
+    </message>
+    <message>
+        <source>A copy of the document in another language, every paragraph in its place</source>
+        <translation>עותק של המסמך בשפה אחרת, כל פסקה במקומה</translation>
+    </message>
+    <message>
+        <source>Translate the document</source>
+        <translation>תרגום המסמך</translation>
+    </message>
+    <message>
+        <source>Into which language?</source>
+        <translation>לאיזו שפה?</translation>
+    </message>
+    <message>
+        <source>Who translates?</source>
+        <translation>מי מתרגם?</translation>
+    </message>
+    <message>
+        <source>Claude, or another AI program connected to Yeria (nothing heavy runs on this computer)</source>
+        <translation>Claude, או תוכנת AI אחרת שמחוברת ליריעה (שום דבר כבד לא רץ במחשב הזה)</translation>
+    </message>
+    <message>
+        <source>The AI on this computer (Ollama: private, but it uses the graphics card for some minutes)</source>
+        <translation>ה-AI שבמחשב הזה (Ollama: פרטי, אבל תופס את כרטיס המסך לכמה דקות)</translation>
+    </message>
+    <message>
+        <source>First the document is saved, so the translation is made from what you see.</source>
+        <translation>קודם המסמך יישמר, כדי שהתרגום ייעשה ממה שרואים על המסך.</translation>
+    </message>
+    <message>
+        <source>With Yeria, translate the document "%1" into %2: read its paragraphs (pdf_list_paragraphs), translate them, and save the translation with pdf_translate as "%3".</source>
+        <translation>בעזרת יריעה, תרגם את המסמך "%1" לשפה %2: קרא את הפסקאות שלו (pdf_list_paragraphs), תרגם אותן, ושמור את התרגום עם pdf_translate בשם "%3".</translation>
+    </message>
+    <message>
+        <source>Paste this request into Claude (or another AI program connected to Yeria). When the translation is saved, it opens here from the folder of the document.</source>
+        <translation>מדביקים את הבקשה הזו ב-Claude (או בתוכנת AI אחרת שמחוברת ליריעה). כשהתרגום נשמר, הוא נפתח כאן מהתיקייה של המסמך.</translation>
+    </message>
+    <message>
+        <source>Copy the request</source>
+        <translation>העתקת הבקשה</translation>
+    </message>
+    <message>
+        <source>Connect AI programs...</source>
+        <translation>חיבור תוכנות AI...</translation>
+    </message>
+    <message>
+        <source>The request was copied. Paste it into Claude.</source>
+        <translation>הבקשה הועתקה. מדביקים אותה ב-Claude.</translation>
+    </message>
+    <message>
+        <source>Translating... (the AI on this computer: about a minute a page)</source>
+        <translation>מתרגם... (ה-AI שבמחשב: כדקה לכל עמוד)</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>עצירה</translation>
+    </message>
+    <message>
+        <source>The AI on this computer did not translate: %1
+
+Is Ollama installed and running? Or choose Claude.</source>
+        <translation>ה-AI שבמחשב לא תרגם: %1
+
+האם Ollama מותקן ופועל? אפשר גם לבחור ב-Claude.</translation>
+    </message>
+    <message>
+        <source>Translated %1 paragraphs. Saved as %2</source>
+        <translation>תורגמו %1 פסקאות. נשמר בשם %2</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4790,6 +4889,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>As a box: drag, stretch, enlarge or turn the whole text</source>
         <translation>כקופסה: גרירה, מתיחה, הגדלה או סיבוב של כל הטקסט</translation>
     </message>
+    <message>
+        <source>Format painter: then click other text to give it this look</source>
+        <translation>מברשת עיצוב: אחר כך לוחצים על טקסט אחר כדי לתת לו את המראה הזה</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PdfDocument</name>
@@ -5041,6 +5144,38 @@ Open it in your browser?</source>
     <message>
         <source>Turn object</source>
         <translation>סיבוב אובייקט</translation>
+    </message>
+    <message>
+        <source>Format painter: click the text whose look to copy (Esc stops).</source>
+        <translation>מברשת עיצוב: לוחצים על הטקסט שאת המראה שלו רוצים להעתיק (Esc מפסיק).</translation>
+    </message>
+    <message>
+        <source>Format painter: click the text that should look like this (Ctrl+click: more texts after it; Esc stops).</source>
+        <translation>מברשת עיצוב: לוחצים על הטקסט שצריך להיראות כך (Ctrl+לחיצה: עוד טקסטים אחריו; Esc מפסיק).</translation>
+    </message>
+    <message>
+        <source>There is no text here. Click on text (Esc stops the format painter).</source>
+        <translation>אין כאן טקסט. לוחצים על טקסט (Esc מפסיק את מברשת העיצוב).</translation>
+    </message>
+    <message>
+        <source>The text whose look was copied is not there any more.</source>
+        <translation>הטקסט שהמראה שלו הועתק כבר לא נמצא שם.</translation>
+    </message>
+    <message>
+        <source>Format painter</source>
+        <translation>מברשת עיצוב</translation>
+    </message>
+    <message>
+        <source>Done. Click more text to give it the same look, or Esc to stop.</source>
+        <translation>בוצע. אפשר ללחוץ על עוד טקסט כדי לתת לו את אותו מראה, או Esc כדי להפסיק.</translation>
+    </message>
+    <message>
+        <source>Done: the text has the same look.</source>
+        <translation>בוצע: לטקסט יש אותו מראה.</translation>
+    </message>
+    <message>
+        <source>Format painter stopped.</source>
+        <translation>מברשת העיצוב הופסקה.</translation>
     </message>
 </context>
 <context>
@@ -6883,6 +7018,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Replace</source>
         <translation>החלפה</translation>
+    </message>
+    <message>
+        <source>Format painter</source>
+        <translation>מברשת עיצוב</translation>
     </message>
 </context>
 <context>

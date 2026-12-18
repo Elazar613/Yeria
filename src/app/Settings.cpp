@@ -8,6 +8,8 @@
 namespace yeria {
 
 static QString settingsPath() {
+    // a test of its own (UiScript): the person's settings are not touched
+    if (qEnvironmentVariableIsSet("YERIA_SETTINGS")) return qEnvironmentVariable("YERIA_SETTINGS");
     // Portable mode: a "portable" file next to the exe keeps settings beside it.
     QString appDir = QCoreApplication::applicationDirPath();
     if (QFileInfo::exists(appDir + QStringLiteral("/portable"))) return appDir + QStringLiteral("/yeria.ini");

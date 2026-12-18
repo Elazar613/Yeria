@@ -184,6 +184,21 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>Translate</name>
+    <message>
+        <source>No AI model is installed (Ollama).</source>
+        <translation>Не установлена модель ИИ (Ollama).</translation>
+    </message>
+    <message>
+        <source>The AI did not answer with a translation of every paragraph.</source>
+        <translation>ИИ не вернул перевод каждого абзаца.</translation>
+    </message>
+    <message>
+        <source>Translate document</source>
+        <translation>Перевод документа</translation>
+    </message>
+</context>
+<context>
     <name>yeria</name>
     <message>
         <source>Note</source>
@@ -613,7 +628,7 @@ Enter the password to open it:</source>
     </message>
     <message>
         <source>Stop</source>
-        <translation>Стоп</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Runs locally with Ollama - your document stays on this computer.</source>
@@ -954,7 +969,7 @@ Enter the password to open it:</source>
     </message>
     <message>
         <source>Stop</source>
-        <translation>Стоп</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>File %1 of %2: %3</source>
@@ -2452,7 +2467,7 @@ Continue?</source>
     </message>
     <message>
         <source>Stop</source>
-        <translation>Стоп</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>"%1" is not in the text of the document, so nothing was replaced. (Text in a scanned page has to be recognized first: Tools &gt; Recognize text.)</source>
@@ -2633,6 +2648,10 @@ Continue?</source>
     <message>
         <source>Delete</source>
         <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>The watermark is on the pages. Click it to move, enlarge or turn it; double-click to change its words on all pages.</source>
+        <translation>Водяной знак на страницах. Щёлкните его, чтобы переместить, увеличить или повернуть; двойной щелчок меняет его текст на всех страницах.</translation>
     </message>
 </context>
 <context>
@@ -4385,6 +4404,86 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>Programs that take MCP servers need these lines in their settings ("mcpServers"):</source>
         <translation>Программам, поддерживающим серверы MCP, нужны эти строки в настройках («mcpServers»):</translation>
     </message>
+    <message>
+        <source>Format &amp;painter</source>
+        <translation>&amp;Копировать формат</translation>
+    </message>
+    <message>
+        <source>Format painter: give text the look of other text, so the document looks the same throughout</source>
+        <translation>Копировать формат: придать тексту вид другого текста, чтобы весь документ выглядел единообразно</translation>
+    </message>
+    <message>
+        <source>Translate the document...</source>
+        <translation>Перевести документ...</translation>
+    </message>
+    <message>
+        <source>A copy of the document in another language, every paragraph in its place</source>
+        <translation>Копия документа на другом языке, каждый абзац на своём месте</translation>
+    </message>
+    <message>
+        <source>Translate the document</source>
+        <translation>Перевод документа</translation>
+    </message>
+    <message>
+        <source>Into which language?</source>
+        <translation>На какой язык?</translation>
+    </message>
+    <message>
+        <source>Who translates?</source>
+        <translation>Кто переводит?</translation>
+    </message>
+    <message>
+        <source>Claude, or another AI program connected to Yeria (nothing heavy runs on this computer)</source>
+        <translation>Claude или другая программа ИИ, подключённая к Yeria (на этом компьютере ничего тяжёлого не запускается)</translation>
+    </message>
+    <message>
+        <source>The AI on this computer (Ollama: private, but it uses the graphics card for some minutes)</source>
+        <translation>ИИ на этом компьютере (Ollama: конфиденциально, но несколько минут занимает видеокарту)</translation>
+    </message>
+    <message>
+        <source>First the document is saved, so the translation is made from what you see.</source>
+        <translation>Сначала документ будет сохранён, чтобы перевод был сделан с того, что вы видите.</translation>
+    </message>
+    <message>
+        <source>With Yeria, translate the document "%1" into %2: read its paragraphs (pdf_list_paragraphs), translate them, and save the translation with pdf_translate as "%3".</source>
+        <translation>С помощью Yeria переведи документ "%1" на %2: прочитай его абзацы (pdf_list_paragraphs), переведи их и сохрани перевод с помощью pdf_translate как "%3".</translation>
+    </message>
+    <message>
+        <source>Paste this request into Claude (or another AI program connected to Yeria). When the translation is saved, it opens here from the folder of the document.</source>
+        <translation>Вставьте этот запрос в Claude (или другую программу ИИ, подключённую к Yeria). Когда перевод будет сохранён, он откроется здесь из папки документа.</translation>
+    </message>
+    <message>
+        <source>Copy the request</source>
+        <translation>Копировать запрос</translation>
+    </message>
+    <message>
+        <source>Connect AI programs...</source>
+        <translation>Подключить программы ИИ...</translation>
+    </message>
+    <message>
+        <source>The request was copied. Paste it into Claude.</source>
+        <translation>Запрос скопирован. Вставьте его в Claude.</translation>
+    </message>
+    <message>
+        <source>Translating... (the AI on this computer: about a minute a page)</source>
+        <translation>Перевод... (ИИ на этом компьютере: около минуты на страницу)</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Остановить</translation>
+    </message>
+    <message>
+        <source>The AI on this computer did not translate: %1
+
+Is Ollama installed and running? Or choose Claude.</source>
+        <translation>ИИ на этом компьютере не перевёл: %1
+
+Установлена и запущена ли Ollama? Или выберите Claude.</translation>
+    </message>
+    <message>
+        <source>Translated %1 paragraphs. Saved as %2</source>
+        <translation>Переведено абзацев: %1. Сохранено как %2</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -4828,6 +4927,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <source>As a box: drag, stretch, enlarge or turn the whole text</source>
         <translation>Как блок: перетащить, растянуть, увеличить или повернуть весь текст</translation>
     </message>
+    <message>
+        <source>Format painter: then click other text to give it this look</source>
+        <translation>Копировать формат: затем щёлкните другой текст, чтобы придать ему этот вид</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PdfDocument</name>
@@ -5079,6 +5182,38 @@ Open it in your browser?</source>
     <message>
         <source>Turn object</source>
         <translation>Поворот объекта</translation>
+    </message>
+    <message>
+        <source>Format painter: click the text whose look to copy (Esc stops).</source>
+        <translation>Копировать формат: щёлкните текст, вид которого нужно скопировать (Esc — стоп).</translation>
+    </message>
+    <message>
+        <source>Format painter: click the text that should look like this (Ctrl+click: more texts after it; Esc stops).</source>
+        <translation>Копировать формат: щёлкните текст, который должен так выглядеть (Ctrl+щелчок: ещё тексты после него; Esc — стоп).</translation>
+    </message>
+    <message>
+        <source>There is no text here. Click on text (Esc stops the format painter).</source>
+        <translation>Здесь нет текста. Щёлкните текст (Esc останавливает копирование формата).</translation>
+    </message>
+    <message>
+        <source>The text whose look was copied is not there any more.</source>
+        <translation>Текста, вид которого был скопирован, больше нет.</translation>
+    </message>
+    <message>
+        <source>Format painter</source>
+        <translation>Копировать формат</translation>
+    </message>
+    <message>
+        <source>Done. Click more text to give it the same look, or Esc to stop.</source>
+        <translation>Готово. Щёлкните ещё текст, чтобы придать ему тот же вид, или Esc, чтобы закончить.</translation>
+    </message>
+    <message>
+        <source>Done: the text has the same look.</source>
+        <translation>Готово: у текста тот же вид.</translation>
+    </message>
+    <message>
+        <source>Format painter stopped.</source>
+        <translation>Копирование формата остановлено.</translation>
     </message>
 </context>
 <context>
@@ -6932,6 +7067,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Replace</source>
         <translation>Замена</translation>
+    </message>
+    <message>
+        <source>Format painter</source>
+        <translation>Копировать формат</translation>
     </message>
 </context>
 <context>
