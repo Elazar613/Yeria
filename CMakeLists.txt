@@ -115,6 +115,7 @@ qt_add_executable(yeria WIN32
     src/ui/SignDialog.cpp
     src/ui/PreferencesDialog.cpp
     src/ui/UiScript.cpp
+    src/ui/Themes.cpp
     resources/yeria.qrc
     resources/yeria.rc
 )

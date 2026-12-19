@@ -190,32 +190,64 @@ Enter the password to open it:</source>
         <translation>Как в Windows</translation>
     </message>
     <message>
-        <source>Light</source>
-        <translation>Светлая</translation>
-    </message>
-    <message>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <source>Calm blue</source>
-        <translation>Спокойная синяя</translation>
+        <source>Soft</source>
+        <translation>Мягкая</translation>
     </message>
     <message>
-        <source>Green</source>
-        <translation>Зелёная</translation>
+        <source>Light</source>
+        <translation>Светлая</translation>
     </message>
     <message>
-        <source>Warm (easy on the eyes)</source>
-        <translation>Тёплая (бережёт глаза)</translation>
+        <source>Classic</source>
+        <translation>Классическая</translation>
     </message>
     <message>
-        <source>High contrast (for low vision)</source>
-        <translation>Высокий контраст (для слабого зрения)</translation>
+        <source>The look of Windows itself: clean and familiar. The main look of Yeria.</source>
+        <translation>Вид самой Windows: чистый и привычный. Основной вид Yeria.</translation>
+    </message>
+    <message>
+        <source>Office</source>
+        <translation>Офисная</translation>
+    </message>
+    <message>
+        <source>Grey-blue and tidy, with straight corners: an office program, calm for long work.</source>
+        <translation>Серо-голубая и аккуратная, с прямыми углами: офисная программа, спокойная для долгой работы.</translation>
     </message>
     <message>
         <source>Notebook</source>
         <translation>Тетрадь</translation>
+    </message>
+    <message>
+        <source>Lined paper, the tools as sticky notes, buttons in ink blue and marking like a highlighter.</source>
+        <translation>Бумага в линейку, инструменты как стикеры, кнопки цвета синих чернил и выделение как маркером.</translation>
+    </message>
+    <message>
+        <source>Wooden desk</source>
+        <translation>Деревянный стол</translation>
+    </message>
+    <message>
+        <source>Warm wood and paper: the document lies on a desk, the bars are a wooden frame.</source>
+        <translation>Тёплое дерево и бумага: документ лежит на столе, панели как деревянная рамка.</translation>
+    </message>
+    <message>
+        <source>Colourful</source>
+        <translation>Яркая</translation>
+    </message>
+    <message>
+        <source>Bright colours and round shapes: cheerful and easy to tell apart.</source>
+        <translation>Яркие цвета и круглые формы: весело и легко различать.</translation>
+    </message>
+    <message>
+        <source>High contrast</source>
+        <translation>Высокий контраст</translation>
+    </message>
+    <message>
+        <source>White and yellow on black, for low vision: everything stands out as much as it can.</source>
+        <translation>Белое и жёлтое на чёрном, для слабого зрения: всё выделяется как можно сильнее.</translation>
     </message>
 </context>
 <context>
@@ -3557,10 +3589,6 @@ Continue?</source>
         <translation>Полный экран</translation>
     </message>
     <message>
-        <source>Theme</source>
-        <translation>Тема</translation>
-    </message>
-    <message>
         <source>&amp;Pages</source>
         <translation>&amp;Страницы</translation>
     </message>
@@ -4535,6 +4563,14 @@ Is Ollama installed and running? Or choose Claude.</source>
         <source>Translated %1 paragraphs. Saved as %2</source>
         <translation>Переведено абзацев: %1. Сохранено как %2</translation>
     </message>
+    <message>
+        <source>Theme...</source>
+        <translation>Тема оформления...</translation>
+    </message>
+    <message>
+        <source>How Yeria looks: classic, office, notebook, wooden desk, colourful - light, dark or soft</source>
+        <translation>Как выглядит Yeria: классическая, офисная, тетрадь, деревянный стол, яркая — светлая, тёмная или мягкая</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -5380,6 +5416,10 @@ Open it in your browser?</source>
     <message>
         <source>Open PDF files with Yeria (set as default)...</source>
         <translation>Открывать PDF в Yeria (по умолчанию)...</translation>
+    </message>
+    <message>
+        <source>Choose a theme...</source>
+        <translation>Выбрать тему...</translation>
     </message>
 </context>
 <context>
@@ -6452,6 +6492,37 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Puts in %1: it shows on each page as it is there</source>
         <translation>Вставляет %1: на каждой странице показывается своё значение</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ThemeDialog</name>
+    <message>
+        <source>Welcome to Yeria</source>
+        <translation>Добро пожаловать в Yeria</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Тема оформления</translation>
+    </message>
+    <message>
+        <source>How should Yeria look? Choose a theme and a shade; you can change it any time in View &gt; Theme.</source>
+        <translation>Как будет выглядеть Yeria? Выберите тему и оттенок; изменить можно в любое время: Вид &gt; Тема оформления.</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Темы</translation>
+    </message>
+    <message>
+        <source>Shade</source>
+        <translation>Оттенок</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Начать</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
     </message>
 </context>
 <context>

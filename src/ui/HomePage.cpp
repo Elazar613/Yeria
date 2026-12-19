@@ -2,7 +2,7 @@
 #include "app/ShownPath.h"
 
 #include "app/Icons.h"
-#include "ui/PreferencesDialog.h"
+#include "ui/Themes.h"
 
 #include <QtGui/private/qhighdpiscaling_p.h>
 #include <qpa/qplatformwindow.h>
@@ -139,25 +139,31 @@ void TaskTile::paintEvent(QPaintEvent*) {
     // while the theme changes), and the text always in contrast with the tile
     const bool dark = window.lightness() < 128 && pal.color(QPalette::WindowText).lightness() > 128;
     const double s = m_scale;
-    const bool notebook = uiSkin() == QLatin1String("notebook");
+    // the tile as the theme draws it: a card, a sticky note, a flat tile, a round bubble
+    const Look& look = currentLook();
+    const bool sticky = look.tiles == TileStyle::Sticky, flat = look.tiles == TileStyle::Flat, bubble = look.tiles == TileStyle::Bubble,
+               card = look.tiles == TileStyle::Card;
     QColor bg = dark ? window.lighter(155) : QColor(Qt::white);
-    if (notebook) bg = mix(QColor("#fff8c4"), m_color, 0.10);  // a sticky note in the tile's colour
-    if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : notebook ? 0.18 : 0.10);
+    if (look.tile.isValid()) bg = dark ? look.tile.lighter(130) : look.tile;
+    if (sticky) bg = dark ? mix(look.tile, m_color, 0.18) : mix(QColor("#fff8c4"), m_color, 0.10);
+    if (bubble) bg = mix(dark ? look.tile : QColor(Qt::white), m_color, dark ? 0.35 : 0.22);
+    if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : sticky || bubble ? 0.18 : 0.10);
     if (isDown()) bg = mix(bg, m_color, dark ? 0.35 : 0.20);
     const QRectF r = QRectF(rect()).adjusted(3, 3, -3, -3);
-    const double radius = notebook ? 3 * s : 14 * s;
-    if (notebook) {  // its shadow on the paper
+    const double radius = (sticky || flat ? 3 : bubble ? 22 : card ? 8 : 14) * s;
+    if (sticky || card) {  // its shadow on the paper or the desk
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 0, 0, 28));
+        p.setBrush(QColor(0, 0, 0, dark ? 70 : 30));
         p.drawRoundedRect(r.translated(2, 3), radius, radius);
     }
-    p.setPen(QPen(m_hover ? m_color : notebook ? QColor("#d8c98f") : pal.color(QPalette::Mid), m_hover ? 2.0 : 1.0));
+    p.setPen(bubble && !m_hover ? QPen(Qt::NoPen) : QPen(m_hover ? m_color : pal.color(QPalette::Mid), m_hover ? 2.0 : 1.0));
     p.setBrush(bg);
     p.drawRoundedRect(r, radius, radius);
-    if (notebook) {  // a strip of tape holding it
+    if (flat) p.fillRect(QRectF(r.left(), r.top(), r.width(), 6 * s), m_color);  // a band in the tile's colour
+    if (sticky) {  // a strip of tape holding it
         const QRectF tape(r.center().x() - 28 * s, r.top() - 6 * s, 56 * s, 14 * s);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 150));
+        p.setBrush(QColor(255, 255, 255, dark ? 60 : 150));
         p.drawRect(tape);
     }
     if (hasFocus()) {  // a frame that is easy to see, for keyboard users

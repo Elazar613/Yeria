@@ -242,6 +242,13 @@ MainWindow::MainWindow() {
     // documents left by a Yeria that closed unexpectedly (once the window is on the screen)
     QTimer::singleShot(400, this, [this] {
         Recovery::instance().offer(this);
+        // the first time after installing: how Yeria should look (not in a test without a screen)
+        auto& raw = Settings::instance().raw();
+        if (!raw.value("ui/themeChosen", false).toBool() && !qEnvironmentVariableIsSet("YERIA_UISCRIPT")) {
+            raw.setValue("ui/themeChosen", true);
+            ThemeDialog d(this, true);
+            if (d.exec() == QDialog::Accepted) Settings::instance().setTheme(d.chosen());
+        }
         askToBeDefault();
     });
 }
@@ -677,19 +684,12 @@ void MainWindow::createMenus() {
             });
         }
     }
-    QMenu* theme = view->addMenu(Icons::get("palette"), tr("Theme"));
-    auto* themeGroup = new QActionGroup(this);
-    for (const auto& [id, name] : themes()) {
-        QAction* a = theme->addAction(name);
-        a->setCheckable(true);
-        a->setChecked(Settings::instance().theme() == id);
-        themeGroup->addAction(a);
-        QString tid = id;
-        connect(a, &QAction::triggered, this, [tid] {
-            Settings::instance().setTheme(tid);
-            applyTheme(tid);
-        });
-    }
+    QAction* themeAct = view->addAction(Icons::get("palette"), tr("Theme..."));
+    themeAct->setToolTip(tr("How Yeria looks: classic, office, notebook, wooden desk, colourful - light, dark or soft"));
+    connect(themeAct, &QAction::triggered, this, [this] {
+        ThemeDialog d(this);
+        if (d.exec() == QDialog::Accepted) Settings::instance().setTheme(d.chosen());
+    });
 
     // ---- Pages
     QMenu* pages = menuBar()->addMenu(tr("&Pages"));

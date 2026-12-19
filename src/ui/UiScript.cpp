@@ -17,6 +17,7 @@
 #include <QTextStream>
 #include <QTextEdit>
 #include <QTimer>
+#include <QListWidget>
 #include <QScrollBar>
 #include <QKeySequence>
 #include "ui/ParagraphEditor.h"
@@ -126,7 +127,7 @@ private:
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait"};  // (the home page too)
         if (!view() && !anywhere.contains(cmd)) {
             say(QStringLiteral("  no document"));
             return 0;
@@ -193,6 +194,22 @@ private:
             QStringList names;
             for (QAbstractButton* b : modal->findChildren<QAbstractButton*>()) names << b->text();
             say(QStringLiteral("  no such button: ") + arg + QStringLiteral(" (there are: ") + names.join(QStringLiteral(" | ")) + ')');
+            return 0;
+        }
+        if (cmd == QLatin1String("pick")) {  // an item of a list in the window that is open over the program
+            QWidget* modal = QApplication::activeModalWidget();
+            for (QListWidget* l : modal ? modal->findChildren<QListWidget*>() : QList<QListWidget*>())
+                for (int i = 0; i < l->count(); ++i)
+                    if (l->item(i)->text() == arg) {
+                        l->setCurrentRow(i);
+                        return 400;
+                    }
+            say(QStringLiteral("  not in a list: ") + arg);
+            return 0;
+        }
+        if (cmd == QLatin1String("shotwin")) {  // the window open over the program
+            if (QWidget* modal = QApplication::activeModalWidget()) modal->grab().save(arg);
+            else say(QStringLiteral("  no window is open"));
             return 0;
         }
         if (cmd == QLatin1String("title")) {

@@ -189,32 +189,64 @@ Enter the password to open it:</source>
         <translation>כמו ב-Windows</translation>
     </message>
     <message>
-        <source>Light</source>
-        <translation>בהיר</translation>
-    </message>
-    <message>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <source>Calm blue</source>
-        <translation>כחול רגוע</translation>
+        <source>Soft</source>
+        <translation>עדין</translation>
     </message>
     <message>
-        <source>Green</source>
-        <translation>ירוק</translation>
+        <source>Light</source>
+        <translation>בהיר</translation>
     </message>
     <message>
-        <source>Warm (easy on the eyes)</source>
-        <translation>חמים (נוח לעיניים)</translation>
+        <source>Classic</source>
+        <translation>קלאסית</translation>
     </message>
     <message>
-        <source>High contrast (for low vision)</source>
-        <translation>ניגודיות גבוהה (לראייה חלשה)</translation>
+        <source>The look of Windows itself: clean and familiar. The main look of Yeria.</source>
+        <translation>המראה של Windows עצמו: נקי ומוכר. המראה הראשי של יריעה.</translation>
+    </message>
+    <message>
+        <source>Office</source>
+        <translation>משרדית</translation>
+    </message>
+    <message>
+        <source>Grey-blue and tidy, with straight corners: an office program, calm for long work.</source>
+        <translation>אפור-כחול ומסודר, עם פינות ישרות: תוכנה משרדית, רגועה לעבודה ארוכה.</translation>
     </message>
     <message>
         <source>Notebook</source>
         <translation>מחברת</translation>
+    </message>
+    <message>
+        <source>Lined paper, the tools as sticky notes, buttons in ink blue and marking like a highlighter.</source>
+        <translation>דף עם שורות, הכלים כמו פתקיות דביקות, כפתורים בכחול של דיו וסימון כמו מרקר.</translation>
+    </message>
+    <message>
+        <source>Wooden desk</source>
+        <translation>שולחן עץ</translation>
+    </message>
+    <message>
+        <source>Warm wood and paper: the document lies on a desk, the bars are a wooden frame.</source>
+        <translation>עץ חם ונייר: המסמך מונח על שולחן, והסרגלים הם מסגרת עץ.</translation>
+    </message>
+    <message>
+        <source>Colourful</source>
+        <translation>צבעונית</translation>
+    </message>
+    <message>
+        <source>Bright colours and round shapes: cheerful and easy to tell apart.</source>
+        <translation>צבעים חיים וצורות עגולות: שמח וקל להבחין בין הדברים.</translation>
+    </message>
+    <message>
+        <source>High contrast</source>
+        <translation>ניגודיות גבוהה</translation>
+    </message>
+    <message>
+        <source>White and yellow on black, for low vision: everything stands out as much as it can.</source>
+        <translation>לבן וצהוב על שחור, לראייה חלשה: כל דבר בולט ככל האפשר.</translation>
     </message>
 </context>
 <context>
@@ -943,7 +975,7 @@ Enter the password to open it:</source>
     </message>
     <message>
         <source>Start</source>
-        <translation>התחלה</translation>
+        <translation>להתחיל</translation>
     </message>
     <message>
         <source>Open the folder</source>
@@ -3522,10 +3554,6 @@ Continue?</source>
         <translation>מסך מלא</translation>
     </message>
     <message>
-        <source>Theme</source>
-        <translation>ערכת נושא</translation>
-    </message>
-    <message>
         <source>&amp;Pages</source>
         <translation>&amp;דפים</translation>
     </message>
@@ -4498,6 +4526,14 @@ Is Ollama installed and running? Or choose Claude.</source>
         <source>Translated %1 paragraphs. Saved as %2</source>
         <translation>תורגמו %1 פסקאות. נשמר בשם %2</translation>
     </message>
+    <message>
+        <source>Theme...</source>
+        <translation>ערכת נושא...</translation>
+    </message>
+    <message>
+        <source>How Yeria looks: classic, office, notebook, wooden desk, colourful - light, dark or soft</source>
+        <translation>איך יריעה נראית: קלאסית, משרדית, מחברת, שולחן עץ, צבעונית - בהיר, כהה או עדין</translation>
+    </message>
 </context>
 <context>
     <name>yeria::MergeDialog</name>
@@ -5342,6 +5378,10 @@ Open it in your browser?</source>
     <message>
         <source>Open PDF files with Yeria (set as default)...</source>
         <translation>פתיחת קובצי PDF ביריעה (הגדרה כברירת מחדל)...</translation>
+    </message>
+    <message>
+        <source>Choose a theme...</source>
+        <translation>בחירת ערכת נושא...</translation>
     </message>
 </context>
 <context>
@@ -6412,6 +6452,37 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Puts in %1: it shows on each page as it is there</source>
         <translation>מוסיף %1: בכל דף יופיע הערך של אותו דף</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ThemeDialog</name>
+    <message>
+        <source>Welcome to Yeria</source>
+        <translation>ברוכים הבאים ליריעה</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>ערכת נושא</translation>
+    </message>
+    <message>
+        <source>How should Yeria look? Choose a theme and a shade; you can change it any time in View &gt; Theme.</source>
+        <translation>איך יריעה תיראה? בוחרים ערכת נושא וגוון. אפשר לשנות בכל זמן בתצוגה &gt; ערכת נושא.</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>ערכות נושא</translation>
+    </message>
+    <message>
+        <source>Shade</source>
+        <translation>גוון</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>להתחיל</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>החלה</translation>
     </message>
 </context>
 <context>
