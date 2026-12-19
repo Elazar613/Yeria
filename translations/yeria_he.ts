@@ -212,6 +212,10 @@ Enter the password to open it:</source>
         <source>High contrast (for low vision)</source>
         <translation>ניגודיות גבוהה (לראייה חלשה)</translation>
     </message>
+    <message>
+        <source>Notebook</source>
+        <translation>מחברת</translation>
+    </message>
 </context>
 <context>
     <name>Translate</name>

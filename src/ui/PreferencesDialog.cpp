@@ -13,6 +13,9 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHash>
+#include <QFileInfo>
+#include <QImage>
+#include <QStandardPaths>
 #include <QStyle>
 #include <QLabel>
 #include <QLineEdit>
@@ -37,8 +40,53 @@ QList<std::pair<QString, QString>> themes() {
             {"blue", QCoreApplication::translate("Theme", "Calm blue")},
             {"green", QCoreApplication::translate("Theme", "Green")},
             {"warm", QCoreApplication::translate("Theme", "Warm (easy on the eyes)")},
-            {"contrast", QCoreApplication::translate("Theme", "High contrast (for low vision)")}};
+            {"contrast", QCoreApplication::translate("Theme", "High contrast (for low vision)")},
+            {"notebook", QCoreApplication::translate("Theme", "Notebook")}};
 }
+
+static QString g_skin;
+QString uiSkin() { return g_skin; }
+
+namespace {
+// A whole look (not only colours): lined paper, ink-blue buttons, highlighter marking
+QString notebookStyle() {
+    // the lines of the paper, drawn once into a small picture the style sheet repeats
+    const QString lines = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("yeria-notebook-lines.png"));
+    if (!QFileInfo::exists(lines)) {
+        QImage img(8, 30, QImage::Format_ARGB32);
+        img.fill(QColor("#fbf7ea"));
+        for (int x = 0; x < img.width(); ++x) img.setPixelColor(x, img.height() - 1, QColor("#c9d8ee"));
+        img.save(lines);
+    }
+    QString url = QDir::fromNativeSeparators(lines);
+    return QStringLiteral(R"(
+QMainWindow, QDialog { background: #fbf7ea; }
+#homePaper { background-color: #fbf7ea; background-image: url("%1"); background-repeat: repeat-xy; }
+#paperMargin { background: #eba3a3; }
+QToolBar { background: #f1e8d0; border: none; border-bottom: 2px dashed #c9b88f; padding: 3px; spacing: 2px; }
+QToolButton { border-radius: 8px; padding: 3px; }
+QToolButton:hover { background: #fff2a8; }
+QToolButton:checked, QToolButton:pressed { background: #ffe56b; border: 1px solid #d4b300; }
+QMenuBar { background: #f1e8d0; color: #1d2f6f; }
+QMenuBar::item:selected { background: #fff2a8; color: #1d2f6f; }
+QMenu { background: #fffdf5; color: #1d2f6f; border: 1px solid #c9b88f; }
+QMenu::item:selected { background: #fff2a8; color: #1d2f6f; }
+QPushButton { background: #fffdf5; color: #1d2f6f; border: 2px solid #3554a5; border-radius: 10px; padding: 5px 14px; }
+QPushButton:hover { background: #fff2a8; }
+QPushButton:default { border-width: 3px; }
+QPushButton:disabled { color: #9c8d6c; border-color: #c9b88f; }
+QTabBar::tab { background: #efe3c4; color: #1d2f6f; border: 1px solid #c9b88f; border-bottom: none;
+               border-top-left-radius: 9px; border-top-right-radius: 9px; padding: 5px 12px; margin: 0 2px; }
+QTabBar::tab:selected { background: #fffdf5; border-top: 3px solid #e0564f; }
+QStatusBar { background: #f1e8d0; color: #1d2f6f; border-top: 1px solid #c9b88f; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: #fffdf5; color: #1d2f6f; border: 1px solid #9aa9cf;
+               border-radius: 6px; padding: 2px 6px; }
+QListWidget, QTreeWidget, QTreeView, QListView, QTextEdit, QPlainTextEdit { background: #fffdf5; color: #1d2f6f;
+               border: 1px solid #c9b88f; border-radius: 6px; }
+QToolTip { background: #fff7c2; color: #1d2f6f; border: 1px solid #d4b300; }
+)").arg(url);
+}
+}  // namespace
 
 namespace {
 // The colours of a theme: the window, the lists and fields, the text, and the marking colour
@@ -88,11 +136,15 @@ void applyTheme(const QString& theme) {
                    QColor("#ffffff"), QColor("#1f6b3f"), QColor("#7f9784")}},
         {"warm", {QColor("#f6efe2"), QColor("#fdf8ef"), QColor("#efe5d2"), QColor("#3b2f22"), QColor("#ebe0cc"), QColor("#a5622a"),
                   QColor("#ffffff"), QColor("#8a4b17"), QColor("#a1937c")}},
+        {"notebook", {QColor("#fbf7ea"), QColor("#fffdf5"), QColor("#f3ead3"), QColor("#1d2f6f"), QColor("#f1e8d0"), QColor("#ffe56b"),
+                      QColor("#1d2f6f"), QColor("#2f4f9e"), QColor("#9c8d6c")}},
         {"contrast", {QColor("#000000"), QColor("#000000"), QColor("#141414"), QColor("#ffffff"), QColor("#1a1a1a"), QColor("#ffd400"),
                       QColor("#000000"), QColor("#7fd4ff"), QColor("#b0b0b0")}}};
     if (theme == QLatin1String("dark") || theme == QLatin1String("contrast")) hints->setColorScheme(Qt::ColorScheme::Dark);
     else if (theme == QLatin1String("system")) hints->unsetColorScheme();
     else hints->setColorScheme(Qt::ColorScheme::Light);
+    g_skin = theme == QLatin1String("notebook") ? theme : QString();
+    qApp->setStyleSheet(g_skin == QLatin1String("notebook") ? notebookStyle() : QString());
     if (own.contains(theme)) {
         QApplication::setPalette(paletteOf(own.value(theme)));
         custom = true;

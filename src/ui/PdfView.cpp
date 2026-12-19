@@ -2,6 +2,7 @@
 
 #include "ui/ParagraphEditor.h"
 #include "app/Icons.h"
+#include "ui/PreferencesDialog.h"
 
 #include "app/Settings.h"
 #include "core/RenderWorker.h"
@@ -853,6 +854,7 @@ void PdfView::paintEvent(QPaintEvent* e) {
     QPainter p(viewport());
     const QPalette& pal = palette();
     QColor bg = pal.color(QPalette::Window).darker(pal.color(QPalette::Window).lightness() > 128 ? 112 : 80);
+    if (uiSkin() == QLatin1String("notebook")) bg = QColor("#cdb48a");  // a desk of light wood under the pages
     p.fillRect(e->rect(), bg);
     if (!m_doc) return;
     const double scale = renderScale();

@@ -1539,4 +1539,5 @@ RU = {
 "Green": "Зелёная",
 "Warm (easy on the eyes)": "Тёплая (бережёт глаза)",
 "High contrast (for low vision)": "Высокий контраст (для слабого зрения)",
+"Notebook": "Тетрадь",
 }

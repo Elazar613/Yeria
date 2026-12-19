@@ -1539,4 +1539,5 @@ HE = {
 "Green": "ירוק",
 "Warm (easy on the eyes)": "חמים (נוח לעיניים)",
 "High contrast (for low vision)": "ניגודיות גבוהה (לראייה חלשה)",
+"Notebook": "מחברת",
 }

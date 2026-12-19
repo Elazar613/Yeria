@@ -213,6 +213,10 @@ Enter the password to open it:</source>
         <source>High contrast (for low vision)</source>
         <translation>Высокий контраст (для слабого зрения)</translation>
     </message>
+    <message>
+        <source>Notebook</source>
+        <translation>Тетрадь</translation>
+    </message>
 </context>
 <context>
     <name>Translate</name>

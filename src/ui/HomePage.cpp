@@ -2,6 +2,7 @@
 #include "app/ShownPath.h"
 
 #include "app/Icons.h"
+#include "ui/PreferencesDialog.h"
 
 #include <QtGui/private/qhighdpiscaling_p.h>
 #include <qpa/qplatformwindow.h>
@@ -138,14 +139,27 @@ void TaskTile::paintEvent(QPaintEvent*) {
     // while the theme changes), and the text always in contrast with the tile
     const bool dark = window.lightness() < 128 && pal.color(QPalette::WindowText).lightness() > 128;
     const double s = m_scale;
+    const bool notebook = uiSkin() == QLatin1String("notebook");
     QColor bg = dark ? window.lighter(155) : QColor(Qt::white);
-    if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : 0.10);
+    if (notebook) bg = mix(QColor("#fff8c4"), m_color, 0.10);  // a sticky note in the tile's colour
+    if (m_hover) bg = mix(bg, m_color, dark ? 0.22 : notebook ? 0.18 : 0.10);
     if (isDown()) bg = mix(bg, m_color, dark ? 0.35 : 0.20);
     const QRectF r = QRectF(rect()).adjusted(3, 3, -3, -3);
-    const double radius = 14 * s;
-    p.setPen(QPen(m_hover ? m_color : pal.color(QPalette::Mid), m_hover ? 2.0 : 1.0));
+    const double radius = notebook ? 3 * s : 14 * s;
+    if (notebook) {  // its shadow on the paper
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 28));
+        p.drawRoundedRect(r.translated(2, 3), radius, radius);
+    }
+    p.setPen(QPen(m_hover ? m_color : notebook ? QColor("#d8c98f") : pal.color(QPalette::Mid), m_hover ? 2.0 : 1.0));
     p.setBrush(bg);
     p.drawRoundedRect(r, radius, radius);
+    if (notebook) {  // a strip of tape holding it
+        const QRectF tape(r.center().x() - 28 * s, r.top() - 6 * s, 56 * s, 14 * s);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 150));
+        p.drawRect(tape);
+    }
     if (hasFocus()) {  // a frame that is easy to see, for keyboard users
         p.setPen(QPen(pal.color(QPalette::Highlight), std::max(3.0, 3 * s)));
         p.setBrush(Qt::NoBrush);
@@ -192,6 +206,12 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
     m_content = new QWidget(scroll);
+    m_content->setObjectName(QStringLiteral("homePaper"));  // (the notebook look draws paper here)
+    m_content->setAttribute(Qt::WA_StyledBackground);
+    m_margin = new QWidget(m_content);  // the red margin line of a notebook page (only the notebook look colours it)
+    m_margin->setObjectName(QStringLiteral("paperMargin"));
+    m_margin->setAttribute(Qt::WA_StyledBackground);
+    m_margin->setAttribute(Qt::WA_TransparentForMouseEvents);
     scroll->setWidget(m_content);
     auto* hcenter = new QHBoxLayout(m_content);
     m_column = new QWidget(m_content);
@@ -393,6 +413,10 @@ void HomePage::showEvent(QShowEvent* e) {
 
 void HomePage::resizeEvent(QResizeEvent* e) {
     QWidget::resizeEvent(e);
+    // the margin on the reading side, a little in from the edge, from the top to the bottom
+    const int x = layoutDirection() == Qt::RightToLeft ? m_content->width() - 48 : 46;
+    m_margin->setGeometry(x, 0, 2, std::max(m_content->height(), height()));
+    m_margin->lower();
     relayout();
 }
 

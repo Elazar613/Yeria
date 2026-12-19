@@ -75,6 +75,7 @@ private:
     QVector<TaskTile*> m_tiles;
     QVector<Task> m_tasks;
     QListWidget* m_recent;
+    QWidget* m_margin;
     QWidget* m_side;     // the recent files: beside the tiles on a wide window, under them on a narrow one
     bool m_sideMode = false;
     QLabel* m_hint;
