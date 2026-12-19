@@ -75,6 +75,28 @@ Filename: "{app}\yeria.exe"; Description: "{cm:LaunchNow}"; Flags: postinstall n
 Filename: "{app}\yeria.exe"; Parameters: "--unregister"; Flags: runhidden waituntilterminated; RunOnceId: "unregister"
 
 [Code]
+// Yeria's tool server (yeria-cli.exe, run in the background by Claude and other AI programs
+// connected to Yeria) has no window, so Windows cannot ask it to close: it is stopped here. It
+// holds nothing unsaved; the AI program starts it again when it is needed.
+procedure StopToolServers();
+var
+  rc: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM yeria-cli.exe', '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopToolServers();
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  StopToolServers();
+  Result := True;
+end;
+
 // the old installer (IExpress + PowerShell) left its own "Installed apps" entry and shortcuts
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
