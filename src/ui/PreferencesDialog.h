@@ -34,5 +34,7 @@ private:
 };
 
 void applyTheme(const QString& theme);
+// the themes to choose from: id, name
+QList<std::pair<QString, QString>> themes();
 
 }  // namespace yeria

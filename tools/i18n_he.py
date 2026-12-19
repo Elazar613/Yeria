@@ -1532,4 +1532,11 @@ HE = {
 "Keep the change": "להשאיר את השינוי",
 "Undo the change": "לבטל את השינוי",
 "Text changed. The document's font does not have all of these letters, so the words with new letters are in a similar font.": "הטקסט שונה. בגופן של המסמך אין את כל האותיות האלה, ולכן המילים עם האותיות החדשות כתובות בגופן דומה.",
+"Same as Windows": "כמו ב-Windows",
+"Light": "בהיר",
+"Dark": "כהה",
+"Calm blue": "כחול רגוע",
+"Green": "ירוק",
+"Warm (easy on the eyes)": "חמים (נוח לעיניים)",
+"High contrast (for low vision)": "ניגודיות גבוהה (לראייה חלשה)",
 }

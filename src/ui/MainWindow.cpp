@@ -324,7 +324,7 @@ void MainWindow::createToolBar() {
     m_mainToolbar = tb;
     tb->setObjectName("mainToolbar");
     tb->setMovable(false);
-    tb->setIconSize(QSize(20, 20));
+    tb->setIconSize(QSize(26, 26));  // (bigger than the usual 20: easy to see and to hit)
     tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     QAction* open = hintOnly(act("folder-open", tr("Open..."), QKeySequence::Open));
@@ -679,7 +679,7 @@ void MainWindow::createMenus() {
     }
     QMenu* theme = view->addMenu(Icons::get("palette"), tr("Theme"));
     auto* themeGroup = new QActionGroup(this);
-    for (auto [id, name] : {std::pair<const char*, QString>{"system", tr("Same as Windows")}, {"light", tr("Light")}, {"dark", tr("Dark")}}) {
+    for (const auto& [id, name] : themes()) {
         QAction* a = theme->addAction(name);
         a->setCheckable(true);
         a->setChecked(Settings::instance().theme() == id);

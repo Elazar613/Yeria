@@ -183,6 +183,37 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>Theme</name>
+    <message>
+        <source>Same as Windows</source>
+        <translation>כמו ב-Windows</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>בהיר</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>כהה</translation>
+    </message>
+    <message>
+        <source>Calm blue</source>
+        <translation>כחול רגוע</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Warm (easy on the eyes)</source>
+        <translation>חמים (נוח לעיניים)</translation>
+    </message>
+    <message>
+        <source>High contrast (for low vision)</source>
+        <translation>ניגודיות גבוהה (לראייה חלשה)</translation>
+    </message>
+</context>
+<context>
     <name>Translate</name>
     <message>
         <source>No AI model is installed (Ollama).</source>
@@ -3491,18 +3522,6 @@ Continue?</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <source>Same as Windows</source>
-        <translation>כמו בווינדוס</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation>בהיר</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation>כהה</translation>
-    </message>
-    <message>
         <source>&amp;Pages</source>
         <translation>&amp;דפים</translation>
     </message>
@@ -5219,18 +5238,6 @@ Open it in your browser?</source>
     <message>
         <source>Language:</source>
         <translation>שפה:</translation>
-    </message>
-    <message>
-        <source>Same as Windows</source>
-        <translation>כמו בווינדוס</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation>בהיר</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation>כהה</translation>
     </message>
     <message>
         <source>Theme:</source>

@@ -75,6 +75,9 @@ private:
     QVector<TaskTile*> m_tiles;
     QVector<Task> m_tasks;
     QListWidget* m_recent;
+    QWidget* m_side;     // the recent files: beside the tiles on a wide window, under them on a narrow one
+    bool m_sideMode = false;
+    QLabel* m_hint;
     QLabel *m_title, *m_question, *m_recentTitle, *m_sizeLabel, *m_sizeValue, *m_logo;
     QToolButton *m_smaller, *m_larger;
     int m_scale = 100;

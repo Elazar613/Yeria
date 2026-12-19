@@ -1532,4 +1532,11 @@ RU = {
 "Keep the change": "Оставить изменение",
 "Undo the change": "Отменить изменение",
 "Text changed. The document's font does not have all of these letters, so the words with new letters are in a similar font.": "Текст изменён. В шрифте документа нет всех этих букв, поэтому слова с новыми буквами набраны похожим шрифтом.",
+"Same as Windows": "Как в Windows",
+"Light": "Светлая",
+"Dark": "Тёмная",
+"Calm blue": "Спокойная синяя",
+"Green": "Зелёная",
+"Warm (easy on the eyes)": "Тёплая (бережёт глаза)",
+"High contrast (for low vision)": "Высокий контраст (для слабого зрения)",
 }

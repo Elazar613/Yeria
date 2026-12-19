@@ -12,6 +12,8 @@
 #include <QDir>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHash>
+#include <QStyle>
 #include <QLabel>
 #include <QLineEdit>
 #include <QEvent>
@@ -28,11 +30,76 @@
 
 namespace yeria {
 
+QList<std::pair<QString, QString>> themes() {
+    return {{"system", QCoreApplication::translate("Theme", "Same as Windows")},
+            {"light", QCoreApplication::translate("Theme", "Light")},
+            {"dark", QCoreApplication::translate("Theme", "Dark")},
+            {"blue", QCoreApplication::translate("Theme", "Calm blue")},
+            {"green", QCoreApplication::translate("Theme", "Green")},
+            {"warm", QCoreApplication::translate("Theme", "Warm (easy on the eyes)")},
+            {"contrast", QCoreApplication::translate("Theme", "High contrast (for low vision)")}};
+}
+
+namespace {
+// The colours of a theme: the window, the lists and fields, the text, and the marking colour
+struct Colors {
+    QColor window, base, alt, text, button, highlight, highlightText, link, mid;
+};
+QPalette paletteOf(const Colors& k) {
+    QPalette p;
+    for (auto g : {QPalette::Active, QPalette::Inactive}) {
+        p.setColor(g, QPalette::Window, k.window);
+        p.setColor(g, QPalette::WindowText, k.text);
+        p.setColor(g, QPalette::Base, k.base);
+        p.setColor(g, QPalette::AlternateBase, k.alt);
+        p.setColor(g, QPalette::Text, k.text);
+        p.setColor(g, QPalette::Button, k.button);
+        p.setColor(g, QPalette::ButtonText, k.text);
+        p.setColor(g, QPalette::ToolTipBase, k.base);
+        p.setColor(g, QPalette::ToolTipText, k.text);
+        p.setColor(g, QPalette::PlaceholderText, k.mid);
+        p.setColor(g, QPalette::Highlight, k.highlight);
+        p.setColor(g, QPalette::HighlightedText, k.highlightText);
+        p.setColor(g, QPalette::Accent, k.highlight);
+        p.setColor(g, QPalette::Link, k.link);
+        p.setColor(g, QPalette::BrightText, k.highlightText);
+        p.setColor(g, QPalette::Light, k.base.lighter(110));
+        p.setColor(g, QPalette::Midlight, k.button.lighter(105));
+        p.setColor(g, QPalette::Mid, k.mid);
+        p.setColor(g, QPalette::Dark, k.mid.darker(130));
+        p.setColor(g, QPalette::Shadow, Qt::black);
+    }
+    const QColor off = k.mid;
+    for (auto r : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText}) p.setColor(QPalette::Disabled, r, off);
+    for (auto r : {QPalette::Window, QPalette::Base, QPalette::Button}) p.setColor(QPalette::Disabled, r, p.color(QPalette::Active, r));
+    p.setColor(QPalette::Disabled, QPalette::Highlight, k.mid);
+    return p;
+}
+}  // namespace
+
 void applyTheme(const QString& theme) {
     auto* hints = QGuiApplication::styleHints();
-    if (theme == QLatin1String("dark")) hints->setColorScheme(Qt::ColorScheme::Dark);
-    else if (theme == QLatin1String("light")) hints->setColorScheme(Qt::ColorScheme::Light);
-    else hints->unsetColorScheme();
+    static bool custom = false;
+    // colours of their own on top of light or dark
+    static const QHash<QString, Colors> own{
+        {"blue", {QColor("#eef4fb"), QColor("#ffffff"), QColor("#e3edf8"), QColor("#14213d"), QColor("#dde9f6"), QColor("#2f6db5"),
+                  QColor("#ffffff"), QColor("#1f5aa6"), QColor("#7d8da3")}},
+        {"green", {QColor("#eff6ef"), QColor("#ffffff"), QColor("#e2efe3"), QColor("#16301c"), QColor("#dcebdd"), QColor("#2e7d4f"),
+                   QColor("#ffffff"), QColor("#1f6b3f"), QColor("#7f9784")}},
+        {"warm", {QColor("#f6efe2"), QColor("#fdf8ef"), QColor("#efe5d2"), QColor("#3b2f22"), QColor("#ebe0cc"), QColor("#a5622a"),
+                  QColor("#ffffff"), QColor("#8a4b17"), QColor("#a1937c")}},
+        {"contrast", {QColor("#000000"), QColor("#000000"), QColor("#141414"), QColor("#ffffff"), QColor("#1a1a1a"), QColor("#ffd400"),
+                      QColor("#000000"), QColor("#7fd4ff"), QColor("#b0b0b0")}}};
+    if (theme == QLatin1String("dark") || theme == QLatin1String("contrast")) hints->setColorScheme(Qt::ColorScheme::Dark);
+    else if (theme == QLatin1String("system")) hints->unsetColorScheme();
+    else hints->setColorScheme(Qt::ColorScheme::Light);
+    if (own.contains(theme)) {
+        QApplication::setPalette(paletteOf(own.value(theme)));
+        custom = true;
+    } else if (custom) {  // back to the style's own colours
+        QApplication::setPalette(QPalette());  // (nothing set: the platform's and the style's own colours again)
+        custom = false;
+    }
 }
 
 PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
@@ -49,9 +116,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     m_lang->setCurrentIndex(std::max(0, m_lang->findData(s.language())));
     gf->addRow(tr("Language:"), m_lang);
     m_theme = new QComboBox(gen);
-    m_theme->addItem(tr("Same as Windows"), "system");
-    m_theme->addItem(tr("Light"), "light");
-    m_theme->addItem(tr("Dark"), "dark");
+    for (const auto& [id, name] : themes()) m_theme->addItem(name, id);
     m_theme->setCurrentIndex(std::max(0, m_theme->findData(s.theme())));
     gf->addRow(tr("Theme:"), m_theme);
     m_author = new QLineEdit(s.author(), gen);

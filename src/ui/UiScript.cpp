@@ -117,11 +117,17 @@ private:
         }
         if (cmd == QLatin1String("wait")) return arg.toInt();
         if (cmd == QLatin1String("log")) return 0;
+        if (cmd == QLatin1String("resize")) {
+            m_w->showNormal();
+            m_w->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
+            return 800;
+        }
         if (cmd == QLatin1String("quit")) {
             m_at = int(m_lines.size());
             return 0;
         }
-        if (!view()) {
+        static const QStringList anywhere{"action", "shot", "answer", "title"};  // (the home page too)
+        if (!view() && !anywhere.contains(cmd)) {
             say(QStringLiteral("  no document"));
             return 0;
         }

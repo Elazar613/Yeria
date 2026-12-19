@@ -184,6 +184,37 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>Theme</name>
+    <message>
+        <source>Same as Windows</source>
+        <translation>Как в Windows</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
+    <message>
+        <source>Calm blue</source>
+        <translation>Спокойная синяя</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёная</translation>
+    </message>
+    <message>
+        <source>Warm (easy on the eyes)</source>
+        <translation>Тёплая (бережёт глаза)</translation>
+    </message>
+    <message>
+        <source>High contrast (for low vision)</source>
+        <translation>Высокий контраст (для слабого зрения)</translation>
+    </message>
+</context>
+<context>
     <name>Translate</name>
     <message>
         <source>No AI model is installed (Ollama).</source>
@@ -3355,7 +3386,7 @@ Continue?</source>
     </message>
     <message>
         <source>Green</source>
-        <translation>Зелёный</translation>
+        <translation>Зелёная</translation>
     </message>
     <message>
         <source>Blue</source>
@@ -3524,18 +3555,6 @@ Continue?</source>
     <message>
         <source>Theme</source>
         <translation>Тема</translation>
-    </message>
-    <message>
-        <source>Same as Windows</source>
-        <translation>Как в Windows</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation>Светлая</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation>Тёмная</translation>
     </message>
     <message>
         <source>&amp;Pages</source>
@@ -4837,7 +4856,7 @@ Is Ollama installed and running? Or choose Claude.</source>
     </message>
     <message>
         <source>Green</source>
-        <translation>Зелёный</translation>
+        <translation>Зелёная</translation>
     </message>
     <message>
         <source>Orange</source>
@@ -5257,18 +5276,6 @@ Open it in your browser?</source>
     <message>
         <source>Language:</source>
         <translation>Язык:</translation>
-    </message>
-    <message>
-        <source>Same as Windows</source>
-        <translation>Как в Windows</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation>Светлая</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation>Тёмная</translation>
     </message>
     <message>
         <source>Theme:</source>
@@ -6216,7 +6223,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>Green</source>
-        <translation>Зелёный</translation>
+        <translation>Зелёная</translation>
     </message>
     <message>
         <source>Black</source>
@@ -6380,7 +6387,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>Green</source>
-        <translation>Зелёный</translation>
+        <translation>Зелёная</translation>
     </message>
     <message>
         <source>Orange</source>

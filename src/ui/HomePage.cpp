@@ -196,7 +196,7 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     auto* hcenter = new QHBoxLayout(m_content);
     m_column = new QWidget(m_content);
     hcenter->addStretch(1);
-    hcenter->addWidget(m_column);
+    hcenter->addWidget(m_column, 0, Qt::AlignTop);
     hcenter->addStretch(1);
     auto* lay = new QVBoxLayout(m_column);
     lay->setContentsMargins(0, 0, 0, 0);
@@ -244,17 +244,22 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     m_grid->setContentsMargins(0, 0, 0, 0);
     lay->addWidget(gridHost);
 
-    m_recentTitle = new QLabel(tr("Recent files"), m_column);
-    lay->addWidget(m_recentTitle);
-    m_recent = new QListWidget(m_column);
+    m_side = new QWidget(m_content);
+    auto* sideLay = new QVBoxLayout(m_side);
+    sideLay->setContentsMargins(0, 0, 0, 0);
+    m_recentTitle = new QLabel(tr("Recent files"), m_side);
+    sideLay->addWidget(m_recentTitle);
+    m_recent = new QListWidget(m_side);
     m_recent->setAccessibleName(tr("Recent files"));
     m_recent->setMinimumHeight(140);
-    lay->addWidget(m_recent);
+    m_recent->setTextElideMode(Qt::ElideMiddle);
+    sideLay->addWidget(m_recent);
+    lay->addWidget(m_side);
     connect(m_recent, &QListWidget::itemActivated, this, [this](QListWidgetItem* it) { emit openRecent(it->data(Qt::UserRole).toString()); });
     connect(m_recent, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) { emit openRecent(it->data(Qt::UserRole).toString()); });
-    auto* hint = new QLabel(tr("Tip: drag PDF, Word, Excel or PowerPoint files into this window to open them."), m_column);
-    hint->setWordWrap(true);
-    lay->addWidget(hint);
+    m_hint = new QLabel(tr("Tip: drag PDF, Word, Excel or PowerPoint files into this window to open them."), m_column);
+    m_hint->setWordWrap(true);
+    lay->addWidget(m_hint);
     lay->addStretch(1);
     setScale(100);
 }
@@ -282,8 +287,10 @@ void HomePage::setRecentFiles(const QStringList& files) {
         it->setData(Qt::UserRole, f);
         if (!QFileInfo::exists(f)) it->setForeground(Qt::gray);
     }
-    m_recentTitle->setVisible(!files.isEmpty());
-    m_recent->setVisible(!files.isEmpty());
+    m_side->setVisible(!files.isEmpty());
+    m_columns = 0;
+    m_sideMode = !m_sideMode;  // (laid out again: its height follows the number of files)
+    relayout();
 }
 
 void HomePage::setScale(int percent) {
@@ -324,17 +331,51 @@ void HomePage::setScale(int percent) {
     relayout();
 }
 
+// the width of the recent files beside the tiles
+static int sideWidth() { return 340; }
+
 int HomePage::columns() const {
     if (m_tiles.isEmpty()) return 1;
     const int tileW = m_tiles.first()->sizeHint().width() + m_grid->spacing();
-    const int avail = width() - 2 * m_content->layout()->contentsMargins().left() - 24;
+    int avail = width() - 2 * m_content->layout()->contentsMargins().left() - 24;
+    // beside the tiles when at least three columns of them still fit
+    if (!m_side->isHidden() && (avail - sideWidth() - m_grid->spacing() * 2) / std::max(1, tileW) >= 3) avail -= sideWidth() + m_grid->spacing() * 2;
     return std::clamp(avail / std::max(1, tileW), 1, 5);
 }
 
 void HomePage::relayout() {
     const int cols = columns();
-    if (cols == m_columns) return;
+    const int tileW = m_tiles.isEmpty() ? 0 : m_tiles.first()->sizeHint().width() + m_grid->spacing();
+    const int avail = width() - 2 * m_content->layout()->contentsMargins().left() - 24;
+    const bool side = !m_side->isHidden() && tileW > 0 && (avail - sideWidth() - m_grid->spacing() * 2) / tileW >= 3;
+    if (cols == m_columns && side == m_sideMode) return;
     m_columns = cols;
+    if (side != m_sideMode || !m_side->parentWidget()) {
+        m_sideMode = side;
+        auto* hcenter = static_cast<QHBoxLayout*>(m_content->layout());
+        auto* lay = static_cast<QVBoxLayout*>(m_column->layout());
+        hcenter->removeWidget(m_side);
+        lay->removeWidget(m_side);
+        for (int i = hcenter->count() - 1; i >= 0; --i)  // the spacing put beside the tiles
+            if (hcenter->itemAt(i)->spacerItem() && hcenter->itemAt(i)->spacerItem()->sizePolicy().horizontalPolicy() == QSizePolicy::Fixed)
+                delete hcenter->takeAt(i);
+        if (side) {
+            // beside the tiles, at the end of the line (the left in Hebrew), level with them
+            hcenter->insertSpacing(hcenter->indexOf(m_column) + 1, m_grid->spacing() * 2);
+            hcenter->insertWidget(hcenter->indexOf(m_column) + 2, m_side, 0, Qt::AlignTop);
+            m_side->setFixedWidth(sideWidth());
+            // as tall as its files (up to the height of the tiles)
+            const int rows = m_recent->count(), rowH = std::max(20, m_recent->sizeHintForRow(0));
+            const int tilesH = m_question->sizeHint().height() + 3 * (m_tiles.isEmpty() ? 150 : m_tiles.first()->sizeHint().height());
+            m_recent->setFixedHeight(std::clamp(rows * rowH + 2 * m_recent->frameWidth() + 8, 140, std::max(140, tilesH)));
+        } else {
+            lay->insertWidget(lay->indexOf(m_hint), m_side);
+            m_side->setMinimumWidth(0);
+            m_side->setMaximumWidth(QWIDGETSIZE_MAX);
+            m_recent->setMinimumHeight(140);
+            m_recent->setMaximumHeight(QWIDGETSIZE_MAX);
+        }
+    }
     for (TaskTile* t : std::as_const(m_tiles)) m_grid->removeWidget(t);
     for (int i = 0; i < m_tiles.size(); ++i) {
         m_tiles[i]->setFixedSize(m_tiles[i]->sizeHint());
