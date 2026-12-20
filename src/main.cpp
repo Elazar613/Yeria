@@ -2,6 +2,7 @@
 #include "app/Icons.h"
 #include "app/Settings.h"
 #include "app/ShellIntegration.h"
+#include "core/WordAddin.h"
 #include "core/Pdfium.h"
 #include "core/RenderWorker.h"
 #include "ui/DocumentTab.h"
@@ -81,7 +82,8 @@ int main(int argc, char* argv[]) {
         else if (!a.startsWith("--")) files << QFileInfo(a).absoluteFilePath();
     }
     // yeria --register / --unregister: the installer puts Yeria in Windows' menus, or takes it away
-    const bool shellOnly = args.contains("--register") || args.contains("--unregister");
+    // yeria --install-word-addin: the installer adds Yeria to Word (when the user left that box ticked)
+    const bool shellOnly = args.contains("--register") || args.contains("--unregister") || args.contains("--install-word-addin");
     if (!shellOnly && !app.arguments().contains("--new-window") && forwardToRunningInstance(files)) return 0;
 
     auto& settings = Settings::instance();
@@ -99,7 +101,15 @@ int main(int argc, char* argv[]) {
     app.setLayoutDirection(lang == "he" ? Qt::RightToLeft : Qt::LeftToRight);
     if (shellOnly) {  // (after the language: "Edit with Yeria" is written in it)
         if (args.contains("--register")) shell::registerApp();
-        else shell::unregisterApp();
+        if (args.contains("--install-word-addin")) {
+            QString err;
+            return yeria::wordaddin::install(&err) ? 0 : 2;
+        }
+        if (args.contains("--unregister")) {
+            shell::unregisterApp();
+            QString err;
+            yeria::wordaddin::uninstall(&err);  // the add-in DLL is about to be deleted
+        }
         return 0;
     }
 

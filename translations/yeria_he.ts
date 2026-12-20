@@ -3798,10 +3798,6 @@ Continue?</source>
         <translation>יצירת PDF</translation>
     </message>
     <message>
-        <source>PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
-        <translation>קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
-    </message>
-    <message>
         <source>Saved to:
 %1</source>
         <translation>נשמר ב:
@@ -4533,6 +4529,10 @@ Is Ollama installed and running? Or choose Claude.</source>
     <message>
         <source>How Yeria looks: classic, office, notebook, wooden desk, colourful - light, dark or soft</source>
         <translation>איך יריעה נראית: קלאסית, משרדית, מחברת, שולחן עץ, צבעונית - בהיר, כהה או עדין</translation>
+    </message>
+    <message>
+        <source>All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>כל הקבצים הנתמכים (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
     </message>
 </context>
 <context>

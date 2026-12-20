@@ -3833,10 +3833,6 @@ Continue?</source>
         <translation>Создание PDF</translation>
     </message>
     <message>
-        <source>PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
-        <translation>Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
-    </message>
-    <message>
         <source>Saved to:
 %1</source>
         <translation>Сохранено в:
@@ -4570,6 +4566,10 @@ Is Ollama installed and running? Or choose Claude.</source>
     <message>
         <source>How Yeria looks: classic, office, notebook, wooden desk, colourful - light, dark or soft</source>
         <translation>Как выглядит Yeria: классическая, офисная, тетрадь, деревянный стол, яркая — светлая, тёмная или мягкая</translation>
+    </message>
+    <message>
+        <source>All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
+        <translation>Все поддерживаемые файлы (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
     </message>
 </context>
 <context>
