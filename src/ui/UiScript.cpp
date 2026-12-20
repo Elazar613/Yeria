@@ -1,4 +1,4 @@
-#include "ui/UiScript.h"
+﻿#include "ui/UiScript.h"
 
 #include "core/PdfDocument.h"
 #include "ui/DocumentTab.h"
@@ -84,6 +84,10 @@ private:
     }
     QWidget* keyTarget() const {
         // the text being edited (after a window closes, nothing may have the focus)
+        if (!view()) {  // a window over the home page (e.g. choosing a file)
+            QWidget* f = QApplication::focusWidget();
+            return f ? f : QApplication::activeModalWidget();
+        }
         if (view()->m_textEditor)
             if (auto* e = view()->m_textEditor->findChild<QTextEdit*>()) return e;
         QWidget* f = QApplication::focusWidget();
@@ -128,7 +132,8 @@ private:
             return 0;
         }
         static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait"};  // (the home page too)
-        if (!view() && !anywhere.contains(cmd)) {
+        const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
+        if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));
             return 0;
         }

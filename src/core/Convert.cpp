@@ -1236,6 +1236,7 @@ switch ($kind) {
         env.insert(QStringLiteral("YERIA_OUT"), QDir::toNativeSeparators(QFileInfo(outPdf).absoluteFilePath()));
         env.insert(QStringLiteral("YERIA_KIND"), app == OfficeApp::Word ? QStringLiteral("word") : app == OfficeApp::Excel ? QStringLiteral("excel") : QStringLiteral("powerpoint"));
         ps.setProcessEnvironment(env);
+        ps.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; });  // CREATE_NO_WINDOW: no console flashes
         // -EncodedCommand avoids every quoting problem
         const QString s = QString::fromLatin1(script);
         const QByteArray utf16(reinterpret_cast<const char*>(s.utf16()), s.size() * 2);
@@ -1261,6 +1262,7 @@ switch ($kind) {
     }
     QTemporaryDir tmp;
     QProcess lo;
+    lo.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; });  // CREATE_NO_WINDOW
     lo.start(soffice, {QStringLiteral("--headless"), QStringLiteral("--norestore"), QStringLiteral("--convert-to"), QStringLiteral("pdf"),
                        QStringLiteral("--outdir"), tmp.path(), in});
     if (!lo.waitForFinished(timeoutMs)) {

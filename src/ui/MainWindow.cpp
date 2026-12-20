@@ -19,6 +19,7 @@
 #include "core/Signer.h"
 #include "core/Tools.h"
 #include "core/Translate.h"
+#include "ui/Busy.h"
 #include "ui/CompareWindow.h"
 #include "ui/Dialogs.h"
 #include "ui/FolderSearchDialog.h"
@@ -1183,23 +1184,6 @@ void MainWindow::addTab(DocumentTab* tab) {
     updateActions();
 }
 
-// Runs `fn` on a worker thread while a "please wait" window is shown; the window cannot be
-// closed (the work cannot be interrupted safely), but the rest of the screen stays painted.
-template <class F>
-static auto runBusy(QWidget* parent, const QString& text, F fn) -> decltype(fn()) {
-    QProgressDialog dlg(text, QString(), 0, 0, parent);
-    dlg.setWindowTitle(QStringLiteral("Yeria"));
-    dlg.setWindowModality(Qt::WindowModal);
-    dlg.setCancelButton(nullptr);
-    dlg.setMinimumDuration(400);
-    dlg.setWindowFlag(Qt::WindowCloseButtonHint, false);
-    QFutureWatcher<decltype(fn())> watcher;
-    QEventLoop loop;
-    QObject::connect(&watcher, &QFutureWatcherBase::finished, &loop, &QEventLoop::quit);
-    watcher.setFuture(QtConcurrent::run(fn));
-    if (!watcher.isFinished()) loop.exec();
-    return watcher.result();
-}
 
 // Converts an Office file (Word, Excel, PowerPoint ...) to PDF and opens it as a new document.
 static DocumentTab* openOfficeFile(MainWindow* w, const QString& path) {

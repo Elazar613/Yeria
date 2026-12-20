@@ -1,4 +1,5 @@
 #include "ui/CompareWindow.h"
+#include "ui/Busy.h"
 #include "app/ShownPath.h"
 
 #include "app/Icons.h"
@@ -58,22 +59,6 @@ QIcon kindIcon(compare::Change::Kind k) {
     return QIcon(pm);
 }
 
-template <class F>
-auto busy(QWidget* parent, const QString& text, F fn) -> decltype(fn()) {
-    QProgressDialog dlg(text, QString(), 0, 0, parent);
-    dlg.setWindowTitle(QStringLiteral("Yeria"));
-    dlg.setWindowModality(Qt::WindowModal);
-    dlg.setCancelButton(nullptr);
-    dlg.setMinimumDuration(300);
-    dlg.setWindowFlag(Qt::WindowCloseButtonHint, false);
-    QFutureWatcher<decltype(fn())> watcher;
-    QEventLoop loop;
-    QObject::connect(&watcher, &QFutureWatcherBase::finished, &loop, &QEventLoop::quit);
-    watcher.setFuture(QtConcurrent::run(fn));
-    if (!watcher.isFinished()) loop.exec();
-    return watcher.result();
-}
-
 // A PDF, or a Word / Excel / PowerPoint file turned into one through Office.
 std::unique_ptr<PdfDocument> openForCompare(QWidget* parent, const QString& path, QString* error) {
     QString pdf = path;
@@ -86,7 +71,7 @@ std::unique_ptr<PdfDocument> openForCompare(QWidget* parent, const QString& path
         QDir().mkpath(dir);
         pdf = QDir(dir).filePath(QStringLiteral("compare-%1-%2.pdf").arg(QCoreApplication::applicationPid()).arg(QDateTime::currentMSecsSinceEpoch()));
         QString err;
-        const bool ok = busy(parent, CompareWindow::tr("Converting \"%1\" to PDF...").arg(QFileInfo(path).fileName()),
+        const bool ok = runBusy(parent, CompareWindow::tr("Converting \"%1\" to PDF...").arg(QFileInfo(path).fileName()),
                              [&] { return convert::officeToPdf(path, pdf, &err); });
         if (!ok) {
             *error = err;
@@ -176,7 +161,7 @@ void CompareWindow::compareFiles(QWidget* parent, const QString& oldPath, const 
     }
     PdfDocument* a = older.get();
     PdfDocument* b = newer.get();
-    compare::Result result = busy(parent, tr("Comparing the documents..."), [a, b, opt] { return compare::compare(*a, *b, opt); });
+    compare::Result result = runBusy(parent, tr("Comparing the documents..."), [a, b, opt] { return compare::compare(*a, *b, opt); });
     if (result.oldWords.isEmpty() && result.newWords.isEmpty()) {
         QMessageBox::information(parent, tr("Compare two versions"),
                                  tr("There is no text in these documents to compare. If they are scans, use Tools > Recognize text (OCR) on both first."));
