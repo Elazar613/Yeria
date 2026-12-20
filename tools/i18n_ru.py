@@ -735,7 +735,7 @@ RU = {
 "Convert Word, Excel, PowerPoint or PDF files to Markdown...": "Преобразовать файлы Word, Excel, PowerPoint или PDF в Markdown...",
 "Converting \"%1\" to PDF...": "Преобразование «%1» в PDF...",
 "Create PDF": "Создание PDF",
-"PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)": "Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)",
+"All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)": "Все поддерживаемые файлы (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)",
 "Saved to:\n%1": "Сохранено в:\n%1",
 "Open the file": "Открыть файл",
 "Show in folder": "Показать в папке",

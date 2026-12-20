@@ -735,7 +735,7 @@ HE = {
 "Convert Word, Excel, PowerPoint or PDF files to Markdown...": "המרת קובצי וורד, אקסל, פאוורפוינט או PDF ל-Markdown...",
 "Converting \"%1\" to PDF...": "ממיר את \"%1\" ל-PDF...",
 "Create PDF": "יצירת PDF",
-"PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)": "קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)",
+"All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)": "כל הקבצים הנתמכים (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)",
 "Saved to:\n%1": "נשמר ב:\n%1",
 "Open the file": "פתיחת הקובץ",
 "Show in folder": "הצגה בתיקייה",

@@ -1301,7 +1301,9 @@ void MainWindow::openData(const QByteArray& data, const QString& title) {
 
 void MainWindow::openDialog() {
     QStringList files = QFileDialog::getOpenFileNames(this, tr("Open"), Settings::instance().lastDirectory(),
-                                                      tr("PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;"
+                                                      tr("All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp "
+                                                         "*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;"
+                                                         "PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;"
                                                          "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)"));
     if (!files.isEmpty()) openFiles(files);
 }
