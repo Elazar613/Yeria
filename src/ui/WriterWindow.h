@@ -8,6 +8,7 @@
 
 #include <QFutureWatcher>
 #include <QMainWindow>
+#include <QTextCursor>
 #include <QTimer>
 
 #include <memory>
@@ -86,18 +87,25 @@ private:
     void pageSettings();
     void showSigns();
     void find();
+    void review();
+    void insertClause();
 
     WriterEdit* m_edit = nullptr;
     WriterColours* m_colours = nullptr;
     PdfView* m_view = nullptr;
     std::unique_ptr<PdfDocument> m_doc;
     QListWidget* m_problems = nullptr;
+    QWidget* m_reviewBox = nullptr;     // what the check found
+    QLabel* m_reviewSays = nullptr;
+    QListWidget* m_review = nullptr;
+    QVector<QTextCursor> m_reviewAt;
     QLabel* m_count = nullptr;
     QSplitter* m_split = nullptr;
     QTimer m_later, m_keep, m_follow;
     QFutureWatcher<compose::Result> m_work;
     compose::Parts m_parts;            // the settings; the body is in the editor
     QVector<compose::Place> m_places;  // of what is shown now
+    QVector<compose::Clause> m_clauses;
     int m_shownBodyLine = 1, m_workBodyLine = 1;
     QString m_last;                    // the text as it was at the last change
     QString m_dir, m_path;             // the folder of the text's pictures (and of its copy, until it is saved)

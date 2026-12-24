@@ -63,6 +63,7 @@ add_library(yeria_core STATIC
     src/core/Drawing.cpp
     src/core/Compose.cpp
     src/core/ComposeTemplates.cpp
+    src/core/ComposeReview.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp

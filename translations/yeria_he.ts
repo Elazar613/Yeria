@@ -29,6 +29,10 @@
         <translation>החלק הזה לא נסגר בסימן ":::"</translation>
     </message>
     <message>
+        <source>a clause is mentioned here and is not there: %1</source>
+        <translation>מוזכר כאן סעיף שאיננו: %1</translation>
+    </message>
+    <message>
         <source>the font "%1" is not on this computer; "%2" is used</source>
         <translation>הגופן "%1" לא נמצא במחשב הזה, ובמקומו נלקח "%2"</translation>
     </message>
@@ -55,6 +59,46 @@
     <message>
         <source>The document could not be written.</source>
         <translation>לא היה אפשר לכתוב את המסמך.</translation>
+    </message>
+    <message>
+        <source>a place that was not filled in: %1</source>
+        <translation>מקום שלא מולא: %1</translation>
+    </message>
+    <message>
+        <source>a word is written twice: %1</source>
+        <translation>מילה כתובה פעמיים: %1</translation>
+    </message>
+    <message>
+        <source>a space before "%1"</source>
+        <translation>רווח לפני "%1"</translation>
+    </message>
+    <message>
+        <source>clause %1 is mentioned here, and there is no such clause</source>
+        <translation>מוזכר כאן סעיף %1, ואין סעיף כזה</translation>
+    </message>
+    <message>
+        <source>the number %1 is typed by hand, and will be wrong when clauses move: Insert &gt; Number of a clause</source>
+        <translation>המספר %1 הוקלד ביד, ולא ישתנה כשסעיפים יזוזו. עדיף: הוספה &gt; מספר של סעיף</translation>
+    </message>
+    <message>
+        <source>a bracket is opened and not closed</source>
+        <translation>סוגר נפתח ולא נסגר</translation>
+    </message>
+    <message>
+        <source>a bracket is closed and was not opened</source>
+        <translation>סוגר נסגר ולא נפתח</translation>
+    </message>
+    <message>
+        <source>a quotation mark is opened and not closed</source>
+        <translation>מירכאות נפתחו ולא נסגרו</translation>
+    </message>
+    <message>
+        <source>"%1" is defined twice (also in line %2)</source>
+        <translation>"%1" מוגדר פעמיים (גם בשורה %2)</translation>
+    </message>
+    <message>
+        <source>"%1" is defined and never used</source>
+        <translation>"%1" מוגדר, ואף פעם לא נעשה בו שימוש</translation>
     </message>
 </context>
 <context>
@@ -7717,6 +7761,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>מה לא הובן</translation>
     </message>
     <message>
+        <source>Check again</source>
+        <translation>לבדוק שוב</translation>
+    </message>
+    <message>
+        <source>What the check found</source>
+        <translation>מה הבדיקה מצאה</translation>
+    </message>
+    <message>
         <source>The pages</source>
         <translation>העמודים</translation>
     </message>
@@ -7843,6 +7895,10 @@ Open them now? After checking them, save them as usual.</source>
         <translation>קישור...</translation>
     </message>
     <message>
+        <source>Number of a clause...</source>
+        <translation>מספר של סעיף...</translation>
+    </message>
+    <message>
         <source>New page</source>
         <translation>עמוד חדש</translation>
     </message>
@@ -7921,6 +7977,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Find next</source>
         <translation>חיפוש הבא</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>בדיקה</translation>
+    </message>
+    <message>
+        <source>Read it once more before sending: places not filled in, clauses that are not there, words written twice</source>
+        <translation>קריאה נוספת לפני ששולחים: מקומות שלא מולאו, סעיפים שאינם, מילים כפולות</translation>
     </message>
     <message>
         <source>The signs</source>
@@ -8187,6 +8251,41 @@ Open them now? After checking them, save them as usual.</source>
         <translation>בוחרים, ואחר כך משנים בטקסט את האותיות והמספרים.</translation>
     </message>
     <message>
+        <source>Nothing was found. It is still worth reading it once yourself.</source>
+        <translation>לא נמצא דבר. עדיין שווה לקרוא פעם אחת לבד.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) to look at:</source>
+        <translation>
+            <numerusform>דבר אחד לראות:</numerusform>
+            <numerusform>%n דברים לראות:</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Number of a clause</source>
+        <translation>מספר של סעיף</translation>
+    </message>
+    <message>
+        <source>The clauses of this document are not numbered by Yeria. Number them (1, 1.1, 1.1.1)?</source>
+        <translation>הסעיפים במסמך הזה לא ממוספרים על ידי יריעה. למספר אותם (1, 1.1, 1.1.1)?</translation>
+    </message>
+    <message>
+        <source>The clauses are numbered now. Choose the number again in a moment.</source>
+        <translation>הסעיפים ממוספרים עכשיו. עוד רגע אפשר לבחור את המספר.</translation>
+    </message>
+    <message>
+        <source>Which clause?</source>
+        <translation>איזה סעיף?</translation>
+    </message>
+    <message>
+        <source>Words from the clause</source>
+        <translation>מילים מתוך הסעיף</translation>
+    </message>
+    <message>
+        <source>Clauses</source>
+        <translation>סעיפים</translation>
+    </message>
+    <message>
         <source>Words to find:</source>
         <translation>מה לחפש:</translation>
     </message>
@@ -8281,6 +8380,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>the table of contents</source>
         <translation>תוכן העניינים</translation>
+    </message>
+    <message>
+        <source>the number of a clause: Insert &gt; Number of a clause</source>
+        <translation>המספר של סעיף: הוספה &gt; מספר של סעיף</translation>
     </message>
     <message>
         <source>two columns from here; [columns 1] one again</source>
@@ -8445,6 +8548,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>A line &amp;under a large heading</source>
         <translation>&amp;קו מתחת לכותרת גדולה</translation>
+    </message>
+    <message>
+        <source>Number the &amp;clauses by themselves, as in a contract (1, 1.1, 1.1.1)</source>
+        <translation>מספור ה&amp;סעיפים מאליו, כמו בחוזה (1, 1.1, 1.1.1)</translation>
     </message>
     <message>
         <source>Every large heading begins a new &amp;page</source>

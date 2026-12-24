@@ -12,6 +12,8 @@
 //   columns: 2   column-gap: 8   indent: 5 (mm, first lines)   space: 6 (points between paragraphs)
 //   header-right: / header-center: / header-left: / footer-...: words with {page} {pages} {title} {chapter}
 //   numbers: א (page numbers in Hebrew letters)   first-header: no   chapter-break: yes   heading-rule: yes
+//   clauses: yes   (a contract: "# heading" is clause 1, "1. item" under it 1.1, an item inside it 1.1.1, whatever numbers are typed;
+//                   {id=price} at the end of a clause names it, and [[price]] is its number, wherever it moves)
 //   frame: line | double   note-font:  note-size:  notes: א (footnotes marked with letters)
 //   ---
 //   # heading   ## smaller   ### smaller      [toc]     ---page---     ---  (a line)     [space 10mm]    [columns 2]
@@ -54,9 +56,16 @@ struct Place {     // where something of the source is on the pages
     double x = 0, width = 0;  // of its column
 };
 
+struct Clause {    // of a contract: a heading or an item, with the number that it got
+    int line = 0;
+    int level = 0;  // 0: a heading or the first level
+    QString number, text, id;
+};
+
 struct Result {
     QByteArray pdf;
     int pages = 0;
+    QVector<Clause> clauses;
     QVector<Problem> problems;
     QVector<Place> places;
     bool ok() const { return !pdf.isEmpty(); }
@@ -85,6 +94,10 @@ struct Parts {
 };
 Parts split(const QString& source);
 QString join(const Parts& parts);
+
+// What a careful reader would ask before the document is sent: places that were not filled in, defined words that are
+// never used, clauses that are mentioned and are not there, a word written twice, a bracket that is not closed
+QVector<Problem> review(const QString& source);
 
 QString hebrewNumber(int n);  // 1: א, 15: טו, 16: טז, 344: שמד
 

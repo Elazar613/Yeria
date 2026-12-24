@@ -30,6 +30,10 @@
         <translation>эта часть не закрыта знаком ":::"</translation>
     </message>
     <message>
+        <source>a clause is mentioned here and is not there: %1</source>
+        <translation>здесь упомянут пункт, которого нет: %1</translation>
+    </message>
+    <message>
         <source>the font "%1" is not on this computer; "%2" is used</source>
         <translation>шрифта "%1" нет на этом компьютере; взят "%2"</translation>
     </message>
@@ -56,6 +60,46 @@
     <message>
         <source>The document could not be written.</source>
         <translation>Не удалось записать документ.</translation>
+    </message>
+    <message>
+        <source>a place that was not filled in: %1</source>
+        <translation>незаполненное место: %1</translation>
+    </message>
+    <message>
+        <source>a word is written twice: %1</source>
+        <translation>слово написано дважды: %1</translation>
+    </message>
+    <message>
+        <source>a space before "%1"</source>
+        <translation>пробел перед "%1"</translation>
+    </message>
+    <message>
+        <source>clause %1 is mentioned here, and there is no such clause</source>
+        <translation>здесь упомянут пункт %1, а такого пункта нет</translation>
+    </message>
+    <message>
+        <source>the number %1 is typed by hand, and will be wrong when clauses move: Insert &gt; Number of a clause</source>
+        <translation>номер %1 набран вручную и станет неверным, если пункты сдвинутся: Вставка &gt; Номер пункта</translation>
+    </message>
+    <message>
+        <source>a bracket is opened and not closed</source>
+        <translation>скобка открыта и не закрыта</translation>
+    </message>
+    <message>
+        <source>a bracket is closed and was not opened</source>
+        <translation>скобка закрыта, но не была открыта</translation>
+    </message>
+    <message>
+        <source>a quotation mark is opened and not closed</source>
+        <translation>кавычка открыта и не закрыта</translation>
+    </message>
+    <message>
+        <source>"%1" is defined twice (also in line %2)</source>
+        <translation>"%1" определено дважды (ещё в строке %2)</translation>
+    </message>
+    <message>
+        <source>"%1" is defined and never used</source>
+        <translation>"%1" определено, но нигде не используется</translation>
     </message>
 </context>
 <context>
@@ -7757,6 +7801,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Что осталось непонятным</translation>
     </message>
     <message>
+        <source>Check again</source>
+        <translation>Проверить ещё раз</translation>
+    </message>
+    <message>
+        <source>What the check found</source>
+        <translation>Что нашла проверка</translation>
+    </message>
+    <message>
         <source>The pages</source>
         <translation>Страницы</translation>
     </message>
@@ -7885,6 +7937,10 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Ссылка...</translation>
     </message>
     <message>
+        <source>Number of a clause...</source>
+        <translation>Номер пункта...</translation>
+    </message>
+    <message>
         <source>New page</source>
         <translation>Новая страница</translation>
     </message>
@@ -7963,6 +8019,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Find next</source>
         <translation>Найти далее</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Проверка</translation>
+    </message>
+    <message>
+        <source>Read it once more before sending: places not filled in, clauses that are not there, words written twice</source>
+        <translation>Прочитать ещё раз перед отправкой: незаполненные места, несуществующие пункты, повторы слов</translation>
     </message>
     <message>
         <source>The signs</source>
@@ -8229,6 +8293,42 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Выберите, а буквы и числа измените потом в тексте.</translation>
     </message>
     <message>
+        <source>Nothing was found. It is still worth reading it once yourself.</source>
+        <translation>Ничего не найдено. Всё же стоит прочитать самому ещё раз.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) to look at:</source>
+        <translation>
+            <numerusform>Обратите внимание (%n):</numerusform>
+            <numerusform>Обратите внимание (%n):</numerusform>
+            <numerusform>Обратите внимание (%n):</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Number of a clause</source>
+        <translation>Номер пункта</translation>
+    </message>
+    <message>
+        <source>The clauses of this document are not numbered by Yeria. Number them (1, 1.1, 1.1.1)?</source>
+        <translation>Пункты этого документа не нумеруются программой. Пронумеровать их (1, 1.1, 1.1.1)?</translation>
+    </message>
+    <message>
+        <source>The clauses are numbered now. Choose the number again in a moment.</source>
+        <translation>Пункты теперь пронумерованы. Через мгновение выберите номер снова.</translation>
+    </message>
+    <message>
+        <source>Which clause?</source>
+        <translation>Какой пункт?</translation>
+    </message>
+    <message>
+        <source>Words from the clause</source>
+        <translation>Слова из пункта</translation>
+    </message>
+    <message>
+        <source>Clauses</source>
+        <translation>Пункты</translation>
+    </message>
+    <message>
         <source>Words to find:</source>
         <translation>Найти:</translation>
     </message>
@@ -8323,6 +8423,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>the table of contents</source>
         <translation>оглавление</translation>
+    </message>
+    <message>
+        <source>the number of a clause: Insert &gt; Number of a clause</source>
+        <translation>номер пункта: Вставка &gt; Номер пункта</translation>
     </message>
     <message>
         <source>two columns from here; [columns 1] one again</source>
@@ -8487,6 +8591,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>A line &amp;under a large heading</source>
         <translation>Линия &amp;под крупным заголовком</translation>
+    </message>
+    <message>
+        <source>Number the &amp;clauses by themselves, as in a contract (1, 1.1, 1.1.1)</source>
+        <translation>Нумеровать &amp;пункты автоматически, как в договоре (1, 1.1, 1.1.1)</translation>
     </message>
     <message>
         <source>Every large heading begins a new &amp;page</source>

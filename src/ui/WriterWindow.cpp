@@ -93,6 +93,30 @@ QString nextMarker(const QString& m) {
     return m;
 }
 
+// After an item was added, taken out or moved inside: the numbers of the list that it is in, from the beginning
+void renumber(QTextDocument* d, QTextBlock b) {
+    auto isItem = [](const QTextBlock& x) { return x.isValid() && markerRe().match(x.text()).hasMatch(); };
+    if (!isItem(b)) return;
+    while (isItem(b.previous())) b = b.previous();
+    QHash<int, QString> last;  // the marker of each level
+    for (; isItem(b); b = b.next()) {
+        const auto m = markerRe().match(b.text());
+        const int level = int(m.capturedLength(1));
+        const QString mark = m.captured(2);
+        for (auto it = last.begin(); it != last.end();) it = it.key() > level ? last.erase(it) : ++it;
+        QString want = mark;
+        const bool counts = mark[0].isLetterOrNumber();
+        if (counts && last.contains(level) && last[level][0].isDigit() == mark[0].isDigit() && last[level][0].isLetterOrNumber()) want = nextMarker(last[level]);
+        else if (counts && level > 0 && !last.contains(level)) want = mark[0].isDigit() ? QStringLiteral("1") + mark.back() : QString(QChar(0x05D0)) + mark.back();
+        last.insert(level, want);
+        if (want == mark) continue;
+        QTextCursor c(d);
+        c.setPosition(b.position() + int(m.capturedStart(2)));
+        c.setPosition(b.position() + int(m.capturedEnd(2)), QTextCursor::KeepAnchor);
+        c.insertText(want);
+    }
+}
+
 }  // namespace
 
 // ===================================================================== the colours of the signs
@@ -250,7 +274,10 @@ protected:
                 if (line.size() == m.capturedLength()) {  // an empty item: the list is over
                     c.select(QTextCursor::LineUnderCursor);
                     c.insertText(QStringLiteral("\n"));
-                } else c.insertText('\n' + m.captured(1) + nextMarker(m.captured(2)) + ' ');
+                } else {
+                    c.insertText('\n' + m.captured(1) + nextMarker(m.captured(2)) + ' ');
+                    renumber(document(), c.block());
+                }
             } else if (isSignLine(line)) {
                 c.insertText(QStringLiteral("\n"));
             } else {
@@ -271,8 +298,21 @@ protected:
             setTextCursor(c);
             return;
         }
+        // an item goes inside the one above it, and out again
+        if ((e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && !c.hasSelection() && markerRe().match(line).hasMatch()) {
+            const bool out = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
+            const int now = int(markerRe().match(line).capturedLength(1));
+            if (out ? now < 2 : now >= 6 || !markerRe().match(c.block().previous().text()).hasMatch()) return;
+            c.beginEditBlock();
+            QTextCursor q(c.block());
+            if (out) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, 2), q.removeSelectedText();
+            else q.insertText(QStringLiteral("  "));
+            renumber(document(), c.block());
+            c.endEditBlock();
+            return;
+        }
         if ((e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && line.trimmed().startsWith('|')) {  // to another cell
-            const bool back = e->key() == Qt::Key_Backtab;
+            const bool back = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
             QTextDocument* d = document();
             int at = c.position();
             if (const QTextBlock next = c.block().next(); !back && line.indexOf('|', c.positionInBlock()) == line.lastIndexOf('|') && !next.text().trimmed().startsWith('|') && !isRule(line)) {
@@ -560,6 +600,40 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
     m_problems->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_problems->hide();
     sl->addWidget(m_problems);
+    m_reviewBox = new QWidget(side);
+    auto* rl = new QVBoxLayout(m_reviewBox);
+    rl->setContentsMargins(6, 4, 6, 4);
+    auto* rh = new QHBoxLayout;
+    m_reviewSays = new QLabel(m_reviewBox);
+    QFont rf = m_reviewSays->font();
+    rf.setBold(true);
+    m_reviewSays->setFont(rf);
+    rh->addWidget(m_reviewSays, 1);
+    auto* again = new QPushButton(tr("Check again"), m_reviewBox);
+    auto* shut = new QPushButton(tr("Close"), m_reviewBox);
+    connect(again, &QPushButton::clicked, this, &WriterWindow::review);
+    connect(shut, &QPushButton::clicked, m_reviewBox, &QWidget::hide);
+    rh->addWidget(again);
+    rh->addWidget(shut);
+    rl->addLayout(rh);
+    m_review = new QListWidget(m_reviewBox);
+    m_review->setAccessibleName(tr("What the check found"));
+    m_review->setWordWrap(true);
+    m_review->setMaximumHeight(fontMetrics().height() * 9);
+    rl->addWidget(m_review);
+    m_reviewBox->hide();
+    sl->addWidget(m_reviewBox);
+    connect(m_review, &QListWidget::itemClicked, this, [this](QListWidgetItem* i) {
+        const int k = m_review->row(i);
+        if (k < 0 || k >= m_reviewAt.size()) return;  // (the places move with the text)
+        QTextCursor c = m_reviewAt[k];
+        c.movePosition(QTextCursor::StartOfBlock);
+        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+        m_edit->setTextCursor(c);
+        m_edit->centerCursor();
+        m_edit->setFocus();
+    });
+    connect(m_review, &QListWidget::itemActivated, m_review, &QListWidget::itemClicked);
     m_view = new PdfView(m_split);
     m_view->setAccessibleName(tr("The pages"));
     m_view->setTool(PdfView::Tool::Hand);
@@ -683,6 +757,7 @@ void WriterWindow::typesetDone() {
         }
         m_doc = std::move(doc);
         m_places = r.places;
+        m_clauses = r.clauses;
     }
     // what was not understood, by the lines of the text that is seen
     m_problems->clear();
@@ -851,6 +926,7 @@ void WriterWindow::createBar() {
     item(insert, "note", tr("Footnote"), [this] { insertInline(QStringLiteral("^[]"), 1); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_F));
     item(insert, "sparkles", tr("Formula, symbol or graph..."), [this] { insertSymbol(); });
     item(insert, "link", tr("Link..."), [this] { insertLink(); });
+    item(insert, "list-numbers", tr("Number of a clause..."), [this] { insertClause(); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_R));
     insert->addSeparator();
     item(insert, "page-break", tr("New page"), [this] { insertBlock(QStringLiteral("---page---")); }, QKeySequence(Qt::CTRL | Qt::Key_Return));
     item(insert, "minus", tr("Line across the page"), [this] { insertBlock(QStringLiteral("---")); });
@@ -871,6 +947,7 @@ void WriterWindow::createBar() {
     bar->addSeparator();
     add(bar, "search", tr("Find"), {}, QKeySequence::Find, [this] { m_found.clear(); find(); });
     add(nullptr, {}, tr("Find next"), {}, QKeySequence::FindNext, [this] { find(); });
+    add(bar, "circle-check", tr("Check"), tr("Read it once more before sending: places not filled in, clauses that are not there, words written twice"), QKeySequence(Qt::Key_F7), [this] { review(); });
     add(bar, "help", tr("The signs"), tr("What each sign in the text means"), QKeySequence(Qt::Key_F1), [this] { showSigns(); });
 
     addToolBarBreak();
@@ -1027,8 +1104,8 @@ static void onLines(QPlainTextEdit* e, const std::function<void(QTextCursor&, co
 
 void WriterWindow::heading(int level) {
     onLines(m_edit, [&](QTextCursor& q, const QString& t, int) {
-        if (const auto m = headingRe().match(t); m.hasMatch()) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(m.capturedLength()));
-        else if (const auto k = markerRe().match(t); k.hasMatch() && level > 0 && !k.captured(2)[0].isLetterOrNumber()) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(k.capturedLength()));
+        if (const auto m = headingRe().match(t); m.hasMatch()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(m.capturedLength()));
+        else if (const auto k = markerRe().match(t); k.hasMatch() && level > 0 && !k.captured(2)[0].isLetterOrNumber()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(k.capturedLength()));
         q.insertText(level > 0 ? QString(level, '#') + ' ' : QString());
     });
 }
@@ -1037,7 +1114,7 @@ void WriterWindow::list(QChar kind) {
     onLines(m_edit, [&](QTextCursor& q, const QString& t, int n) {
         const auto m = markerRe().match(t);
         const QString mark = kind == '-' ? QStringLiteral("-") : kind == '1' ? QString::number(n + 1) + '.' : compose::hebrewNumber(n + 1) + '.';
-        if (m.hasMatch()) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(m.capturedLength()));
+        if (m.hasMatch()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(m.capturedLength()));
         const bool off = m.hasMatch() && m.captured(2) == mark;  // pressed again: ordinary text
         q.insertText(off ? QString() : mark + ' ');
     });
@@ -1298,6 +1375,94 @@ void WriterWindow::insertSymbol() {
     else insertInline('$' + code + '$');
 }
 
+// ---- the text is read once more
+void WriterWindow::review() {
+    const auto found = compose::review(source());
+    const int body = int(m_parts.settings.size()) + 3;
+    m_review->clear();
+    m_reviewAt.clear();
+    for (const auto& p : found) {
+        const QTextBlock b = m_edit->document()->findBlockByNumber(std::max(0, p.line - body));
+        if (!b.isValid()) continue;
+        m_reviewAt << QTextCursor(b);
+        auto* i = new QListWidgetItem(p.text, m_review);
+        i->setToolTip(b.text().left(120));
+    }
+    m_reviewSays->setText(found.isEmpty() ? tr("Nothing was found. It is still worth reading it once yourself.") : tr("%n thing(s) to look at:", nullptr, int(found.size())));
+    m_review->setVisible(!found.isEmpty());
+    m_reviewBox->show();
+    if (!found.isEmpty()) m_review->setFocus();
+}
+
+// ---- "as said in clause 7.2": the number of a clause, that stays right when the clauses move
+void WriterWindow::insertClause() {
+    if (m_clauses.isEmpty()) {
+        if (QMessageBox::question(this, tr("Number of a clause"), tr("The clauses of this document are not numbered by Yeria. Number them (1, 1.1, 1.1.1)?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) return;
+        m_parts.set(QStringLiteral("clauses"), QStringLiteral("yes"));
+        changed();
+        statusBar()->showMessage(tr("The clauses are numbered now. Choose the number again in a moment."), 8000);
+        return;
+    }
+    QDialog d(this);
+    d.setWindowTitle(tr("Number of a clause"));
+    auto* lay = new QVBoxLayout(&d);
+    lay->addWidget(new QLabel(tr("Which clause?"), &d));
+    auto* search = new QLineEdit(&d);
+    search->setPlaceholderText(tr("Words from the clause"));
+    lay->addWidget(search);
+    auto* l = new QListWidget(&d);
+    l->setAccessibleName(tr("Clauses"));
+    for (const auto& c : std::as_const(m_clauses)) l->addItem(QString(c.level * 4, QChar(' ')) + QChar(0x200F) + c.number + QStringLiteral("  ") + c.text.left(90));
+    lay->addWidget(l, 1);
+    const int here = m_edit->textCursor().blockNumber() + m_shownBodyLine;
+    connect(search, &QLineEdit::textChanged, l, [l, here, this](const QString& t) {
+        int shown = -1, best = 0;
+        for (int i = 0; i < l->count(); ++i) {
+            const bool on = l->item(i)->text().contains(t, Qt::CaseInsensitive);
+            l->item(i)->setHidden(!on);
+            if (!on) continue;
+            // the one that is called so, before the ones that mention it; and not the clause that is being written
+            const compose::Clause& c = m_clauses[i];
+            const int rank = c.line == here ? 1 : c.text.compare(t, Qt::CaseInsensitive) == 0 ? 4 : c.text.startsWith(t, Qt::CaseInsensitive) ? 3 : 2;
+            if (rank > best) best = rank, shown = i;
+        }
+        if (shown >= 0) l->setCurrentRow(shown);
+    });
+    l->setCurrentRow(0);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    lay->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    connect(l, &QListWidget::itemDoubleClicked, &d, &QDialog::accept);
+    d.resize(560, 460);
+    if (d.exec() != QDialog::Accepted || l->currentRow() < 0) return;
+    const compose::Clause c = m_clauses[l->currentRow()];
+    QString id = c.id;
+    QTextCursor cur = m_edit->textCursor();
+    cur.beginEditBlock();
+    if (id.isEmpty()) {  // it gets a name, from its first words
+        static const QRegularExpression word(QStringLiteral("[\\p{L}\\p{N}]+"));
+        QStringList w;
+        for (auto it = word.globalMatch(c.text); it.hasNext() && w.size() < 3;) w << it.next().captured();
+        const QString base = w.isEmpty() ? QStringLiteral("clause") : w.join('-');
+        id = base;
+        auto taken = [&] { return std::any_of(m_clauses.begin(), m_clauses.end(), [&](const auto& x) { return x.id == id; }); };
+        for (int k = 2; taken(); ++k) id = base + '-' + QString::number(k);
+        QTextBlock b = m_edit->document()->findBlockByNumber(c.line - m_shownBodyLine);
+        // (an item may go on in the lines after it)
+        while (b.next().isValid() && b.next().text().startsWith(QLatin1String("  ")) && !b.next().text().trimmed().isEmpty() && !markerRe().match(b.next().text()).hasMatch()) b = b.next();
+        QTextCursor q(b);
+        q.movePosition(QTextCursor::EndOfBlock);
+        const bool here = q.position() == cur.position();
+        q.insertText(QStringLiteral(" {id=%1}").arg(id));
+        if (here) cur.setPosition(q.position() - int(id.size()) - 6);
+    }
+    cur.insertText(QStringLiteral("[[%1]]").arg(id));
+    cur.endEditBlock();
+    m_edit->setTextCursor(cur);
+    m_edit->setFocus();
+}
+
 void WriterWindow::find() {
     m_edit->setFocus();
     if (m_found.isEmpty()) {
@@ -1339,6 +1504,7 @@ void WriterWindow::showSigns() {
         {QStringLiteral("\\"), tr("at the end of a line: a new line in the same paragraph (Shift+Enter)")},
         {QStringLiteral("---page---"), tr("a new page")},
         {QStringLiteral("[toc]"), tr("the table of contents")},
+        {QStringLiteral("[[..]]"), tr("the number of a clause: Insert > Number of a clause")},
         {QStringLiteral("[columns 2]"), tr("two columns from here; [columns 1] one again")},
         {QStringLiteral("::: tip ... :::"), tr("a coloured box: tip, warn, calc or frame")},
         {QStringLiteral("{field name=\"..\"}"), tr("a field to fill in; {check ..} a box to tick; {digits ..} boxes for digits")},
@@ -1464,6 +1630,7 @@ void WriterWindow::pageSettings() {
     f3->addRow(tr("&Colour:"), colour);
     auto* centred = check(f3, tr("In the &middle of the line"), p.value(QStringLiteral("heading-align")) == QLatin1String("center"));
     auto* rule = check(f3, tr("A line &under a large heading"), isYes("heading-rule", false));
+    auto* clauses = check(f3, tr("Number the &clauses by themselves, as in a contract (1, 1.1, 1.1.1)"), isYes("clauses", false));
     auto* own = check(f3, tr("Every large heading begins a new &page"), isYes("chapter-break", false));
 
     auto* f4 = page(tr("Page numbers and header"));
@@ -1522,6 +1689,7 @@ void WriterWindow::pageSettings() {
     p.set(QStringLiteral("heading-align"), centred->isChecked() ? QStringLiteral("center") : QString());
     p.set(QStringLiteral("heading-rule"), rule->isChecked() ? yn(true) : QString());
     p.set(QStringLiteral("chapter-break"), own->isChecked() ? yn(true) : QString());
+    p.set(QStringLiteral("clauses"), clauses->isChecked() ? yn(true) : QString());
     const QString to = numbers->currentData().toString();
     if (to != where || to == foot[1]) {
         for (const QString& k : foot)

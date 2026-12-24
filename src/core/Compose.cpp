@@ -88,6 +88,7 @@ struct Span {
     Look look;
     QString link;    // #place or https://...
     Opts opts;
+    QString ref;     // the name of a clause: the text is its number
 };
 using Spans = QVector<Span>;
 
@@ -229,6 +230,12 @@ public:
                 QString t = m.captured(3);
                 // lines that go on, set a little inside
                 while (m_i + 1 < m_lines.size() && m_lines[m_i + 1].startsWith(QLatin1String("  ")) && !m_lines[m_i + 1].trimmed().isEmpty() && !item.match(m_lines[m_i + 1]).hasMatch()) t += '\n' + m_lines[++m_i].trimmed();
+                static const QRegularExpression named(QStringLiteral("\\s*\\{([^{}]*\\bid=[^{}]*)\\}\\s*$"));
+                if (const auto n = named.match(t); n.hasMatch() && likeOpts(n.captured(1))) {
+                    const Opts own = parseOpts(n.captured(1));
+                    for (auto it = own.begin(); it != own.end(); ++it) b.opts.insert(it.key(), it.value());
+                    t = t.left(n.capturedStart());
+                }
                 b.spans = inlineOf(t);
             } else {
                 if (para.isEmpty()) paraLine = m_i + 1;
@@ -300,6 +307,15 @@ public:
                 }
                 add(Span::Note, text.mid(i + 2, e - i - 2));
                 i = int(e);
+            } else if (rest.startsWith(QLatin1String("[[")) && text.indexOf(QLatin1String("]]"), i) > i + 2) {
+                const qsizetype e = text.indexOf(QLatin1String("]]"), i);
+                flush();
+                Span s;
+                s.text = QStringLiteral("?");
+                s.look = look;
+                s.ref = text.mid(i + 2, e - i - 2).trimmed();
+                out << s;
+                i = int(e) + 1;
             } else if (c == '[' && link.isEmpty()) {
                 static const QRegularExpression re(QStringLiteral("^\\[([^\\]]+)\\]\\((#[^)]+|https?://[^)\\s]+|mailto:[^)\\s]+)\\)"));
                 const auto m = re.matchView(rest);
@@ -477,7 +493,7 @@ struct Registry {  // what the pages have besides ink
     };
     QVector<Link> links;
     QVector<Field> fields;
-    QVector<Head> heads;
+    QVector<Head> heads, anchors;  // (anchors: named items)
     QVector<Tag> tags;
     QVector<Place> places;
     int page = 0;
@@ -522,6 +538,10 @@ public:
         Reader reader(source, r.problems);
         m_set = reader.settings();
         m_blocks = reader.blocks();
+        if (yes(m_set.value(QStringLiteral("clauses")))) numberClauses(m_blocks);
+        for (const auto& c : std::as_const(m_clauses))
+            if (!c.id.isEmpty()) m_numberOf.insert(c.id, c.number);
+        resolve(m_blocks);
         const QString lang = m_set.value(QStringLiteral("lang"));
         m_rtl = lang.isEmpty() ? hasHebrew(source) : lang.startsWith(QLatin1String("he")) || lang.startsWith(QLatin1String("ar")) || lang.startsWith(QLatin1String("yi"));
         page();
@@ -551,6 +571,7 @@ public:
     const Registry& registry() const { return m_reg; }
     QSizeF paper() const { return m_paper; }
     const QMap<QString, QString>& pictures() const { return m_pictures; }
+    const QVector<Clause>& clauses() const { return m_clauses; }
 
     QByteArray run() {
         QByteArray out;
@@ -569,6 +590,63 @@ public:
     }
 
 private:
+    // ---------------------------------------------------------------- the clauses of a contract
+    void numberClauses(QVector<Block>& blocks) {
+        static const QRegularExpression digits(QStringLiteral("^\\d{1,3}[.)]$"));
+        for (Block& b : blocks) {
+            if (b.kind == Block::Group) numberClauses(b.children);
+            const bool heading = b.kind == Block::Heading && b.level == 1 && !yes(b.opts.value(QStringLiteral("quiet")));
+            if (b.kind == Block::Heading && b.level == 1 && !heading) {  // an appendix: its items are 1, 2, 3
+                m_clauseBase = std::max(m_clauseBase, m_counts[0]);
+                for (int& k : m_counts) k = 0;
+            }
+            if (!heading && !(b.kind == Block::Item && digits.match(b.text).hasMatch())) continue;
+            Clause c;
+            c.line = b.line;
+            c.text = plainOf(b.spans);
+            c.id = b.opts.value(QStringLiteral("id"));
+            if (heading) {
+                m_counts[0] = std::max(m_counts[0], m_clauseBase) + 1;
+                m_counts[1] = m_counts[2] = m_counts[3] = m_counts[4] = 0;
+                c.number = QString::number(m_counts[0]);
+                Span n;
+                n.text = c.number + QStringLiteral(". ");
+                b.spans.prepend(n);
+            } else {
+                const int lv = std::clamp(b.level, 0, 3) + 1;
+                ++m_counts[lv];
+                for (int k = lv + 1; k < 5; ++k) m_counts[k] = 0;
+                QStringList parts;
+                for (int k = m_counts[0] > 0 ? 0 : 1; k <= lv; ++k) parts << QString::number(std::max(1, m_counts[k]));
+                c.number = parts.join('.');
+                c.level = int(parts.size()) - 1;
+                b.text = c.number + '.';
+                b.opts.insert(QStringLiteral("clause"), m_counts[0] > 0 ? QStringLiteral("headed") : QStringLiteral("yes"));
+            }
+            m_clauses << c;
+        }
+    }
+    void resolve(Spans& spans, int line) {
+        for (Span& s : spans) {
+            if (s.ref.isEmpty()) continue;
+            if (m_numberOf.contains(s.ref)) {
+                s.text = m_numberOf[s.ref];
+                s.link = '#' + s.ref;
+            } else if (!m_lost.contains(s.ref)) {
+                m_lost.insert(s.ref);
+                m_r.problems << Problem{line, QCoreApplication::translate("Compose", "a clause is mentioned here and is not there: %1").arg(s.ref)};
+            }
+        }
+    }
+    void resolve(QVector<Block>& blocks) {
+        for (Block& b : blocks) {
+            resolve(b.spans, b.line);
+            for (int r = 0; r < b.rows.size(); ++r)
+                for (Cell& c : b.rows[r]) resolve(c.spans, b.rowLines.value(r, b.line));
+            resolve(b.children);
+        }
+    }
+
     // ---------------------------------------------------------------- settings
     double number(const QString& key, double other) const {
         bool ok = false;
@@ -686,7 +764,7 @@ private:
                 const int from = int(s.size());
                 if (x.link.isEmpty()) put(m_rtl ? isolated(glued(x.text)) : glued(x.text), x.look);
                 else {
-                    put(m_rtl ? isolated(glued(x.text)) : glued(x.text), x.look, false, m_accent);
+                    put(m_rtl ? isolated(glued(x.text)) : glued(x.text), x.look, false, x.ref.isEmpty() ? m_accent : QColor());
                     laid->links << std::make_tuple(from, int(s.size()), x.link, x.text);
                 }
                 break;
@@ -1041,7 +1119,16 @@ private:
         st.indent = 0;
         if (more) st.after = std::min(st.after, st.size * 0.28);
         const QString marker = b.text == QLatin1String("-") || b.text == QString::fromUtf8("•") ? (b.level % 2 ? QStringLiteral("◦") : QStringLiteral("•")) : b.text;
-        const double em = st.size * U, in = em * (0.5 + 1.5 * b.level), gap = em * (marker.size() > 2 ? 1.9 : marker.size() > 1 ? 1.6 : 1.1);
+        const bool clause = b.opts.contains(QStringLiteral("clause")), headed = b.opts.value(QStringLiteral("clause")) == QLatin1String("headed");
+        const double em = st.size * U;
+        double in = em * (0.5 + 1.5 * b.level), gap = em * (marker.size() > 2 ? 1.9 : marker.size() > 1 ? 1.6 : 1.1);
+        if (clause) {  // each level under the words of the one above
+            static const double widths[] = {2.3, 2.9, 3.5, 4.1};
+            const int deep = std::clamp(int(marker.count('.')) - 1, 0, 3);
+            in = 0;
+            for (int k = headed ? 1 : 0; k < deep; ++k) in += widths[k] * em;
+            gap = widths[deep] * em;
+        }
         Pieces p = tagged(lines(b.spans, st, width - in - gap, b.line), QStringLiteral("LI"));
         const bool bullet = marker == QString::fromUtf8("•") || marker == QString::fromUtf8("◦");
         Style ms = st;
@@ -1056,7 +1143,8 @@ private:
         s.text = marker;
         const Pieces mark = lines({s}, ms, gap - em * 0.3, 0);
         for (int k = 0; k < p.size(); ++k) {
-            p[k].draw = [d = p[k].draw, m = k == 0 && !mark.isEmpty() ? mark.first().draw : nullptr, in, gap, em, width, rtl = m_rtl](QPainter& pt, double x, double y, Registry& reg) {
+            p[k].draw = [d = p[k].draw, m = k == 0 && !mark.isEmpty() ? mark.first().draw : nullptr, in, gap, em, width, rtl = m_rtl, id = k == 0 ? b.opts.value(QStringLiteral("id")) : QString()](QPainter& pt, double x, double y, Registry& reg) {
+                if (!id.isEmpty()) reg.anchors << Registry::Head{reg.page, y, 0, id, id};
                 d(pt, rtl ? x : x + in + gap, y, reg);
                 if (m) m(pt, rtl ? x + width - in - gap + em * 0.3 : x + in, y, reg);
             };
@@ -1475,6 +1563,7 @@ private:
             if (!m_noteCache.contains(n.number)) {
                 QVector<Problem> none;
                 Spans s = Reader(QString(), none).inlineOf(n.text);
+                resolve(s, 0);
                 Span mark;
                 mark.text = noteName(n.number) + QStringLiteral(". ");
                 mark.look.bold = true;
@@ -1767,6 +1856,10 @@ private:
     QHash<int, Pieces> m_noteCache;
     QVector<int> m_pageOf;  // of each heading, from the pass before
     QSet<int> m_said;
+    QVector<Clause> m_clauses;
+    int m_counts[5] = {0, 0, 0, 0, 0}, m_clauseBase = 0;
+    QHash<QString, QString> m_numberOf;
+    QSet<QString> m_lost;
     QSet<QString> m_faces;
     QMap<QString, QString> m_pictures;  // as they are called in the source, and their files
 };
@@ -1794,8 +1887,9 @@ QByteArray withLinks(const QByteArray& in, const Registry& reg, QSizeF paper, QV
             a.replaceKey("/Contents", H::newUnicodeString(l.text.toUtf8().toStdString()));
             if (l.target.startsWith('#')) {
                 const QString id = l.target.mid(1);
-                const auto it = std::find_if(reg.heads.begin(), reg.heads.end(), [&](const auto& h) { return h.id == id || h.text == id; });
-                if (it == reg.heads.end()) {
+                auto it = std::find_if(reg.heads.begin(), reg.heads.end(), [&](const auto& h) { return h.id == id || h.text == id; });
+                if (it == reg.heads.end()) it = std::find_if(reg.anchors.begin(), reg.anchors.end(), [&](const auto& h) { return h.id == id; });
+                if (it == reg.heads.end() || it == reg.anchors.end()) {
                     if (!said.contains(id)) problems << Problem{0, QCoreApplication::translate("Compose", "a link leads to a heading that is not there: %1").arg(id)};
                     said.insert(id);
                     continue;
@@ -1911,6 +2005,7 @@ Result write(const QString& source, const Options& o) {
     }
     const Registry& reg = t.registry();
     const Opts set = t.settings();
+    r.clauses = t.clauses();
     auto take = [&](const qpdftools::Result& x) {
         if (x.ok()) r.pdf = x.data;
     };
