@@ -63,6 +63,7 @@ add_library(yeria_core STATIC
     src/core/TextEdit.cpp
     src/core/Layout.cpp
     src/core/Symbols.cpp
+    src/core/FontRights.cpp
     src/core/FormDetect.cpp
     src/core/Convert.cpp
     src/core/Compare.cpp
@@ -89,7 +90,7 @@ target_compile_definitions(yeria_core PUBLIC YERIA_VERSION="${PROJECT_VERSION}")
 if(Tesseract_FOUND)
     message(STATUS "Tesseract OCR: bundled")
     target_link_libraries(yeria_core PRIVATE Tesseract::libtesseract)
-    target_compile_definitions(yeria_core PRIVATE YERIA_HAVE_TESSERACT YERIA_DEV_TESSDATA="${YERIA_TESSDATA_DIR}")
+    target_compile_definitions(yeria_core PRIVATE YERIA_HAVE_TESSERACT)
 else()
     message(STATUS "Tesseract OCR: not found, only Windows OCR")
 endif()
@@ -179,16 +180,21 @@ install(TARGETS yeria-word-addin RUNTIME DESTINATION .)
 # 32-bit add-in for 32-bit Office, built by build.bat when the x86 compiler is installed
 install(FILES "${CMAKE_BINARY_DIR}/YeriaWordAddin32.dll" DESTINATION . OPTIONAL)
 install(FILES "${PDFIUM_DIR}/bin/pdfium.dll" "${QPDF_DIR}/bin/qpdf30.dll" DESTINATION .)
-install(FILES LICENSE README.md DESTINATION . OPTIONAL)
+install(FILES LICENSE README.md DESTINATION .)
 if(Tesseract_FOUND)
     install(DIRECTORY "${YERIA_TESSDATA_DIR}/" DESTINATION tessdata FILES_MATCHING PATTERN "*.traineddata")
     install(FILES "${YERIA_TESSDATA_DIR}/LICENSE" DESTINATION licenses/tessdata OPTIONAL)
-    install(FILES "${YERIA_TESSERACT_PREFIX}/share/tesseract/copyright" DESTINATION licenses/tesseract OPTIONAL)
-    install(FILES "${YERIA_TESSERACT_PREFIX}/share/leptonica/copyright" DESTINATION licenses/leptonica OPTIONAL)
+    # the license of each library that is inside the programs
+    foreach(part tesseract leptonica giflib openjpeg libjpeg-turbo libpng zlib tiff liblzma libwebp)
+        install(FILES "${YERIA_TESSERACT_PREFIX}/share/${part}/copyright" DESTINATION licenses/${part} RENAME copyright.txt)
+    endforeach()
 endif()
 install(FILES "${QT6_INSTALL_PREFIX}/translations/qtbase_he.qm" "${QT6_INSTALL_PREFIX}/translations/qtbase_ru.qm"
         DESTINATION translations OPTIONAL)
-install(DIRECTORY "${PDFIUM_DIR}/licenses/" DESTINATION licenses/pdfium OPTIONAL)
+install(DIRECTORY "${PDFIUM_DIR}/licenses/" DESTINATION licenses/pdfium)
+# licenses/THIRD-PARTY-NOTICES.txt lists all of them; the texts are brought by tools/get_licenses.py
+install(DIRECTORY licenses/ DESTINATION licenses)
+install(FILES resources/icons/LICENSE-tabler.txt DESTINATION licenses/tabler-icons)
 qt_generate_deploy_app_script(TARGET yeria OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR
     DEPLOY_TOOL_OPTIONS --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --no-compiler-runtime)
 install(SCRIPT ${deploy_script})

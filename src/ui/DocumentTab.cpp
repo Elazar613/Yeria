@@ -554,6 +554,8 @@ void DocumentTab::showSidebarPage(int index) {
     m_sidebar->setCurrentIndex(index);
 }
 
+bool DocumentTab::mayCopyOut() { return checkPermission(kPermCopy, tr("copy content")); }
+
 bool DocumentTab::checkPermission(unsigned long bit, const QString& what) {
     if (!m_doc->isEncrypted() || (m_doc->permissions() & bit)) return true;
     QMessageBox::warning(this, tr("Restricted document"),
@@ -636,6 +638,10 @@ void DocumentTab::addBookmark() {
 
 void DocumentTab::saveAsPdfA() {
     const QString title = tr("Save as PDF/A (archive)");
+    if (m_doc->isEncrypted()) {  // an archive copy cannot be encrypted
+        if (!mayCopyOut()) return;
+        if (QMessageBox::question(this, title, tr("This document is protected by a password. An archive copy (PDF/A) cannot have one: anyone will be able to open the copy.\n\nMake it anyway?")) != QMessageBox::Yes) return;
+    }
     const QString base = m_doc->filePath().isEmpty() ? m_doc->displayName() : QFileInfo(m_doc->filePath()).completeBaseName();
     // next to the original, like Acrobat
     const QString folder = m_doc->filePath().isEmpty() ? Settings::instance().lastDirectory() : QFileInfo(m_doc->filePath()).absolutePath();

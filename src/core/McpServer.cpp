@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QSaveFile>
 
@@ -370,6 +371,18 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 if (st == PdfDocument::OpenStatus::PasswordRequired) throw ToolError("the PDF is encrypted: a correct password is required");
                 throw ToolError(QStringLiteral("cannot open PDF: %1").arg(p));
             }
+            // what the author of a protected document does not allow (with the owner password everything is)
+            if (d->isEncrypted()) {
+                constexpr unsigned long modify = 1u << 3, copy = 1u << 4, annotate = 1u << 5, fill = 1u << 8, assemble = 1u << 10;
+                static const QHash<QString, unsigned long> needs{
+                    {"pdf_extract_text", copy}, {"convert_to_markdown", copy}, {"pdf_to_word", copy}, {"pdf_to_excel", copy}, {"pdf_to_pdfa", copy},
+                    {"pdf_export_images", copy}, {"pdf_translate", copy}, {"pdf_list_paragraphs", copy}, {"pdf_extract_pages", copy}, {"pdf_split", copy},
+                    {"pdf_replace_text", modify}, {"pdf_redact_text", modify}, {"pdf_watermark", modify}, {"pdf_header_footer", modify},
+                    {"pdf_prepare_form", modify}, {"pdf_set_metadata", modify}, {"pdf_ocr", modify}, {"pdf_sanitize", modify},
+                    {"pdf_fill_form", modify | annotate | fill}, {"pdf_delete_pages", modify | assemble}, {"pdf_rotate", modify | assemble}};
+                const unsigned long need = needs.value(name, 0);
+                if (need && !(d->permissions() & need)) throw ToolError("the author of this PDF does not allow this; the owner password is needed (parameter \"password\")");
+            }
             return d;
         };
         auto pageList = [&](const PdfDocument& d, const char* key = "pages") {
@@ -431,6 +444,7 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             return textResult(out);
         }
         if (name == "convert_to_markdown") {
+            if (QFileInfo(inPath()).suffix().compare(QLatin1String("pdf"), Qt::CaseInsensitive) == 0) openDoc(inPath());  // (may its content be taken out?)
             QString err;
             QString md = convert::toMarkdown(inPath(), &err, str(a, "password").toUtf8());
             if (md.isEmpty() && !err.isEmpty()) throw ToolError(err);

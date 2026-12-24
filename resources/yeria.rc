@@ -19,7 +19,7 @@ BEGIN
             VALUE "FileDescription", "Yeria PDF editor"
             VALUE "FileVersion", "0.2.0"
             VALUE "InternalName", "yeria"
-            VALUE "LegalCopyright", "GNU GPL v3 or later"
+            VALUE "LegalCopyright", "Copyright (C) 2026 The Yeria authors. GNU GPL v3 or later"
             VALUE "OriginalFilename", "yeria.exe"
             VALUE "ProductName", "Yeria"
             VALUE "ProductVersion", "0.2.0"

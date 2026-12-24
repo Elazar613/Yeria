@@ -4,6 +4,8 @@
 // placed on the page as a Form XObject.
 #pragma once
 
+#include "core/FontRights.h"
+
 #include <QFont>
 #include <QPainter>
 #include <QRectF>
@@ -27,7 +29,9 @@ struct StampItem {
 // with its device resolution; use stampFont() to get a font of `pt` points.
 // Hinting is off: hinted advances are whole device pixels, which at this scale means whole
 // points, and spaces and letter spacing would come out visibly wrong.
-inline QFont stampFont(QFont f, double pt) {
+// (a font whose maker does not allow it to be put in files is replaced: see FontRights.h)
+inline QFont stampFont(const QFont& font, double pt) {
+    QFont f = embeddable(font);
     f.setPointSizeF(pt / 10.0);
     f.setHintingPreference(QFont::PreferNoHinting);
     return f;

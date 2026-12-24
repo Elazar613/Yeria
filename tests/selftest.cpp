@@ -19,6 +19,8 @@
 #include "core/Signer.h"
 #include "core/TextEdit.h"
 #include "core/Tools.h"
+#include "core/TrueType.h"
+#include "core/FontRights.h"
 
 #include <qpdf/Buffer.hh>
 #include <qpdf/QPDF.hh>
@@ -29,6 +31,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QFontDatabase>
 #include <QRawFont>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -486,6 +489,42 @@ int main(int argc, char** argv) {
         const QString t = d->readableText(0);
         check(n == 4 && t.count(QStringLiteral("כלב גדול")) == 4 && !t.contains(QStringLiteral("גדול גדול")), QStringLiteral("replace all, several lines (%1): ").arg(n) + t.simplified());
         check(d->undo() && !d->readableText(0).contains(QStringLiteral("גדול")), "one undo takes all of it back");
+    }
+
+    // fonts whose maker does not allow them inside files
+    {
+        check(fontRight(quint16(0x0002)) == FontRight::Forbidden && fontRight(quint16(0x0200)) == FontRight::Forbidden && fontRight(quint16(0x0008)) == FontRight::Free &&
+                  fontRight(quint16(0x0004)) == FontRight::Free && fontRight(quint16(0x000A)) == FontRight::Free && fontRight(quint16(0x0100)) == FontRight::WholeOnly,
+              "what a font allows is read");
+        // Arial under another name, that says "do not embed" (or: only whole)
+        QFile f("C:/Windows/Fonts/arial.ttf");
+        QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        const int tables = data.size() > 12 ? quint8(data[4]) << 8 | quint8(data[5]) : 0;
+        int os2 = 0;
+        for (int i = 0; i < tables; ++i)
+            if (data.mid(12 + i * 16, 4) == "OS/2") os2 = int(quint8(data[12 + i * 16 + 8]) << 24 | quint8(data[12 + i * 16 + 9]) << 16 | quint8(data[12 + i * 16 + 10]) << 8 | quint8(data[12 + i * 16 + 11]));
+        if (os2) {
+            auto with = [&](char high, char low) {
+                QByteArray d = data;
+                d[os2 + 8] = high;
+                d[os2 + 9] = low;
+                d.replace(QByteArray("\0A\0r\0i\0a\0l", 10), QByteArray("\0Q\0z\0i\0a\0l", 10));
+                d.replace("Arial", "Qzial");
+                return d;
+            };
+            check(ttf::parse(with(0, 2)).right == FontRight::Forbidden && ttf::parse(with(1, 0)).right == FontRight::WholeOnly && ttf::parse(data).right != FontRight::Forbidden, "the right of a font file");
+            const ttf::Font whole = ttf::parse(with(1, 0));
+            check(ttf::subset(whole, {5, 6}).size() == whole.data.size(), "a font that may only be embedded whole is not cut");
+            const int id = QFontDatabase::addApplicationFontFromData(with(0, 2));
+            if (id >= 0 && QFontDatabase::applicationFontFamilies(id).contains("Qzial")) {
+                check(fontRight(QFont("Qzial")) == FontRight::Forbidden && embeddable(QFont("Qzial")).family() == "Arial", "a forbidden font is replaced");
+                auto d = tools::textToPdf(QStringLiteral("no such font inside"), QFont("Qzial", 12), QSizeF(595, 842), 56);
+                const QString file = out.filePath("font.pdf");
+                d->saveAs(file);
+                check(!readAll(file).contains("Qzial"), "a forbidden font is not in the file");
+                QFontDatabase::removeApplicationFont(id);
+            } else check(false, "the test font could not be installed");
+        }
     }
 
     // an open book: the side of the binding from the words or from the file, two pages and a cover as it asks

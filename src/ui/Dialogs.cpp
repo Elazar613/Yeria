@@ -23,7 +23,11 @@
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QFontComboBox>
+#include "ui/FontChoice.h"
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -241,6 +245,7 @@ WatermarkDialog::WatermarkDialog(int pageCount, int current, QWidget* parent, co
         }
     });
     m_font = new QFontComboBox(this);
+    onlyEmbeddable(m_font);
     m_font->setCurrentFont(QFont("Arial"));
     f->addRow(tr("Font:"), m_font);
     m_color = new ColorButton(QColor(200, 0, 0), this);
@@ -394,6 +399,7 @@ HeaderFooterDialog::HeaderFooterDialog(int pageCount, int current, QWidget* pare
     lay->addWidget(hint);
     auto* f = new QFormLayout;
     m_font = new QFontComboBox(this);
+    onlyEmbeddable(m_font);
     m_font->setCurrentFont(QFont("Arial"));
     f->addRow(tr("Font:"), m_font);
     m_size = new QDoubleSpinBox(this);
@@ -643,6 +649,7 @@ TextBoxDialog::TextBoxDialog(QWidget* parent) : QDialog(parent) {
     lay->addWidget(m_text, 1);
     auto* f = new QFormLayout;
     m_font = new QFontComboBox(this);
+    onlyEmbeddable(m_font);
     m_font->setCurrentFont(QFont("Arial"));
     f->addRow(tr("Font:"), m_font);
     auto* row = new QHBoxLayout;
@@ -977,15 +984,28 @@ void showAbout(QWidget* parent) {
     al->addStretch();
     tabs->addTab(about, QDialog::tr("About"));
     // ---- licences
-    auto* lic = new QLabel(tabs);
+    auto* page = new QWidget(tabs);
+    auto* pl = new QVBoxLayout(page);
+    auto* lic = new QLabel(page);
     lic->setTextFormat(Qt::RichText);
     lic->setWordWrap(true);
+    lic->setOpenExternalLinks(true);
+    lic->setTextInteractionFlags(Qt::TextBrowserInteraction);
     lic->setAlignment(Qt::AlignTop | Qt::AlignLeading);
-    lic->setMargin(12);
-    lic->setText(QDialog::tr("<p>Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).</p>"
-                             "<p>License: GNU GPL v3 or later.</p>")
-                     .arg(qpdftools::version(), QString::fromLatin1(qVersion())));
-    tabs->addTab(lic, QDialog::tr("Licences"));
+    lic->setText(QDialog::tr("<p>Copyright © 2026 The Yeria authors.<br>Free software: GNU GPL v3 or later. It comes with absolutely no warranty.</p>"
+                             "<p>The source code of Yeria: <a href='%1'>%1</a></p>"
+                             "<p>Built with Qt %2 (LGPL 3), PDFium (BSD, Apache 2.0), qpdf %3 (Apache 2.0), Tesseract and its language files (Apache 2.0), "
+                             "Leptonica (BSD) and Tabler Icons (MIT). It is based in part on the work of the Independent JPEG Group and of the FreeType Project.</p>"
+                             "<p>The Qt libraries are separate files that you may replace. Their source code: <a href='%4'>download.qt.io</a></p>")
+                     .arg(QStringLiteral("https://github.com/Elazar613/Yeria"), QString::fromLatin1(qVersion()), qpdftools::version(),
+                          QStringLiteral("https://download.qt.io/archive/qt/%1/%2/submodules/").arg(QString::fromLatin1(qVersion()).section('.', 0, 1), QString::fromLatin1(qVersion()))));
+    pl->addWidget(lic, 1);
+    auto* texts = new QPushButton(Icons::get("file-text"), QDialog::tr("All the components and their licenses"), page);
+    const QString notices = QCoreApplication::applicationDirPath() + QStringLiteral("/licenses/THIRD-PARTY-NOTICES.txt");
+    texts->setVisible(QFileInfo::exists(notices));
+    QObject::connect(texts, &QPushButton::clicked, &dlg, [notices] { QDesktopServices::openUrl(QUrl::fromLocalFile(notices)); });
+    pl->addWidget(texts, 0, Qt::AlignLeading);
+    tabs->addTab(page, QDialog::tr("Licences"));
     lay->addWidget(tabs);
     auto* box = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
     QObject::connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);

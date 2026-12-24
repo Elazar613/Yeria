@@ -813,7 +813,7 @@ std::unique_ptr<PdfDocument> textToPdf(const QString& text, const QFont& font, Q
     w.setPageSize(QPageSize(pageSizePt, QPageSize::Point, QString(), QPageSize::ExactMatch));
     w.setPageMargins(QMarginsF(marginPt, marginPt, marginPt, marginPt), QPageLayout::Point);
     QTextDocument td;
-    td.setDefaultFont(font);
+    td.setDefaultFont(embeddable(font));
     QTextOption opt = td.defaultTextOption();
     opt.setTextDirection(directionOf(text));
     opt.setAlignment(Qt::AlignAbsolute | (text.isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));

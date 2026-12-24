@@ -50,6 +50,7 @@ public:
     void rememberViewedPage();  // an archive copy (PDF/A-2b), like Acrobat's "Save as Other > Archivable PDF"
     void reloadFromDisk();
 
+    bool mayCopyOut();  // does the author allow taking the content out? (says so when not)
     void setSidebarVisible(bool on);  // (the person's choice: the next documents open the same way)
     // one page under another, or two pages as in an open book
     enum class PageView { Continuous, Book, BookWithCover };

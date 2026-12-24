@@ -96,6 +96,7 @@ struct SignatureStatus {
     bool integrityOk = false;       // cryptographic check of the signed bytes
     bool certificateTrusted = false;  // chains to a trusted root in Windows
     QString certificateProblem;
+    bool revocationUnknown = false;  // it was not possible to check whether the certificate was cancelled
     bool coversWholeDocument = false;  // nothing was appended after this signature
     bool isDocumentTimestamp = false;
     bool isCertification = false;

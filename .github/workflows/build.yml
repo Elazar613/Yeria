@@ -67,8 +67,12 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item dist\Yeria\yeria-selftest.exe
+          python tests\check_package.py dist\Yeria build\Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Compress-Archive dist\Yeria\* dist\Yeria-portable-win64.zip
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" installer\yeria.iss
+          tools\installer\make_installer.ps1 -out dist
+          # whoever gives out the Qt libraries has to be able to give their source
+          python tools\get_licenses.py qt-source
 
       - uses: actions/upload-artifact@v4
         with:
@@ -76,6 +80,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*-setup.exe
+            qt-source/*.tar.xz
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -84,3 +89,4 @@ jobs:
           files: |
             dist/*.zip
             dist/*-setup.exe
+            qt-source/*.tar.xz

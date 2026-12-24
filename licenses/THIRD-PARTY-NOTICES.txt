@@ -1,0 +1,89 @@
+Yeria - software of others that comes with it
+=============================================
+
+Yeria itself: Copyright (C) 2026 The Yeria authors. Free software under the GNU General Public License,
+version 3 or later (the file LICENSE). It comes with ABSOLUTELY NO WARRANTY.
+Source code of Yeria: https://github.com/Elazar613/Yeria (each release has a tag of its version)
+
+The full license texts are in this folder ("licenses"), in the folders named below.
+
+
+Statements that the licenses ask for
+------------------------------------
+
+- Yeria uses the Qt 6.12.1 libraries. Qt and its use here are covered by the GNU Lesser General Public License,
+  version 3 (qt/LGPL-3.0-only.txt), which adds permissions to the GNU GPL version 3 (LICENSE). Copyright (C) The Qt
+  Company Ltd. and other contributors. The Qt libraries are separate DLL files, unmodified; you may replace them with
+  a modified, interface-compatible version. Nothing in the terms of Yeria forbids that, or reverse engineering for
+  debugging such changes.
+- Source code of Qt 6.12.1 (qtbase, qtsvg, qttranslations):
+  https://download.qt.io/archive/qt/6.12/6.12.1/submodules/
+  The same archives are given with each release of Yeria.
+- This software is based in part on the work of the Independent JPEG Group.
+- Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved.
+- This product includes software developed by the University of California, Berkeley and its contributors (the LZW code
+  of LibTIFF).
+- The Public Suffix List inside Qt6Network.dll is covered by the Mozilla Public License 2.0. Its source is in the
+  qtbase archive named above, and at https://github.com/publicsuffix/list
+- The files concrt140.dll, msvcp140*.dll and vcruntime140*.dll are the Microsoft Visual C++ runtime, Copyright (c)
+  Microsoft Corporation. They are not covered by the GPL. They are Distributable Code of Microsoft Visual Studio 2026,
+  given here only for running Yeria, under the terms of microsoft/VISUAL-CPP-RUNTIME.txt.
+
+
+Separate files
+--------------
+
+Qt 6.12.1: Core, Gui, Network, PrintSupport, Svg, Widgets and plugins   LGPL-3.0-only          qt/
+  the software of others inside Qt                                       (many)                 qt/THIRD-PARTY-IN-QT.txt
+Qt translations, qtbase_he.qm and qtbase_ru.qm                           BSD-3-Clause           qt/BSD-3-Clause.txt
+PDFium 161.0.8206.0, Copyright 2014 The PDFium Authors                   BSD-3-Clause, Apache   pdfium/pdfium.txt
+qpdf 12.4.3, copyright (c) 2005-2021 Jay Berkenbilt,
+  2022-2026 Jay Berkenbilt and Manfred Holger                            Apache-2.0             qpdf/
+Tesseract language data: Hebrew, English (best), Russian (fast)          Apache-2.0             tessdata/
+Microsoft Visual C++ runtime 14.50                                       Microsoft              microsoft/
+
+
+Inside yeria.exe and yeria-cli.exe
+----------------------------------
+
+Tesseract OCR 5.5.5, (C) Copyright 2006, Google Inc.                     Apache-2.0             tesseract/
+Leptonica 1.87.0, Copyright (C) 2001-2020 Leptonica                      BSD-2-Clause           leptonica/
+GIFLIB 6.1.3                                                             MIT                    giflib/
+OpenJPEG 2.5.4                                                           BSD-2-Clause           openjpeg/
+libjpeg-turbo 3.2.1                                                      IJG, BSD-3-Clause      libjpeg-turbo/
+libpng 1.6.59                                                            libpng-2.0             libpng/
+zlib 1.4, (C) 1995-2026 Jean-loup Gailly and Mark Adler                  Zlib                   zlib/
+LibTIFF 4.7.2, Copyright (c) 1988-1997 Sam Leffler,
+  Copyright (c) 1991-1997 Silicon Graphics, Inc.                         libtiff, UC Berkeley   tiff/
+liblzma (XZ Utils) 5.8.5                                                 0BSD                   liblzma/
+libwebp and libsharpyuv 1.6.0, Copyright (c) 2010, Google Inc.           BSD-3-Clause           libwebp/
+C++/WinRT 2.0.250303.1, Copyright (c) Microsoft Corporation              MIT                    cppwinrt/
+Qt entry point library 6.12.1                                            BSD-3-Clause           qt/BSD-3-Clause.txt
+Tabler Icons, Copyright (c) 2020-2024 Pawel Kuna                         MIT                    tabler-icons/
+
+
+Inside pdfium.dll
+-----------------
+
+Abseil, Anti-Grain Geometry 2.3, Dragonbox, fast_float, FreeType, HarfBuzz, Highway, ICU, Little CMS, libjpeg-turbo,
+OpenJPEG, libpng, LLVM libc, simdutf, zlib                               (many)                 pdfium/
+Brotli, Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors        MIT                    brotli/
+libyuv, Copyright 2011 The LibYuv Project Authors                        BSD-3-Clause           libyuv/
+
+
+Inside qpdf30.dll
+-----------------
+
+OpenSSL 3.5.10, Copyright (c) 1998-2026 The OpenSSL Project Authors,
+  Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson                   Apache-2.0             openssl/
+libjpeg-turbo                                                            IJG, BSD-3-Clause      libjpeg-turbo/
+zlib                                                                     Zlib                   zlib/
+SHA-2 code of sphlib, Copyright (c) 2007-2011 Projet RNRT SAPHIR         MIT                    qpdf/NOTICE.md
+
+
+Names
+-----
+
+Microsoft, Windows, Word, Excel, PowerPoint and Office are trademarks of the Microsoft group of companies. Adobe and
+Acrobat are trademarks of Adobe. Qt is a trademark of The Qt Company Ltd. Other names belong to their owners. Yeria is
+not affiliated with any of them, nor endorsed by them.

@@ -157,8 +157,12 @@ Enter the password to open it:</source>
         <translation>О программе</translation>
     </message>
     <message>
-        <source>&lt;p&gt;Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Создано с PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) и Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;Лицензия: GNU GPL v3 или новее.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;Copyright © 2026 The Yeria authors.&lt;br&gt;Free software: GNU GPL v3 or later. It comes with absolutely no warranty.&lt;/p&gt;&lt;p&gt;The source code of Yeria: &lt;a href='%1'&gt;%1&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Built with Qt %2 (LGPL 3), PDFium (BSD, Apache 2.0), qpdf %3 (Apache 2.0), Tesseract and its language files (Apache 2.0), Leptonica (BSD) and Tabler Icons (MIT). It is based in part on the work of the Independent JPEG Group and of the FreeType Project.&lt;/p&gt;&lt;p&gt;The Qt libraries are separate files that you may replace. Their source code: &lt;a href='%4'&gt;download.qt.io&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Copyright © 2026 Авторы Yeria.&lt;br&gt;Свободная программа: GNU GPL версии 3 или новее. Без каких-либо гарантий.&lt;/p&gt;&lt;p&gt;Исходный код Yeria: &lt;a href='%1'&gt;%1&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Построена на Qt %2 (LGPL 3), PDFium (BSD, Apache 2.0), qpdf %3 (Apache 2.0), Tesseract и его языковых файлах (Apache 2.0), Leptonica (BSD) и Tabler Icons (MIT). Частично основана на работе Independent JPEG Group и проекта FreeType.&lt;/p&gt;&lt;p&gt;Библиотеки Qt — отдельные файлы, их можно заменить. Их исходный код: &lt;a href='%4'&gt;download.qt.io&lt;/a&gt;&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>All the components and their licenses</source>
+        <translation>Все компоненты и их лицензии</translation>
     </message>
     <message>
         <source>Licences</source>
@@ -728,6 +732,14 @@ Enter the password to open it:</source>
     <message>
         <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
         <translation>Внимание: сервер находится не на этом компьютере (%1). Текст документа будет отправлен туда.</translation>
+    </message>
+    <message>
+        <source>The model "%1" does not run on this computer but on the servers of Ollama. The question%2 will be sent there. Continue?</source>
+        <translation>Модель «%1» работает не на этом компьютере, а на серверах Ollama. Туда будет отправлен вопрос%2. Продолжить?</translation>
+    </message>
+    <message>
+        <source> and the text of the document</source>
+        <translation> и текст документа</translation>
     </message>
     <message>
         <source>You</source>
@@ -1412,8 +1424,8 @@ Enter the password to open it:</source>
         <translation>Срок действия:</translation>
     </message>
     <message>
-        <source>The private key is stored only in a file encrypted with your PIN (AES-256). Without the PIN nobody can sign in your name - and the PIN cannot be recovered.</source>
-        <translation>Закрытый ключ хранится только в файле, зашифрованном вашим PIN-кодом (AES-256). Без PIN-кода никто не сможет подписать от вашего имени — и восстановить PIN-код невозможно.</translation>
+        <source>The private key is stored only in a file encrypted with your PIN (AES-256). It cannot be used without the PIN, so choose one that is hard to guess. A forgotten PIN cannot be recovered. This is not a certified electronic signature as the law defines it.</source>
+        <translation>Закрытый ключ хранится только в файле, зашифрованном вашим PIN-кодом (AES-256). Без PIN-кода его нельзя использовать, поэтому выберите такой, который трудно угадать. Забытый PIN-код восстановить нельзя. Это не квалифицированная электронная подпись в значении закона.</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1763,6 +1775,14 @@ Remove the security (with the owner password) to make changes.</source>
     <message>
         <source>A foreign book: bound on the left</source>
         <translation>Обычная книга: переплёт слева</translation>
+    </message>
+    <message>
+        <source>This document is protected by a password. An archive copy (PDF/A) cannot have one: anyone will be able to open the copy.
+
+Make it anyway?</source>
+        <translation>Документ защищён паролем. Архивная копия (PDF/A) не может иметь пароль: открыть её сможет любой.
+
+Всё равно создать?</translation>
     </message>
     <message>
         <source>Signed document</source>
@@ -6363,6 +6383,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Сертификат является доверенным в Windows</translation>
     </message>
     <message>
+        <source>Cancelled?</source>
+        <translation>Отозван?</translation>
+    </message>
+    <message>
+        <source>It was not checked whether the certificate was cancelled</source>
+        <translation>Не проверено, не отозван ли сертификат</translation>
+    </message>
+    <message>
         <source>Coverage</source>
         <translation>Охват</translation>
     </message>
@@ -7499,6 +7527,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Comments that have no drawing of their own removed</source>
         <translation>Удалены комментарии без собственного изображения</translation>
+    </message>
+    <message>
+        <source>The maker of the font "%1" does not allow putting it inside files.</source>
+        <translation>Создатель шрифта «%1» не разрешает вкладывать его в файлы.</translation>
     </message>
     <message>
         <source>The font "%1" is not in the file and could not be added from Windows.</source>

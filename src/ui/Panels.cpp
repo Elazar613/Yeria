@@ -762,6 +762,7 @@ void SignaturePanel::showDetails(int index) {
     row(tr("Format"), s.subFilter);
     row(tr("Integrity"), s.integrityOk ? tr("The signed content has not been modified") : s.error);
     row(tr("Identity"), s.certificateTrusted ? tr("The certificate is trusted by Windows") : s.certificateProblem);
+    if (s.certificateTrusted && s.revocationUnknown) row(tr("Cancelled?"), tr("It was not checked whether the certificate was cancelled"));
     row(tr("Coverage"), s.coversWholeDocument ? tr("The signature covers the entire document")
                                              : tr("Changes were added after signing. Use \"View signed version\" to see what was signed."));
     if (s.isCertification) row(tr("Certification"), tr("Allowed changes level %1").arg(s.docMdpPermission));

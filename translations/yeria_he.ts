@@ -156,8 +156,12 @@ Enter the password to open it:</source>
         <translation>אודות</translation>
     </message>
     <message>
-        <source>&lt;p&gt;Built with PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) and Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;License: GNU GPL v3 or later.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;נבנתה עם PDFium (BSD), qpdf %1 (Apache 2.0), Qt %2 (LGPL) ו-Tabler Icons (MIT).&lt;/p&gt;&lt;p&gt;רישיון: GNU GPL גרסה 3 ואילך.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;Copyright © 2026 The Yeria authors.&lt;br&gt;Free software: GNU GPL v3 or later. It comes with absolutely no warranty.&lt;/p&gt;&lt;p&gt;The source code of Yeria: &lt;a href='%1'&gt;%1&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Built with Qt %2 (LGPL 3), PDFium (BSD, Apache 2.0), qpdf %3 (Apache 2.0), Tesseract and its language files (Apache 2.0), Leptonica (BSD) and Tabler Icons (MIT). It is based in part on the work of the Independent JPEG Group and of the FreeType Project.&lt;/p&gt;&lt;p&gt;The Qt libraries are separate files that you may replace. Their source code: &lt;a href='%4'&gt;download.qt.io&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;p&gt;זכויות יוצרים © 2026 מחברי יריעה.&lt;br&gt;תוכנה חופשית: GNU GPL גרסה 3 ומעלה. התוכנה ניתנת בלי שום אחריות.&lt;/p&gt;&lt;p&gt;קוד המקור של יריעה: &lt;a href='%1'&gt;%1&lt;/a&gt;&lt;/p&gt;&lt;p&gt;בנויה עם Qt %2 ‏(LGPL 3), ‏PDFium ‏(BSD, Apache 2.0), ‏qpdf %3 ‏(Apache 2.0), ‏Tesseract וקובצי השפה שלו (Apache 2.0), ‏Leptonica ‏(BSD) והסמלים של Tabler ‏(MIT). היא מבוססת בחלקה על עבודת ה-Independent JPEG Group ועל פרויקט FreeType.&lt;/p&gt;&lt;p&gt;הספריות של Qt הן קבצים נפרדים, ומותר להחליף אותן. קוד המקור שלהן: &lt;a href='%4'&gt;download.qt.io&lt;/a&gt;&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>All the components and their licenses</source>
+        <translation>כל הרכיבים והרישיונות שלהם</translation>
     </message>
     <message>
         <source>Licences</source>
@@ -723,6 +727,14 @@ Enter the password to open it:</source>
     <message>
         <source>Note: the server is not on this computer (%1). The document text will be sent there.</source>
         <translation>שימו לב: השרת אינו במחשב הזה (%1). טקסט המסמך יישלח אליו.</translation>
+    </message>
+    <message>
+        <source>The model "%1" does not run on this computer but on the servers of Ollama. The question%2 will be sent there. Continue?</source>
+        <translation>המודל "%1" לא פועל במחשב הזה אלא בשרתים של Ollama. השאלה%2 יישלחו לשם. להמשיך?</translation>
+    </message>
+    <message>
+        <source> and the text of the document</source>
+        <translation> וגם הטקסט של המסמך</translation>
     </message>
     <message>
         <source>You</source>
@@ -1400,8 +1412,8 @@ Enter the password to open it:</source>
         <translation>תוקף:</translation>
     </message>
     <message>
-        <source>The private key is stored only in a file encrypted with your PIN (AES-256). Without the PIN nobody can sign in your name - and the PIN cannot be recovered.</source>
-        <translation>המפתח הפרטי נשמר רק בקובץ המוצפן בקוד ה-PIN שלכם (AES-256). בלי ה-PIN איש לא יוכל לחתום בשמכם - ולא ניתן לשחזר את ה-PIN.</translation>
+        <source>The private key is stored only in a file encrypted with your PIN (AES-256). It cannot be used without the PIN, so choose one that is hard to guess. A forgotten PIN cannot be recovered. This is not a certified electronic signature as the law defines it.</source>
+        <translation>המפתח הפרטי נשמר רק בקובץ המוצפן בקוד ה-PIN שלכם (AES-256). אי אפשר להשתמש בו בלי הקוד, ולכן כדאי לבחור קוד שקשה לנחש. קוד שנשכח אי אפשר לשחזר. זו אינה חתימה אלקטרונית מאושרת כהגדרתה בחוק.</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1747,6 +1759,14 @@ Remove the security (with the owner password) to make changes.</source>
     <message>
         <source>A foreign book: bound on the left</source>
         <translation>ספר לועזי: כריכה בצד שמאל</translation>
+    </message>
+    <message>
+        <source>This document is protected by a password. An archive copy (PDF/A) cannot have one: anyone will be able to open the copy.
+
+Make it anyway?</source>
+        <translation>המסמך הזה מוגן בסיסמה. לעותק לארכיון (PDF/A) לא יכולה להיות סיסמה: כל אחד יוכל לפתוח את העותק.
+
+ליצור אותו בכל זאת?</translation>
     </message>
     <message>
         <source>Signed document</source>
@@ -6075,7 +6095,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>Add a trusted timestamp (requires internet)</source>
-        <translation>הוספת חותמת זמן מאושרת (נדרש אינטרנט)</translation>
+        <translation>הוספת חותמת זמן מהימנה (נדרש אינטרנט)</translation>
     </message>
     <message>
         <source>Timestamp server:</source>
@@ -6257,7 +6277,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>Certified by %1</source>
-        <translation>אושר על ידי %1</translation>
+        <translation>ננעל לשינויים על ידי %1</translation>
     </message>
     <message>
         <source>Signed by %1</source>
@@ -6292,7 +6312,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>Trusted timestamp</source>
-        <translation>חותמת זמן מאושרת</translation>
+        <translation>חותמת זמן מהימנה</translation>
     </message>
     <message>
         <source>Reason</source>
@@ -6321,6 +6341,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>The certificate is trusted by Windows</source>
         <translation>התעודה מהימנה בווינדוס</translation>
+    </message>
+    <message>
+        <source>Cancelled?</source>
+        <translation>בוטלה?</translation>
+    </message>
+    <message>
+        <source>It was not checked whether the certificate was cancelled</source>
+        <translation>לא נבדק אם התעודה בוטלה</translation>
     </message>
     <message>
         <source>Coverage</source>
@@ -7450,6 +7478,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Comments that have no drawing of their own removed</source>
         <translation>הוסרו הערות שאין להן ציור משלהן</translation>
+    </message>
+    <message>
+        <source>The maker of the font "%1" does not allow putting it inside files.</source>
+        <translation>יצרן הגופן "%1" לא מרשה לשמור אותו בתוך קבצים.</translation>
     </message>
     <message>
         <source>The font "%1" is not in the file and could not be added from Windows.</source>

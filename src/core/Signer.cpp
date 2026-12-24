@@ -1,5 +1,7 @@
 ﻿#include "core/Signer.h"
 
+#include "core/FontRights.h"
+
 #include "core/PdfDocument.h"
 
 #include <QBuffer>
@@ -634,7 +636,7 @@ QImage paintAppearance(const QSizeF& sizePt, const CertInfo& ci, const SignOptio
         p.save();
         p.scale(0.1, 0.1);
         f.setPixelSize(std::max(1, int(pt * 10)));
-        p.setFont(f);
+        p.setFont(embeddable(f));
         p.setPen(QColor(20, 40, 110));
         QRectF tr10(textRect.topLeft() * 10, textRect.size() * 10);
         to.setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
@@ -1181,6 +1183,7 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArra
                 if (CertGetCertificateChain(nullptr, signer, &at, msgStore, &cp, CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY, nullptr, &chain) && chain) {
                     DWORD st = chain->TrustStatus.dwErrorStatus & ~(CERT_TRUST_REVOCATION_STATUS_UNKNOWN | CERT_TRUST_IS_OFFLINE_REVOCATION);
                     s.certificateTrusted = st == CERT_TRUST_NO_ERROR;
+                    s.revocationUnknown = st != chain->TrustStatus.dwErrorStatus;
                     s.certificateProblem = trustProblem(st);
                     CertFreeCertificateChain(chain);
                 }

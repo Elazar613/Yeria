@@ -257,7 +257,8 @@ CreateIdDialog::CreateIdDialog(QWidget* parent) : QDialog(parent) {
     f->addRow(tr("Valid for:"), m_years);
     lay->addLayout(f);
     auto* note = new QLabel(tr("The private key is stored only in a file encrypted with your PIN (AES-256). "
-                               "Without the PIN nobody can sign in your name - and the PIN cannot be recovered."), this);
+                               "It cannot be used without the PIN, so choose one that is hard to guess. A forgotten PIN cannot be recovered. "
+                               "This is not a certified electronic signature as the law defines it."), this);
     note->setWordWrap(true);
     lay->addWidget(note);
     auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

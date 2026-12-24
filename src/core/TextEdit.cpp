@@ -969,7 +969,8 @@ struct RichLines {
     double naturalWidth = 0;
 };
 
-QFont richFont(QFont f, double size, double dpiScale, const ParagraphFormat& pf) {
+QFont richFont(const QFont& font, double size, double dpiScale, const ParagraphFormat& pf) {
+    QFont f = embeddable(font);
     f.setPointSizeF(size * dpiScale);
     f.setHintingPreference(QFont::PreferNoHinting);
     if (std::abs(pf.letterSpacing) > 0.001) f.setLetterSpacing(QFont::AbsoluteSpacing, pf.letterSpacing);

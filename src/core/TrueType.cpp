@@ -106,6 +106,7 @@ Font parse(const QByteArray& data) {
     if (t.contains("OS/2")) {
         const int os2 = int(t["OS/2"].offset);
         const int version = u16(data, os2);
+        f.right = fontRight(quint16(u16(data, os2 + 8)));
         f.ascent = s16(data, os2 + 68);
         f.descent = s16(data, os2 + 70);
         f.capHeight = version >= 2 ? s16(data, os2 + 88) : int(f.ascent * 0.7);
@@ -161,6 +162,7 @@ Font parse(const QByteArray& data) {
 }
 
 QByteArray subset(const Font& font, QSet<int> keep, bool renumber) {
+    if (font.right == FontRight::WholeOnly) return font.data;  // (its maker allows only the whole font)
     const QByteArray& d = font.data;
     const auto t = tables(d);
     const int head = int(t["head"].offset);

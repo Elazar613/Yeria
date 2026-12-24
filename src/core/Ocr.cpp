@@ -2,6 +2,7 @@
 
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
+#include "core/TrueType.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -61,9 +62,7 @@ static QString tessDataDir() {
     // YERIA_TESSDATA lets users point at other models (e.g. tessdata_best or more languages)
     const QString env = qEnvironmentVariable("YERIA_TESSDATA");
     if (!env.isEmpty()) candidates.prepend(env);
-#ifdef YERIA_DEV_TESSDATA
-    candidates << QString::fromUtf8(YERIA_DEV_TESSDATA);  // running from the build folder
-#endif
+    candidates << app + "/../../third_party/tessdata";  // running from the build folder
     for (const QString& c : candidates) {
         if (QFileInfo(c + "/eng.traineddata").exists()) return QDir(c).absolutePath();
     }
@@ -289,7 +288,9 @@ static QByteArray loadUnicodeFont() {
     const char* candidates[] = {"C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/tahoma.ttf"};
     for (const char* c : candidates) {
         QFile f(QString::fromLatin1(c));
-        if (f.open(QIODevice::ReadOnly)) return f.readAll();
+        if (!f.open(QIODevice::ReadOnly)) continue;
+        const QByteArray data = f.readAll();
+        if (const ttf::Font font = ttf::parse(data); !font.valid || font.right != FontRight::Forbidden) return data;
     }
     return {};
 }

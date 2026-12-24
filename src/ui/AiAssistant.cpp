@@ -2,8 +2,10 @@
 
 #include "app/Icons.h"
 #include "app/Settings.h"
+#include "core/Translate.h"
 #include "core/PdfDocument.h"
 
+#include <QMessageBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
@@ -162,9 +164,11 @@ void AiAssistant::refreshModels() {
         if (idx < 0) {  // prefer multilingual models that handle Hebrew well
             for (const char* p : {"qwen", "gemma", "llama3", "aya", "mistral"}) {
                 for (int i = 0; i < m_model->count() && idx < 0; ++i)
-                    if (m_model->itemText(i).startsWith(p)) idx = i;
+                    if (m_model->itemText(i).startsWith(p) && !translate::runsElsewhere(m_model->itemText(i))) idx = i;
             }
         }
+        for (int i = 0; i < m_model->count() && idx < 0; ++i)  // a model on this computer before one that is not
+            if (!translate::runsElsewhere(m_model->itemText(i))) idx = i;
         if (idx >= 0) m_model->setCurrentIndex(idx);
         if (!m_pending.isEmpty()) {  // the question that waited for Ollama
             const QString q = m_pending;
@@ -222,6 +226,10 @@ void AiAssistant::ask(const QString& question, bool includeDocument) {
     if (host != "127.0.0.1" && host != "localhost" && host != "::1") {
         appendMessage(tr("Assistant"), tr("Note: the server is not on this computer (%1). The document text will be sent there.").arg(host));
     }
+    else if (translate::runsElsewhere(m_model->currentText()) &&
+             QMessageBox::question(this, tr("Assistant"), tr("The model \"%1\" does not run on this computer but on the servers of Ollama. The question%2 will be sent there. Continue?")
+                                                              .arg(m_model->currentText(), includeDocument ? tr(" and the text of the document") : QString())) != QMessageBox::Yes)
+        return;
     appendMessage(tr("You"), question);
     QJsonArray messages;
     QString system = tr("You are a helpful assistant inside a PDF editor. Answer in the language of the user's question. "

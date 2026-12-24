@@ -257,6 +257,9 @@ private:
     bool embedSimple(OH font, const QString& base);
     bool embedCid(OH font, OH desc, const QString& base);
     bool embedDingbats(OH font);
+    bool refused(const ttf::Font& font);  // its maker does not allow it
+    QString fontProblem(const QString& base) const;
+    QString m_refusedFont;
     OH fontFileStream(const QByteArray& data);
     OH descriptor(OH existing, const ttf::Font& f, const QString& fontName, bool symbolic, bool italic, OH file);
     void addOutputIntent();
@@ -607,12 +610,23 @@ uint dingbat(int c) {
 // The check marks, crosses and bullets of check boxes and radio buttons are ZapfDingbats, which
 // Windows does not have; Segoe UI Symbol has the same signs, so it is embedded with a code -> sign
 // table (an Encoding with Differences), which every reader understands.
+bool Converter::refused(const ttf::Font& font) {
+    if (font.right != FontRight::Forbidden) return false;
+    m_refusedFont = font.familyName;
+    return true;
+}
+
+QString Converter::fontProblem(const QString& base) const {
+    if (!m_refusedFont.isEmpty()) return tr("The maker of the font \"%1\" does not allow putting it inside files.").arg(m_refusedFont);
+    return tr("The font \"%1\" is not in the file and could not be added from Windows.").arg(base);
+}
+
 bool Converter::embedDingbats(OH font) {
     const QString path = findFont(QStringLiteral("Segoe UI Symbol"), nullptr);
     QFile file(path);
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) return false;
     const ttf::Font tf = ttf::parse(file.readAll());
-    if (!tf.valid) return false;
+    if (!tf.valid || refused(tf)) return false;
     const int first = 32, last = 254;
     OH widths = OH::newArray(), diffs = OH::newArray();
     QSet<int> keep;
@@ -626,7 +640,7 @@ bool Converter::embedDingbats(OH font) {
                                 : QStringLiteral(".notdef")));
     }
     const QString fontName = subsetTag() + '+' + (tf.postScriptName.isEmpty() ? QStringLiteral("SegoeUISymbol") : tf.postScriptName);
-    OH ff = fontFileStream(ttf::subset(tf, keep, true));
+    OH ff = fontFileStream(ttf::subset(tf, keep, tf.right == FontRight::Free));
     OH enc = OH::newDictionary();
     enc.replaceKey("/Type", name(QStringLiteral("Encoding")));
     enc.replaceKey("/Differences", diffs);
@@ -648,7 +662,7 @@ bool Converter::embedSimple(OH font, const QString& base) {
     QFile file(path);
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) return false;
     const ttf::Font tf = ttf::parse(file.readAll());
-    if (!tf.valid) return false;
+    if (!tf.valid || refused(tf)) return false;
     const QString lower = base.toLower();
     const bool symbolFont = lower.contains(QLatin1String("symbol")) || lower.contains(QLatin1String("dingbat"));
     const bool symbolic = tf.symbolic || symbolFont;
@@ -682,7 +696,7 @@ bool Converter::embedSimple(OH font, const QString& base) {
         widths.appendItem(OH::newInteger(tf.width1000(g)));
     }
     const QString fontName = subsetTag() + '+' + (tf.postScriptName.isEmpty() ? QStringLiteral("Font") : tf.postScriptName);
-    OH ff = fontFileStream(ttf::subset(tf, keep, true));
+    OH ff = fontFileStream(ttf::subset(tf, keep, tf.right == FontRight::Free));
     font.replaceKey("/Subtype", name(QStringLiteral("TrueType")));
     font.replaceKey("/BaseFont", name(fontName));
     font.replaceKey("/FirstChar", OH::newInteger(first));
@@ -708,7 +722,7 @@ bool Converter::embedCid(OH font, OH desc, const QString& base) {
     QFile file(path);
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) return false;
     const ttf::Font tf = ttf::parse(file.readAll());
-    if (!tf.valid) return false;
+    if (!tf.valid || refused(tf)) return false;
     // the glyph numbers in the text must be this font's: compare with the text's Unicode
     OH tu = font.getKey("/ToUnicode");
     if (!tu.isStream()) return false;
@@ -751,6 +765,7 @@ void Converter::fixFont(OH font) {
         if (m_seen.contains(k)) return;
         m_seen.insert(k);
     }
+    m_refusedFont.clear();
     const QString sub = nameOf(font.getKey("/Subtype"));
     const QString base = nameOf(font.getKey("/BaseFont"));
     auto embedded = [](OH fd) {
@@ -779,7 +794,7 @@ void Converter::fixFont(OH font) {
             return;
         }
         if (!embedCid(font, desc, nameOf(desc.getKey("/BaseFont"))))
-            problem(tr("The font \"%1\" is not in the file and could not be added from Windows.").arg(nameOf(desc.getKey("/BaseFont"))));
+            problem(fontProblem(nameOf(desc.getKey("/BaseFont"))));
         return;
     }
     if (embedded(font.getKey("/FontDescriptor"))) {
@@ -788,7 +803,7 @@ void Converter::fixFont(OH font) {
         if (fd.hasKey("/CharSet")) fd.removeKey("/CharSet");
         return;
     }
-    if (!embedSimple(font, base)) problem(tr("The font \"%1\" is not in the file and could not be added from Windows.").arg(base));
+    if (!embedSimple(font, base)) problem(fontProblem(base));
 }
 
 void Converter::addOutputIntent() {

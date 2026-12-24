@@ -1505,7 +1505,7 @@ static QString saveTarget(QWidget* parent, const QString& title, DocumentTab* t,
 
 void MainWindow::convertPdfToWord() {
     DocumentTab* t = currentTab();
-    if (!t) return;
+    if (!t || !t->mayCopyOut()) return;
     const QString path = saveTarget(this, tr("Convert to Word"), t, QStringLiteral(".docx"), tr("Word documents (*.docx)"));
     if (path.isEmpty()) return;
     QString err;
@@ -1520,7 +1520,7 @@ void MainWindow::convertPdfToWord() {
 
 void MainWindow::convertPdfToExcel() {
     DocumentTab* t = currentTab();
-    if (!t) return;
+    if (!t || !t->mayCopyOut()) return;
     const QString path = saveTarget(this, tr("Convert to Excel"), t, QStringLiteral(".xlsx"), tr("Excel workbooks (*.xlsx)"));
     if (path.isEmpty()) return;
     QString err;
@@ -1572,7 +1572,7 @@ void MainWindow::openSearchResult(const QString& path, int page, const QString& 
 
 void MainWindow::convertPdfToMarkdown() {
     DocumentTab* t = currentTab();
-    if (!t) return;
+    if (!t || !t->mayCopyOut()) return;
     const QString path = saveTarget(this, tr("Convert to Markdown"), t, QStringLiteral(".md"), tr("Markdown files (*.md)"));
     if (path.isEmpty()) return;
     PdfDocument* doc = t->doc();

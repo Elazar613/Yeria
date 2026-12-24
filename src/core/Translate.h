@@ -26,6 +26,8 @@ QString ollamaUrl();
 // A translator that asks Ollama at `url` with `model` (empty: the best installed one).
 Translator ollama(const QString& url, const QString& model, const QString& language);
 // The installed Ollama model best for translating (multilingual ones first), or empty.
+// Some Ollama models run on the servers of Ollama ("gpt-oss:120b-cloud"): what is asked leaves the computer.
+inline bool runsElsewhere(const QString& model) { return model.contains(QLatin1String("cloud"), Qt::CaseInsensitive); }
 QString bestModel(const QString& url, QString* error = nullptr);
 
 // The paragraphs that would be translated, in reading order, with about how much text fits in

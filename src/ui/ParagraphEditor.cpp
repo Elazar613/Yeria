@@ -9,6 +9,7 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QFontComboBox>
+#include "ui/FontChoice.h"
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -230,6 +231,7 @@ ParagraphEditor::ParagraphEditor(QWidget* viewport, const textedit::Paragraph& p
     lay->setContentsMargins(4, 3, 4, 3);
     lay->setSpacing(3);
     m_font = new QFontComboBox(bar);
+    onlyEmbeddable(m_font);
     m_font->setCurrentFont(QFont(m_format.family));
     m_font->setAccessibleName(tr("Font"));
     m_font->setMinimumWidth(150);

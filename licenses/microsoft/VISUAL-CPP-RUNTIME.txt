@@ -1,0 +1,22 @@
+Microsoft Visual C++ runtime files that come with Yeria
+=======================================================
+
+concrt140.dll, msvcp140.dll, msvcp140_1.dll, msvcp140_2.dll, msvcp140_atomic_wait.dll, msvcp140_codecvt_ids.dll,
+vcruntime140.dll, vcruntime140_1.dll
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These files belong to Microsoft. They are not covered by the license of Yeria (the GNU GPL). They are here as
+"Distributable Code" of Microsoft Visual Studio 2026, so that Yeria can run without installing anything else.
+By installing or using them you agree to these terms, which protect them at least as much as Microsoft's own:
+
+- use them only to run Yeria or another program that needs them;
+- do not reverse engineer, decompile or disassemble them, except where the law allows it in spite of this limit, or
+  where a license of an open-source component used with them requires that it be allowed;
+- do not remove Microsoft's notices, and do not use Microsoft's trademarks in a way that suggests that a program comes
+  from Microsoft or is endorsed by it;
+- do not give them out on their own, or under terms that would make them subject to another license;
+- they come "as is", without any warranty from Microsoft or from the authors of Yeria.
+
+Microsoft's own terms: https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/
+The list of files that may be given out: https://learn.microsoft.com/visualstudio/releases/2026/redistribution

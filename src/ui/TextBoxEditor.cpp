@@ -8,6 +8,7 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QFontComboBox>
+#include "ui/FontChoice.h"
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -117,6 +118,7 @@ TextBoxEditor::TextBoxEditor(QWidget* viewport, int page, int replaceIndex, cons
     lay->setContentsMargins(4, 3, 4, 3);
     lay->setSpacing(4);
     m_font = new QFontComboBox(bar);
+    onlyEmbeddable(m_font);
     m_font->setCurrentFont(m_style.font);
     m_font->setAccessibleName(tr("Font"));
     m_font->setMinimumWidth(170);

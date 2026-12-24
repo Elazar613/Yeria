@@ -61,6 +61,7 @@ QString bestModel(const QString& url, QString* error) {
     QStringList names;
     for (const auto& m : tags.value(QStringLiteral("models")).toArray()) {
         const QString n = m.toObject().value(QStringLiteral("name")).toString();
+        if (runsElsewhere(n)) continue;  // never chosen by itself
         if (!n.contains(QLatin1String("embed"), Qt::CaseInsensitive) && !n.contains(QLatin1String("coder"), Qt::CaseInsensitive) &&
             !n.contains(QLatin1String("vision"), Qt::CaseInsensitive))
             names << n;

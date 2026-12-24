@@ -2,6 +2,8 @@
 // glyph widths, the Unicode cmap, and a subset (unused glyphs emptied, so the file stays small).
 #pragma once
 
+#include "core/FontRights.h"
+
 #include <QByteArray>
 #include <QHash>
 #include <QSet>
@@ -20,6 +22,7 @@ struct Font {
     bool fixedPitch = false;
     bool symbolic = false;    // has a (3,0) symbol cmap and no (3,1) Unicode one
     int numGlyphs = 0;
+    FontRight right = FontRight::Free;  // may it be put in a PDF?
     QString postScriptName;
     QString familyName;  // "Arial", for people
 
