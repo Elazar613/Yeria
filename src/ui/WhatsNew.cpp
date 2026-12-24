@@ -37,6 +37,11 @@ static QList<Version> releases() {
              {"pencil", WhatsNewDialog::tr("Write a document in Yeria"),
               WhatsNewDialog::tr("A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, "
                                  "formulas, circuits and graphs. File > Create > Write a new document.")},
+             {"circle-check", WhatsNewDialog::tr("Check before sending"),
+              WhatsNewDialog::tr("Words under a black box that can still be copied, comments that were left, empty fields, your name in the file: File > Check before "
+                                 "sending shows them, and mends them with one click.")},
+             {"message", WhatsNewDialog::tr("Corrections go back into the text"),
+              WhatsNewDialog::tr("Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose \"Go on writing it\", and accept them one by one.")},
              {"file-word", WhatsNewDialog::tr("Yeria inside Word"),
               WhatsNewDialog::tr("A \"Yeria\" tab in Word: open the document as a PDF, sign it, or save it. To add it: the \"Add to Word\" button at the top "
                     "of the window, or Tools > Install the Word add-in.")},

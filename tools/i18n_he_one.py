@@ -62,4 +62,6 @@ HE_ONE = {
     "%n thing(s) to look at:": "דבר אחד לראות:",
     "%n correction(s) came with the PDF:": "תיקון אחד הגיע עם ה-PDF:",
     "%n correction(s) were carried out. Ctrl+Z takes them back one by one.": "תיקון אחד בוצע. Ctrl+Z מחזיר אותו.",
+    "%n thing(s) must be looked at before sending": "דבר אחד שחייבים לבדוק לפני השליחה",
+    "%n thing(s) worth knowing before sending": "דבר אחד שכדאי לדעת לפני השליחה",
 }

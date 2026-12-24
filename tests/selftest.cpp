@@ -1,5 +1,7 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/ComposeMarks.h"
+#include "core/PreSend.h"
 #include "core/Drawing.h"
 #include "core/Compose.h"
 #include "core/Accessibility.h"
@@ -2079,6 +2081,57 @@ numbers: א
         {
             auto e = PdfDocument::fromData(r.pdf, {}, &st);
             check(e && e->deletePages({1}) && compose::sourceOf(*e).isEmpty(), "deleting a page also removes the text inside the file");
+        }
+        // what must not leave the office
+        {
+            const auto leak = compose::write(QString::fromUtf8(R"TXT(---
+lang: he
+author: דני
+---
+פרטים:
+
+```draw {width=12cm}
+size 340 70
+text 170 40 תעודת זהות 123456782
+rect 40 24 260 24 fill=black
+```
+
+| שם | סכום |
+|---|---|
+| ראשון | 100 |
+)TXT"));
+            auto l = PdfDocument::fromData(leak.pdf, {}, &st);
+            const auto found = l ? presend::check(*l) : QVector<presend::Finding>();
+            auto has = [&](presend::What w) { return std::count_if(found.begin(), found.end(), [&](const auto& f) { return f.what == w; }); };
+            check(has(presend::What::Covered) == 1 && has(presend::What::Files) == 1 && has(presend::What::Writer) == 1 && !found.isEmpty() && found[0].text.contains(QStringLiteral("123456782")),
+                  QStringLiteral("before sending: words under a box, the text inside, the writer (%1): %2").arg(found.size()).arg(found.value(0).text));
+            RedactionResult rr;
+            check(l && !found.isEmpty() && applyRedactions(*l, found[0].marks, RedactMode::RemoveObjects, Qt::black, &rr) && presend::leaks(*l).isEmpty() && l->search(QStringLiteral("123456782"), false, false).isEmpty(), "and they are really gone afterwards");
+        }
+        // corrections marked on the PDF find their place in the text
+        {
+            const QString body = QStringLiteral("# המחיר\n\n1. הקונה ישלם **85** כתרים, לפי סעיף [[a]].\n2. הקונה ישלם ריבית.\n\nסוף דבר.\n");
+            const QString src = QStringLiteral("---\nlang: he\nclauses: yes\n---\n") + body.left(body.indexOf(QStringLiteral("ריבית")) + 6) + QStringLiteral(" {id=a}") + body.mid(body.indexOf(QStringLiteral("ריבית")) + 6);
+            const auto w = compose::write(src);
+            const auto parts2 = compose::split(src);
+            QVector<proof::Comment> cs(4);
+            auto at = [&](int line) { for (const auto& p : w.places) if (p.line == line) return p; return compose::Place(); };
+            for (auto& c : cs) c.page = 0, c.start = c.rect = QRectF(200, at(7).y + 4, 50, 10);
+            cs[0].kind = proof::Kind::Replace, cs[0].marked = QStringLiteral("85 כתרים"), cs[0].text = QStringLiteral("95 כתרים");
+            cs[1].kind = proof::Kind::Strike, cs[1].marked = QStringLiteral("לפי סעיף 1.2 .");
+            cs[2].kind = proof::Kind::Insert, cs[2].before = QStringLiteral("הקונה"), cs[2].after = QStringLiteral("ישלם"), cs[2].text = QStringLiteral("בלבד");
+            cs[3].kind = proof::Kind::Replace, cs[3].marked = QStringLiteral("אין כזה"), cs[3].text = QStringLiteral("x");
+            const auto f = compose::locate(parts2.body, parts2.bodyLine, w.places, w.clauses, cs);
+            auto cut = [&](int k) { return parts2.body.mid(f[k].from, f[k].to - f[k].from); };
+            check(w.clauses.size() == 3 && w.clauses[2].number == QLatin1String("1.2"), "clauses are numbered");
+            check(f.size() == 4 && cut(0) == QStringLiteral("85** כתרים") && f[0].sure && f[0].change, "a correction is found in the text: " + (f.size() == 4 ? cut(0) : QString()));
+            check(f.size() == 4 && cut(1) == QStringLiteral(" לפי סעיף [[a]].") && f[1].put.isEmpty(), "also a number of a clause: " + (f.size() == 4 ? cut(1) : QString()));
+            check(f.size() == 4 && f[2].from == f[2].to && f[2].sure && parts2.body.left(f[2].from).endsWith(QStringLiteral("1. הקונה")) && f[2].put == QStringLiteral(" בלבד"), "an addition goes between the words");
+            check(f.size() == 4 && !f[3].change, "what is not there is said to be not there");
+            const auto rv = compose::review(QStringLiteral("---\nlang: he\nclauses: yes\n---\n# א\n\n1. המוכר (להלן: \"הספק\") ימכור ימכור [מה], לפי סעיף 4.7 (ראו שם.\n"));
+            QStringList said;
+            for (const auto& p : rv) said << p.text;
+            check(rv.size() == 5, QStringLiteral("a second reading finds five things: %1").arg(said.join(QStringLiteral(" | "))));
         }
         // a text from somebody else reaches no file but its own pictures
         o.byName = true;

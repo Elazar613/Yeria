@@ -687,6 +687,10 @@ void MainWindow::createMenus() {
     QAction* print = act("printer", tr("&Print..."), QKeySequence::Print);
     onTab(print, [](DocumentTab* t) { t->print(); });
     file->addAction(print);
+    QAction* sendCheck = act("circle-check", tr("Check &before sending..."));
+    sendCheck->setToolTip(tr("Words under a black box, comments, empty fields, your name: what should not leave the office"));
+    onTab(sendCheck, [](DocumentTab* t) { t->checkBeforeSending(); });
+    file->addAction(sendCheck);
     QAction* mail = act("mail", tr("Send by e-&mail..."));
     mail->setToolTip(tr("A new e-mail message with this document attached"));
     onTab(mail, [](DocumentTab* t) { t->sendByMail(); });
@@ -1089,7 +1093,7 @@ void MainWindow::createMenus() {
         {open, "file.open"}, {blank, "file.new"}, {write, "file.write"}, {goOn, "file.continueWriting"}, {fromImg, "file.fromImages"}, {fromScanner, "file.fromScanner"}, {fromClip, "file.fromClipboard"},
         {combine, "file.combine"}, {m_save, "file.save"}, {saveAs, "file.saveAs"}, {saveCopy, "file.saveCopy"}, {saveArchive, "file.saveArchive"},
         {reload, "file.reload"}, {exImg, "file.exportImages"}, {exTxt, "file.exportText"}, {exHtml, "file.exportHtml"},
-        {exImages, "file.extractImages"}, {print, "file.print"}, {mail, "file.mail"}, {props, "file.properties"}, {closeAct, "file.close"},
+        {exImages, "file.extractImages"}, {print, "file.print"}, {mail, "file.mail"}, {sendCheck, "file.checkBeforeSending"}, {props, "file.properties"}, {closeAct, "file.close"},
         {quit, "file.exit"}, {m_undo, "edit.undo"}, {m_redo, "edit.redo"}, {selAll, "edit.selectAll"}, {del, "edit.delete"}, {find, "edit.find"},
         {findNext, "edit.findNext"}, {findPrev, "edit.findPrevious"}, {replace, "edit.replace"}, {findFolder, "edit.findInFolder"},
         {bookmark, "edit.bookmark"}, {painter, "edit.formatPainter"}, {keysAct, "edit.shortcuts"}, {prefs, "edit.preferences"}, {zin, "view.zoomIn"},
@@ -1191,6 +1195,8 @@ void MainWindow::createWelcome() {
          [this] { runOnPdf(tr("Make the file smaller"), [](DocumentTab* t) { t->compress(); }); }},
         {"text-recognition", tools, tr("Recognize text in a scan"), tr("Make a scanned page searchable"),
          [this] { runOnPdf(tr("Recognize text in a scan"), [](DocumentTab* t) { t->ocr(); }); }},
+        {"circle-check", secure, tr("Check before sending"), tr("Hidden words, comments, empty fields and names"),
+         [this] { runOnPdf(tr("Check before sending"), [](DocumentTab* t) { t->checkBeforeSending(); }); }},
         {"mail", tools, tr("Send by e-mail"), tr("A new message with the document attached"),
          [this] { runOnPdf(tr("Send by e-mail"), [](DocumentTab* t) { t->sendByMail(); }); }},
         {"files", tools, tr("Many files at once"), tr("Compress, convert or number a whole folder"), [this] { batchFiles(); }},

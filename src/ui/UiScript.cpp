@@ -9,6 +9,7 @@
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QAction>
@@ -343,6 +344,23 @@ private:
                 W::handleExtendedKeyEvent(win, QEvent::KeyRelease, sent, mods, 1, vk, 0);
             });
             return 500;
+        }
+        if (cmd == QLatin1String("sub") || cmd == QLatin1String("push2")) {  // a window beside the main one: "sub SendCheckDialog a.png", "push2 button"
+            for (QWidget* w : QApplication::topLevelWidgets()) {
+                if (!w->isVisible() || !qobject_cast<QDialog*>(w)) continue;
+                if (cmd == QLatin1String("sub")) {
+                    if (!QString::fromLatin1(w->metaObject()->className()).endsWith(arg.section(' ', 0, 0))) continue;
+                    w->grab().save(arg.section(' ', 1));
+                    return 100;
+                }
+                for (QAbstractButton* b : w->findChildren<QAbstractButton*>())
+                    if (QString(b->text()).remove('&') == arg) {
+                        QTimer::singleShot(0, b, &QAbstractButton::click);
+                        return 500;
+                    }
+            }
+            say(QStringLiteral("  no such window or button: ") + arg);
+            return 0;
         }
         if (cmd == QLatin1String("push")) {  // a button of the window itself
             for (QAbstractButton* b : front()->findChildren<QAbstractButton*>())

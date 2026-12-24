@@ -279,6 +279,73 @@
     </message>
 </context>
 <context>
+    <name>PreSend</name>
+    <message>
+        <source>On page %1 there are words under a box, and anyone can copy them: "%2"</source>
+        <translation>בעמוד %1 יש מילים מתחת לריבוע, וכל אחד יכול להעתיק אותן: "%2"</translation>
+    </message>
+    <message>
+        <source>Page %1 has places that were marked to be blacked out, and it was not done</source>
+        <translation>בעמוד %1 יש מקומות שסומנו להשחרה, וההשחרה לא בוצעה</translation>
+    </message>
+    <message>
+        <source>The signature of %1 is not valid: the document was changed</source>
+        <translation>החתימה של %1 לא תקפה: המסמך שונה</translation>
+    </message>
+    <message>
+        <source>Something was added to the document after it was signed</source>
+        <translation>משהו נוסף למסמך אחרי החתימה</translation>
+    </message>
+    <message>
+        <source>There is a comment on the pages</source>
+        <translation>יש הערה על העמודים</translation>
+    </message>
+    <message>
+        <source>There are %1 comments on the pages</source>
+        <translation>יש %1 הערות על העמודים</translation>
+    </message>
+    <message>
+        <source>One field was not filled in: %1</source>
+        <translation>שדה אחד לא מולא: %1</translation>
+    </message>
+    <message>
+        <source>%1 fields were not filled in: %2</source>
+        <translation>%1 שדות לא מולאו: %2</translation>
+    </message>
+    <message>
+        <source>The word "draft" is written on page %1</source>
+        <translation>המילה "טיוטה" כתובה בעמוד %1</translation>
+    </message>
+    <message>
+        <source>Page %1 is empty</source>
+        <translation>עמוד %1 ריק</translation>
+    </message>
+    <message>
+        <source>Empty pages: %1</source>
+        <translation>עמודים ריקים: %1</translation>
+    </message>
+    <message>
+        <source>Scanned pages, whose words cannot be searched or read out: %1</source>
+        <translation>עמודים סרוקים, שאי אפשר לחפש בהם מילים או להקריא אותם: %1</translation>
+    </message>
+    <message>
+        <source>There are files inside the PDF: %1</source>
+        <translation>יש קבצים בתוך ה-PDF: %1</translation>
+    </message>
+    <message>
+        <source>The text that the document was written from is inside it, so that whoever gets it can go on writing it</source>
+        <translation>הטקסט שממנו נכתב המסמך נמצא בתוכו, וכל מי שיקבל אותו יוכל להמשיך לכתוב אותו</translation>
+    </message>
+    <message>
+        <source>The details of the file give a name: %1</source>
+        <translation>בפרטי הקובץ כתוב שם: %1</translation>
+    </message>
+    <message>
+        <source>The file is %1 MB. Many mail boxes do not take more than 20</source>
+        <translation>הקובץ שוקל %1 מ"ב. הרבה תיבות דואר לא מקבלות יותר מ-20</translation>
+    </message>
+</context>
+<context>
     <name>Proof</name>
     <message>
         <source>Highlight</source>
@@ -2584,6 +2651,22 @@ For example: names, ID numbers, phone numbers:</source>
         <translation> (חתום)</translation>
     </message>
     <message>
+        <source>Check before sending</source>
+        <translation>בדיקה לפני שליחה</translation>
+    </message>
+    <message>
+        <source>There are places marked to be blacked out, and it was not done yet</source>
+        <translation>יש מקומות שסומנו להשחרה, וההשחרה עוד לא בוצעה</translation>
+    </message>
+    <message>
+        <source>Look at it first</source>
+        <translation>לבדוק קודם</translation>
+    </message>
+    <message>
+        <source>Send anyway</source>
+        <translation>לשלוח בכל זאת</translation>
+    </message>
+    <message>
         <source>Insert image</source>
         <translation>הוספת תמונה</translation>
     </message>
@@ -4167,6 +4250,14 @@ Continue?</source>
         <translation>ה&amp;דפסה...</translation>
     </message>
     <message>
+        <source>Check &amp;before sending...</source>
+        <translation>&amp;בדיקה לפני שליחה...</translation>
+    </message>
+    <message>
+        <source>Words under a black box, comments, empty fields, your name: what should not leave the office</source>
+        <translation>מילים מתחת לריבוע שחור, הערות, שדות ריקים, השם שלכם: מה שלא אמור לצאת מהמשרד</translation>
+    </message>
+    <message>
         <source>P&amp;roperties...</source>
         <translation>&amp;מאפיינים...</translation>
     </message>
@@ -4421,6 +4512,14 @@ Continue?</source>
     <message>
         <source>A letter, a report, a form or a book, from the first word</source>
         <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>בדיקה לפני שליחה</translation>
+    </message>
+    <message>
+        <source>Hidden words, comments, empty fields and names</source>
+        <translation>מילים מוסתרות, הערות, שדות ריקים ושמות</translation>
     </message>
     <message>
         <source>Clear list</source>
@@ -6560,6 +6659,83 @@ Open them now? After checking them, save them as usual.</source>
     </message>
 </context>
 <context>
+    <name>yeria::SendCheckDialog</name>
+    <message>
+        <source>Black out for good</source>
+        <translation>להשחיר באמת</translation>
+    </message>
+    <message>
+        <source>Remove the comments</source>
+        <translation>להסיר את ההערות</translation>
+    </message>
+    <message>
+        <source>Take them out</source>
+        <translation>להוציא מהקובץ</translation>
+    </message>
+    <message>
+        <source>Remove the name</source>
+        <translation>למחוק את השם</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
+    <message>
+        <source>Recognize text...</source>
+        <translation>זיהוי טקסט...</translation>
+    </message>
+    <message>
+        <source>Make it smaller...</source>
+        <translation>להקטין...</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>בדיקה לפני שליחה</translation>
+    </message>
+    <message>
+        <source>Send by e-mail...</source>
+        <translation>שליחה בדואר אלקטרוני...</translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation>לבדוק שוב</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>Nothing was found that should stop you from sending.</source>
+        <translation>לא נמצא דבר שצריך לעכב את השליחה.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) must be looked at before sending</source>
+        <translation>
+            <numerusform>דבר אחד שחייבים לבדוק לפני השליחה</numerusform>
+            <numerusform>%n דברים שחייבים לבדוק לפני השליחה</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) worth knowing before sending</source>
+        <translation>
+            <numerusform>דבר אחד שכדאי לדעת לפני השליחה</numerusform>
+            <numerusform>%n דברים שכדאי לדעת לפני השליחה</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Important</source>
+        <translation>חשוב</translation>
+    </message>
+    <message>
+        <source>For your knowledge</source>
+        <translation>לידיעה</translation>
+    </message>
+    <message>
+        <source>Show me</source>
+        <translation>להראות לי</translation>
+    </message>
+</context>
+<context>
     <name>yeria::ShortcutsDialog</name>
     <message>
         <source>Keyboard shortcuts</source>
@@ -7578,6 +7754,22 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, formulas, circuits and graphs. File &gt; Create &gt; Write a new document.</source>
         <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה: כותבים בצד אחד ורואים את העמודים בצד השני. עם טבלאות, הערות שוליים, נוסחאות, מעגלים וגרפים. קובץ &gt; יצירה &gt; כתיבת מסמך חדש.</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>בדיקה לפני שליחה</translation>
+    </message>
+    <message>
+        <source>Words under a black box that can still be copied, comments that were left, empty fields, your name in the file: File &gt; Check before sending shows them, and mends them with one click.</source>
+        <translation>מילים מתחת לריבוע שחור שעדיין אפשר להעתיק, הערות שנשארו, שדות ריקים, השם שלכם בתוך הקובץ: קובץ &gt; בדיקה לפני שליחה מראה אותם, ומתקן בלחיצה.</translation>
+    </message>
+    <message>
+        <source>Corrections go back into the text</source>
+        <translation>תיקונים חוזרים לתוך הטקסט</translation>
+    </message>
+    <message>
+        <source>Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose "Go on writing it", and accept them one by one.</source>
+        <translation>מישהו סימן תיקונים על PDF שכתבתם ביריעה? פותחים אותו, בוחרים "להמשיך לכתוב אותו", ומקבלים אותם אחד אחד.</translation>
     </message>
     <message>
         <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>

@@ -1,3 +1,4 @@
+#include "ui/SendCheckDialog.h"
 #include "ui/DocumentTab.h"
 #include "app/SendMail.h"
 #include "app/Speech.h"
@@ -7,6 +8,7 @@
 #include "app/Settings.h"
 #include "app/Shortcuts.h"
 #include "core/Compose.h"
+#include "core/PreSend.h"
 #include "core/FormDetect.h"
 #include "core/Layout.h"
 #include "core/Exporter.h"
@@ -1911,7 +1913,92 @@ void DocumentTab::stopReading(const QString& why) {
     emit stateChanged();
 }
 
+// What a careful person would look at before sending: words under a black box, comments, empty fields, names
+void DocumentTab::checkBeforeSending() {
+    auto allowed = [this] {
+        if (!checkPermission(kPermModify, tr("edit the document"))) return false;
+        return m_doc->signatureCount() == 0 ||
+               QMessageBox::warning(this, tr("Check before sending"), tr("This document is signed. Changing it will invalidate the existing signatures.\n\nContinue?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+    };
+    auto cleaned = [this](bool files) {
+        qpdftools::SanitizeOptions o;
+        o.removeJavaScript = false;
+        o.removeEmbeddedFiles = files;
+        o.removeComments = !files;
+        const auto r = qpdftools::sanitize(m_doc->saveToBytes(), m_doc->password(), o);
+        if (!r.ok()) return QMessageBox::critical(this, tr("Check before sending"), r.error), false;
+        applyBytes(r.data, tr("Check before sending"));
+        m_attachments->rebuild();
+        return true;
+    };
+    auto* d = new SendCheckDialog(
+        [this] {
+            auto found = presend::check(*m_doc, m_doc->filePath().isEmpty() ? 0 : QFileInfo(m_doc->filePath()).size());
+            // marked here to be blacked out, and not done yet
+            if (const auto marks = m_view->redactionMarks(); !marks.isEmpty()) {
+                presend::Finding f;
+                f.what = presend::What::Unapplied;
+                f.serious = true;
+                f.page = marks.firstKey();
+                f.rect = marks.first().value(0);
+                f.marks = marks;
+                f.text = tr("There are places marked to be blacked out, and it was not done yet");
+                found.prepend(f);
+            }
+            return found;
+        },
+        [this](const presend::Finding& f) {
+            m_view->goToPage(f.page, std::max(0.0, f.rect.top() - 60));
+            if (f.rect.isValid()) m_view->setMarks({{f.page, f.rect.adjusted(-3, -3, 3, 3), QColor(255, 140, 0), 0}}), m_view->setCurrentMarkGroup(0);
+            if (f.what == presend::What::Signature) showSidebarPage(4);
+        },
+        [this, allowed, cleaned](const presend::Finding& f) {
+            using presend::What;
+            if (f.what == What::Large) return compress(), true;
+            if (f.what == What::NoText) return ocr(), true;
+            if (!allowed()) return false;
+            m_view->setMarks({});
+            switch (f.what) {
+            case What::Covered:
+            case What::Unapplied: {
+                QApplication::setOverrideCursor(Qt::WaitCursor);
+                RedactionResult res;
+                const bool done = yeria::applyRedactions(*m_doc, f.marks, RedactMode::RemoveObjects, Qt::black, &res);
+                QApplication::restoreOverrideCursor();
+                if (done) m_view->clearRedactionMarks();
+                updateInfoBar();
+                return done;
+            }
+            case What::Comments: return cleaned(false);
+            case What::Files: return cleaned(true);
+            case What::BlankPages: return m_doc->deletePages(f.pages);
+            case What::Writer: {
+                const auto r = qpdftools::setInfo(m_doc->saveToBytes(), m_doc->password(), {{QStringLiteral("Author"), QString()}}, true);
+                return r.ok() && applyBytes(r.data, tr("Check before sending"));
+            }
+            default: return false;
+            }
+        },
+        [this] { sendByMail(); }, this);
+    connect(d, &QObject::destroyed, m_view, [v = m_view] { v->setMarks({}); });
+    d->show();
+}
+
 void DocumentTab::sendByMail() {
+    // words that somebody thinks are hidden are the one thing that cannot be taken back after sending
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto leaks = m_doc->pageCount() <= 400 ? presend::leaks(*m_doc) : QVector<presend::Finding>();
+    QApplication::restoreOverrideCursor();
+    if (!leaks.isEmpty() || !m_view->redactionMarks().isEmpty()) {
+        QMessageBox box(QMessageBox::Warning, tr("Send by e-mail"), leaks.isEmpty() ? tr("There are places marked to be blacked out, and it was not done yet") : leaks.first().text, QMessageBox::NoButton, this);
+        auto* look = box.addButton(tr("Look at it first"), QMessageBox::AcceptRole);
+        auto* send = box.addButton(tr("Send anyway"), QMessageBox::DestructiveRole);
+        box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+        box.setDefaultButton(look);
+        box.exec();
+        if (box.clickedButton() == look) return checkBeforeSending();
+        if (box.clickedButton() != send) return;
+    }
     // what is on the screen is sent, unsaved changes too, under the document's own name
     const QByteArray bytes = m_doc->saveToBytes();
     if (bytes.isEmpty()) {

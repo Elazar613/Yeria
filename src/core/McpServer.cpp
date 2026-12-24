@@ -1,3 +1,4 @@
+#include "core/PreSend.h"
 #include "core/FormDetect.h"
 #include "core/TextEdit.h"
 #include "core/Translate.h"
@@ -258,6 +259,10 @@ QJsonArray McpServer::toolList() const {
                  "Typesets a text into a PDF: headings, **bold**, lists, | tables |, $formulas$, circuits and graphs, footnotes, columns, form fields, Hebrew. "
                  "Call it without `source` and `input` for the full description of the signs.",
                  {{"source", prop("string", "The text")}, {"input", prop("string", "Or: a text file with it (pictures are looked for beside it), or a PDF that was written in Yeria")}, {"output", output}, {"overwrite", overwrite}}, {}, false);
+    t << toolDef("pdf_check_before_sending", "Check before sending",
+                 "What should not leave the office: words under a black box that can still be copied, comments, empty form fields, files and names inside the PDF, "
+                 "empty or scanned pages, signatures that are not valid.",
+                 {{"path", path}, {"password", password}}, {"path"}, true);
     t << toolDef("pdf_outline", "Bookmarks", "List the bookmarks (table of contents) with page numbers.",
                  {{"path", path}, {"password", password}}, {"path"}, true);
     t << toolDef("pdf_list_annotations", "List annotations", "List comments/annotations per page.",
@@ -738,6 +743,13 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             if (!file.open(QIODevice::WriteOnly) || file.write(r.pdf) != r.pdf.size()) throw ToolError(QStringLiteral("cannot write %1").arg(out));
             file.close();
             return textResult(QStringLiteral("Saved %1 (%2 pages)\n%3").arg(out).arg(r.pages).arg(said));
+        }
+        if (name == "pdf_check_before_sending") {
+            auto d = openDoc(inPath());
+            const auto found = presend::check(*d, QFileInfo(inPath()).size());
+            QString out;
+            for (const auto& f : found) out += (f.serious ? QStringLiteral("! ") : QStringLiteral("- ")) + f.text + QLatin1Char('\n');
+            return textResult(out.isEmpty() ? QStringLiteral("Nothing was found.") : out);
         }
         if (name == "pdf_outline") {
             auto d = openDoc(inPath());

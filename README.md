@@ -30,6 +30,8 @@
 - **ייצוא**: לתמונות, לטקסט, ל-HTML, חילוץ תמונות וקבצים מצורפים.
 - **עוזר בינה מלאכותית מקומי** (Ollama): סיכום, הסבר ושאלות על המסמך — הכול על המחשב שלכם.
 - **כתיבת מסמך** מהמילה הראשונה: כותבים בצד אחד ורואים את העמודים בצד השני. כותרות ותוכן עניינים, טבלאות, הערות שוליים, טורים כמו בספר, ניקוד, נוסחאות, מעגלים וגרפים, ושדות למילוי. את ה-PDF שנשמר אפשר לפתוח שוב ולהמשיך לכתוב.
+- **חוזים**: סעיפים שממוספרים מאליהם, הפניות שמתעדכנות כשסעיף זז, ובדיקה שמוצאת מקומות שלא מולאו והגדרות שלא נעשה בהן שימוש. תיקונים שסומנו על ה-PDF נכנסים לטקסט בלחיצה.
+- **בדיקה לפני שליחה**: מילים מתחת לריבוע שחור שעדיין אפשר להעתיק, הערות שנשכחו, שדות ריקים, שמות וקבצים בתוך ה-PDF.
 - **שרת MCP**: עוזרי AI כמו Claude יכולים לעבוד עם קובצי PDF דרך יריעה, באופן מאובטח.
 
 ### התקנה ובנייה
@@ -47,6 +49,8 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 - **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
 - **Forms**: fill interactive forms, create new ones (text fields, check boxes, radio buttons, drop-down lists, list boxes), flatten.
 - **Write a document** from its first word: the text on one side, the pages on the other. Headings with a table of contents, lists, tables, footnotes, columns, pictures, formulas, circuits and logic gates, graphs, coloured boxes and form fields; vowel signs and Hebrew page numbers. The PDF is tagged for screen readers, carries its text inside, and can be opened and written on. AI programs can write documents this way too.
+- **Contracts**: clauses that number themselves, mentions of clauses that follow them, and a second reading that finds places not filled in, defined words that are never used and clauses that are not there. Corrections marked on the PDF come back into the text with one click.
+- **Check before sending**: words under a black box that can still be copied, forgotten comments, empty fields, names and files inside the PDF; each is shown on its page and mended with one click.
 - **Proof-reading**: replace, insert and delete text, comment on words, sticky notes, written the way Acrobat writes them so that typesetters see them there and the other way round; formatted comments, replies, a tick for what was done; a list sorted by place in the text, date, writer or kind.
 - **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.
 - **Pages**: rotate, delete, insert (blank / from file / from images), extract, drag-and-drop reorder, split, combine, crop, N-up, reverse.

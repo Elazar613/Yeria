@@ -280,6 +280,73 @@
     </message>
 </context>
 <context>
+    <name>PreSend</name>
+    <message>
+        <source>On page %1 there are words under a box, and anyone can copy them: "%2"</source>
+        <translation>На странице %1 под прямоугольником есть слова, и любой может их скопировать: "%2"</translation>
+    </message>
+    <message>
+        <source>Page %1 has places that were marked to be blacked out, and it was not done</source>
+        <translation>На странице %1 есть места, помеченные для закрашивания, но не закрашенные</translation>
+    </message>
+    <message>
+        <source>The signature of %1 is not valid: the document was changed</source>
+        <translation>Подпись %1 недействительна: документ был изменён</translation>
+    </message>
+    <message>
+        <source>Something was added to the document after it was signed</source>
+        <translation>В документ что-то добавили после подписи</translation>
+    </message>
+    <message>
+        <source>There is a comment on the pages</source>
+        <translation>На страницах есть примечание</translation>
+    </message>
+    <message>
+        <source>There are %1 comments on the pages</source>
+        <translation>Примечаний на страницах: %1</translation>
+    </message>
+    <message>
+        <source>One field was not filled in: %1</source>
+        <translation>Одно поле не заполнено: %1</translation>
+    </message>
+    <message>
+        <source>%1 fields were not filled in: %2</source>
+        <translation>Не заполнено полей: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>The word "draft" is written on page %1</source>
+        <translation>На странице %1 написано "черновик"</translation>
+    </message>
+    <message>
+        <source>Page %1 is empty</source>
+        <translation>Страница %1 пустая</translation>
+    </message>
+    <message>
+        <source>Empty pages: %1</source>
+        <translation>Пустые страницы: %1</translation>
+    </message>
+    <message>
+        <source>Scanned pages, whose words cannot be searched or read out: %1</source>
+        <translation>Сканированные страницы, где нельзя искать слова или читать их вслух: %1</translation>
+    </message>
+    <message>
+        <source>There are files inside the PDF: %1</source>
+        <translation>Внутри PDF есть файлы: %1</translation>
+    </message>
+    <message>
+        <source>The text that the document was written from is inside it, so that whoever gets it can go on writing it</source>
+        <translation>Внутри документа есть текст, из которого он написан, и получатель сможет писать его дальше</translation>
+    </message>
+    <message>
+        <source>The details of the file give a name: %1</source>
+        <translation>В свойствах файла указано имя: %1</translation>
+    </message>
+    <message>
+        <source>The file is %1 MB. Many mail boxes do not take more than 20</source>
+        <translation>Размер файла %1 МБ. Многие почтовые ящики не принимают больше 20</translation>
+    </message>
+</context>
+<context>
     <name>Proof</name>
     <message>
         <source>Highlight</source>
@@ -2608,6 +2675,22 @@ For example: names, ID numbers, phone numbers:</source>
         <translation> (подписан)</translation>
     </message>
     <message>
+        <source>Check before sending</source>
+        <translation>Проверка перед отправкой</translation>
+    </message>
+    <message>
+        <source>There are places marked to be blacked out, and it was not done yet</source>
+        <translation>Есть места, помеченные для закрашивания, но ещё не закрашенные</translation>
+    </message>
+    <message>
+        <source>Look at it first</source>
+        <translation>Сначала посмотреть</translation>
+    </message>
+    <message>
+        <source>Send anyway</source>
+        <translation>Всё равно отправить</translation>
+    </message>
+    <message>
         <source>Insert image</source>
         <translation>Вставка изображения</translation>
     </message>
@@ -4202,6 +4285,14 @@ Continue?</source>
         <translation>&amp;Печать...</translation>
     </message>
     <message>
+        <source>Check &amp;before sending...</source>
+        <translation>Проверить &amp;перед отправкой...</translation>
+    </message>
+    <message>
+        <source>Words under a black box, comments, empty fields, your name: what should not leave the office</source>
+        <translation>Слова под чёрным прямоугольником, примечания, пустые поля, ваше имя: то, что не должно выйти из офиса</translation>
+    </message>
+    <message>
         <source>P&amp;roperties...</source>
         <translation>Сво&amp;йства...</translation>
     </message>
@@ -4456,6 +4547,14 @@ Continue?</source>
     <message>
         <source>A letter, a report, a form or a book, from the first word</source>
         <translation>Письмо, отчёт, форма или книга, с первого слова</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>Проверка перед отправкой</translation>
+    </message>
+    <message>
+        <source>Hidden words, comments, empty fields and names</source>
+        <translation>Скрытые слова, примечания, пустые поля и имена</translation>
     </message>
     <message>
         <source>Clear list</source>
@@ -6599,6 +6698,85 @@ Open them now? After checking them, save them as usual.</source>
     </message>
 </context>
 <context>
+    <name>yeria::SendCheckDialog</name>
+    <message>
+        <source>Black out for good</source>
+        <translation>Закрасить по-настоящему</translation>
+    </message>
+    <message>
+        <source>Remove the comments</source>
+        <translation>Удалить примечания</translation>
+    </message>
+    <message>
+        <source>Take them out</source>
+        <translation>Убрать из файла</translation>
+    </message>
+    <message>
+        <source>Remove the name</source>
+        <translation>Удалить имя</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Recognize text...</source>
+        <translation>Распознать текст...</translation>
+    </message>
+    <message>
+        <source>Make it smaller...</source>
+        <translation>Уменьшить...</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>Проверка перед отправкой</translation>
+    </message>
+    <message>
+        <source>Send by e-mail...</source>
+        <translation>Отправить по почте...</translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation>Проверить ещё раз</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Nothing was found that should stop you from sending.</source>
+        <translation>Не найдено ничего, что мешало бы отправке.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) must be looked at before sending</source>
+        <translation>
+            <numerusform>Обязательно проверьте перед отправкой: %n</numerusform>
+            <numerusform>Обязательно проверьте перед отправкой: %n</numerusform>
+            <numerusform>Обязательно проверьте перед отправкой: %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thing(s) worth knowing before sending</source>
+        <translation>
+            <numerusform>Полезно знать перед отправкой: %n</numerusform>
+            <numerusform>Полезно знать перед отправкой: %n</numerusform>
+            <numerusform>Полезно знать перед отправкой: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Important</source>
+        <translation>Важно</translation>
+    </message>
+    <message>
+        <source>For your knowledge</source>
+        <translation>К сведению</translation>
+    </message>
+    <message>
+        <source>Show me</source>
+        <translation>Показать</translation>
+    </message>
+</context>
+<context>
     <name>yeria::ShortcutsDialog</name>
     <message>
         <source>Keyboard shortcuts</source>
@@ -7618,6 +7796,22 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, formulas, circuits and graphs. File &gt; Create &gt; Write a new document.</source>
         <translation>Письмо, отчёт, форма или книга, с первого слова: пишете с одной стороны и видите страницы с другой. С таблицами, сносками, формулами, схемами и графиками. Файл &gt; Создать &gt; Написать новый документ.</translation>
+    </message>
+    <message>
+        <source>Check before sending</source>
+        <translation>Проверка перед отправкой</translation>
+    </message>
+    <message>
+        <source>Words under a black box that can still be copied, comments that were left, empty fields, your name in the file: File &gt; Check before sending shows them, and mends them with one click.</source>
+        <translation>Слова под чёрным прямоугольником, которые всё ещё можно скопировать, забытые примечания, пустые поля, ваше имя в файле: Файл &gt; Проверить перед отправкой покажет их и исправит одним нажатием.</translation>
+    </message>
+    <message>
+        <source>Corrections go back into the text</source>
+        <translation>Правки возвращаются в текст</translation>
+    </message>
+    <message>
+        <source>Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose "Go on writing it", and accept them one by one.</source>
+        <translation>Кто-то отметил правки в PDF, который вы написали в Yeria? Откройте его, выберите "Продолжить писать" и принимайте их по одной.</translation>
     </message>
     <message>
         <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>
