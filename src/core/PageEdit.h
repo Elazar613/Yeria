@@ -36,9 +36,14 @@ struct PageChange {
         bool hasMatrix = false;
         QRectF box;        // PDF coordinates
     };
+    struct Letters {                  // of a text object that is taken off in part
+        QVector<bool> keep;           // in the order they are written
+        QVector<QPointF> at;          // where each begins (PDF coordinates)
+    };
     int page = 0;
     QVector<Object> before;           // the page's objects, in drawing order
     QSet<int> removed;                // indices in `before`
+    QMap<int, Letters> cut;           // among the removed: letters of them that stay
     QMap<int, QTransform> moved;      // the change, in page space
     QMap<int, QByteArray> marks;      // "/P <</MCID 3>> BDC", put around the object
     QMap<int, int> images;            // a picture with new pixels: its index among the objects now
@@ -61,6 +66,8 @@ public:
     // Takes an object off the page. (Always this way: an object that is destroyed at once may leave its
     // address to a new one, which would then be taken for it.)
     bool remove(FPDF_PAGEOBJECT o);
+    // Takes only some letters of a text off the page (see pagecontent::letterCounts: it must have as many)
+    bool cut(FPDF_PAGEOBJECT text, const PageChange::Letters& letters);
     void imageChanged(FPDF_PAGEOBJECT o) { m_images << o; }
     void mark(FPDF_PAGEOBJECT o, const QByteArray& tag, int mcid);  // mcid -1: none
     void dropSpelledText() { m_dropSpelled = true; }
@@ -75,6 +82,7 @@ private:
     QVector<PageChange::Object> m_before;
     QHash<FPDF_PAGEOBJECT, int> m_at;
     QHash<FPDF_PAGEOBJECT, QByteArray> m_marks;
+    QMap<int, PageChange::Letters> m_cut;
     QSet<FPDF_PAGEOBJECT> m_images;
     QImage m_picture;
     QVector<FPDF_PAGEOBJECT> m_gone;
@@ -89,6 +97,10 @@ enum class How { Exact, AsPdfium, Unchanged };
 // could not be followed is changed there to AsPdfium. Empty: failed.
 QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteArray& password, const QMap<int, PageChange>& changes,
                  QMap<int, How>* how);
+
+// How many letters each object of a page is written with (0: not text, or its writing is not known).
+// Empty: the page's content cannot be followed. `bytes`: the document as saved now.
+QVector<int> letterCounts(const QByteArray& bytes, const QByteArray& password, int page, FPDF_PAGE p);
 
 // Can the objects PDFium sees on every page be found in its content? (for tests) Returns the pages where not.
 QStringList unmatchedPages(PdfDocument& doc);

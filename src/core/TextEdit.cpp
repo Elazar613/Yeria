@@ -26,6 +26,7 @@
 #include <fpdf_transformpage.h>
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <cstdio>
 
@@ -91,12 +92,51 @@ QString reorder(const QString& s, bool rtlBase) {
         if (!runs.isEmpty() && runs.last().cls == c) runs.last().text += g;
         else runs.push_back({c, g});
     }
+    // Numbers are written left to right, but in Hebrew text the signs beside them belong to the Hebrew:
+    // "מספר 1: (4 נק')". (As in the Unicode rules: a number after a Latin word goes with that word.)
+    auto digits = [](const QString& t) {
+        return std::all_of(t.cbegin(), t.cend(), [](QChar c) { return c.direction() == QChar::DirEN || c.direction() == QChar::DirAN; });
+    };
+    auto onlyOf = [](const QString& t, const QString& set) { return std::all_of(t.cbegin(), t.cend(), [&](QChar c) { return set.contains(c); }); };
+    QVector<Run> split;
+    for (int i = 0; i < runs.size(); ++i) {
+        const bool numBefore = runs[i].cls == N && i > 0 && runs[i - 1].cls == L && digits(runs[i - 1].text.right(1));
+        const bool numAfter = runs[i].cls == N && i + 1 < runs.size() && runs[i + 1].cls == L && digits(runs[i + 1].text.left(1));
+        // 3.5  1,000  12:30  1/2/2026  10-20: one number
+        if (numBefore && numAfter && runs[i].text.size() == 1 && onlyOf(runs[i].text, QStringLiteral(".,:/-+"))) {
+            split.push_back({L, runs[i].text});
+            continue;
+        }
+        // 50%  $20: the sign is part of the number
+        static const QString units = QStringLiteral("%\u2030#$\u20AA\u20AC\u00A3\u00A5\u00B0");
+        QString t = runs[i].text;
+        int head = 0, tail = 0;
+        while (numBefore && head < t.size() && units.contains(t[head])) ++head;
+        while (numAfter && tail < t.size() - head && units.contains(t[t.size() - 1 - tail])) ++tail;
+        if (head) split.push_back({L, t.left(head)});
+        if (head + tail < t.size()) split.push_back({runs[i].cls, t.mid(head, t.size() - head - tail)});
+        if (tail) split.push_back({L, t.right(tail)});
+    }
+    runs = split;
+    QVector<Run> joined;
+    for (const Run& r : runs) {
+        if (!joined.isEmpty() && joined.last().cls == r.cls) joined.last().text += r.text;
+        else joined.push_back(r);
+    }
+    runs = joined;
     // neutrals take the direction of the strong text around them, else the base direction
     const Cls base = rtlBase ? R : L;
+    QVector<Cls> side(runs.size());  // what a run is for the signs beside it
+    Cls strong = base;
+    for (int i = 0; i < runs.size(); ++i) {
+        const bool letters = std::any_of(runs[i].text.cbegin(), runs[i].text.cend(), [](QChar c) { return c.isLetter(); });
+        if (runs[i].cls != N && letters) strong = runs[i].cls;
+        side[i] = runs[i].cls == L && !letters ? strong : runs[i].cls;
+    }
     for (int i = 0; i < runs.size(); ++i) {
         if (runs[i].cls != N) continue;
-        Cls before = i > 0 ? runs[i - 1].cls : base;
-        Cls after = i + 1 < runs.size() ? runs[i + 1].cls : base;
+        const Cls before = i > 0 ? side[i - 1] : base;
+        const Cls after = i + 1 < runs.size() ? side[i + 1] : base;
         runs[i].cls = before == after && before != N ? before : base;
     }
     QVector<Run> merged;
@@ -111,6 +151,28 @@ QString reorder(const QString& s, bool rtlBase) {
         for (const Run& r : merged) out += r.cls == R ? reversedRtl(r.text) : r.text;
     }
     return out;
+}
+
+QString turnBrackets(const QString& logical) {
+    static const QString open = QStringLiteral("([{<"), close = QStringLiteral(")]}>");
+    QString s = logical;
+    auto edge = [&](int i) { return i < 0 || i >= s.size() || !s[i].isLetterOrNumber(); };
+    for (int i = 0; i < s.size(); ++i) {
+        const int kind = int(close.indexOf(s[i]));
+        // ")4 נק'(": closes nothing, stands before a word - and its pair opens nothing, after a word
+        if (kind < 0 || !edge(i - 1) || edge(i + 1)) continue;
+        int depth = 0;
+        for (int k = i - 1; k >= 0 && depth <= 0; --k) depth += s[k] == open[kind] ? 1 : s[k] == close[kind] ? -1 : 0;
+        if (depth > 0) continue;  // it does close something
+        for (int k = i + 1; k < s.size() && s[k] != close[kind]; ++k)
+            if (s[k] == open[kind]) {
+                if (!edge(k + 1) || (edge(k - 1) && !s[k - 1].isPunct())) break;
+                s[i] = open[kind];
+                s[k] = close[kind];
+                break;
+            }
+    }
+    return s;
 }
 
 bool visualLineIsRtl(const QString& visual) {
@@ -141,8 +203,9 @@ QString objText(FPDF_PAGEOBJECT o, FPDF_TEXTPAGE tp) {
     if (n <= 2) return {};
     QVector<ushort> buf(int(n / 2) + 1);
     FPDFTextObj_GetText(o, tp, reinterpret_cast<FPDF_WCHAR*>(buf.data()), n);
-    return QString::fromUtf16(reinterpret_cast<const char16_t*>(buf.constData()))
-        .remove(QChar(0xFFFE))
+    QString s = QString::fromUtf16(reinterpret_cast<const char16_t*>(buf.constData()));
+    mendPairs(s);
+    return s.remove(QChar(0xFFFE))
         .remove(QChar(0x0002))
         .replace(QChar(0x00AD), QChar('-'));  // PDFium reports some hyphens as soft hyphens
 }
@@ -308,6 +371,7 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
     line.page = page;
     line.rtl = visualLineIsRtl(visual);
     line.text = reorder(visual, line.rtl).trimmed();
+    if (line.rtl) line.text = turnBrackets(line.text);
     line.viewRect = g.toView(pdfRect);
     line.baselineY = g.toView(QPointF(h.m.e, h.m.f)).y();
     line.fontSize = h.size;
@@ -517,6 +581,39 @@ bool simpleScript(const QString& s) {
     return true;
 }
 
+// The brackets as they are drawn. PDFium reports a bracket among Hebrew letters as its mirror image, so
+// they are read alone: every other letter is taken off the page first. By place (twentieths of a point).
+QHash<QPair<int, int>, QChar> drawnBrackets(FPDF_DOCUMENT d) {
+    QHash<QPair<int, int>, QChar> out;
+    FPDF_PAGE p = FPDF_LoadPage(d, 0);
+    if (!p) return out;
+    auto eachLetter = [p](const std::function<void(FPDF_PAGEOBJECT, QChar, double, double)>& fn) {
+        FPDF_TEXTPAGE tp = FPDFText_LoadPage(p);
+        const int n = tp ? FPDFText_CountChars(tp) : 0;
+        for (int i = 0; i < n; ++i) {
+            double x = 0, y = 0;
+            FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
+            if (o && FPDFText_IsGenerated(tp, i) != 1 && FPDFText_GetCharOrigin(tp, i, &x, &y)) fn(o, QChar(ushort(FPDFText_GetUnicode(tp, i))), x, y);
+        }
+        if (tp) FPDFText_ClosePage(tp);
+    };
+    QSet<FPDF_PAGEOBJECT> others;
+    bool any = false;
+    eachLetter([&](FPDF_PAGEOBJECT o, QChar c, double, double) {
+        if (c.hasMirrored()) any = true;
+        else others << o;
+    });
+    if (any) {
+        for (int i = FPDFPage_CountObjects(p) - 1; i >= 0; --i) {
+            FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
+            if (others.contains(o) && FPDFPage_RemoveObject(p, o)) FPDFPageObj_Destroy(o);
+        }
+        eachLetter([&](FPDF_PAGEOBJECT, QChar c, double x, double y) { out.insert({int(std::lround(x * 20)), int(std::lround(y * 20))}, c); });
+    }
+    FPDF_ClosePage(p);
+    return out;
+}
+
 // Typesets with Qt (bidi, shaping; only the letters used are embedded) into a scratch PDF and
 // puts the result on the page: as ordinary, editable text when `editable`, else as a drawing.
 // `remove` are the objects being replaced. The caller has taken the undo checkpoint.
@@ -531,6 +628,7 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
     if (!src) return false;
     const int scratch = FPDF_GetPageCount(core->doc);
     const bool imported = FPDF_ImportPages(core->doc, src, "1", scratch);
+    const auto brackets = editable ? drawnBrackets(src) : QHash<QPair<int, int>, QChar>();
     FPDF_CloseDocument(src);
     if (!imported) return false;
     FPDF_PAGE sp = FPDF_LoadPage(core->doc, scratch);
@@ -554,9 +652,10 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
         for (int i = 0; i < nc; ++i) {
             if (FPDFText_IsGenerated(stp, i) == 1) continue;
             FPDF_PAGEOBJECT o = FPDFText_GetTextObject(stp, i);
-            const QChar c(ushort(FPDFText_GetUnicode(stp, i)));
+            QChar c(ushort(FPDFText_GetUnicode(stp, i)));
             double x, y;  // the origin: spaces have no box
             if (!o || c.unicode() < 32 || !FPDFText_GetCharOrigin(stp, i, &x, &y)) continue;
+            if (c.hasMirrored()) c = brackets.value({int(std::lround(x * 20)), int(std::lround(y * 20))}, c);
             glyphs[o].push_back({x, QString(c)});
             baselines[o] = y;
             if (qEnvironmentVariableIsSet("YERIA_DEBUG_TEXTEDIT"))

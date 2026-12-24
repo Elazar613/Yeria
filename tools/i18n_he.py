@@ -1659,4 +1659,8 @@ HE = {
 "Part of this file is not protected by the signature: it may have been forged": "חלק מהקובץ הזה לא מוגן על ידי החתימה: ייתכן שהוא זויף",
 "This document was changed after it was signed. The signature does not cover the changes.": "המסמך הזה שונה אחרי שנחתם. החתימה לא חלה על השינויים.",
 "The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.": "המקומות המסומנים כוסו, אבל הקובץ הזה פגום וייתכן שנשארו בתוכו עותקים של הטקסט. לא לשלוח אותו. כדאי להדפיס אותו ל-PDF חדש ולשלוח את החדש.",
+"Editing touches only what you change": "העריכה נוגעת רק במה ששיניתם",
+"Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.": "שינוי של מילה משאיר את השרטוטים, הטבלאות והנוסחאות שלידה בדיוק כמו שהיו. מה שמקלידים בטפסים נשמר, והחיפוש מוצא גם מילים עם סוגריים, מספרים וגרשיים.",
+"Edit": "עריכה",
+"This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with \"Add text\".": "העמוד הזה בנוי בצורה לא רגילה: השינוי היה מקלקל חלקים אחרים בו, ולכן העמוד נשאר כמו שהיה. אפשר לכסות את המילים במחק ולכתוב מעליהן עם \"הוספת טקסט\".",
 }

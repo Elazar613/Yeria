@@ -197,7 +197,7 @@ QString AiAssistant::documentText(int maxChars) const {
     if (!m_doc) return {};
     QString out;
     for (int p = 0; p < m_doc->pageCount() && out.size() < maxChars; ++p)
-        out += QStringLiteral("[page %1]\n").arg(p + 1) + m_doc->pageText(p) + "\n";
+        out += QStringLiteral("[page %1]\n").arg(p + 1) + m_doc->readableText(p) + "\n";
     if (out.size() > maxChars) out = out.left(maxChars) + "\n[...]";
     return out;
 }

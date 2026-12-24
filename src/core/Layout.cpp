@@ -250,9 +250,18 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
             ++word;
             continue;
         }
-        const unsigned u = FPDFText_GetUnicode(tp, i);
+        unsigned u = FPDFText_GetUnicode(tp, i);
+        const int at = i;
+        if (u >= 0xD800 && u <= 0xDFFF && i + 1 < n) {  // half of a letter; the other half is next (in either order)
+            const unsigned v = FPDFText_GetUnicode(tp, i + 1);
+            const unsigned hi = u < 0xDC00 ? u : v, lo = u < 0xDC00 ? v : u;
+            if (hi >= 0xD800 && hi < 0xDC00 && lo >= 0xDC00 && lo <= 0xDFFF) {
+                u = 0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00);
+                ++i;
+            }
+        }
         if (u == 0 || u == 0xFFFD || u == 0xFFFE || u == 0xFFFF || u == '\r' || u == '\n' || u == ' ' || u == 0xA0 || u == '\t' ||
-            FPDFText_IsGenerated(tp, i) == 1) {
+            FPDFText_IsGenerated(tp, at) == 1) {
             ++word;  // a word ends here
             continue;
         }
@@ -264,11 +273,11 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         }
         FS_RECTF r;
         double ox = 0, oy = 0;
-        if (!FPDFText_GetLooseCharBox(tp, i, &r) || !FPDFText_GetCharOrigin(tp, i, &ox, &oy)) continue;
+        if (!FPDFText_GetLooseCharBox(tp, at, &r) || !FPDFText_GetCharOrigin(tp, at, &ox, &oy)) continue;
         {
             const double cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
             auto outside = [&](const QRectF& b) { return cx < b.left() - 2 || cx > b.right() + 2 || cy < b.top() - 2 || cy > b.bottom() + 2; };
-            const auto clip = clips.constFind(FPDFText_GetTextObject(tp, i));
+            const auto clip = clips.constFind(FPDFText_GetTextObject(tp, at));
             if ((!box.isEmpty() && outside(box)) || (clip != clips.constEnd() && outside(*clip))) {
                 ++word;
                 continue;
@@ -286,11 +295,11 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         // (some writers place glyphs through matrices that leave it at the line start)
         g.baseline = g.bottom + (g.top - g.bottom) * 0.22;
         Q_UNUSED(oy);
-        g.size = FPDFText_GetFontSize(tp, i);
+        g.size = FPDFText_GetFontSize(tp, at);
         // the reported size is before the text matrix: writers like Qt use size 1 with a scaled
         // matrix, or a large size with a small one
         FS_MATRIX m{};
-        if (FPDFText_GetMatrix(tp, i, &m)) {
+        if (FPDFText_GetMatrix(tp, at, &m)) {
             const double scale = std::sqrt(std::abs(double(m.a) * m.d - double(m.b) * m.c));
             if (scale > 0) g.size *= scale;
             if (std::abs(m.b) > 2 * std::abs(m.a)) g.turn = m.b > 0 ? 1 : -1;
@@ -298,9 +307,9 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         const double across = g.turn ? g.right - g.left : g.top - g.bottom;  // the box size across the line
         if (g.size > across * 3 || g.size < across * 0.3) g.size = across / 1.15;
         int flags = 0;
-        const unsigned long len = FPDFText_GetFontInfo(tp, i, name, sizeof name, &flags);
+        const unsigned long len = FPDFText_GetFontInfo(tp, at, name, sizeof name, &flags);
         const QString fontName = len > 1 ? QString::fromUtf8(name) : QString();
-        g.bold = FPDFText_GetFontWeight(tp, i) >= 600 || fontName.contains(QLatin1String("Bold"), Qt::CaseInsensitive) ||
+        g.bold = FPDFText_GetFontWeight(tp, at) >= 600 || fontName.contains(QLatin1String("Bold"), Qt::CaseInsensitive) ||
                  fontName.contains(QLatin1String("Black"), Qt::CaseInsensitive);
         g.italic = (flags & (1 << 6)) || fontName.contains(QLatin1String("Italic"), Qt::CaseInsensitive) ||
                    fontName.contains(QLatin1String("Oblique"), Qt::CaseInsensitive);
@@ -350,6 +359,7 @@ QVector<Line> sidewaysLines(QVector<Glyph> gs, const PageGeom& geom) {
         Line l;
         l.rtl = textedit::visualLineIsRtl(visual);
         l.text = textedit::visualToLogical(visual, l.rtl).simplified();
+            if (l.rtl) l.text = textedit::turnBrackets(l.text);
         if (l.text.isEmpty()) continue;
         l.rect = geom.toView(pdf);
         l.baseline = l.rect.top() + sizeSum / col.size();
@@ -359,6 +369,14 @@ QVector<Line> sidewaysLines(QVector<Glyph> gs, const PageGeom& geom) {
         lines.push_back(l);
     }
     return lines;
+}
+
+// (whichever way their brackets are turned)
+bool sameWord(const QString& a, const QString& b) {
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); ++i)
+        if (a[i] != b[i] && !(a[i].hasMirrored() && a[i].mirroredChar() == b[i])) return false;
+    return true;
 }
 
 // Glyphs on one baseline, left to right, split where a wide gap separates columns.
@@ -470,6 +488,7 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             Line l;
             l.rtl = textedit::visualLineIsRtl(visual);
             l.text = textedit::visualToLogical(visual, l.rtl).simplified();
+            if (l.rtl) l.text = textedit::turnBrackets(l.text);
             if (l.text.isEmpty()) continue;
             if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT"))
                 fprintf(stderr, "line: rtl=%d visual=[%s] text=[%s]\n", int(l.rtl), visual.toUtf8().constData(), l.text.toUtf8().constData());
@@ -492,7 +511,7 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                 int found = -1;
                 for (int n = 0; n < vwords.size() && found < 0; ++n) {
                     const int idx = l.rtl ? vwords.size() - 1 - n : n;
-                    if (!usedWord[idx] && vlogical[idx] == w) found = idx;
+                    if (!usedWord[idx] && sameWord(vlogical[idx], w)) found = idx;
                 }
                 if (found >= 0) usedWord[found] = true;
                 l.words.push_back({w, found >= 0 ? geom.toView(vwords[found].second) : l.rect});

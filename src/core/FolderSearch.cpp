@@ -124,6 +124,10 @@ FileResult searchFile(const QString& path, const QString& query, const Options& 
                             done = true;
                         }
                     }
+                    if (!done && h.charIndex < 0) {
+                        if (!h.line.isEmpty()) r.hits.push_back(makeHit(h.line, 0, int(std::min(h.line.size(), query.size())), p));
+                        continue;
+                    }
                     if (!done)
                         r.hits.push_back(makeHit(text, std::clamp(h.charIndex, 0, int(text.size())), std::min(h.charCount, int(text.size()) - h.charIndex), p));
                 }

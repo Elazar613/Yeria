@@ -135,6 +135,9 @@ inline QString visualToLogical(const QString& visual, bool rtlBase) { return reo
 inline QString logicalToVisual(const QString& logical, bool rtlBase) { return reorder(logical, rtlBase); }
 // A visual line reads right to left when its right-most strong character is right-to-left.
 bool visualLineIsRtl(const QString& visual);
+// PDFium reports some brackets of a Hebrew line as their mirror images: turns a pair that is plainly the
+// wrong way round, ")4 נק'(".
+QString turnBrackets(const QString& logical);
 
 }  // namespace textedit
 }  // namespace yeria

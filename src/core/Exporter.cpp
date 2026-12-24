@@ -62,7 +62,7 @@ bool exportText(const PdfDocument& doc, const QString& path, const QList<int>& p
     all.append("\xEF\xBB\xBF");  // BOM helps Notepad with Hebrew/Russian
     for (int i = 0; i < pages.size(); ++i) {
         if (i) all.append("\r\n\f\r\n");
-        QString t = doc.pageText(pages[i]);
+        QString t = doc.readableText(pages[i]);
         t.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace('\n', QStringLiteral("\r\n"));
         all.append(t.toUtf8());
     }
@@ -80,7 +80,7 @@ bool exportHtml(const PdfDocument& doc, const QString& path) {
                            "</style></head><body>\n").arg(doc.displayName().toHtmlEscaped());
     for (int i = 0; i < doc.pageCount(); ++i) {
         html += QStringLiteral("<section id=\"page-%1\"><h2>%1</h2>\n").arg(i + 1);
-        for (const QString& para : doc.pageText(i).split(QRegularExpression(QStringLiteral("\\r?\\n\\s*\\r?\\n"))))
+        for (const QString& para : doc.readableText(i).split(QRegularExpression(QStringLiteral("\\r?\\n\\s*\\r?\\n"))))
             if (!para.trimmed().isEmpty()) html += QStringLiteral("<p dir=\"auto\">%1</p>\n").arg(para.toHtmlEscaped());
         html += QStringLiteral("</section>\n");
     }

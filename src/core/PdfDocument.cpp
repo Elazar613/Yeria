@@ -1,6 +1,7 @@
 #include "core/PdfDocument.h"
 
 #include "core/PageEdit.h"
+#include "core/QpdfTools.h"
 #include "core/Layout.h"
 
 #include "core/Pdfium.h"
@@ -10,6 +11,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QTimer>
 
@@ -299,6 +301,7 @@ bool PdfDocument::load(const QByteArray& data, const QByteArray& password, OpenS
     };
     m_core = core;
     m_password = password;
+    m_turnBrackets.clear();
     if (status) *status = OpenStatus::Ok;
     return true;
 }
@@ -329,6 +332,10 @@ std::unique_ptr<PdfDocument> PdfDocument::createEmpty() {
     d->m_core = std::make_shared<PdfCore>();
     d->m_core->doc = FPDF_CreateNewDocument();
     return d;
+}
+
+static bool hasRtl(const QString& s) {
+    return std::any_of(s.cbegin(), s.cend(), [](QChar c) { return c.direction() == QChar::DirR || c.direction() == QChar::DirAL; });
 }
 
 PdfDocument::PdfDocument() = default;
@@ -557,6 +564,67 @@ QString PdfDocument::textRange(int page, int start, int count) const {
     return fromUtf16Buffer(buf);
 }
 
+
+// lines one under the other; pieces of one row beside each other
+static QString joinLines(const QVector<layout::Line>& lines) {
+    QString out;
+    for (int i = 0; i < lines.size(); ++i) {
+        if (i > 0) out += std::abs(lines[i].baseline - lines[i - 1].baseline) < 0.3 * lines[i].size ? QStringLiteral("   ") : QStringLiteral("\n");
+        out += lines[i].text;
+    }
+    return out;
+}
+
+QString PdfDocument::readableText(int page) const {
+    const QString raw = pageText(page);
+    if (!hasRtl(raw)) return raw;
+    const QString read = joinLines(layout::pageLines(*const_cast<PdfDocument*>(this), page));
+    return read.trimmed().isEmpty() ? raw : read;
+}
+
+QString PdfDocument::readableRange(int page, int start, int count) const {
+    const QString raw = textRange(page, start, count);
+    if (!hasRtl(raw) || raw.simplified().size() < 2) return raw;
+    const QVector<QRectF> marked = textRects(page, start, count);
+    QVector<layout::Line> lines;
+    int letters = 0;
+    for (layout::Line l : layout::pageLines(*const_cast<PdfDocument*>(this), page)) {
+        QStringList words;
+        for (const layout::WordBox& w : std::as_const(l.words)) {
+            double covered = 0;
+            for (const QRectF& m : marked) {
+                const QRectF x = m & w.rect;
+                if (!x.isEmpty() && x.height() > 0.4 * std::min(m.height(), w.rect.height())) covered += x.width();
+            }
+            if (covered > 0.5 * w.rect.width()) words << w.text;
+        }
+        if (words.isEmpty()) continue;
+        l.text = words.join(' ');
+        letters += int(l.text.size());
+        lines << l;
+    }
+    // a part of a word, or text that is not in lines: as it is
+    const int all = int(raw.simplified().size());
+    return std::abs(letters - all) > std::max(2, all / 5) ? raw : joinLines(lines);
+}
+
+// A text for comparing: the letters as they look alike (one kind of quotes and hyphens, plain letters
+// for mathematical ones, a single space)
+static QString alike(const QString& s, bool matchCase) {
+    QString o;
+    for (QChar c : s.normalized(QString::NormalizationForm_KC)) {
+        const ushort u = c.unicode();
+        if (u == 0x05F3 || u == 0x2018 || u == 0x2019 || u == 0x00B4 || u == 0x2032 || u == '`') c = '\'';
+        else if (u == 0x05F4 || u == 0x201C || u == 0x201D || u == 0x201E || u == 0x2033) c = '"';
+        else if ((u >= 0x2010 && u <= 0x2015) || u == 0x05BE || u == 0x00AD || u == 0x2212) c = '-';
+        else if ((u >= 0x200B && u <= 0x200F) || (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069) || u == 0xFEFF) continue;
+        if (c.isSpace()) {
+            if (!o.isEmpty() && !o.endsWith(' ')) o += ' ';
+        } else o += matchCase ? c : c.toCaseFolded();
+    }
+    return o;
+}
+
 QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, bool wholeWord, int onlyPage) const {
     YERIA_PDFIUM_LOCK;
     QVector<SearchHit> hits;
@@ -580,6 +648,16 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
             forms << win << macForm;
         }
     }
+    // what has more than letters is also looked for in the lines as they are read (below); its runs of
+    // letters and of digits say quickly which pages may have it
+    QString wanted = alike(query, matchCase);
+    QStringList parts;
+    if (std::any_of(wanted.cbegin(), wanted.cend(), [](QChar c) { return !c.isLetter(); })) {
+        static const QRegularExpression run(QStringLiteral("\\p{L}+|\\p{N}"));
+        for (auto it = run.globalMatch(wanted); it.hasNext();) parts << it.next().captured();
+        wanted.remove(' ');
+        if (wanted.isEmpty()) parts.clear();
+    }
     int first = onlyPage >= 0 ? onlyPage : 0;
     int last = onlyPage >= 0 ? onlyPage : pageCount() - 1;
     for (int p = first; p <= last; ++p) {
@@ -600,6 +678,41 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
                 if (hits.size() > 100000) break;
             }
             if (sh) FPDFText_FindClose(sh);
+        }
+        // the same words as they are read: "A=0", "(4 נק')" and "R1" can be kept in the file in another order,
+        // with other quotes or hyphens, or in mathematical letters
+        if (const QString raw = parts.isEmpty() ? QString() : textRange(p, 0, FPDFText_CountChars(tp));
+            !raw.isEmpty() && (hits.isEmpty() || hits.back().page != p || hasRtl(raw))) {
+            const QString page = alike(raw, matchCase);
+            const bool may = std::all_of(parts.cbegin(), parts.cend(), [&](const QString& x) { return page.contains(x); });
+            for (const layout::Line& l : may ? layout::pageLines(*const_cast<PdfDocument*>(this), p) : QVector<layout::Line>()) {
+                QString line;  // without spaces: where they are differs between files
+                QVector<int> wordAt;
+                for (int w = 0; w < l.words.size(); ++w) {
+                    QString t = alike(l.words[w].text, matchCase);
+                    t.remove(' ');
+                    line += t;
+                    for (int k = 0; k < t.size(); ++k) wordAt << w;
+                }
+                for (qsizetype at = line.indexOf(wanted); at >= 0; at = line.indexOf(wanted, at + 1)) {
+                    const qsizetype end = at + wanted.size() - 1;
+                    const int from = wordAt[int(at)], to = wordAt[int(end)];
+                    const bool startsWord = at == 0 || wordAt[int(at) - 1] != from || !line[at - 1].isLetterOrNumber() || !wanted[0].isLetterOrNumber();
+                    const bool endsWord = end + 1 == line.size() || wordAt[int(end) + 1] != to || !line[end + 1].isLetterOrNumber() || !wanted.back().isLetterOrNumber();
+                    if ((wholeWord || from != to) && !(startsWord && endsWord)) continue;
+                    if ((from != to) && !query.contains(' ') && std::all_of(query.cbegin(), query.cend(), [](QChar c) { return c.isLetter(); })) continue;
+                    SearchHit h;
+                    h.page = p;
+                    h.charIndex = -1;
+                    h.line = l.text;
+                    for (int w = from; w <= to; ++w) h.rects << l.words[w].rect;
+                    const QRectF box = h.rects.first();
+                    const bool known = std::any_of(hits.cbegin(), hits.cend(), [&](const SearchHit& o) {
+                        return o.page == p && std::any_of(o.rects.cbegin(), o.rects.cend(), [&](const QRectF& x) { return x.adjusted(0.5, 0.5, -0.5, -0.5).intersects(box); });
+                    });
+                    if (!known) hits.push_back(std::move(h));
+                }
+            }
         }
         // the words of text boxes, notes and comments are found too (they are not page text)
         for (const AnnotInfo& a : annotations(p)) {
@@ -681,6 +794,15 @@ bool PdfDocument::formChar(int page, uint ch, int mods) {
         m_formTyping = true;
     }
     if (!m_core->form) return false;
+    {
+        int at = -1;
+        FPDF_ANNOTATION a = nullptr;
+        FORM_GetFocusedAnnot(m_core->form, &at, &a);
+        const QPair<int, int> field{at, a && at >= 0 ? FPDFPage_GetAnnotIndex(m_core->page(at), a) : -1};
+        if (a) FPDFPage_CloseAnnot(a);
+        if (m_typed != field && m_typed.first >= 0) noteTyped(m_typed.first, m_typed.second);
+        m_typed = field;
+    }
     return FORM_OnChar(m_core->form, m_core->page(page), int(ch), mods);
 }
 
@@ -751,6 +873,30 @@ void PdfDocument::formKillFocus() {
     m_formTyping = false;
     YERIA_PDFIUM_LOCK;
     if (m_core->form) FORM_ForceToKillFocus(m_core->form);
+    showTurnedBrackets();
+}
+
+// A field that was filled in: does it have Hebrew (or Arabic) with brackets?
+void PdfDocument::noteTyped(int page, int annotIndex) {
+    FPDF_PAGE p = m_core->page(page);
+    FPDF_ANNOTATION a = p && annotIndex >= 0 ? FPDFPage_GetAnnot(p, annotIndex) : nullptr;
+    if (!a) return;
+    const QString v = readWideString([&](unsigned short* b, unsigned long n) { return FPDFAnnot_GetFormFieldValue(m_core->form, a, reinterpret_cast<FPDF_WCHAR*>(b), n); });
+    FPDFPage_CloseAnnot(a);
+    static const QString brackets = QStringLiteral("()[]{}<>");
+    if (hasRtl(v) && std::any_of(v.cbegin(), v.cend(), [](QChar c) { return brackets.contains(c); })) m_turnBrackets.insert({page, annotIndex});
+    else m_turnBrackets.remove({page, annotIndex});
+}
+
+// The fields that were left are drawn anew with their brackets the right way (once nobody types in a form)
+void PdfDocument::showTurnedBrackets() {
+    if (m_typed.first >= 0) noteTyped(m_typed.first, m_typed.second);
+    m_typed = {-1, -1};
+    if (m_turnBrackets.isEmpty() || FPDF_GetSignatureCount(m_core->doc) > 0) return;
+    QSet<int> pages;
+    for (const auto& f : std::as_const(m_turnBrackets)) pages << f.first;
+    if (reloadQuietly(rawBytes()))
+        for (int p : pages) emit pageChanged(p);
 }
 
 QVector<FormFieldInfo> PdfDocument::formFields() const {
@@ -815,6 +961,7 @@ bool PdfDocument::setFormFieldValue(int page, int annotIndex, const QString& val
         FORM_SelectAllText(fh, p);
         FORM_ReplaceSelection(fh, p, wide(value));
         FORM_ForceToKillFocus(fh);
+        noteTyped(page, annotIndex);
         ok = true;
     }
     FPDFPage_CloseAnnot(a);
@@ -1470,7 +1617,14 @@ QByteArray PdfDocument::bytesWhileTyping() {
 
 QByteArray PdfDocument::rawBytes(bool removeSecurity) const {
     YERIA_PDFIUM_LOCK;
-    if (m_core->form && !m_keepFocus) FORM_ForceToKillFocus(m_core->form);
+    if (m_core->form && !m_keepFocus) {
+        FORM_ForceToKillFocus(m_core->form);
+        if (m_typed.first >= 0) {
+            auto* self = const_cast<PdfDocument*>(this);
+            self->noteTyped(m_typed.first, m_typed.second);
+            self->m_typed = {-1, -1};
+        }
+    }
     QByteArray out;
     ByteWriter w;
     w.version = 1;
@@ -1481,6 +1635,10 @@ QByteArray PdfDocument::rawBytes(bool removeSecurity) const {
     FPDF_DWORD flags = FPDF_GetSignatureCount(m_core->doc) > 0 ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL;
     if (removeSecurity) flags = FPDF_REMOVE_SECURITY;
     if (!FPDF_SaveAsCopy(m_core->doc, &w, flags)) return {};
+    if (!m_turnBrackets.isEmpty() && flags == FPDF_NO_INCREMENTAL) {
+        const auto r = qpdftools::turnFieldBrackets(out, m_password, m_turnBrackets);
+        if (r.ok()) out = r.data;
+    }
     return out;
 }
 

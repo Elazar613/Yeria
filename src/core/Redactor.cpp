@@ -7,6 +7,7 @@
 
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QHash>
 #include <QImageWriter>
 #include <QPainter>
 #include <QSet>
@@ -16,6 +17,8 @@
 #include <fpdf_edit.h>
 #include <fpdf_text.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace yeria {
@@ -93,8 +96,60 @@ void maskImage(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT obj, const QTrans
     FPDFBitmap_Destroy(out);
 }
 
+// The letters of each text on the page, in the order they are written along its line; `keep` is false for
+// those under a mark. Texts whose letters do not match what is written in the file are left out.
+QHash<FPDF_PAGEOBJECT, PageChange::Letters> lettersUnder(FPDF_PAGE page, const QVector<QRectF>& marks, const QVector<int>& written) {
+    struct Letter {
+        double along;
+        QPointF at;
+        bool keep;
+        bool half;  // of a letter written with two code units
+    };
+    QHash<FPDF_PAGEOBJECT, QVector<Letter>> all;
+    QHash<FPDF_PAGEOBJECT, int> index;
+    for (int i = 0; i < FPDFPage_CountObjects(page); ++i) index.insert(FPDFPage_GetObject(page, i), i);
+    FPDF_TEXTPAGE tp = FPDFText_LoadPage(page);
+    for (int i = 0, n = tp ? FPDFText_CountChars(tp) : 0; i < n; ++i) {
+        FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
+        if (!o || !index.contains(o) || FPDFText_IsGenerated(tp, i) == 1) continue;
+        double x = 0, y = 0;
+        FS_RECTF b{};
+        if (!FPDFText_GetCharOrigin(tp, i, &x, &y) || !FPDFText_GetLooseCharBox(tp, i, &b)) continue;
+        const QRectF box = QRectF(QPointF(b.left, b.bottom), QPointF(b.right, b.top)).normalized();
+        double under = 0;
+        for (const QRectF& m : marks) {
+            const QRectF c = box & m;
+            // (a mark that only brushes the line above or below does not mean it)
+            if (!c.isEmpty() && c.height() > 0.25 * box.height()) under = std::max(under, c.width());
+        }
+        const QTransform m = matrixOf(o);
+        const double len = std::max(1e-9, std::hypot(m.m11(), m.m12()));
+        const unsigned u = FPDFText_GetUnicode(tp, i);
+        all[o] << Letter{(x * m.m11() + y * m.m12()) / len, QPointF(x, y), under <= 0.25 * box.width() || box.width() <= 0, u >= 0xD800 && u <= 0xDFFF};
+    }
+    if (tp) FPDFText_ClosePage(tp);
+    QHash<FPDF_PAGEOBJECT, PageChange::Letters> out;
+    for (auto it = all.begin(); it != all.end(); ++it) {
+        QVector<Letter>& v = it.value();
+        std::stable_sort(v.begin(), v.end(), [](const Letter& a, const Letter& b) { return a.along < b.along; });
+        PageChange::Letters l;
+        for (int i = 0; i < v.size(); ++i) {
+            if (i > 0 && v[i].half && v[i - 1].half && std::abs(v[i].along - v[i - 1].along) < 0.01) {
+                l.keep.last() = l.keep.last() && v[i].keep;
+                v[i].half = false;
+                continue;
+            }
+            l.keep << v[i].keep;
+            l.at << v[i].at;
+        }
+        const int k = index.value(it.key());
+        if (k < written.size() && written[k] == l.keep.size()) out.insert(it.key(), l);
+    }
+    return out;
+}
+
 void processObjects(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& parent, const QVector<QRectF>& marks,
-                    const QColor& fill, RedactionResult& res) {
+                    const QColor& fill, RedactionResult& res, const QHash<FPDF_PAGEOBJECT, PageChange::Letters>& letters) {
     int n = form ? FPDFFormObj_CountObjects(form) : FPDFPage_CountObjects(page);
     for (int i = n - 1; i >= 0; --i) {
         FPDF_PAGEOBJECT o = form ? FPDFFormObj_GetObject(form, (unsigned long)i) : FPDFPage_GetObject(page, i);
@@ -105,6 +160,15 @@ void processObjects(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT form, const 
         bool remove = false;
         switch (type) {
         case FPDF_PAGEOBJ_TEXT:
+            // only the letters under the marks, when they can be told apart
+            if (const auto l = letters.constFind(o); !form && l != letters.cend()) {
+                if (!l->keep.contains(false)) break;  // the mark only comes near it
+                if (l->keep.contains(true)) {
+                    edit.cut(o, *l);
+                    ++res.removedText;
+                    break;
+                }
+            }
             remove = true;
             ++res.removedText;
             break;
@@ -141,11 +205,11 @@ void processObjects(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT form, const 
 // True when content inside a form XObject lies under a mark, or when a text
 // object under a mark is much larger than the mark (removing the whole object
 // would delete unrelated text). Such pages are redacted by rasterizing.
-bool formUnderMarks(FPDF_PAGE page, const QVector<QRectF>& marks) {
+bool formUnderMarks(FPDF_PAGE page, const QVector<QRectF>& marks, const QHash<FPDF_PAGEOBJECT, PageChange::Letters>& letters) {
     const int n = FPDFPage_CountObjects(page);
     for (int i = 0; i < n; ++i) {
         FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
-        if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT) continue;
+        if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT || letters.contains(o)) continue;
         QRectF b = boundsOf(o, QTransform());
         if (b.isNull() || !intersectsAny(b, marks)) continue;
         double covered = 0;
@@ -197,6 +261,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
     QSet<int> flattened;
     doc.checkpoint(QCoreApplication::translate("Redactor", "Apply redactions"));
     {
+        const QByteArray now = doc.saveToBytes();
         YERIA_PDFIUM_LOCK;
         for (auto it = marks.cbegin(); it != marks.cend(); ++it) {
             const int pg = it.key();
@@ -213,8 +278,9 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
             for (const QRectF& v : it.value()) pdfMarks << g.toPdf(v);
 
             removed.insert(pg, textUnder(page, pdfMarks));
+            const auto letters = lettersUnder(page, pdfMarks, pagecontent::letterCounts(now, doc.password(), pg, page));
 
-            if (mode == RedactMode::Rasterize || formUnderMarks(page, pdfMarks)) {
+            if (mode == RedactMode::Rasterize || formUnderMarks(page, pdfMarks, letters)) {
                 flattened << pg;
                 const double scale = 200.0 / 72.0;
                 QImage img = core->render(pg, scale, true, true);
@@ -263,7 +329,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
                 FPDFPage_InsertObject(page, imgObj);
                 ++res.rasterizedPages;
             } else {
-                processObjects(edit, page, nullptr, QTransform(), pdfMarks, fill, res);
+                processObjects(edit, page, nullptr, QTransform(), pdfMarks, fill, res, letters);
                 // annotations under the marks
                 for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0; --i) {
                     FPDF_ANNOTATION a = FPDFPage_GetAnnot(page, i);

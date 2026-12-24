@@ -40,6 +40,9 @@ static QList<Version> releases() {
              {"folder-open", WhatsNewDialog::tr("Word and Excel files open right away"),
               WhatsNewDialog::tr("\"Open\" now shows Word, Excel and PowerPoint files and pictures too, not only PDF files.")},
              {"keyboard", WhatsNewDialog::tr("Keyboard shortcuts of your own"), WhatsNewDialog::tr("Choose the keys that are comfortable for you: Edit > Keyboard shortcuts.")},
+             {"file-pencil", WhatsNewDialog::tr("Editing touches only what you change"),
+              WhatsNewDialog::tr("Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, "
+                                 "and Hebrew words with brackets, numbers and quotes are found.")},
              {"palette", WhatsNewDialog::tr("Themes"), WhatsNewDialog::tr("Classic, office, notebook, wooden desk and more, each light, dark or soft: View > Theme.")},
              {"download", WhatsNewDialog::tr("Yeria tells you about updates"),
               WhatsNewDialog::tr("When a new version comes out, a button appears at the top of the window. Nothing is installed without you.")},
@@ -168,7 +171,7 @@ bool showUpdate(QWidget* parent, const Updater::Release& r) {
     row->addStretch(1);
     row->addWidget(later);
     row->addWidget(get);
-    for (QPushButton* b : {skip, later, get}) b->setMinimumSize(b->sizeHint().width() + 24, 36);
+    for (QPushButton* b : {skip, later, get}) b->setMinimumSize(b->sizeHint().width() + 48, 38);
     lay->addLayout(row);
     QObject::connect(skip, &QPushButton::clicked, &d, [&d] { d.done(2); });
     QObject::connect(later, &QPushButton::clicked, &d, &QDialog::reject);

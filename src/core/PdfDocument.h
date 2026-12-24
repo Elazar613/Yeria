@@ -4,6 +4,7 @@
 #include <QColor>
 #include <QHash>
 #include <QMap>
+#include <QSet>
 #include <QImage>
 #include <QObject>
 #include <QPointF>
@@ -50,6 +51,7 @@ struct SearchHit {
     int charIndex = 0;
     int charCount = 0;
     QVector<QRectF> rects;  // view coordinates
+    QString line;           // found in the line as it is read (charIndex -1): that line
 };
 
 struct AnnotInfo {
@@ -166,7 +168,11 @@ public:
     QImage render(int page, double scale, bool annots = true) const;
 
     // ---- text
-    QString pageText(int page) const;
+    QString pageText(int page) const;  // as PDFium orders it (its indices are those of charIndexAt, textRange ...)
+    // The text as a person reads it: in a Hebrew or Arabic line PDFium puts brackets, colons and numbers
+    // on the wrong side. For copying, exporting and AI. `readableRange`: the words of a selection.
+    QString readableText(int page) const;
+    QString readableRange(int page, int start, int count) const;
     int charCount(int page) const;
     int charIndexAt(int page, QPointF viewPos, double tolerance = 4.0) const;
     QVector<QRectF> textRects(int page, int start, int count) const;
@@ -312,6 +318,10 @@ private:
     QString m_author;
     bool m_modified = false;
     bool m_keepFocus = false;
+    QSet<QPair<int, int>> m_turnBrackets;  // form fields with Hebrew and brackets, as PDFium drew them
+    void noteTyped(int page, int annotIndex);
+    void showTurnedBrackets();
+    QPair<int, int> m_typed{-1, -1};       // the field being typed in: page, annotation
     bool m_formTyping = false;  // an undo step was taken for the typing in the focused field
     int m_formRtl = -1;         // the fields are read right to left (-1: not known yet)
     int m_undoGroup = 0;

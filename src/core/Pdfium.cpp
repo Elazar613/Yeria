@@ -33,7 +33,21 @@ void shutdownPdfium() {
 QString fromUtf16Buffer(const QVector<unsigned short>& buf) {
     int n = 0;
     while (n < buf.size() && buf[n] != 0) ++n;
-    return QString::fromUtf16(reinterpret_cast<const char16_t*>(buf.constData()), n);
+    QString s = QString::fromUtf16(reinterpret_cast<const char16_t*>(buf.constData()), n);
+    mendPairs(s);
+    return s;
+}
+
+void mendPairs(QString& s) {
+    for (int i = 0; i + 1 < s.size(); ++i) {
+        if (s[i].isHighSurrogate() && s[i + 1].isLowSurrogate()) ++i;
+        else if (s[i].isLowSurrogate() && s[i + 1].isHighSurrogate()) {
+            const QChar c = s[i];
+            s[i] = s[i + 1];
+            s[i + 1] = c;
+            ++i;
+        }
+    }
 }
 
 QString lastErrorString() {

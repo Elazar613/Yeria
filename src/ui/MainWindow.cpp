@@ -71,6 +71,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QShortcut>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -371,6 +372,7 @@ void MainWindow::createToolBar() {
     tb->addSeparator();
     tb->addAction(m_toolActions[int(PdfView::Tool::Hand)]);
     tb->addAction(m_toolActions[int(PdfView::Tool::Select)]);
+    tb->addAction(m_toolActions[int(PdfView::Tool::EditText)]);
     tb->addSeparator();
 
     QAction* zoomOut = hintOnly(act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut), "view.zoomOut");
@@ -630,11 +632,13 @@ void MainWindow::createMenus() {
     onTab(props, [](DocumentTab* t) { t->properties(); });
     file->addAction(props);
     file->addSeparator();
-    QAction* closeAct = act("x", tr("&Close"), QKeySequence::Close);
+    QAction* closeAct = act("x", tr("&Close"), QKeySequence(Qt::CTRL | Qt::Key_W));
     connect(closeAct, &QAction::triggered, this, [this] {
         if (m_tabs->currentIndex() >= 0) closeTab(m_tabs->currentIndex());
     });
     m_docActions << closeAct;
+    auto* alsoClose = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F4), this);  // (Windows' own keys for it)
+    connect(alsoClose, &QShortcut::activated, closeAct, &QAction::trigger);
     file->addAction(closeAct);
     QAction* quit = act({}, tr("E&xit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(quit, &QAction::triggered, this, &QWidget::close);

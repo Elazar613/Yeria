@@ -57,6 +57,10 @@ Result setInfo(const QByteArray& in, const QByteArray& password, const QMap<QStr
 Result sanitize(const QByteArray& in, const QByteArray& password, const SanitizeOptions& opt, int* removedCount = nullptr);
 Result repair(const QByteArray& in, const QByteArray& password);
 
+// PDFium draws the brackets of Hebrew typed in a form field as they are written, not as they are read:
+// ")דני(". Turns them round in how these fields are drawn. `fields`: page, index among its annotations.
+Result turnFieldBrackets(const QByteArray& in, const QByteArray& password, const QSet<QPair<int, int>>& fields);
+
 // After content was removed from pages: removes its copies elsewhere in the file (bookmarks, tags, document
 // details, comments that were under the marks, form values, small page pictures, private data of other
 // programs), and writes only what is still used. `removed`: page -> the words that were there;

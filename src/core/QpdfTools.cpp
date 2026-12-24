@@ -663,6 +663,67 @@ Result sanitize(const QByteArray& in, const QByteArray& password, const Sanitize
     return res;
 }
 
+Result turnFieldBrackets(const QByteArray& in, const QByteArray& password, const QSet<QPair<int, int>>& fields) {
+    return guarded([&](Result& r) {
+        auto pdf = openPdf(in, password);
+        const auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        class Words : public QPDFObjectHandle::ParserCallbacks {
+        public:
+            struct T {
+                QPDFObjectHandle o;
+                size_t at, len;
+            };
+            std::vector<T> t;
+            void handleObject(QPDFObjectHandle o, size_t at, size_t len) override { t.push_back({o, at, len}); }
+            void handleEOF() override {}
+        };
+        for (const auto& [page, index] : fields) {
+            if (page < 0 || page >= int(pages.size())) continue;
+            QPDFObjectHandle annots = pages[size_t(page)].getObjectHandle().getKey("/Annots");
+            if (!annots.isArray() || index < 0 || index >= annots.getArrayNItems() || !annots.getArrayItem(index).isDictionary()) continue;
+            QPDFObjectHandle ap = annots.getArrayItem(index).getKey("/AP");
+            ap = ap.isDictionary() ? ap.getKey("/N") : ap;
+            if (!ap.isStream()) continue;
+            auto buf = ap.getStreamData(qpdf_dl_generalized);
+            std::string text(reinterpret_cast<const char*>(buf->getBuffer()), buf->getSize());
+            Words w;
+            QPDFObjectHandle::parseContentStream(QPDFObjectHandle::newStream(pdf.get(), text), &w);
+            // letters that run to the left are drawn one by one, each a step back from the one before
+            struct Shown {
+                size_t token;
+                double before = 0;
+            };
+            std::vector<Shown> shown;
+            double step = 0;
+            for (size_t i = 0; i < w.t.size(); ++i) {
+                if (!w.t[i].o.isOperator()) continue;
+                const std::string op = w.t[i].o.getOperatorValue();
+                if (op == "Td" && i >= 2 && w.t[i - 2].o.isNumber()) step = w.t[i - 2].o.getNumericValue();
+                else if (op == "Tj" && i >= 1 && w.t[i - 1].o.isString()) {
+                    shown.push_back({i - 1, step});
+                    step = 0;
+                }
+            }
+            std::vector<std::pair<size_t, std::string>> turned;
+            for (size_t k = 0; k < shown.size(); ++k) {
+                std::string v = w.t[shown[k].token].o.getStringValue();
+                static const std::string open = "([{<", close = ")]}>";
+                if (v.size() != 1 || !(shown[k].before < 0 || (k + 1 < shown.size() && shown[k + 1].before < 0))) continue;
+                if (const size_t a = open.find(v[0]); a != std::string::npos) v[0] = close[a];
+                else if (const size_t b = close.find(v[0]); b != std::string::npos) v[0] = open[b];
+                else continue;
+                turned.push_back({shown[k].token, QPDFObjectHandle::newString(v).unparse()});
+            }
+            for (auto it = turned.rbegin(); it != turned.rend(); ++it) text.replace(w.t[it->first].at, w.t[it->first].len, it->second);
+            if (!turned.empty()) ap.replaceStreamData(text, QPDFObjectHandle::newNull(), QPDFObjectHandle::newNull());
+        }
+        QPDFWriter w(*pdf);
+        w.setOutputMemory();
+        r.data = writeOut(w);
+        collectWarnings(*pdf, r);
+    });
+}
+
 // ===================================================== copies of redacted words
 namespace {
 
@@ -726,7 +787,12 @@ Result scrubRemoved(const QByteArray& in, const QByteArray& password, const QMap
     return guarded([&](Result& r) {
         auto pdf = openPdf(in, password);
         QPDFObjectHandle root = pdf->getRoot();
-        const auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        // a picture that was blacked out has a new copy; the old one may still be on the list of what the
+        // page (or all the pages together) can draw
+        QPDFPageDocumentHelper(*pdf).pushInheritedAttributesToPage();
+        auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        for (int i : removed.keys())
+            if (i >= 0 && i < int(pages.size())) pages[size_t(i)].removeUnreferencedResources();
 
         // anywhere: whole lines, long numbers (an ID, a phone), two words together (a name); on the
         // page itself: every word that was removed

@@ -68,6 +68,15 @@ bool PageEdit::remove(FPDF_PAGEOBJECT o) {
     return true;
 }
 
+bool PageEdit::cut(FPDF_PAGEOBJECT text, const PageChange::Letters& letters) {
+    const auto it = m_at.constFind(text);
+    if (it == m_at.cend()) return false;
+    const int k = it.value();
+    if (!remove(text)) return false;
+    m_cut.insert(k, letters);
+    return true;
+}
+
 void PageEdit::mark(FPDF_PAGEOBJECT o, const QByteArray& tag, int mcid) {
     m_marks.insert(o, mcid < 0 ? '/' + tag + " BMC" : '/' + tag + " <</MCID " + QByteArray::number(mcid) + ">> BDC");
 }
@@ -138,6 +147,7 @@ bool PageEdit::commit() {
     }
     if (m_doc.m_beforeEdits.isEmpty()) m_doc.m_beforeEdits = m_doc.rawBytes();
     c.before = m_before;
+    c.cut = m_cut;
     c.picture = m_picture;
     c.dropSpelledText = m_dropSpelled;
     c.mustApply = m_must;
@@ -260,6 +270,7 @@ struct Piece {
     double size = 0, stretch = 1, rise = 0;
     double lead = 0;               // moved before its first letter (text space)
     int run = 0;                   // shows of the same run follow each other with no positioning between
+    int codeBytes = 0;             // bytes of one letter in its font (0: not known)
     double gapBefore = 0;          // moves of number-only TJ between the show before it and this one
 };
 
@@ -291,6 +302,15 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
     struct State {
         QTransform ctm;
         double size = 0, stretch = 1, leading = 0, rise = 0;
+        int codeBytes = 0;
+    };
+    // letters are written with one byte, or with two in the big fonts of Word and others
+    auto bytesOf = [&](const std::string& font) {
+        QPDFObjectHandle f = resources.isDictionary() ? resources.getKey("/Font") : QPDFObjectHandle::newNull();
+        if (f.isDictionary()) f = f.getKey(font);
+        if (!f.isDictionary() || !f.getKey("/Subtype").isName()) return 0;
+        if (f.getKey("/Subtype").getName() != "/Type0") return 1;
+        return f.getKey("/Encoding").isName() && f.getKey("/Encoding").getName() == "/Identity-H" ? 2 : 0;
     };
     State s;
     std::vector<State> stack;
@@ -333,6 +353,7 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
             p.size = s.size;
             p.stretch = s.stretch;
             p.rise = s.rise;
+            p.codeBytes = s.codeBytes;
             return p;
         };
         auto nextLine = [&](double x, double y) {
@@ -399,7 +420,10 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
         } else if (n == "ET") {
             ++run;
             gap = 0;
-        } else if (n == "Tf") s.size = arg(1);
+        } else if (n == "Tf") {
+            s.size = arg(1);
+            s.codeBytes = o.count > 0 && r.tokens[size_t(o.first)].o.isName() ? bytesOf(r.tokens[size_t(o.first)].o.getName()) : 0;
+        }
         else if (n == "Tz") s.stretch = arg(0) / 100;
         else if (n == "TL") s.leading = arg(0);
         else if (n == "Ts") s.rise = arg(0);
@@ -443,6 +467,21 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
         else if (!path.empty()) plain = false;
     }
     return r;
+}
+
+int lettersIn(const QPDFObjectHandle& what, int codeBytes) {
+    if (codeBytes <= 0) return 0;
+    size_t bytes = 0;
+    QPDFObjectHandle w = what;
+    if (w.isString()) bytes = w.getStringValue().size();
+    else if (w.isArray())
+        for (int k = 0; k < w.getArrayNItems(); ++k)
+            if (w.getArrayItem(k).isString()) {
+                const size_t n = w.getArrayItem(k).getStringValue().size();
+                if (n % size_t(codeBytes)) return 0;
+                bytes += n;
+            }
+    return bytes % size_t(codeBytes) ? 0 : int(bytes) / codeBytes;
 }
 
 const char* mismatch(const Parsed& p, const QVector<PageChange::Object>& objects) {
@@ -568,6 +607,65 @@ std::optional<std::string> rewrite(const std::string& src, const Parsed& p, cons
         if (next >= 0) {
             if (!start(next, &there)) return fail("a flat matrix");
             if (std::abs(there.y() - here.y()) > 0.02 * std::max(1.0, std::abs(s.size))) return fail("text that runs down");
+        }
+        if (removed && c.cut.contains(i)) {
+            // some of its letters stay, each where it was
+            const PageChange::Letters& let = c.cut[i];
+            const QPDFObjectHandle what = p.tokens[size_t(o.first + o.count - 1)].o;
+            const double S = s.size * s.stretch;
+            const int n = lettersIn(what, s.codeBytes);
+            if (n == let.keep.size() && n == let.at.size() && std::abs(S) > 1e-6 && start(i, &here)) {
+                const QTransform inv = linear(linear(s.line) * s.ctm).inverted();
+                const QPointF base = (QTransform(1, 0, 0, 1, s.line.dx(), s.line.dy()) * s.ctm).map(QPointF(0, 0));
+                QVector<double> x;
+                for (const QPointF& a : let.at) x << inv.map(a - base).x();
+                // the letters as written, and the moves written after each (and before the first)
+                std::vector<std::string> codes;
+                std::vector<double> after(size_t(n) + 1, 0.0);
+                auto take = [&](const std::string& t) {
+                    for (size_t k = 0; k < t.size(); k += size_t(s.codeBytes)) codes.push_back(t.substr(k, size_t(s.codeBytes)));
+                };
+                QPDFObjectHandle w = what;
+                if (w.isString()) take(w.getStringValue());
+                else
+                    for (int k = 0; k < w.getArrayNItems(); ++k) {
+                        QPDFObjectHandle e = w.getArrayItem(k);
+                        if (e.isString()) take(e.getStringValue());
+                        else if (e.isNumber()) after[codes.size()] += e.getNumericValue();
+                    }
+                std::string list;
+                bool open = false;
+                auto put = [&](double v) {
+                    if (std::abs(v) < 1e-6) return;
+                    if (open) list += ">";
+                    open = false;
+                    list += " " + number(v) + " ";
+                };
+                double pen = here.x();  // where the next letter would be drawn
+                bool follows = false;   // the letter before this one was kept
+                for (int j = 0; j < n; ++j) {
+                    if (!let.keep[j]) {
+                        follows = false;
+                        continue;
+                    }
+                    if (follows) put(after[size_t(j)]);
+                    else put(-(x[j] - pen) * 1000 / S);
+                    if (!open) list += "<";
+                    open = true;
+                    for (unsigned char b : codes[size_t(j)]) {
+                        static const char* digits = "0123456789ABCDEF";
+                        list += digits[b >> 4];
+                        list += digits[b & 15];
+                    }
+                    follows = true;
+                    if (j + 1 < n) pen = x[j + 1] + after[size_t(j) + 1] / 1000 * S;
+                }
+                if (follows) put(after[size_t(n)]);
+                else if (next >= 0) put(-(there.x() - p.pieces[size_t(next)].gapBefore - pen) * 1000 / S);
+                if (open) list += ">";
+                cuts[o.at] = {o.end, head + "[" + list + "] TJ"};
+                continue;
+            }
         }
         if (removed) {
             if (next >= 0) {
@@ -882,6 +980,27 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
         if (debug) fprintf(stderr, "merge: %s\n", e.what());
         return {};
     }
+}
+
+QVector<int> letterCounts(const QByteArray& bytes, const QByteArray& password, int page, FPDF_PAGE p) {
+    QVector<int> out;
+    try {
+        auto pdf = openPdf(bytes, password);
+        auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+        if (page < 0 || page >= int(pages.size())) return out;
+        QVector<PageChange::Object> objects;
+        for (int k = 0; k < FPDFPage_CountObjects(p); ++k) objects << describe(FPDFPage_GetObject(p, k));
+        QPDFObjectHandle pg = pages[size_t(page)].getObjectHandle();
+        const Parsed q = parse(*pdf, contentOf(pg), resourcesOf(pg));
+        if (mismatch(q, objects)) return out;
+        for (const Piece& s : q.pieces) {
+            const Op& o = q.ops[size_t(s.op)];
+            out << (s.type == FPDF_PAGEOBJ_TEXT && o.count > 0 ? lettersIn(q.tokens[size_t(o.first + o.count - 1)].o, s.codeBytes) : 0);
+        }
+    } catch (const std::exception&) {
+        out.clear();
+    }
+    return out;
 }
 
 QStringList unmatchedPages(PdfDocument& doc) {

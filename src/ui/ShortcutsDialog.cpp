@@ -192,7 +192,7 @@ void ShortcutsDialog::keysPressed(const QKeySequence& k) {
     QTreeWidgetItem* it = currentCommand();
     if (!it) return;
     static const QList<QKeySequence> taken{QKeySequence(Qt::CTRL | Qt::Key_C), QKeySequence(Qt::CTRL | Qt::Key_V), QKeySequence(Qt::CTRL | Qt::Key_X),
-                                           QKeySequence(Qt::ALT | Qt::Key_F4)};
+                                           QKeySequence(Qt::ALT | Qt::Key_F4), QKeySequence(Qt::CTRL | Qt::Key_F4)};
     if (taken.contains(k)) {
         say(tr("%1 does something else everywhere in Windows (copy, paste, close). Please choose other keys.").arg(Shortcuts::shown(k)), true);
         return;

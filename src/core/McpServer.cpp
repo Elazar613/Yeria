@@ -421,7 +421,7 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             int maxChars = a.value("max_chars").toInt(200000);
             QString out;
             for (int p : pageList(*d)) {
-                out += QStringLiteral("--- page %1 ---\n").arg(p + 1) + d->pageText(p) + "\n";
+                out += QStringLiteral("--- page %1 ---\n").arg(p + 1) + d->readableText(p) + "\n";
                 if (out.size() > maxChars) {
                     out.truncate(maxChars);
                     out += QStringLiteral("\n[truncated]");
@@ -682,7 +682,7 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             for (const auto& h : hits) {
                 if (++shown > 200) break;
                 int from = std::max(0, h.charIndex - 40);
-                QString ctx = d->textRange(h.page, from, h.charCount + 80).simplified();
+                QString ctx = h.charIndex < 0 ? h.line : d->textRange(h.page, from, h.charCount + 80).simplified();
                 out += QStringLiteral("page %1: …%2…\n").arg(h.page + 1).arg(ctx);
             }
             return textResult(out);

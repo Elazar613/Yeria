@@ -2760,6 +2760,14 @@ Continue?</source>
         <source>The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.</source>
         <translation>Отмеченные места закрыты, но файл повреждён, и внутри могли остаться копии текста. Не отправляйте его. Распечатайте его в новый PDF и отправьте новый.</translation>
     </message>
+    <message>
+        <source>Edit</source>
+        <translation>Правка</translation>
+    </message>
+    <message>
+        <source>This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with "Add text".</source>
+        <translation>Эта страница устроена необычно: изменение испортило бы другие её части, поэтому страница осталась как была. Можно закрыть слова ластиком и написать поверх с помощью «Добавить текст».</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -6929,6 +6937,14 @@ Open them now? After checking them, save them as usual.</source>
 %1</source>
         <translation>Браузер не открылся. Адрес загрузки:
 %1</translation>
+    </message>
+    <message>
+        <source>Editing touches only what you change</source>
+        <translation>Правка затрагивает только то, что вы меняете</translation>
+    </message>
+    <message>
+        <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
+        <translation>При изменении слова чертежи, таблицы и формулы рядом остаются точно такими же. Введённое в формы сохраняется, а поиск находит слова со скобками, цифрами и кавычками.</translation>
     </message>
 </context>
 <context>

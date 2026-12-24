@@ -8,6 +8,7 @@
 #include "core/Exporter.h"
 #include "core/Layout.h"
 #include "core/McpServer.h"
+#include "core/PageEdit.h"
 #include "core/Ocr.h"
 #include "core/PdfA.h"
 #include "core/PdfDocument.h"
@@ -314,6 +315,103 @@ int main(int argc, char** argv) {
             check(all.find("(stays)") != std::string::npos && all.find("(id)") == std::string::npos,
                   "a field elsewhere stays, the covered field is gone");
             check(d->pageText(0).contains("Public"), "the rest of the page stays");
+        }
+    }
+
+    // ---- a picture blacked out in part: its old pixels are not left in the file, wherever it is listed
+    for (bool inherited : {false, true}) {
+        QByteArray pixels;
+        while (pixels.size() < 2000) pixels += "IMGSECRETPIXELS!";
+        pixels.truncate(2000);
+        const QByteArray res = "/Resources<</Font<</F1 5 0 R>>/XObject<</Im0 6 0 R>>>>";
+        const QByteArray content = "q 400 0 0 80 60 650 cm /Im0 Do Q BT /F1 14 Tf 72 680 Td (SECRETA) Tj 200 -300 Td (Public) Tj ET";
+        const QByteArray pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1" + (inherited ? res : QByteArray()) +
+                               ">> endobj\n3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]" + (inherited ? QByteArray() : res) + "/Contents 4 0 R>> endobj\n4 0 obj <</Length " +
+                               QByteArray::number(content.size()) + ">>\nstream\n" + content + "\nendstream endobj\n5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj\n"
+                               "6 0 obj <</Type/XObject/Subtype/Image/Width 100/Height 20/ColorSpace/DeviceGray/BitsPerComponent 8/Length 2000>>\nstream\n" + pixels +
+                               "\nendstream endobj\ntrailer <</Root 1 0 R/Size 7>>\n%%EOF\n";
+        auto d = PdfDocument::fromData(pdf, {}, &st);
+        QMap<int, QVector<QRectF>> marks;
+        if (d)
+            for (const auto& h : d->search("SECRETA", false, false)) marks[h.page] += h.rects;
+        const bool ok = d && !marks.isEmpty() && applyRedactions(*d, marks, RedactMode::RemoveObjects, Qt::black);
+        std::string all;
+        if (ok) {
+            QPDF q;
+            const QByteArray saved = d->saveToBytes();
+            q.processMemoryFile("redacted", saved.constData(), size_t(saved.size()));
+            for (auto& o : q.getAllObjects())
+                if (o.isStream()) {
+                    auto b = o.getStreamData(qpdf_dl_generalized);
+                    all.append(reinterpret_cast<const char*>(b->getBuffer()), b->getSize());
+                }
+        }
+        check(ok && all.find("IMGSECRET") == std::string::npos && all.find("SECRETA") == std::string::npos && d->pageText(0).contains("Public"),
+              inherited ? "blacked-out picture (listed for all pages): the old pixels are gone" : "blacked-out picture: the old pixels are gone");
+    }
+
+    // ---- the order of a mixed line: from how it is written to how it is drawn, and back
+    for (const auto& [logical, visual] : std::initializer_list<std::pair<const char16_t*, const char16_t*>>{
+             {u"שאלה מספר 1: (4 נק׳) כאשר A=0", u"A=0 רשאכ (׳קנ 4) :1 רפסמ הלאש"},
+             {u"ביום 01/02/2026 בשעה 12:30", u"12:30 העשב 01/02/2026 םויב"},
+             {u"הנחה של 50% (עד 1,000 ₪)", u"(₪ 1,000 דע) 50% לש החנה"},
+             {u"הנגדים R1 ו-R2 (ראו איור 3)", u"(3 רויא ואר) R2-ו R1 םידגנה"},
+             {u"סעיף (א) וסעיף (2)", u"(2) ףיעסו (א) ףיעס"},
+             {u"טלפון 03-1234567.", u".03-1234567 ןופלט"}}) {
+        const QString l = QString::fromUtf16(logical), v = QString::fromUtf16(visual);
+        const QString lv = textedit::logicalToVisual(l, true), vl = textedit::visualToLogical(v, true);
+        check(lv == v, "drawn: " + l + (lv == v ? QString() : " -> " + lv));
+        check(vl == l, "read: " + v + (vl == l ? QString() : " -> " + vl));
+    }
+
+    check(textedit::turnBrackets(QStringLiteral("סעיף )4 נק'( וגם )ב(")) == QStringLiteral("סעיף (4 נק') וגם (ב)"), "brackets the wrong way round are turned");
+    for (const char16_t* same : {u"א) שלום (הערה", u"(א) שלום (ב)", u"1) אחת 2) שתיים", u"f(x) = (a) ו-(b)"})
+        check(textedit::turnBrackets(QString::fromUtf16(same)) == QString::fromUtf16(same), "brackets left alone: " + QString::fromUtf16(same));
+
+    // ---- Hebrew is read, found and copied as it is seen: brackets, colons and numbers on their right side
+    {
+        auto d = tools::textToPdf(QStringLiteral("שאלה מספר 1: (4 נק׳) כאשר A=0"), QFont("Arial", 12), QSizeF(595, 842), 56);
+        const QString t = d->readableText(0);
+        check(t.contains(QStringLiteral("מספר 1:")) && t.contains(QStringLiteral("(4 נק׳)")) && t.contains(QStringLiteral("A=0")), "Hebrew is read as it is seen: " + t.simplified());
+        for (const char16_t* q : {u"שאלה מספר 1", u"(4 נק')", u"A=0"})
+            check(!d->search(QString::fromUtf16(q), false, false).isEmpty(), "found: " + QString::fromUtf16(q));
+    }
+
+    // ---- editing one word leaves the rest of the page as it is drawn: letter spacing, colours, other fonts
+    {
+        const QByteArray content =
+            "BT /F1 12 Tf 4 Tc 72 720 Td (Spaced letters) Tj 0 Tc ( follow) Tj ET\n"
+            "/Sep cs 0 scn 72 600 100 40 re B\n"                       // white in a colour space of its own
+            "BT /F1 12 Tf 1 0 0 1 72 560 Tm [(Change) -300 (this) -300 (word)] TJ 80 Tz ( and keep) Tj 100 Tz ( these) Tj 0 -20 Td (Next line) Tj ET\n";
+        const QByteArray pdf =
+            "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+            "3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>/ColorSpace<</Sep[/Separation/Spot/DeviceGray"
+            "<</FunctionType 2/Domain[0 1]/C0[1]/C1[0]/N 1>>]>>>>>> endobj\n4 0 obj <</Length " + QByteArray::number(content.size()) + ">>\nstream\n" + content +
+            "\nendstream endobj\n5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>> endobj\ntrailer <</Root 1 0 R/Size 6>>\n%%EOF\n";
+        auto d = PdfDocument::fromData(pdf, {}, &st);
+        check(d && pagecontent::unmatchedPages(*d).isEmpty(), "the page's content is followed");
+        if (d) {
+            const QImage was = d->render(0, 2.0);
+            bool refused = false;
+            QObject::connect(d.get(), &PdfDocument::editRefused, d.get(), [&] { refused = true; });
+            const auto line = textedit::lineAt(*d, 0, QPointF(90, 792 - 564), true);
+            QString t = line.text;
+            t.replace("word", "text");
+            check(line.valid() && t != line.text && textedit::replaceLine(*d, line, t) != textedit::EditResult::Failed && !refused, "change a word");
+            const QImage now = d->render(0, 2.0);
+            int elsewhere = 0;
+            for (int y = 0; y < was.height(); ++y)
+                for (int x = 0; x < was.width(); ++x)
+                    if ((y < 2 * (792 - 580) || y > 2 * (792 - 552)) && std::abs(qGray(was.pixel(x, y)) - qGray(now.pixel(x, y))) > 60) ++elsewhere;
+            check(elsewhere == 0, QStringLiteral("the rest of the page is as it was (%1 points differ)").arg(elsewhere));
+            check(d->pageText(0).contains("text") && !d->pageText(0).contains("word") && d->undo() && d->pageText(0).contains("word"), "the word changed, and undo brings it back");
+            // moving, and taking letters out of the middle of a text
+            const int n = int(d->pageObjects(0).size());
+            check(n > 4 && d->translatePageObject(0, 1, QPointF(0, 30)) && d->pageObjects(0).size() == n, "move a text object");
+            QMap<int, QVector<QRectF>> marks;
+            for (const auto& h : d->search("etters", false, false)) marks[0] += h.rects;
+            check(applyRedactions(*d, marks, RedactMode::RemoveObjects, Qt::black) && d->pageText(0).contains("Spaced") && !d->pageText(0).contains("etter"),
+                  "blacking out letters leaves the letters beside them: " + d->pageText(0).simplified().left(60));
         }
     }
 
@@ -1459,6 +1557,14 @@ int main(int argc, char** argv) {
                     again->formChar(0, QChar(u'א').unicode(), 0);
                     again->formChar(0, QChar(u'ב').unicode(), 0);
                     check(!before && again->canUndo() && again->undoLabel().size() > 0, "typing in a field can be undone (Ctrl+Z)");
+                    again->formChar(0, QChar(u'ג').unicode(), 0);
+                    again->bytesWhileTyping();  // (the copy kept in the background)
+                    again->formChar(0, QChar(u'ד').unicode(), 0);
+                    auto kept = PdfDocument::fromData(again->saveToBytes(), {}, &st);
+                    bool typed4 = false;
+                    if (kept)
+                        for (const auto& fi : kept->formFields()) typed4 = typed4 || fi.value.contains(QStringLiteral("אבגד"));
+                    check(typed4, "what is typed in a field reaches the saved file, every letter of it");
                 }
             }
         }

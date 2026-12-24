@@ -1659,4 +1659,8 @@ RU = {
 "Part of this file is not protected by the signature: it may have been forged": "Часть этого файла не защищена подписью: возможно, он подделан",
 "This document was changed after it was signed. The signature does not cover the changes.": "Документ был изменён после подписания. Подпись не распространяется на изменения.",
 "The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.": "Отмеченные места закрыты, но файл повреждён, и внутри могли остаться копии текста. Не отправляйте его. Распечатайте его в новый PDF и отправьте новый.",
+"Editing touches only what you change": "Правка затрагивает только то, что вы меняете",
+"Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.": "При изменении слова чертежи, таблицы и формулы рядом остаются точно такими же. Введённое в формы сохраняется, а поиск находит слова со скобками, цифрами и кавычками.",
+"Edit": "Правка",
+"This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with \"Add text\".": "Эта страница устроена необычно: изменение испортило бы другие её части, поэтому страница осталась как была. Можно закрыть слова ластиком и написать поверх с помощью «Добавить текст».",
 }

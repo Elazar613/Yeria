@@ -391,7 +391,7 @@ void PdfView::setCurrentHit(int index) {
 QString PdfView::selectedText() const {
     if (!hasSelection() || !m_doc) return {};
     int a = std::min(m_selStart, m_selEnd), b = std::max(m_selStart, m_selEnd);
-    return m_doc->textRange(m_selPage, a, b - a + 1);
+    return m_doc->readableRange(m_selPage, a, b - a + 1);
 }
 
 QVector<QRectF> PdfView::selectionRects() const {

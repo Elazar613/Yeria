@@ -2730,6 +2730,14 @@ Continue?</source>
         <source>The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.</source>
         <translation>המקומות המסומנים כוסו, אבל הקובץ הזה פגום וייתכן שנשארו בתוכו עותקים של הטקסט. לא לשלוח אותו. כדאי להדפיס אותו ל-PDF חדש ולשלוח את החדש.</translation>
     </message>
+    <message>
+        <source>Edit</source>
+        <translation>עריכה</translation>
+    </message>
+    <message>
+        <source>This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with "Add text".</source>
+        <translation>העמוד הזה בנוי בצורה לא רגילה: השינוי היה מקלקל חלקים אחרים בו, ולכן העמוד נשאר כמו שהיה. אפשר לכסות את המילים במחק ולכתוב מעליהן עם "הוספת טקסט".</translation>
+    </message>
 </context>
 <context>
     <name>yeria::EncryptDialog</name>
@@ -6889,6 +6897,14 @@ Open them now? After checking them, save them as usual.</source>
 %1</source>
         <translation>הדפדפן לא נפתח. כתובת ההורדה:
 %1</translation>
+    </message>
+    <message>
+        <source>Editing touches only what you change</source>
+        <translation>העריכה נוגעת רק במה ששיניתם</translation>
+    </message>
+    <message>
+        <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
+        <translation>שינוי של מילה משאיר את השרטוטים, הטבלאות והנוסחאות שלידה בדיוק כמו שהיו. מה שמקלידים בטפסים נשמר, והחיפוש מוצא גם מילים עם סוגריים, מספרים וגרשיים.</translation>
     </message>
 </context>
 <context>
