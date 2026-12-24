@@ -12,6 +12,7 @@
 #include "core/Ocr.h"
 #include "core/PdfA.h"
 #include "core/PdfDocument.h"
+#include "core/Proof.h"
 #include "core/Pdfium.h"
 #include "core/QpdfTools.h"
 #include "core/Redactor.h"
@@ -65,6 +66,85 @@ static QByteArray readAll(const QString& p) {
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 
+// Proof-reading marks: written, read back, changed and removed; `kind` says which document
+static void testProof(PdfDocument& d, const QString& kind) {
+    using namespace yeria::proof;
+    d.setAuthor(QStringLiteral("בודק"));
+    bool soundBefore = false;
+    const int saidBefore = int(qpdftools::check(d.saveToBytes(), d.password(), &soundBefore).size());
+    const auto lines = layout::pageLines(d, 0);
+    if (lines.size() < 6) return check(false, "proof: lines of the page, " + kind);
+    auto word = [&](int line, int w) { return lines[line].words.value(w); };
+    const int had = int(comments(d, 0).size());
+    // from the bottom of the page to its top, so that the order in the file is not the order on the page
+    Mark ins;
+    ins.kind = Kind::Insert;
+    ins.page = 0;
+    const QRectF gapA = word(5, 1).rect, gapB = word(5, 2).rect;
+    ins.caret = QPointF((std::max(gapA.left(), gapB.left()) + std::min(gapA.right(), gapB.right())) / 2, gapA.center().y());
+    ins.lineHeight = gapA.height();
+    ins.text = QStringLiteral(" מילה חסרה");  // with its space
+    check(add(d, ins) >= 0, "proof: insert, " + kind);
+    Mark del;
+    del.kind = Kind::Strike;
+    del.page = 0;
+    del.rects = {word(3, 0).rect};
+    check(add(d, del) >= 0, "proof: delete, " + kind);
+    Mark rep;
+    rep.kind = Kind::Replace;
+    rep.page = 0;
+    rep.rects = {word(1, 1).rect};
+    rep.caret = QPointF(word(1, 1).rect.left(), word(1, 1).rect.center().y());
+    rep.lineHeight = word(1, 1).rect.height();
+    rep.text = QStringLiteral("שורה א\nשורה ב");
+    rep.rich = QStringLiteral("<body><p dir=\"rtl\"><span style=\"font-weight:bold\">שורה א</span></p></body>");
+    check(add(d, rep) >= 0, "proof: replace, " + kind);
+
+    auto mine = [&] {
+        QVector<Comment> l;
+        for (const Comment& c : comments(d, 0))
+            if (c.kind == Kind::Insert || c.kind == Kind::Strike || c.kind == Kind::Replace) l << c;
+        return l;
+    };
+    // the document as another program would open it
+    const QByteArray bytes = d.saveToBytes();
+    PdfDocument::OpenStatus st;
+    auto again = PdfDocument::fromData(bytes, d.password(), &st);
+    bool sound = false;
+    const QStringList said = qpdftools::check(bytes, d.password(), &sound);
+    check(again && (sound || (!soundBefore && said.size() == saidBefore)), "proof: the saved file is sound, " + kind + QStringLiteral(" ") + said.join(QStringLiteral("; ")).left(200));
+    QVector<Comment> l = again ? comments(*again, 0) : QVector<Comment>();
+    l.erase(std::remove_if(l.begin(), l.end(), [](const Comment& c) { return c.kind != Kind::Insert && c.kind != Kind::Strike && c.kind != Kind::Replace; }), l.end());
+    check(l.size() == 3 && l[0].kind == Kind::Replace && l[1].kind == Kind::Strike && l[2].kind == Kind::Insert, QStringLiteral("proof: in the order of the page (%1), ").arg(l.size()) + kind);
+    if (l.size() != 3) return;
+    check(l[0].text == rep.text && l[0].rich == rep.rich && l[0].parts.size() == 1 && l[0].marked == word(1, 1).text && l[0].author == QStringLiteral("בודק") && l[0].when.isValid(),
+          "proof: the replacement as it was written [" + l[0].marked + "], " + kind);
+    check(l[1].marked == word(3, 0).text && l[1].text.isEmpty(), "proof: the deleted word [" + l[1].marked + "], " + kind);
+    check(l[2].text == ins.text && (d.pageRotation(0) == 2 || (l[2].before == word(5, 1).text && l[2].after == word(5, 2).text)), "proof: inserted between [" + l[2].before + "] and [" + l[2].after + "], " + kind);
+
+    // a new text, without the formatting; a reply; a tick
+    l = mine();
+    check(setText(d, 0, l[0].index, QStringLiteral("נוסח אחר"), {}) && reply(d, 0, l[0].index, QStringLiteral("תודה רבה")) >= 0 && setDone(d, 0, l[0].index, true), "proof: edit, reply, tick, " + kind);
+    l = mine();
+    check(l.size() == 3 && l[0].text == QStringLiteral("נוסח אחר") && l[0].rich.isEmpty() && l[0].done && l[0].replies.size() == 1 && l[0].replies[0].text == QStringLiteral("תודה רבה"),
+          "proof: edited, answered and ticked, " + kind);
+    check(setDone(d, 0, l[0].index, false) && !mine()[0].done, "proof: the tick is taken off, " + kind);
+    check(setColor(d, 0, l[0].index, Qt::darkGreen) && std::abs(mine()[0].color.green() - 128) < 3 && mine()[0].color.red() < 3, "proof: another colour, " + mine()[0].color.name() + ", " + kind);
+    check(d.undo() && mine()[0].color.green() < 120 && mine().size() == 3, "proof: one step back, " + kind);
+    // removed with its strike-out, reply and tick, and its words are not left in the file
+    for (int guard = 0; guard < 3 && !mine().isEmpty(); ++guard) d.removeAnnotation(0, mine().first().index);
+    check(int(comments(d, 0).size()) == had, "proof: all of it is removed, " + kind);
+    int left = 0;
+    for (const auto& a : d.annotations(0)) left += a.contents.contains(QStringLiteral("תודה")) || a.replyTo >= 0;
+    check(left == 0, "proof: no reply is left behind, " + kind);
+    if (!d.isEncrypted() && d.signatureCount() == 0) {  // (a signed file keeps every earlier state)
+        QByteArray hex, words = d.saveToBytes();
+        const QString t = QStringLiteral("תודה רבה");
+        for (QChar c : t) hex += char(c.unicode() >> 8), hex += char(c.unicode() & 255);
+        check(!words.contains(hex) && !words.toLower().contains(hex.toHex()), "proof: the deleted words are not in the file, " + kind);
+    }
+}
+
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     QGuiApplication app(argc, argv);
@@ -98,6 +178,30 @@ int main(int argc, char** argv) {
     check(!img.isNull(), QStringLiteral("render page 1 (%1x%2)").arg(img.width()).arg(img.height()));
     QString text = doc->pageText(0);
     check(!text.isEmpty(), QStringLiteral("extract text (%1 chars)").arg(text.size()));
+
+    {
+        using textedit::turnBrackets;
+        const QStringList in{QStringLiteral("ישראל (P(."), QStringLiteral("ישראל )P)."), QStringLiteral("(א) (ב)"), QStringLiteral("א) ב) ג)"), QStringLiteral(")4 נק'("), QStringLiteral("(א (ב) ג)")};
+        const QStringList want{QStringLiteral("ישראל (P)."), QStringLiteral("ישראל (P)."), QStringLiteral("(א) (ב)"), QStringLiteral("א) ב) ג)"), QStringLiteral("(4 נק')"), QStringLiteral("(א (ב) ג)")};
+        for (int i = 0; i < in.size(); ++i) check(turnBrackets(in[i]) == want[i], "brackets: " + in[i] + " -> " + turnBrackets(in[i]));
+    }
+
+    // ---- proof-reading, also on a turned page and in a protected document
+    {
+        const QByteArray plain = doc->saveToBytes();
+        auto d = PdfDocument::fromData(plain, {}, &st);
+        testProof(*d, "plain");
+        auto turned = PdfDocument::fromData(plain, {}, &st);
+        turned->rotatePages({0}, 1);
+        turned->rotatePages({0}, 1);
+        testProof(*turned, "upside down page");
+        qpdftools::EncryptOptions eo;
+        eo.userPassword = QStringLiteral("a");
+        eo.ownerPassword = QStringLiteral("b");
+        auto locked = PdfDocument::fromData(qpdftools::encrypt(plain, {}, eo).data, "b", &st);
+        check(locked != nullptr, "proof: open the protected document");
+        if (locked) testProof(*locked, "protected");
+    }
 
     // ---- annotations
     check(doc->addNote(0, {50, 50}, QStringLiteral("הערה בעברית"), Qt::yellow), "add note");
@@ -678,6 +782,16 @@ int main(int argc, char** argv) {
         f2.close();
         auto sd = PdfDocument::fromData(twice, {}, &st);
         check(sd && sd->signatureCount() == 2, "PDFium sees 2 signatures");
+        if (sd) {  // comments are added after the signatures, which stay whole
+            testProof(*sd, "signed");
+            proof::Mark mk;
+            mk.kind = proof::Kind::Strike;
+            mk.page = 0;
+            mk.rects = {QRectF(60, 60, 80, 12)};
+            const bool put = proof::add(*sd, mk) >= 0;
+            auto vs3 = verifySignatures(sd->saveToBytes());
+            check(put && vs3.size() == 2 && vs3[0].integrityOk && vs3[1].integrityOk, "both signatures are valid after comments were added");
+        }
         // tamper
         QByteArray tampered = signedBytes;
         // change one byte inside the signed range (the header comment, harmless for parsing)

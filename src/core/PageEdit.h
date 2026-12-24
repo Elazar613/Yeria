@@ -22,9 +22,12 @@
 #include <QTransform>
 #include <QVector>
 
+#include <map>
 #include <memory>
 
 #include <fpdf_edit.h>
+
+class QPDF;
 
 namespace yeria {
 
@@ -110,6 +113,10 @@ enum class How { Exact, AsPdfium, Unchanged };
 // could not be followed is changed there to AsPdfium. Empty: failed.
 QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteArray& password, const QMap<int, PageChange>& changes,
                  QMap<int, How>* how);
+
+// `file` (which `pdf` was read from, not encrypted) with some objects written anew after its end, an incremental
+// update: quick for a big document, and earlier signatures still cover their own version of it. Empty: failed.
+QByteArray append(const QByteArray& file, QPDF& pdf, const std::map<int, QByteArray>& objects);
 
 // How many letters each object of a page is written with (0: not text, or its writing is not known).
 // Empty: the page's content cannot be followed. `bytes`: the document as saved now.

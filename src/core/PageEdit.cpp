@@ -915,8 +915,8 @@ std::unique_ptr<QPDF> openPdf(const QByteArray& in, const QByteArray& password) 
     return pdf;
 }
 
-// `file` with some objects written anew after its end (an incremental update): quick for a big
-// document, and earlier signatures still cover their own version of it.
+}  // namespace
+
 QByteArray append(const QByteArray& file, QPDF& pdf, const std::map<int, QByteArray>& objects) {
     const qsizetype sx = file.lastIndexOf("startxref");
     if (sx < 0) return {};
@@ -956,8 +956,6 @@ QByteArray append(const QByteArray& file, QPDF& pdf, const std::map<int, QByteAr
     out += "startxref\n" + QByteArray::number(xref) + "\n%%EOF\n";
     return out;
 }
-
-}  // namespace
 
 QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteArray& password, const QMap<int, PageChange>& changes, QMap<int, How>* how) {
     const bool debug = qEnvironmentVariableIsSet("YERIA_DEBUG_PAGEEDIT");

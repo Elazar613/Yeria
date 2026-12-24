@@ -17,6 +17,7 @@
 #include <QTextStream>
 #include <QTextEdit>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QListWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -256,6 +257,32 @@ private:
                 W::handleExtendedKeyEvent(win, QEvent::KeyRelease, sent, mods, 1, vk, 0);
             });
             return 500;
+        }
+        if (cmd == QLatin1String("wheel")) {  // notches, away from the person: positive
+            QWidget* vp = view()->viewport();
+            const QPointF at = vp->rect().center();
+            QWheelEvent e(at, vp->mapToGlobal(at), QPoint(), QPoint(0, int(arg.toDouble() * 120)), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(vp, &e);
+            return 400;
+        }
+        if (cmd == QLatin1String("where")) {  // the page, and where its edges are in the window
+            const QRectF r = view()->pageRectViewport(view()->currentPage());
+            say(QStringLiteral("  page %1: from %2 to %3 of %4, zoom %5").arg(view()->currentPage() + 1).arg(r.top()).arg(r.bottom()).arg(view()->viewport()->height()).arg(view()->zoom()));
+            return 0;
+        }
+        if (cmd == QLatin1String("selected")) {
+            say(QStringLiteral("  [%1]").arg(view()->selectedText()));
+            return 0;
+        }
+        if (cmd == QLatin1String("dragat")) {  // from one point of the page to another: "dragat x1 y1 x2 y2"
+            const QStringList v = arg.split(' ');
+            auto pt = [&](int i) { return view()->toViewport(view()->currentPage(), QPointF(v.value(i).toDouble(), v.value(i + 1).toDouble())).toPoint(); };
+            const QPoint a = pt(0), b = pt(2);
+            mouse(QEvent::MouseMove, a, Qt::NoModifier);
+            mouse(QEvent::MouseButtonPress, a, Qt::NoModifier);
+            for (int i = 1; i <= 8; ++i) mouse(QEvent::MouseMove, a + (b - a) * i / 8, Qt::NoModifier);
+            mouse(QEvent::MouseButtonRelease, b, Qt::NoModifier);
+            return 400;
         }
         if (cmd == QLatin1String("title")) {
             say(QStringLiteral("  title: ") + m_w->windowTitle());

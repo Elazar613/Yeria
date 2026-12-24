@@ -13,6 +13,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMap>
 #include <QMenu>
@@ -372,6 +373,7 @@ ParagraphEditor::ParagraphEditor(QWidget* viewport, const textedit::Paragraph& p
     for (QWidget* w : std::initializer_list<QWidget*>{m_font, m_size, m_bold, m_italic, m_underline, m_color, m_right, m_center, m_left,
                                                        m_justify, m_spacing, m_more, painter, box, m_move, del, ok, cancel})
         lay->addWidget(w);
+    showOwnFont();
     bar->adjustSize();
 
     // the side of the paragraph that is not its reading start: dragged, the lines get wider or narrower
@@ -679,8 +681,24 @@ void ParagraphEditor::showCharFormat() {
     if (pt > 0) m_size->setCurrentText(QLocale().toString(std::round(pt * 10) / 10));
     const QString fam = cf.fontFamilies().toStringList().value(0);
     if (!fam.isEmpty() && m_font->currentFont().family() != fam) m_font->setCurrentFont(QFont(fam));
+    showOwnFont();
     if (cf.foreground().style() != Qt::NoBrush) m_color->setIcon(Icons::colorSwatch(cf.foreground().color()));
     m_syncing = false;
+}
+
+void ParagraphEditor::showOwnFont() {
+    const QString own = m_para.valid() ? m_para.lines.first().fontFamily : QString();
+    const bool here = !textedit::installedFamily(own).isEmpty();
+    if (own.isEmpty() || here || m_font->currentFont().family() != m_original.family) {
+        m_font->setToolTip(tr("Font"));
+        return;
+    }
+    // (only the words in the box: the font itself stays the one that stands in)
+    const QSignalBlocker quiet(m_font);
+    m_font->lineEdit()->setText(own);
+    m_font->lineEdit()->setCursorPosition(0);
+    m_font->setToolTip(tr("The document is written in the font \"%1\", which is not on this computer. Words that you do not change keep it; new letters that "
+                          "the document does not have are written in \"%2\". Install the font to write with it.").arg(own, m_original.family));
 }
 
 void ParagraphEditor::place() {

@@ -92,6 +92,9 @@ private:
     class HomePage* m_home = nullptr;
     QPointer<class FolderSearchDialog> m_folderSearch;
     QToolBar* m_mainToolbar = nullptr;
+    QToolBar* m_proofBar = nullptr;
+    QAction* m_proofAct = nullptr;
+    void setProofing(bool on);
     QMenu* m_scaleMenu = nullptr;
     QMenu* m_recentMenu = nullptr;
     QLabel *m_pageLabel, *m_zoomLabel;

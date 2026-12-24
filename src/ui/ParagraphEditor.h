@@ -49,6 +49,7 @@ private:
     void applyChars(const std::function<void(QTextCharFormat&)>& set, const std::function<void()>& whole);
     void applyParagraph();  // what is the same for the whole paragraph: alignment, spacing, width
     void showCharFormat();  // the bar follows the words at the cursor
+    void showOwnFont();     // the name of the document's font, when another one stands in for it
     void moveBy(QPointF d);
     void setAlign(Qt::Alignment a);
     void changeSize(int steps);

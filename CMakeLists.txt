@@ -59,6 +59,7 @@ add_library(yeria_core STATIC
     src/core/RenderWorker.cpp
     src/core/PageOps.cpp
     src/core/PageEdit.cpp
+    src/core/Proof.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp
@@ -124,6 +125,7 @@ qt_add_executable(yeria WIN32
     src/ui/DocumentTab.cpp
     src/ui/PdfView.cpp
     src/ui/Panels.cpp
+    src/ui/CommentsPanel.cpp
     src/ui/AiAssistant.cpp
     src/ui/Dialogs.cpp
     src/ui/SignDialog.cpp

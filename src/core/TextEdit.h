@@ -108,6 +108,8 @@ QString listMarker(const QString& line);
 QString nextListMarker(const QString& marker);
 // What the paragraph looks like now (the closest installed font when its own is not installed).
 ParagraphFormat formatOf(const Paragraph& para);
+// The installed font that a PDF calls by this name ("TimesNewRomanPS", "MyriadHebrew-Light"); empty: it is not on this computer
+QString installedFamily(const QString& pdfName);
 // Rewrites the paragraph with `text` in `format` (one undoable step). Text that is not changed
 // keeps its place when only the format changes.
 EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QString& newText, const ParagraphFormat& format);

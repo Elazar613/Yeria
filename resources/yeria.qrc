@@ -1,6 +1,15 @@
 <RCC>
   <qresource prefix="/">
     <file>icons/alert-triangle.svg</file>
+    <file>icons/proofread.svg</file>
+    <file>icons/proof-delete.svg</file>
+    <file>icons/proof-comment.svg</file>
+    <file>icons/proof-insert.svg</file>
+    <file>icons/proof-replace.svg</file>
+    <file>icons/italic.svg</file>
+    <file>icons/bold.svg</file>
+    <file>icons/pilcrow.svg</file>
+    <file>icons/filter.svg</file>
     <file>icons/arrow-back-up.svg</file>
     <file>icons/arrow-forward-up.svg</file>
     <file>icons/arrow-narrow-right.svg</file>

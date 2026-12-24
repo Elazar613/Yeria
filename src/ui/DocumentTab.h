@@ -4,6 +4,7 @@
 #include "core/PdfDocument.h"
 #include "ui/PdfView.h"
 
+#include <QDateTime>
 #include <QFutureWatcher>
 #include <QImage>
 #include <QWidget>
@@ -18,13 +19,14 @@ class QSplitter;
 class QTabWidget;
 class QToolButton;
 
+class QFileSystemWatcher;
 class QTimer;
 
 namespace yeria {
 
 class ThumbnailPanel;
 class OutlinePanel;
-class AnnotationPanel;
+class CommentsPanel;
 class AttachmentPanel;
 class SignaturePanel;
 class AiAssistant;
@@ -49,6 +51,10 @@ public:
     static int lastViewedPage(const QString& path);  // -1 when not known
     void rememberViewedPage();  // an archive copy (PDF/A-2b), like Acrobat's "Save as Other > Archivable PDF"
     void reloadFromDisk();
+    // Another program may write the same file while it is open here (comments added in Acrobat): it is read
+    // again, or, when there are changes here too, the person is asked.
+    void checkDisk();
+    CommentsPanel* comments() const { return m_annots; }
 
     bool mayCopyOut();  // does the author allow taking the content out? (says so when not)
     void setSidebarVisible(bool on);  // (the person's choice: the next documents open the same way)
@@ -129,6 +135,7 @@ private slots:
     void onRequestTextBox(int page, QRectF rect);
     void onRequestImage(int page, QRectF rect);
     void onRequestNote(int page, QPointF pos);
+    void onProof(const yeria::proof::Mark& mark, const QString& markedText);
     void onRequestSignature(int page, QRectF rect);
     void onRequestCrop(int page, QRectF rect);
     void onRequestSnapshot(int page, QRectF rect);
@@ -149,6 +156,21 @@ private:
     bool checkPermission(unsigned long bit, const QString& what);
     void sign(int page, const QRectF& rect);
 
+    struct DiskState {
+        QDateTime when;
+        qint64 size = -1;
+        bool operator==(const DiskState&) const = default;
+    };
+    DiskState diskNow() const;
+    void rememberDisk();
+    bool readAgain();
+    bool mayOverwrite();
+    DiskState m_disk;  // the file as it was read or saved here
+    QFileSystemWatcher* m_watch = nullptr;
+    QTimer* m_diskTimer = nullptr;
+    int m_diskTries = 0;
+    bool m_diskNewer = false;  // the file has changes of another program, and so has the document here
+
     std::unique_ptr<PdfDocument> m_doc;
     PdfView* m_view;
     class ReaderView* m_reader = nullptr;
@@ -161,7 +183,7 @@ private:
     void panelButtons();
     ThumbnailPanel* m_thumbs;
     OutlinePanel* m_outline;
-    AnnotationPanel* m_annots;
+    CommentsPanel* m_annots;
     AttachmentPanel* m_attachments;
     SignaturePanel* m_signatures;
     AiAssistant* m_ai;

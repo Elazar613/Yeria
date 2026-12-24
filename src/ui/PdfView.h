@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/PdfDocument.h"
+#include "core/Proof.h"
 #include "core/TextEdit.h"
 #include "core/Tools.h"
 
@@ -11,6 +12,8 @@
 #include <QMap>
 #include <QPointer>
 #include <QTimer>
+
+#include <memory>
 
 class QVariantAnimation;
 
@@ -25,7 +28,8 @@ public:
     enum class Tool {
         Hand, Select, Highlight, Underline, Strikeout, Note, TextBox, Ink, Rect, Ellipse, Line, Arrow,
         Image, Signature, Redact, EditObjects, Crop, Snapshot, FormField, EditText,
-        Whiteout  // covers with white, like correction fluid (a box that can be moved or deleted)
+        Whiteout,  // covers with white, like correction fluid (a box that can be moved or deleted)
+        ReplaceText, InsertText, CommentText  // proof-reading (core/Proof.h)
     };
     Q_ENUM(Tool)
     enum class ZoomMode { Custom, FitWidth, FitPage };
@@ -58,6 +62,15 @@ public:
     bool bookRtl() const { return m_bookRtl; }
     bool coverAlone() const { return m_cover; }
     void setBook(bool rtl, bool coverAlone);
+    // Proof-reading, as in Acrobat: with words selected, typing replaces them, Delete strikes them out, and
+    // Insert adds after them; a click between two letters and typing adds there. A double click selects a word.
+    bool proofing() const { return m_proofing; }
+    void setProofing(bool on);
+    // the tool does its work on what is selected now (false: nothing is selected, or the tool needs no selection)
+    bool applyToSelection(Tool t);
+    // a mark that is still being written (its text is typed in the comments panel); null: none
+    void setPendingMark(const proof::Mark* mark);
+    void showPlace(int page, const QRectF& rect);  // scrolls only if it is not in view
 
     Tool tool() const { return m_tool; }
     void setTool(Tool t);
@@ -78,7 +91,7 @@ public:
     void setMarks(const QVector<Mark>& marks);
     void setCurrentMarkGroup(int group);
 
-    bool hasSelection() const { return m_selPage >= 0 && m_selEnd != m_selStart; }
+    bool hasSelection() const { return m_selPage >= 0 && (m_selEnd != m_selStart || m_selOne); }
     QString selectedText() const;
     int selectionPage() const { return m_selPage; }
     QVector<QRectF> selectionRects() const;
@@ -107,6 +120,8 @@ signals:
     void selectionChanged();
     void toolChanged(Tool t);
     void requestNote(int page, QPointF pos);
+    void proofRequested(const yeria::proof::Mark& mark, const QString& markedText);
+    void annotationPicked(int page, int index);  // clicked once
     void requestTextBox(int page, QRectF rect);
     void scannedPageEdit(int page);  // Edit text on a page without text (a scan)
     void requestImage(int page, QRectF rect);
@@ -138,6 +153,7 @@ protected:
     void keyReleaseEvent(QKeyEvent* e) override;
     void contextMenuEvent(QContextMenuEvent* e) override;
     bool focusNextPrevChild(bool next) override;
+    bool event(QEvent* e) override;
     void changeEvent(QEvent* e) override;
     bool viewportEvent(QEvent* e) override;
 
@@ -182,6 +198,12 @@ private:
     QPointer<PdfDocument> m_doc;
     QVector<QSizeF> m_pageSizes;  // points
     QVector<QRectF> m_pageRects;  // content coordinates (px) at current zoom
+    // "Fit page": each page (or pair) fills the window from edge to edge, and is scrolled to as a whole
+    bool wholePages() const { return m_zoomMode == ZoomMode::FitPage; }
+    QVector<int> m_slotTop;       // where the row of each page begins then
+    void turnPages(int rows);
+    int m_wheelTurn = 0;          // what the wheel has turned since the last page
+    qint64 m_lastTurn = 0;
     QSize m_contentSize;
     double m_zoom = 1.0;
     ZoomMode m_zoomMode = ZoomMode::FitWidth;
@@ -212,7 +234,25 @@ private:
 
     // text selection
     int m_selPage = -1;
-    int m_selStart = -1, m_selEnd = -1;
+    int m_selStart = -1, m_selEnd = -1;  // the first and the last letter
+    bool m_selOne = false;               // they are the same letter, and it is selected
+    int m_selFrom = -1;                  // the gap where the mouse was pressed: before the letter with this index
+    int gapAt(int page, int letter, QPointF pt) const;
+
+    // proof-reading
+    bool m_proofing = false;
+    struct Caret {  // between two letters
+        int page = -1;
+        QPointF at;  // in the middle of the line's height (view coordinates)
+        double height = 0;
+    };
+    Caret m_caret;
+    Caret caretAt(int page, QPointF pt) const;
+    Caret caretAfterSelection() const;
+    void selectWholeWords();
+    bool markSelection(proof::Kind kind, const QString& firstLetters = {});
+    void insertAt(const Caret& c, const QString& firstLetters = {});
+    std::unique_ptr<proof::Mark> m_pending;
 
     // search
     QVector<SearchHit> m_hits;

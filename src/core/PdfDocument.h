@@ -63,6 +63,10 @@ struct AnnotInfo {
     QString modified;
     QColor color;
     QString layer;  // a text box added by Yeria: its style (see tools::addTextBox); empty for other annotations
+    int replyTo = -1;           // the annotation it answers or is a part of
+    bool group = false;         // ... a part of it (the strike-out of a replacement)
+    QString state, stateModel;  // not a reply in words but a tick ("Marked", "Completed" ...)
+    QString name, created;
 };
 
 struct FormFieldInfo {
@@ -184,6 +188,7 @@ public:
     int charCount(int page) const;
     int charIndexAt(int page, QPointF viewPos, double tolerance = 4.0) const;
     QVector<QRectF> textRects(int page, int start, int count) const;
+    QString textInRects(int page, const QVector<QRectF>& rects, const QRectF& within) const;  // the letters of a word that are in `rects`
     QString textRange(int page, int start, int count) const;
     QVector<SearchHit> search(const QString& query, bool matchCase, bool wholeWord, int onlyPage = -1) const;
 
@@ -282,6 +287,12 @@ public:
     bool reloadFromBytes(const QByteArray& data, const QByteArray& password = {});
 
     void checkpoint(const QString& label);  // call before any modification
+    QByteArray checkpointBytes(const QString& label);  // the same; returns the document as it is now
+    // other bytes for the same pages (say notifyPageChanged for each page that is different)
+    bool replaceBytes(const QByteArray& data) { return reloadQuietly(data); }
+    // the document is now exactly these bytes, until the next change (the next step back is taken from them at once)
+    void bytesAre(const QByteArray& data) { m_fresh = data; }
+    void forgetHistory();  // the file was read again: older states are not those of this file
     // many changes as one undo step: one checkpoint now, none more until endUndoGroup
     void beginUndoGroup(const QString& label) {
         if (m_undoGroup == 0) checkpoint(label);
@@ -341,6 +352,7 @@ private:
     bool m_formTyping = false;  // an undo step was taken for the typing in the focused field
     int m_formRtl = -1;         // the fields are read right to left (-1: not known yet)
     int m_undoGroup = 0;
+    QByteArray m_fresh;  // see bytesAre
     QMap<int, PageChange> m_pageChanges;  // pages waiting to be put together
     QByteArray m_beforeEdits;             // the document before them
     bool m_flushing = false, m_gathering = false;

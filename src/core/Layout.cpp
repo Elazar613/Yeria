@@ -626,12 +626,29 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                     n = last;
                 }
             }
+            // the same letters in another order: "(P)." alone reads from the left, in a Hebrew line its dot is the last
+            auto letters = [](QString w) {
+                for (QChar& c : w)
+                    if (c.hasMirrored()) c = std::min(c.unicode(), c.mirroredChar().unicode());
+                std::sort(w.begin(), w.end());
+                return w;
+            };
+            QVector<int> boxOf(inOrder.size(), -1);
+            for (const bool exact : {true, false})
+                for (int n = 0; n < inOrder.size(); ++n) {
+                    if (boxOf[n] >= 0) continue;
+                    const QString& w = inOrder[n];
+                    int found = -1;
+                    for (int idx = 0; idx < vwords.size(); ++idx)
+                        if (!usedWord[idx] && (exact ? sameWord(vlogical[idx], w) : vlogical[idx].size() == w.size() && letters(vlogical[idx]) == letters(w)) &&
+                            (found < 0 || std::abs(idx - expected[n]) < std::abs(found - expected[n])))
+                            found = idx;
+                    if (found >= 0) usedWord[found] = true;
+                    boxOf[n] = found;
+                }
             for (int n = 0; n < inOrder.size(); ++n) {
                 const QString& w = inOrder[n];
-                int found = -1;
-                for (int idx = 0; idx < vwords.size(); ++idx)
-                    if (!usedWord[idx] && sameWord(vlogical[idx], w) && (found < 0 || std::abs(idx - expected[n]) < std::abs(found - expected[n]))) found = idx;
-                if (found >= 0) usedWord[found] = true;
+                const int found = boxOf[n];
                 WordBox box{w, found >= 0 ? geom.toView(vwords[found].second) : l.rect, {}};
                 if (found >= 0 && vlooks[found].size() == w.size()) {
                     box.look = vlooks[found];

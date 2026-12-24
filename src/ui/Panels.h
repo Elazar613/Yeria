@@ -93,24 +93,6 @@ private:
     const void* m_lastDoc = nullptr;  // to select after the outline comes back from the document
 };
 
-class AnnotationPanel : public QTreeWidget {
-    Q_OBJECT
-public:
-    explicit AnnotationPanel(QWidget* parent = nullptr);
-    void setDocument(PdfDocument* doc);
-signals:
-    void annotationActivated(int page, int index);
-    void pageActivated(int page);
-public slots:
-    void rebuild();
-protected:
-    void contextMenuEvent(QContextMenuEvent* e) override;
-    void keyPressEvent(QKeyEvent* e) override;
-private:
-    QPointer<PdfDocument> m_doc;
-    QTimer m_timer;
-};
-
 class AttachmentPanel : public QWidget {
     Q_OBJECT
 public:

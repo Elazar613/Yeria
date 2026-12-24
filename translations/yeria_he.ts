@@ -101,6 +101,41 @@
     </message>
 </context>
 <context>
+    <name>Proof</name>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Delete text</source>
+        <translation>מחיקת טקסט</translation>
+    </message>
+    <message>
+        <source>Replace text</source>
+        <translation>החלפת טקסט</translation>
+    </message>
+    <message>
+        <source>Insert text</source>
+        <translation>הוספת טקסט</translation>
+    </message>
+    <message>
+        <source>Comment on text</source>
+        <translation>הערה על טקסט</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>פתק</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>הערה</translation>
+    </message>
+</context>
+<context>
     <name>QCoreApplication</name>
     <message>
         <source>No headings were tagged. If the document has headings, tag them so people can jump between them.</source>
@@ -778,21 +813,6 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
-    <name>yeria::AnnotationPanel</name>
-    <message>
-        <source>Page %1</source>
-        <translation>עמוד %1</translation>
-    </message>
-    <message>
-        <source>Edit text...</source>
-        <translation>עריכת טקסט...</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>מחיקה</translation>
-    </message>
-</context>
-<context>
     <name>yeria::AttachmentPanel</name>
     <message>
         <source>Add file</source>
@@ -1126,6 +1146,309 @@ Enter the password to open it:</source>
     <message>
         <source>Choose color</source>
         <translation>בחירת צבע</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CommentsPanel</name>
+    <message>
+        <source>Replace</source>
+        <translation>החלפה</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>הוספה</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>הערה</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>פתק</translation>
+    </message>
+    <message>
+        <source>Instead of: %1</source>
+        <translation>במקום: %1</translation>
+    </message>
+    <message>
+        <source>Write: %1</source>
+        <translation>לכתוב: %1</translation>
+    </message>
+    <message>
+        <source>Inside the word: %1</source>
+        <translation>בתוך המילה: %1</translation>
+    </message>
+    <message>
+        <source>Between %1 and %2</source>
+        <translation>בין %1 לבין %2</translation>
+    </message>
+    <message>
+        <source>After %1</source>
+        <translation>אחרי %1</translation>
+    </message>
+    <message>
+        <source>Before %1</source>
+        <translation>לפני %1</translation>
+    </message>
+    <message>
+        <source>Delete: %1</source>
+        <translation>למחוק: %1</translation>
+    </message>
+    <message>
+        <source>On: %1</source>
+        <translation>על: %1</translation>
+    </message>
+    <message>
+        <source>By place on the page</source>
+        <translation>לפי המקום בעמוד</translation>
+    </message>
+    <message>
+        <source>By date</source>
+        <translation>לפי תאריך</translation>
+    </message>
+    <message>
+        <source>By writer</source>
+        <translation>לפי כותב</translation>
+    </message>
+    <message>
+        <source>By kind</source>
+        <translation>לפי סוג</translation>
+    </message>
+    <message>
+        <source>Order of the comments</source>
+        <translation>סדר ההערות</translation>
+    </message>
+    <message>
+        <source>Which comments to show</source>
+        <translation>אילו הערות להציג</translation>
+    </message>
+    <message>
+        <source>Previous comment</source>
+        <translation>ההערה הקודמת</translation>
+    </message>
+    <message>
+        <source>Next comment</source>
+        <translation>ההערה הבאה</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>הערות</translation>
+    </message>
+    <message>
+        <source>Text of the comment</source>
+        <translation>טקסט ההערה</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>שמירה</translation>
+    </message>
+    <message>
+        <source>Keep (Enter). Shift+Enter starts a new line.</source>
+        <translation>שמירת ההערה (Enter). Shift+Enter פותח שורה חדשה.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Cancel (Esc)</source>
+        <translation>ביטול (Esc)</translation>
+    </message>
+    <message>
+        <source>Show the spaces as dots</source>
+        <translation>הצגת הרווחים כנקודות</translation>
+    </message>
+    <message>
+        <source>Bold, colour, font and size</source>
+        <translation>הדגשה, צבע, גופן וגודל</translation>
+    </message>
+    <message>
+        <source>All comments</source>
+        <translation>כל ההערות</translation>
+    </message>
+    <message>
+        <source>Not done yet</source>
+        <translation>מה שעוד לא בוצע</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>בוצע</translation>
+    </message>
+    <message>
+        <source>Of all the writers</source>
+        <translation>של כל הכותבים</translation>
+    </message>
+    <message>
+        <source>Only of %1</source>
+        <translation>רק של %1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>עמוד %1</translation>
+    </message>
+    <message>
+        <source>Without a date</source>
+        <translation>בלי תאריך</translation>
+    </message>
+    <message>
+        <source>Without a name</source>
+        <translation>בלי שם</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>תשובה</translation>
+    </message>
+    <message>
+        <source>Reply of %1</source>
+        <translation>תשובה של %1</translation>
+    </message>
+    <message>
+        <source>Looking for comments...</source>
+        <translation>מחפש הערות...</translation>
+    </message>
+    <message>
+        <source>There are no comments in this document.
+
+To write one: select words and choose what to do with them (Comment menu, or the proof-reading bar).</source>
+        <translation>אין הערות במסמך הזה.
+
+כדי לכתוב הערה: מסמנים מילים ובוחרים מה לעשות בהן (בתפריט הערות או בסרגל ההגהה).</translation>
+    </message>
+    <message>
+        <source>No comment fits what was chosen to be shown.</source>
+        <translation>אין הערה שמתאימה למה שנבחר להצגה.</translation>
+    </message>
+    <message>
+        <source>This was the last comment.</source>
+        <translation>זאת הייתה ההערה האחרונה.</translation>
+    </message>
+    <message>
+        <source>This was the first comment.</source>
+        <translation>זאת הייתה ההערה הראשונה.</translation>
+    </message>
+    <message>
+        <source>Edit text...</source>
+        <translation>עריכת טקסט...</translation>
+    </message>
+    <message>
+        <source>Reply...</source>
+        <translation>תשובה...</translation>
+    </message>
+    <message>
+        <source>Not done</source>
+        <translation>לא בוצע</translation>
+    </message>
+    <message>
+        <source>The new text:</source>
+        <translation>הטקסט החדש:</translation>
+    </message>
+    <message>
+        <source>Instead of %1 write:</source>
+        <translation>במקום %1 לכתוב:</translation>
+    </message>
+    <message>
+        <source>The text to insert here:</source>
+        <translation>הטקסט שיש להוסיף כאן:</translation>
+    </message>
+    <message>
+        <source>Comment:</source>
+        <translation>הערה:</translation>
+    </message>
+    <message>
+        <source>Comment on %1:</source>
+        <translation>הערה על %1:</translation>
+    </message>
+    <message>
+        <source>Comment of %1:</source>
+        <translation>הערה של %1:</translation>
+    </message>
+    <message>
+        <source>The comment could not be added.</source>
+        <translation>לא היה אפשר להוסיף את ההערה.</translation>
+    </message>
+    <message>
+        <source>The comment could not be changed.</source>
+        <translation>לא היה אפשר לשנות את ההערה.</translation>
+    </message>
+    <message>
+        <source>There is a space at the beginning and at the end.</source>
+        <translation>יש רווח בהתחלה ובסוף.</translation>
+    </message>
+    <message>
+        <source>There is a space at the beginning.</source>
+        <translation>יש רווח בהתחלה.</translation>
+    </message>
+    <message>
+        <source>There is a space at the end.</source>
+        <translation>יש רווח בסוף.</translation>
+    </message>
+    <message>
+        <source>There are two spaces in a row.</source>
+        <translation>יש שני רווחים רצופים.</translation>
+    </message>
+    <message>
+        <source>Write only the correction itself, exactly as it should be printed.</source>
+        <translation>כותבים רק את התיקון עצמו, בדיוק כמו שהוא צריך להיות מודפס.</translation>
+    </message>
+    <message>
+        <source>Bold (Ctrl+B)</source>
+        <translation>מודגש (Ctrl+B)</translation>
+    </message>
+    <message>
+        <source>Italic (Ctrl+I)</source>
+        <translation>נטוי (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Underline (Ctrl+U)</source>
+        <translation>קו תחתון (Ctrl+U)</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>צבע הטקסט</translation>
+    </message>
+    <message>
+        <source>Usual colour</source>
+        <translation>הצבע הרגיל</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>כתום</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>סגול</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>גופן</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>גודל הטקסט</translation>
     </message>
 </context>
 <context>
@@ -1769,6 +2092,30 @@ Make it anyway?</source>
 ליצור אותו בכל זאת?</translation>
     </message>
     <message>
+        <source>Another program changed this file; its new version is shown.</source>
+        <translation>תוכנה אחרת שינתה את הקובץ. עכשיו מוצגת הגרסה החדשה.</translation>
+    </message>
+    <message>
+        <source>Another program changed "%1" after it was opened here (for example, comments were added to it). Saving will lose those changes.</source>
+        <translation>תוכנה אחרת שינתה את "%1" אחרי שהוא נפתח כאן (למשל נוספו בו הערות). אם שומרים עכשיו, השינויים ההם יאבדו.</translation>
+    </message>
+    <message>
+        <source>Save anyway</source>
+        <translation>לשמור בכל זאת</translation>
+    </message>
+    <message>
+        <source>Another program changed this file while it was open here (for example, comments were added to it).</source>
+        <translation>תוכנה אחרת שינתה את הקובץ הזה בזמן שהוא פתוח כאן (למשל נוספו בו הערות).</translation>
+    </message>
+    <message>
+        <source>Show the new version</source>
+        <translation>הצגת הגרסה החדשה</translation>
+    </message>
+    <message>
+        <source>Go on with mine</source>
+        <translation>להמשיך עם שלי</translation>
+    </message>
+    <message>
         <source>Signed document</source>
         <translation>מסמך חתום</translation>
     </message>
@@ -2059,16 +2406,24 @@ For example: names, ID numbers, phone numbers:</source>
         <translation>לא ניתן לקרוא את התמונה.</translation>
     </message>
     <message>
+        <source>Delete (strike out)</source>
+        <translation>מחיקה (קו על המילים)</translation>
+    </message>
+    <message>
+        <source>Replace with other words...</source>
+        <translation>החלפה במילים אחרות...</translation>
+    </message>
+    <message>
+        <source>Insert words after it...</source>
+        <translation>הוספת מילים אחרי זה...</translation>
+    </message>
+    <message>
+        <source>Comment on these words...</source>
+        <translation>הערה על המילים האלה...</translation>
+    </message>
+    <message>
         <source>add comments</source>
         <translation>להוסיף הערות</translation>
-    </message>
-    <message>
-        <source>Add note</source>
-        <translation>הוספת פתק</translation>
-    </message>
-    <message>
-        <source>Note text:</source>
-        <translation>תוכן הפתק:</translation>
     </message>
     <message>
         <source>crop pages</source>
@@ -2095,14 +2450,6 @@ For example: names, ID numbers, phone numbers:</source>
         <translation>צילום האזור הועתק ללוח</translation>
     </message>
     <message>
-        <source>Comment:</source>
-        <translation>הערה:</translation>
-    </message>
-    <message>
-        <source>Comment by %1:</source>
-        <translation>הערה מאת %1:</translation>
-    </message>
-    <message>
         <source>Edit comment...</source>
         <translation>עריכת הערה...</translation>
     </message>
@@ -2125,10 +2472,6 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Underline</source>
         <translation>קו תחתון</translation>
-    </message>
-    <message>
-        <source>Strike out</source>
-        <translation>קו חוצה</translation>
     </message>
     <message>
         <source>Mark for redaction</source>
@@ -2641,6 +2984,10 @@ Continue?</source>
     <message>
         <source>Go on</source>
         <translation>המשך</translation>
+    </message>
+    <message>
+        <source>The comment could not be added.</source>
+        <translation>לא היה אפשר להוסיף את ההערה.</translation>
     </message>
     <message>
         <source>Snapshot</source>
@@ -3350,10 +3697,6 @@ Continue?</source>
         <translation>קו תחתון</translation>
     </message>
     <message>
-        <source>Strike out</source>
-        <translation>קו חוצה</translation>
-    </message>
-    <message>
         <source>Note</source>
         <translation>פתק</translation>
     </message>
@@ -3430,6 +3773,50 @@ Continue?</source>
         <translation>התקרבות</translation>
     </message>
     <message>
+        <source>Delete (strike out)</source>
+        <translation>מחיקה (קו על המילים)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>מחיקה</translation>
+    </message>
+    <message>
+        <source>Replace text</source>
+        <translation>החלפת טקסט</translation>
+    </message>
+    <message>
+        <source>Replace text: select the wrong words, and write the right ones beside the page</source>
+        <translation>החלפת טקסט: מסמנים את המילים השגויות וכותבים את הנכונות בצד העמוד</translation>
+    </message>
+    <message>
+        <source>Insert text</source>
+        <translation>הוספת טקסט</translation>
+    </message>
+    <message>
+        <source>Insert text: click between two letters, and write what is missing</source>
+        <translation>הוספת טקסט: לוחצים בין שתי אותיות וכותבים את מה שחסר</translation>
+    </message>
+    <message>
+        <source>Comment on text</source>
+        <translation>הערה על טקסט</translation>
+    </message>
+    <message>
+        <source>Comment on text: select words, and write what to do with them (bold, larger, move ...)</source>
+        <translation>הערה על טקסט: מסמנים מילים וכותבים מה לעשות בהן (להדגיש, להגדיל, להעביר...)</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>החלפה</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>הוספה</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>הערה</translation>
+    </message>
+    <message>
         <source>Fit width</source>
         <translation>התאמה לרוחב</translation>
     </message>
@@ -3484,6 +3871,26 @@ Continue?</source>
     <message>
         <source>Find</source>
         <translation>חיפוש</translation>
+    </message>
+    <message>
+        <source>Proof-reading</source>
+        <translation>הגהה</translation>
+    </message>
+    <message>
+        <source>Proof-reading: corrections that a typesetter can carry out - replace, insert, delete, comment</source>
+        <translation>הגהה: תיקונים שהמעמד יכול לבצע - החלפה, הוספה, מחיקה, הערה</translation>
+    </message>
+    <message>
+        <source>Previous comment</source>
+        <translation>ההערה הקודמת</translation>
+    </message>
+    <message>
+        <source>Next comment</source>
+        <translation>ההערה הבאה</translation>
+    </message>
+    <message>
+        <source>Select words and type the right ones; Delete strikes them out. Click between letters and type to add words.</source>
+        <translation>מסמנים מילים ומקלידים את הנכונות. Delete מוחק אותן. לחיצה בין אותיות והקלדה מוסיפה מילים.</translation>
     </message>
     <message>
         <source>&amp;File</source>
@@ -3604,6 +4011,10 @@ Continue?</source>
     <message>
         <source>Actual size</source>
         <translation>גודל אמיתי</translation>
+    </message>
+    <message>
+        <source>Fit page: the whole page fills the window, and the wheel turns whole pages</source>
+        <translation>התאמה לדף: העמוד ממלא את החלון, והגלגלת מעבירה עמוד שלם בכל פעם</translation>
     </message>
     <message>
         <source>Continuous</source>
@@ -5081,6 +5492,10 @@ Is Ollama installed and running? Or choose Claude.</source>
         <translation>ביטול (Esc)</translation>
     </message>
     <message>
+        <source>The document is written in the font "%1", which is not on this computer. Words that you do not change keep it; new letters that the document does not have are written in "%2". Install the font to write with it.</source>
+        <translation>המסמך כתוב בגופן "%1", שאינו מותקן במחשב הזה. מילים שלא משנים נשארות בו. אותיות חדשות שאין במסמך נכתבות ב-"%2". כדי לכתוב בגופן המקורי צריך להתקין אותו.</translation>
+    </message>
+    <message>
         <source>Select words to change only them; with nothing selected the whole paragraph changes.</source>
         <translation>מסמנים מילים כדי לשנות רק אותן; בלי סימון משתנה כל הפסקה.</translation>
     </message>
@@ -5331,6 +5746,10 @@ Open it in your browser?</source>
     <message>
         <source>Picture saved</source>
         <translation>התמונה נשמרה</translation>
+    </message>
+    <message>
+        <source>Click between two letters of the text, where words are missing.</source>
+        <translation>לוחצים בין שתי אותיות, במקום שבו חסרות מילים.</translation>
     </message>
     <message>
         <source>Drag to move, drag a corner to resize (Shift: freely), arrow keys move a little; right-click for more.</source>
@@ -6951,6 +7370,22 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Two pages side by side, bound on the right for Hebrew and on the left for foreign books, with the cover alone: View &gt; Book, or the F8 key. A button on the side panel hides it.</source>
         <translation>שני עמודים זה לצד זה, כריכה מימין לספר עברי ומשמאל לספר לועזי, והכריכה לבד: תצוגה &gt; ספר, או המקש F8. כפתור בסרגל הצד מסתיר אותו.</translation>
+    </message>
+    <message>
+        <source>Proof-reading</source>
+        <translation>הגהה</translation>
+    </message>
+    <message>
+        <source>Replace, insert and delete words, and write comments that a typesetter sees in Acrobat too: the Proof-reading button, or F7. The comments can be sorted, filtered and ticked off.</source>
+        <translation>מחליפים, מוסיפים ומוחקים מילים וכותבים הערות שהמעמד רואה גם באקרובט: הכפתור "הגהה" או F7. אפשר למיין את ההערות, לסנן אותן ולסמן מה כבר בוצע.</translation>
+    </message>
+    <message>
+        <source>A whole page at a time</source>
+        <translation>עמוד שלם בכל פעם</translation>
+    </message>
+    <message>
+        <source>Fit page (now Ctrl+0, as in Acrobat) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
+        <translation>"התאמה לדף" (עכשיו Ctrl+0, כמו באקרובט) ממלאת את החלון מקצה לקצה, וגלגלת העכבר מעבירה עמוד שלם. Ctrl+1 הוא הגודל האמיתי.</translation>
     </message>
     <message>
         <source>Themes</source>

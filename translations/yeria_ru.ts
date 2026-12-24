@@ -102,6 +102,41 @@
     </message>
 </context>
 <context>
+    <name>Proof</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Подчёркивание</translation>
+    </message>
+    <message>
+        <source>Delete text</source>
+        <translation>Удаление текста</translation>
+    </message>
+    <message>
+        <source>Replace text</source>
+        <translation>Замена текста</translation>
+    </message>
+    <message>
+        <source>Insert text</source>
+        <translation>Вставка текста</translation>
+    </message>
+    <message>
+        <source>Comment on text</source>
+        <translation>Комментарий к тексту</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Комментарий</translation>
+    </message>
+</context>
+<context>
     <name>QCoreApplication</name>
     <message>
         <source>No headings were tagged. If the document has headings, tag them so people can jump between them.</source>
@@ -783,21 +818,6 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
-    <name>yeria::AnnotationPanel</name>
-    <message>
-        <source>Page %1</source>
-        <translation>Страница %1</translation>
-    </message>
-    <message>
-        <source>Edit text...</source>
-        <translation>Изменить текст...</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Удалить</translation>
-    </message>
-</context>
-<context>
     <name>yeria::AttachmentPanel</name>
     <message>
         <source>Add file</source>
@@ -1135,6 +1155,309 @@ Enter the password to open it:</source>
     <message>
         <source>Choose color</source>
         <translation>Выбор цвета</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::CommentsPanel</name>
+    <message>
+        <source>Replace</source>
+        <translation>Замена</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Вставка</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Подчёркивание</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Комментарий</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>Instead of: %1</source>
+        <translation>Вместо: %1</translation>
+    </message>
+    <message>
+        <source>Write: %1</source>
+        <translation>Написать: %1</translation>
+    </message>
+    <message>
+        <source>Inside the word: %1</source>
+        <translation>Внутри слова: %1</translation>
+    </message>
+    <message>
+        <source>Between %1 and %2</source>
+        <translation>Между %1 и %2</translation>
+    </message>
+    <message>
+        <source>After %1</source>
+        <translation>После %1</translation>
+    </message>
+    <message>
+        <source>Before %1</source>
+        <translation>Перед %1</translation>
+    </message>
+    <message>
+        <source>Delete: %1</source>
+        <translation>Удалить: %1</translation>
+    </message>
+    <message>
+        <source>On: %1</source>
+        <translation>К словам: %1</translation>
+    </message>
+    <message>
+        <source>By place on the page</source>
+        <translation>По месту на странице</translation>
+    </message>
+    <message>
+        <source>By date</source>
+        <translation>По дате</translation>
+    </message>
+    <message>
+        <source>By writer</source>
+        <translation>По автору</translation>
+    </message>
+    <message>
+        <source>By kind</source>
+        <translation>По виду</translation>
+    </message>
+    <message>
+        <source>Order of the comments</source>
+        <translation>Порядок комментариев</translation>
+    </message>
+    <message>
+        <source>Which comments to show</source>
+        <translation>Какие комментарии показывать</translation>
+    </message>
+    <message>
+        <source>Previous comment</source>
+        <translation>Предыдущий комментарий</translation>
+    </message>
+    <message>
+        <source>Next comment</source>
+        <translation>Следующий комментарий</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>Комментарии</translation>
+    </message>
+    <message>
+        <source>Text of the comment</source>
+        <translation>Текст комментария</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Keep (Enter). Shift+Enter starts a new line.</source>
+        <translation>Готово (Enter). Shift+Enter начинает новую строку.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Cancel (Esc)</source>
+        <translation>Отмена (Esc)</translation>
+    </message>
+    <message>
+        <source>Show the spaces as dots</source>
+        <translation>Показать пробелы точками</translation>
+    </message>
+    <message>
+        <source>Bold, colour, font and size</source>
+        <translation>Жирный, цвет, шрифт и размер</translation>
+    </message>
+    <message>
+        <source>All comments</source>
+        <translation>Все комментарии</translation>
+    </message>
+    <message>
+        <source>Not done yet</source>
+        <translation>Ещё не сделано</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Сделано</translation>
+    </message>
+    <message>
+        <source>Of all the writers</source>
+        <translation>Всех авторов</translation>
+    </message>
+    <message>
+        <source>Only of %1</source>
+        <translation>Только %1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Without a date</source>
+        <translation>Без даты</translation>
+    </message>
+    <message>
+        <source>Without a name</source>
+        <translation>Без имени</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <source>Reply of %1</source>
+        <translation>Ответ: %1</translation>
+    </message>
+    <message>
+        <source>Looking for comments...</source>
+        <translation>Поиск комментариев...</translation>
+    </message>
+    <message>
+        <source>There are no comments in this document.
+
+To write one: select words and choose what to do with them (Comment menu, or the proof-reading bar).</source>
+        <translation>В этом документе нет комментариев.
+
+Чтобы добавить: выделите слова и выберите, что с ними сделать (меню «Комментарии» или панель корректуры).</translation>
+    </message>
+    <message>
+        <source>No comment fits what was chosen to be shown.</source>
+        <translation>Нет комментариев, подходящих под выбранный показ.</translation>
+    </message>
+    <message>
+        <source>This was the last comment.</source>
+        <translation>Это был последний комментарий.</translation>
+    </message>
+    <message>
+        <source>This was the first comment.</source>
+        <translation>Это был первый комментарий.</translation>
+    </message>
+    <message>
+        <source>Edit text...</source>
+        <translation>Изменить текст...</translation>
+    </message>
+    <message>
+        <source>Reply...</source>
+        <translation>Ответить...</translation>
+    </message>
+    <message>
+        <source>Not done</source>
+        <translation>Не сделано</translation>
+    </message>
+    <message>
+        <source>The new text:</source>
+        <translation>Новый текст:</translation>
+    </message>
+    <message>
+        <source>Instead of %1 write:</source>
+        <translation>Вместо %1 написать:</translation>
+    </message>
+    <message>
+        <source>The text to insert here:</source>
+        <translation>Текст, который нужно вставить здесь:</translation>
+    </message>
+    <message>
+        <source>Comment:</source>
+        <translation>Комментарий:</translation>
+    </message>
+    <message>
+        <source>Comment on %1:</source>
+        <translation>Комментарий к %1:</translation>
+    </message>
+    <message>
+        <source>Comment of %1:</source>
+        <translation>Комментарий: %1</translation>
+    </message>
+    <message>
+        <source>The comment could not be added.</source>
+        <translation>Не удалось добавить комментарий.</translation>
+    </message>
+    <message>
+        <source>The comment could not be changed.</source>
+        <translation>Не удалось изменить комментарий.</translation>
+    </message>
+    <message>
+        <source>There is a space at the beginning and at the end.</source>
+        <translation>Пробел в начале и в конце.</translation>
+    </message>
+    <message>
+        <source>There is a space at the beginning.</source>
+        <translation>Пробел в начале.</translation>
+    </message>
+    <message>
+        <source>There is a space at the end.</source>
+        <translation>Пробел в конце.</translation>
+    </message>
+    <message>
+        <source>There are two spaces in a row.</source>
+        <translation>Два пробела подряд.</translation>
+    </message>
+    <message>
+        <source>Write only the correction itself, exactly as it should be printed.</source>
+        <translation>Пишите только само исправление, точно так, как оно должно быть напечатано.</translation>
+    </message>
+    <message>
+        <source>Bold (Ctrl+B)</source>
+        <translation>Полужирный (Ctrl+B)</translation>
+    </message>
+    <message>
+        <source>Italic (Ctrl+I)</source>
+        <translation>Курсив (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Underline (Ctrl+U)</source>
+        <translation>Подчёркнутый (Ctrl+U)</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>Цвет текста</translation>
+    </message>
+    <message>
+        <source>Usual colour</source>
+        <translation>Обычный цвет</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёная</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Оранжевый</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Шрифт</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Размер текста</translation>
     </message>
 </context>
 <context>
@@ -1785,6 +2108,30 @@ Make it anyway?</source>
 Всё равно создать?</translation>
     </message>
     <message>
+        <source>Another program changed this file; its new version is shown.</source>
+        <translation>Другая программа изменила файл; показана новая версия.</translation>
+    </message>
+    <message>
+        <source>Another program changed "%1" after it was opened here (for example, comments were added to it). Saving will lose those changes.</source>
+        <translation>Другая программа изменила «%1» после того, как он был открыт здесь (например, добавлены комментарии). При сохранении эти изменения пропадут.</translation>
+    </message>
+    <message>
+        <source>Save anyway</source>
+        <translation>Всё равно сохранить</translation>
+    </message>
+    <message>
+        <source>Another program changed this file while it was open here (for example, comments were added to it).</source>
+        <translation>Другая программа изменила этот файл, пока он открыт здесь (например, добавлены комментарии).</translation>
+    </message>
+    <message>
+        <source>Show the new version</source>
+        <translation>Показать новую версию</translation>
+    </message>
+    <message>
+        <source>Go on with mine</source>
+        <translation>Продолжить с моей</translation>
+    </message>
+    <message>
         <source>Signed document</source>
         <translation>Подписанный документ</translation>
     </message>
@@ -2083,16 +2430,24 @@ For example: names, ID numbers, phone numbers:</source>
         <translation>Не удалось прочитать изображение.</translation>
     </message>
     <message>
+        <source>Delete (strike out)</source>
+        <translation>Удалить (зачеркнуть)</translation>
+    </message>
+    <message>
+        <source>Replace with other words...</source>
+        <translation>Заменить другими словами...</translation>
+    </message>
+    <message>
+        <source>Insert words after it...</source>
+        <translation>Вставить слова после...</translation>
+    </message>
+    <message>
+        <source>Comment on these words...</source>
+        <translation>Комментарий к этим словам...</translation>
+    </message>
+    <message>
         <source>add comments</source>
         <translation>добавлять комментарии</translation>
-    </message>
-    <message>
-        <source>Add note</source>
-        <translation>Добавить заметку</translation>
-    </message>
-    <message>
-        <source>Note text:</source>
-        <translation>Текст заметки:</translation>
     </message>
     <message>
         <source>crop pages</source>
@@ -2119,14 +2474,6 @@ For example: names, ID numbers, phone numbers:</source>
         <translation>Снимок скопирован в буфер обмена</translation>
     </message>
     <message>
-        <source>Comment:</source>
-        <translation>Комментарий:</translation>
-    </message>
-    <message>
-        <source>Comment by %1:</source>
-        <translation>Комментарий от %1:</translation>
-    </message>
-    <message>
         <source>Edit comment...</source>
         <translation>Изменить комментарий...</translation>
     </message>
@@ -2149,10 +2496,6 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source>Underline</source>
         <translation>Подчёркивание</translation>
-    </message>
-    <message>
-        <source>Strike out</source>
-        <translation>Зачеркнуть</translation>
     </message>
     <message>
         <source>Mark for redaction</source>
@@ -2671,6 +3014,10 @@ Continue?</source>
     <message>
         <source>Go on</source>
         <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>The comment could not be added.</source>
+        <translation>Не удалось добавить комментарий.</translation>
     </message>
     <message>
         <source>Snapshot</source>
@@ -3385,10 +3732,6 @@ Continue?</source>
         <translation>Подчёркивание</translation>
     </message>
     <message>
-        <source>Strike out</source>
-        <translation>Зачеркнуть</translation>
-    </message>
-    <message>
         <source>Note</source>
         <translation>Заметка</translation>
     </message>
@@ -3465,6 +3808,50 @@ Continue?</source>
         <translation>Увеличить</translation>
     </message>
     <message>
+        <source>Delete (strike out)</source>
+        <translation>Удалить (зачеркнуть)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Replace text</source>
+        <translation>Замена текста</translation>
+    </message>
+    <message>
+        <source>Replace text: select the wrong words, and write the right ones beside the page</source>
+        <translation>Замена текста: выделите неверные слова и напишите верные сбоку от страницы</translation>
+    </message>
+    <message>
+        <source>Insert text</source>
+        <translation>Вставка текста</translation>
+    </message>
+    <message>
+        <source>Insert text: click between two letters, and write what is missing</source>
+        <translation>Вставка текста: щёлкните между двумя буквами и напишите недостающее</translation>
+    </message>
+    <message>
+        <source>Comment on text</source>
+        <translation>Комментарий к тексту</translation>
+    </message>
+    <message>
+        <source>Comment on text: select words, and write what to do with them (bold, larger, move ...)</source>
+        <translation>Комментарий к тексту: выделите слова и напишите, что с ними сделать (жирный, крупнее, перенести...)</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Замена</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Вставка</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Комментарий</translation>
+    </message>
+    <message>
         <source>Fit width</source>
         <translation>По ширине</translation>
     </message>
@@ -3519,6 +3906,26 @@ Continue?</source>
     <message>
         <source>Find</source>
         <translation>Поиск</translation>
+    </message>
+    <message>
+        <source>Proof-reading</source>
+        <translation>Корректура</translation>
+    </message>
+    <message>
+        <source>Proof-reading: corrections that a typesetter can carry out - replace, insert, delete, comment</source>
+        <translation>Корректура: исправления для верстальщика - замена, вставка, удаление, комментарий</translation>
+    </message>
+    <message>
+        <source>Previous comment</source>
+        <translation>Предыдущий комментарий</translation>
+    </message>
+    <message>
+        <source>Next comment</source>
+        <translation>Следующий комментарий</translation>
+    </message>
+    <message>
+        <source>Select words and type the right ones; Delete strikes them out. Click between letters and type to add words.</source>
+        <translation>Выделите слова и печатайте верные; Delete зачёркивает. Щёлкните между буквами и печатайте, чтобы вставить слова.</translation>
     </message>
     <message>
         <source>&amp;File</source>
@@ -3639,6 +4046,10 @@ Continue?</source>
     <message>
         <source>Actual size</source>
         <translation>Реальный размер</translation>
+    </message>
+    <message>
+        <source>Fit page: the whole page fills the window, and the wheel turns whole pages</source>
+        <translation>Страница целиком: страница заполняет окно, колесо листает целыми страницами</translation>
     </message>
     <message>
         <source>Continuous</source>
@@ -5119,6 +5530,10 @@ Is Ollama installed and running? Or choose Claude.</source>
         <translation>Отмена (Esc)</translation>
     </message>
     <message>
+        <source>The document is written in the font "%1", which is not on this computer. Words that you do not change keep it; new letters that the document does not have are written in "%2". Install the font to write with it.</source>
+        <translation>Документ набран шрифтом «%1», которого нет на этом компьютере. Слова, которые вы не меняете, остаются в нём; новые буквы, которых нет в документе, пишутся шрифтом «%2». Установите шрифт, чтобы писать им.</translation>
+    </message>
+    <message>
         <source>Select words to change only them; with nothing selected the whole paragraph changes.</source>
         <translation>Выделите слова, чтобы изменить только их; без выделения меняется весь абзац.</translation>
     </message>
@@ -5369,6 +5784,10 @@ Open it in your browser?</source>
     <message>
         <source>Picture saved</source>
         <translation>Рисунок сохранён</translation>
+    </message>
+    <message>
+        <source>Click between two letters of the text, where words are missing.</source>
+        <translation>Щёлкните между двумя буквами там, где не хватает слов.</translation>
     </message>
     <message>
         <source>Drag to move, drag a corner to resize (Shift: freely), arrow keys move a little; right-click for more.</source>
@@ -6991,6 +7410,22 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Two pages side by side, bound on the right for Hebrew and on the left for foreign books, with the cover alone: View &gt; Book, or the F8 key. A button on the side panel hides it.</source>
         <translation>Две страницы рядом, переплёт справа для иврита и слева для других книг, обложка отдельно: Вид &gt; Книга или клавиша F8. Кнопка на боковой панели скрывает её.</translation>
+    </message>
+    <message>
+        <source>Proof-reading</source>
+        <translation>Корректура</translation>
+    </message>
+    <message>
+        <source>Replace, insert and delete words, and write comments that a typesetter sees in Acrobat too: the Proof-reading button, or F7. The comments can be sorted, filtered and ticked off.</source>
+        <translation>Заменяйте, вставляйте и удаляйте слова, пишите комментарии, которые верстальщик увидит и в Acrobat: кнопка «Корректура» или F7. Комментарии можно сортировать, отбирать и отмечать сделанные.</translation>
+    </message>
+    <message>
+        <source>A whole page at a time</source>
+        <translation>Целая страница за раз</translation>
+    </message>
+    <message>
+        <source>Fit page (now Ctrl+0, as in Acrobat) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
+        <translation>«Страница целиком» (теперь Ctrl+0, как в Acrobat) заполняет окно от края до края, а колесо мыши листает целыми страницами. Ctrl+1 - фактический размер.</translation>
     </message>
     <message>
         <source>Themes</source>

@@ -11,6 +11,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QAbstractTextDocumentLayout>
@@ -107,10 +108,13 @@ void PdfView::fitZoom() {
     for (const auto& s : std::as_const(m_pageSizes)) maxW = std::max(maxW, s.width());
     double w = (m_layout == LayoutMode::Facing ? 2 * maxW : maxW);
     int sbw = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
-    double availW = std::max(50, viewport()->width() - 2 * kMargin - (verticalScrollBar()->isVisible() ? 0 : sbw));
-    double availH = std::max(50, viewport()->height() - 2 * kMargin);
+    double availW = std::max(50, viewport()->width() - 2 * kMargin - (verticalScrollBar()->isVisible() ? 0 : sbw) -
+                                       (m_layout == LayoutMode::Facing ? 2 : 0));  // (each half is rounded up)
+    double availH = std::max(50, viewport()->height());  // edge to edge
     double z = availW / (w * dpiK);
     if (m_zoomMode == ZoomMode::FitPage) {
+        const int first = firstOfRow(std::clamp(m_currentPage, 0, int(m_pageSizes.size()) - 1));
+        for (int i = first; i < m_pageSizes.size() && firstOfRow(i) == first; ++i) ref = ref.expandedTo(m_pageSizes[i]);
         double rw = m_layout == LayoutMode::Facing ? 2 * ref.width() : ref.width();
         z = std::min(availW / (rw * dpiK), availH / (ref.height() * dpiK));
     }
@@ -142,8 +146,20 @@ void PdfView::relayout(bool keepPosition) {
     for (int i = 0; i < n; ++i) m_pageSizes << m_doc->pageSizeQuick(i);
     fitZoom();
     const double k = pxPerPt();
-    double y = kMargin, maxW = 0;
+    double y = wholePages() ? 0 : kMargin, maxW = 0;
     m_pageRects.resize(n);
+    m_slotTop.fill(0, n);
+    // whole pages: each row has the window's height, so that nothing of the others is seen beside it
+    const double windowH = viewport()->height();
+    auto place = [&](int from, int to, double rowH) {
+        if (!wholePages()) return rowH;
+        const double slot = std::ceil(std::max(rowH, windowH) - 0.01);
+        for (int i = from; i < to; ++i) {
+            m_slotTop[i] = int(std::lround(y));
+            m_pageRects[i].moveTop(y + (slot - m_pageRects[i].height()) / 2);
+        }
+        return slot;
+    };
     if (m_layout == LayoutMode::Facing) {
         // the two pages touch at the spine, which is in the middle, so that a picture across both is whole
         // (a page alone stays on its own side: the cover of a Hebrew book is a left page)
@@ -158,7 +174,7 @@ void PdfView::relayout(bool keepPosition) {
                 m_pageRects[e] = QRectF(onRightSide(e) ? spine : spine - z.width(), y, z.width(), z.height());
                 rowH = std::max(rowH, z.height());
             }
-            y += rowH + kGap;
+            y += place(i, e, rowH) + kGap;
             i = e;
         }
     } else {
@@ -166,7 +182,7 @@ void PdfView::relayout(bool keepPosition) {
             QSizeF s = m_pageSizes[i] * k;
             m_pageRects[i] = QRectF(0, y, s.width(), s.height());
             maxW = std::max(maxW, s.width());
-            y += s.height() + kGap;
+            y += place(i, i + 1, s.height()) + kGap;
         }
     }
     // center every row inside the content width
@@ -174,7 +190,7 @@ void PdfView::relayout(bool keepPosition) {
     if (m_layout != LayoutMode::Facing) {
         for (auto& r : m_pageRects) r.moveLeft((contentW - r.width()) / 2);
     }
-    m_contentSize = QSize(int(std::ceil(contentW)), int(std::ceil(y - kGap + kMargin)));
+    m_contentSize = QSize(int(std::ceil(contentW)), int(std::ceil(y - kGap + (wholePages() ? 0 : kMargin))));
     QSize vp = viewport()->size();
     verticalScrollBar()->setPageStep(vp.height());
     horizontalScrollBar()->setPageStep(vp.width());
@@ -182,7 +198,7 @@ void PdfView::relayout(bool keepPosition) {
     horizontalScrollBar()->setRange(0, std::max(0, m_contentSize.width() - vp.width()));
     if (keepPosition && anchorPage >= 0 && anchorPage < n) {
         const QRectF& r = m_pageRects[anchorPage];
-        verticalScrollBar()->setValue(int(r.top() + anchorFrac * r.height() - kMargin));
+        verticalScrollBar()->setValue(wholePages() ? m_slotTop[anchorPage] : int(r.top() + anchorFrac * r.height() - kMargin));
     }
     m_links.clear();
     m_renderTimer.start();
@@ -258,6 +274,18 @@ QList<int> PdfView::visiblePages() const {
 void PdfView::goToPage(int page, double yPt) {
     if (!m_doc || m_pageRects.isEmpty()) return;
     page = std::clamp(page, 0, int(m_pageRects.size()) - 1);
+    if (wholePages()) {
+        const bool other = m_currentPage != page;
+        const QSizeF was = m_pageSizes.value(m_currentPage);
+        m_currentPage = page;
+        if (was != m_pageSizes.value(page)) relayout(true);  // pages of another size are fitted anew
+        if (m_scrollAnim) m_scrollAnim->stop();
+        verticalScrollBar()->setValue(m_slotTop.value(page));
+        m_currentPage = page;
+        if (other) emit currentPageChanged(page);
+        viewport()->update();
+        return;
+    }
     const QRectF& r = m_pageRects[page];
     double y = r.top() - kMargin;
     if (yPt >= 0) y = r.top() + yPt * pxPerPt() - viewport()->height() / 3.0;
@@ -286,6 +314,24 @@ void PdfView::nextPage() {
     if (p < m_pageRects.size()) goToPage(p);
 }
 void PdfView::prevPage() { goToPage(firstOfRow(std::max(0, firstOfRow(m_currentPage) - 1))); }
+
+void PdfView::turnPages(int rows) {
+    for (; rows > 0; --rows) nextPage();
+    for (; rows < 0; ++rows) prevPage();
+}
+
+void PdfView::showPlace(int page, const QRectF& rect) {
+    if (!m_doc || page < 0 || page >= m_pageRects.size()) return;
+    const QRectF vr = toViewport(page, rect);
+    if (viewport()->rect().adjusted(0, 20, 0, -20).contains(vr.center().toPoint())) return;
+    goToPage(page, rect.top());
+    // to the side, when only a part of the page's width is seen
+    const QRectF now = toViewport(page, rect);
+    if (now.left() < 0 || now.right() > viewport()->width()) {
+        const int dx = int(now.center().x() - viewport()->width() / 2.0);
+        horizontalScrollBar()->setValue(horizontalScrollBar()->value() + (isRightToLeft() ? -dx : dx));
+    }
+}
 
 void PdfView::setZoom(double z, QPoint anchor) {
     z = std::clamp(z, 0.05, 8.0);
@@ -340,6 +386,24 @@ void PdfView::setBook(bool rtl, bool coverAlone) {
     viewport()->update();
 }
 
+// the tools that begin with selecting words
+static bool selectsText(PdfView::Tool t) {
+    using Tool = PdfView::Tool;
+    return t == Tool::Select || t == Tool::Highlight || t == Tool::Underline || t == Tool::Strikeout || t == Tool::ReplaceText || t == Tool::CommentText;
+}
+
+static proof::Kind kindOf(PdfView::Tool t) {
+    switch (t) {
+    case PdfView::Tool::Underline: return proof::Kind::Underline;
+    case PdfView::Tool::Strikeout: return proof::Kind::Strike;
+    case PdfView::Tool::ReplaceText: return proof::Kind::Replace;
+    case PdfView::Tool::InsertText: return proof::Kind::Insert;
+    case PdfView::Tool::CommentText: return proof::Kind::CommentOn;
+    case PdfView::Tool::Note: return proof::Kind::Note;
+    default: return proof::Kind::Highlight;
+    }
+}
+
 void PdfView::setTool(Tool t) {
     if (m_tool == t) return;
     m_painter = Painter::Off;
@@ -349,10 +413,157 @@ void PdfView::setTool(Tool t) {
     m_rubber = QRect();
     m_inkStroke.clear();
     m_selObj = -1;
-    if (t != Tool::Select && t != Tool::Highlight && t != Tool::Underline && t != Tool::Strikeout) clearSelection();
+    if (!selectsText(t)) clearSelection();
+    m_caret = Caret();
     updateCursor(viewport()->mapFromGlobal(QCursor::pos()));
     emit toolChanged(t);
     viewport()->update();
+}
+
+void PdfView::setProofing(bool on) {
+    m_proofing = on;
+    m_caret = Caret();
+    viewport()->update();
+}
+
+void PdfView::setPendingMark(const proof::Mark* mark) {
+    m_pending = mark ? std::make_unique<proof::Mark>(*mark) : nullptr;
+    viewport()->update();
+}
+
+// The place between two letters that is nearest to a point
+PdfView::Caret PdfView::caretAt(int page, QPointF pt) const {
+    Caret c;
+    if (!m_doc || page < 0) return c;
+    const int ci = m_doc->charIndexAt(page, pt, 6.0);
+    if (ci < 0) return c;
+    // the height of the word, not of the one letter (a comma, a yod)
+    const int n = m_doc->charCount(page);
+    const QVector<QRectF> one = m_doc->textRects(page, ci, 1);
+    if (one.isEmpty()) return c;
+    QRectF r = one.first();
+    for (int i = std::max(0, ci - 4); i < std::min(n, ci + 5); ++i)
+        for (const QRectF& o : m_doc->textRects(page, i, 1))
+            if (o.center().y() > r.top() - r.height() && o.center().y() < r.bottom() + r.height() && std::abs(o.center().x() - r.center().x()) < 6 * std::max(6.0, r.height())) {
+                r.setTop(std::min(r.top(), o.top()));
+                r.setBottom(std::max(r.bottom(), o.bottom()));
+            }
+    c.page = page;
+    c.at = QPointF(pt.x() < one.first().center().x() ? one.first().left() : one.first().right(), r.center().y());
+    c.height = r.height();
+    return c;
+}
+
+// Which side of the letter the point is on: the index of the letter that follows that gap
+int PdfView::gapAt(int page, int letter, QPointF pt) const {
+    auto box = [&](int i) { return m_doc->textRects(page, i, 1).value(0); };
+    const QRectF r = box(letter);
+    if (r.isEmpty()) return letter;
+    // do the letters go to the left here? (some files keep Hebrew from its last letter to its first)
+    bool leftwards = false;
+    for (int step : {1, -1, 2, -2}) {
+        const QRectF o = letter + step >= 0 ? box(letter + step) : QRectF();
+        if (o.isEmpty() || o.center().y() < r.top() - r.height() || o.center().y() > r.bottom() + r.height() || std::abs(o.center().x() - r.center().x()) < 0.1) continue;
+        leftwards = (o.center().x() < r.center().x()) == (step > 0);
+        break;
+    }
+    return (pt.x() < r.center().x()) == leftwards ? letter + 1 : letter;
+}
+
+// The end of the selected words, in the direction they are read
+PdfView::Caret PdfView::caretAfterSelection() const {
+    Caret c;
+    const QVector<QRectF> rects = selectionRects();
+    if (rects.isEmpty()) return c;
+    bool rtl = false;
+    for (QChar ch : selectedText()) {
+        const auto d = ch.direction();
+        if (d == QChar::DirR || d == QChar::DirAL) rtl = true;
+        else if (d != QChar::DirL) continue;
+        break;
+    }
+    QRectF last = rects.first();
+    for (const QRectF& r : rects)
+        if (r.center().y() > last.bottom()) last = r;
+    for (const QRectF& r : rects)
+        if (r.center().y() > last.top() && r.center().y() < last.bottom() && (rtl ? r.left() < last.left() : r.right() > last.right())) last = r;
+    c.page = m_selPage;
+    c.at = QPointF(rtl ? last.left() : last.right(), last.center().y());
+    c.height = last.height();
+    return c;
+}
+
+static bool wordLetter(QChar c) {
+    return c.isLetterOrNumber() || c.isMark() || c == QLatin1Char('\'') || c == QLatin1Char('"') || c == QChar(0x5F3) || c == QChar(0x5F4) || c == QChar(0x2019);
+}
+
+void PdfView::selectWholeWords() {
+    if (!hasSelection()) return;
+    const QString text = m_doc->pageText(m_selPage);
+    int a = std::min(m_selStart, m_selEnd), b = std::max(m_selStart, m_selEnd);
+    auto word = [&](int i) { return i >= 0 && i < text.size() && wordLetter(text[i]); };
+    while (word(a) && word(a - 1)) --a;
+    while (word(b) && word(b + 1)) ++b;
+    m_selStart = a;
+    m_selEnd = b;
+}
+
+bool PdfView::markSelection(proof::Kind kind, const QString& firstLetters) {
+    if (!m_doc || !hasSelection()) return false;
+    // vowel signs and Arabic letters change with the letters beside them: such a word is replaced as a whole
+    const QString raw = selectedText();
+    const bool joined = std::any_of(raw.begin(), raw.end(), [](QChar c) { return c.isMark() || c.direction() == QChar::DirAL; });
+    if (kind == proof::Kind::Replace && joined) selectWholeWords();
+    proof::Mark m;
+    m.kind = kind;
+    m.page = m_selPage;
+    m.rects = selectionRects();
+    m.text = firstLetters;
+    const Caret c = caretAfterSelection();
+    m.caret = c.at;
+    m.lineHeight = c.height;
+    if (kind == proof::Kind::Highlight) m.color = m_color;
+    const QString about = selectedText();
+    if (kind == proof::Kind::Insert) m.rects.clear();
+    clearSelection();
+    emit proofRequested(m, about);
+    return true;
+}
+
+void PdfView::insertAt(const Caret& c, const QString& firstLetters) {
+    if (c.page < 0) return;
+    proof::Mark m;
+    m.kind = proof::Kind::Insert;
+    m.page = c.page;
+    m.caret = c.at;
+    m.lineHeight = c.height;
+    m.text = firstLetters;
+    m_caret = Caret();
+    emit proofRequested(m, QString());
+}
+
+bool PdfView::applyToSelection(Tool t) {
+    if (t == Tool::InsertText && !hasSelection() && m_caret.page >= 0) {
+        insertAt(m_caret);
+        return true;
+    }
+    if (t == Tool::InsertText || (selectsText(t) && t != Tool::Select)) return markSelection(kindOf(t));
+    return false;
+}
+
+// Letters typed on the page belong to the correction (or to the form field), not to the keys that choose a tool
+bool PdfView::event(QEvent* e) {
+    if (e->type() == QEvent::ShortcutOverride) {
+        auto* k = static_cast<QKeyEvent*>(e);
+        const bool plain = !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
+        const bool typed = plain && !k->text().isEmpty() && k->text().at(0).isPrint();
+        const bool proof = m_proofing && m_tool == Tool::Select && (hasSelection() || m_caret.page >= 0) && (typed || k->key() == Qt::Key_Delete || k->key() == Qt::Key_Insert);
+        if (proof || (typed && m_doc && m_doc->formHasFocus())) {
+            e->accept();
+            return true;
+        }
+    }
+    return QAbstractScrollArea::event(e);
 }
 
 void PdfView::refresh() {
@@ -409,6 +620,7 @@ QVector<QRectF> PdfView::selectionRects() const {
 void PdfView::clearSelection() {
     bool had = hasSelection();
     m_selPage = m_selStart = m_selEnd = -1;
+    m_selOne = false;
     if (had) emit selectionChanged();
     viewport()->update();
 }
@@ -797,6 +1009,7 @@ void PdfView::onStructureChanged() {
     m_detail.clear();
     m_links.clear();
     m_selAnnot = m_selObj = -1;
+    m_caret = Caret();
     clearSelection();
     relayout(true);
     if (m_currentPage >= m_pageRects.size()) m_currentPage = std::max(0, int(m_pageRects.size()) - 1);
@@ -808,6 +1021,7 @@ void PdfView::onPageChanged(int page) {
     if (m_cache.contains(page)) m_cache[page].scale = -1;
     if (m_detail.contains(page)) m_detail[page].stale = true;
     m_links.remove(page);
+    if (m_doc && m_selAnnotPage == page && m_selAnnot >= m_doc->annotations(page).size()) m_selAnnot = m_selAnnotPage = -1;
     if (page < m_pageSizes.size() && m_doc) {
         QSizeF s = m_doc->pageSizeQuick(page);
         if (s != m_pageSizes[page]) {
@@ -934,6 +1148,45 @@ void PdfView::paintEvent(QPaintEvent* e) {
             sc.setAlpha(90);
             for (const QRectF& sr : selectionRects()) p.fillRect(toViewport(i, sr), sc);
         }
+        // proof-reading: where the typed letters go, and the mark that is being written
+        if (m_caret.page == i && !hasSelection()) {
+            const QPointF a = toViewport(i, QRectF(m_caret.at - QPointF(0, m_caret.height * 0.6), QSizeF())).topLeft();
+            const QPointF b = toViewport(i, QRectF(m_caret.at + QPointF(0, m_caret.height * 0.6), QSizeF())).topLeft();
+            p.setPen(QPen(proof::standardColor(proof::Kind::Insert), 2));
+            p.drawLine(a, b);
+        }
+        if (m_pending && m_pending->page == i) {
+            const proof::Mark& k = *m_pending;
+            const QColor c = k.color.isValid() ? k.color : proof::standardColor(k.kind);
+            for (const QRectF& r : k.rects) {
+                const QRectF vr = toViewport(i, r);
+                if (k.kind == proof::Kind::Highlight || k.kind == proof::Kind::CommentOn) {
+                    QColor f = c;
+                    f.setAlpha(120);
+                    p.fillRect(vr, f);
+                } else {
+                    const double y = k.kind == proof::Kind::Underline ? vr.bottom() : vr.center().y();
+                    p.setPen(QPen(c, std::max(1.5, vr.height() / 9)));
+                    p.drawLine(QPointF(vr.left(), y), QPointF(vr.right(), y));
+                }
+            }
+            if (k.kind == proof::Kind::Replace || k.kind == proof::Kind::Insert) {
+                const QPointF tip = toViewport(i, QRectF(k.caret + QPointF(0, k.lineHeight * 0.3), QSizeF())).topLeft();
+                const double h = std::clamp(k.lineHeight * 0.85, 5.5, 40.0) * pxPerPt();
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(Qt::NoPen);
+                p.setBrush(c);
+                p.drawPolygon(QPolygonF({tip, tip + QPointF(h * 0.45, h), tip + QPointF(-h * 0.45, h)}));
+                p.setBrush(Qt::NoBrush);
+            }
+            if (k.kind == proof::Kind::Note) {
+                const QRectF box(toViewport(i, QRectF(k.caret, QSizeF())).topLeft(), QSizeF(20, 20) * pxPerPt());
+                p.setPen(QPen(c.darker(230), 1.5));
+                p.setBrush(c);
+                p.drawRoundedRect(box, 4, 4);
+                p.setBrush(Qt::NoBrush);
+            }
+        }
         // redaction marks
         if (m_redactions.contains(i)) {
             for (const QRectF& rr : m_redactions[i]) {
@@ -950,8 +1203,11 @@ void PdfView::paintEvent(QPaintEvent* e) {
             const bool movable = annotMovable(i, m_selAnnot, &ar, &resizable);
             for (const auto& a : m_doc->annotations(i))
                 if (a.index == m_selAnnot && !movable) {
+                    QRectF all = a.rect;  // with the other half of a replacement
+                    for (const auto& b : m_doc->annotations(i))
+                        if (b.replyTo == a.index && b.group) all = all.united(b.rect);
                     p.setPen(QPen(pal.color(QPalette::Highlight), 1.5, Qt::DashLine));
-                    p.drawRect(toViewport(i, a.rect).adjusted(-3, -3, 3, 3));
+                    p.drawRect(toViewport(i, all).adjusted(-3, -3, 3, 3));
                 }
             QPointF la, lb;
             if (movable && selectedLine(&la, &lb, m_annotGrab == 1 ? m_annotRect : QRectF())) {
@@ -1168,7 +1424,10 @@ void PdfView::updateCursor(QPoint pos) {
         break;
     case Tool::Highlight:
     case Tool::Underline:
-    case Tool::Strikeout: shape = Qt::IBeamCursor; break;
+    case Tool::Strikeout:
+    case Tool::ReplaceText:
+    case Tool::InsertText:
+    case Tool::CommentText: shape = Qt::IBeamCursor; break;
     case Tool::EditObjects: shape = Qt::ArrowCursor; break;
     case Tool::EditText: shape = Qt::IBeamCursor; break;
     default: shape = Qt::CrossCursor; break;
@@ -1270,6 +1529,8 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
         if (ai >= 0) {
             m_selAnnotPage = m_pressPage;
             m_selAnnot = ai;
+            m_caret = Caret();
+            emit annotationPicked(m_pressPage, ai);
             // a movable one can be dragged straight away
             if (annotMovable(m_pressPage, ai, &m_annotStart)) {
                 m_annotRect = m_annotStart;
@@ -1296,14 +1557,19 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
     case Tool::Select:
     case Tool::Highlight:
     case Tool::Underline:
-    case Tool::Strikeout: {
+    case Tool::Strikeout:
+    case Tool::ReplaceText:
+    case Tool::CommentText: {
         clearSelection();
+        m_rubber = QRect();
+        m_caret = m_proofing && m_tool == Tool::Select ? caretAt(m_pressPage, m_pressPt) : Caret();
         if (m_pressPage >= 0) {
-            int ci = m_doc->charIndexAt(m_pressPage, m_pressPt, 6.0);
+            int ci = m_doc->charIndexAt(m_pressPage, m_pressPt, m_tool == Tool::Select ? 6.0 : 10.0);
             if (ci >= 0) {
                 m_selPage = m_pressPage;
                 m_selStart = m_selEnd = ci;
-            } else if (m_tool != Tool::Select) {
+                m_selFrom = gapAt(m_pressPage, ci, m_pressPt);
+            } else if (m_tool != Tool::Select && m_tool != Tool::ReplaceText) {
                 m_rubber = QRect(pos, pos);  // area highlight for scanned pages
             }
         }
@@ -1318,6 +1584,12 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
     case Tool::Note:
         if (m_pressPage >= 0) emit requestNote(m_pressPage, m_pressPt);
         break;
+    case Tool::InsertText: {
+        const Caret c = caretAt(m_pressPage, m_pressPt);
+        if (c.page >= 0) insertAt(c);
+        else emit statusMessage(tr("Click between two letters of the text, where words are missing."));
+        break;
+    }
     case Tool::EditObjects: {
         commitObjectMove();  // a move made with the arrow keys
         if (m_selObj >= 0 && m_pressPage == m_selObjPage) {
@@ -1561,11 +1833,17 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
         updateCursor(pos);
         return;
     }
-    if (m_selPage >= 0 && (m_tool == Tool::Select || m_tool == Tool::Highlight || m_tool == Tool::Underline || m_tool == Tool::Strikeout)) {
+    if (m_selPage >= 0 && selectsText(m_tool)) {
         QPointF pt = (QPointF(pos) - pageRectViewport(m_selPage).topLeft()) / pxPerPt();
         int ci = m_doc->charIndexAt(m_selPage, pt, 12.0);
-        if (ci >= 0 && ci != m_selEnd) {
-            m_selEnd = ci;
+        if (ci < 0) return;
+        // from gap to gap, so that exactly the letters passed over are taken, even a single one
+        const int gap = gapAt(m_selPage, ci, pt), a = std::min(gap, m_selFrom), b = std::max(gap, m_selFrom) - 1;
+        const int start = b < a ? ci : a, end = b < a ? ci : b;
+        if (start != m_selStart || end != m_selEnd || m_selOne != (a == b)) {
+            m_selStart = start;
+            m_selEnd = end;
+            m_selOne = a == b;
             emit selectionChanged();
             viewport()->update();
         }
@@ -1708,9 +1986,14 @@ void PdfView::finishRubberBand(QPoint endPos) {
     case Tool::Highlight:
     case Tool::Underline:
     case Tool::Strikeout:
-        if (!tiny) {
-            int st = m_tool == Tool::Highlight ? FPDF_ANNOT_HIGHLIGHT : m_tool == Tool::Underline ? FPDF_ANNOT_UNDERLINE : FPDF_ANNOT_STRIKEOUT;
-            m_doc->addMarkup(m_pressPage, st, {pt}, m_color);
+    case Tool::CommentText:
+        if (band.width() >= 4 && band.height() >= 4) {  // a place on a scanned page
+            proof::Mark m;
+            m.kind = kindOf(m_tool);
+            m.page = m_pressPage;
+            m.rects = {pt};
+            if (m.kind == proof::Kind::Highlight) m.color = m_color;
+            emit proofRequested(m, QString());
         }
         break;
     default: break;
@@ -1791,12 +2074,10 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
     case Tool::Highlight:
     case Tool::Underline:
     case Tool::Strikeout:
+    case Tool::ReplaceText:
+    case Tool::CommentText:
         if (hasSelection()) {
-            int st = m_tool == Tool::Highlight ? FPDF_ANNOT_HIGHLIGHT : m_tool == Tool::Underline ? FPDF_ANNOT_UNDERLINE : FPDF_ANNOT_STRIKEOUT;
-            QVector<QRectF> rects = selectionRects();
-            int page = m_selPage;
-            clearSelection();
-            m_doc->addMarkup(page, st, rects, m_color);
+            markSelection(kindOf(m_tool));
         } else if (!m_rubber.isNull()) {
             finishRubberBand(pos);
         }
@@ -1862,6 +2143,7 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
         break;
     case Tool::Hand:
     case Tool::Select:
+    case Tool::InsertText:
     case Tool::Note: break;
     default: finishRubberBand(pos); break;
     }
@@ -1881,8 +2163,8 @@ void PdfView::mouseDoubleClickEvent(QMouseEvent* e) {
         emit annotationActivated(page, ai);
         return;
     }
-    // a double click on text edits it (as in Word; Acrobat edits after choosing Edit)
-    if (m_tool == Tool::Select || m_tool == Tool::Hand || m_tool == Tool::EditObjects) {
+    // a double click on text edits it (as in Word; Acrobat edits after choosing Edit); a proof-reader selects the word
+    if (!m_proofing && (m_tool == Tool::Select || m_tool == Tool::Hand || m_tool == Tool::EditObjects)) {
         textedit::Paragraph para = textedit::paragraphAt(*m_doc, page, pt);
         if (para.valid() && !textedit::isScanText(*m_doc, page, para.lines.first().objects.first())) {
             clearSelection();
@@ -1891,17 +2173,20 @@ void PdfView::mouseDoubleClickEvent(QMouseEvent* e) {
             return;
         }
     }
-    if (m_tool == Tool::Select || m_tool == Tool::Hand) {  // select word
+    if (selectsText(m_tool) || m_tool == Tool::Hand) {  // select word
         int ci = m_doc->charIndexAt(page, pt, 4.0);
         if (ci < 0) return;
         QString text = m_doc->pageText(page);
         int a = ci, b = ci;
-        auto isWord = [&](int i) { return i >= 0 && i < text.size() && (text[i].isLetterOrNumber() || text[i] == '\''); };
+        auto isWord = [&](int i) { return i >= 0 && i < text.size() && wordLetter(text[i]); };
         while (isWord(a - 1)) --a;
         while (isWord(b + 1)) ++b;
         m_selPage = page;
         m_selStart = a;
         m_selEnd = b;
+        m_selOne = a == b;
+        m_caret = Caret();
+        if (m_tool != Tool::Select && m_tool != Tool::Hand && markSelection(kindOf(m_tool))) return;
         emit selectionChanged();
         viewport()->update();
     }
@@ -1912,6 +2197,22 @@ void PdfView::wheelEvent(QWheelEvent* e) {
         double steps = e->angleDelta().y() / 120.0;
         if (steps == 0) return;
         setZoom(m_zoom * std::pow(1.15, steps), e->position().toPoint());
+        return;
+    }
+    // Whole pages: a notch of the wheel is a page (or a pair of an open book), as in Acrobat
+    if (wholePages() && e->angleDelta().y() != 0 && !(e->modifiers() & Qt::ShiftModifier)) {
+        const int dy = e->angleDelta().y();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        e->accept();
+        if (std::abs(dy) % 120 == 0) return turnPages(-dy / 120);
+        // a touchpad, or a wheel without notches: small steps add up to a page, and do not run on over the next ones
+        if ((dy > 0) != (m_wheelTurn > 0)) m_wheelTurn = 0;
+        if (now - m_lastTurn < 300) return;
+        m_wheelTurn += dy;
+        if (std::abs(m_wheelTurn) < 120) return;
+        turnPages(m_wheelTurn > 0 ? -1 : 1);
+        m_wheelTurn = 0;
+        m_lastTurn = now;
         return;
     }
     // A mouse wheel glides instead of jumping; touchpads (pixel deltas) already scroll smoothly.
@@ -1992,6 +2293,18 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
         }
         if (handled || vk) return;
     }
+    // proof-reading: the correction is typed straight away
+    if (m_proofing && m_tool == Tool::Select && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+        const QString typed = e->text();
+        const bool letters = !typed.isEmpty() && typed.at(0).isPrint() && !typed.at(0).isSpace();
+        if (hasSelection()) {
+            if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) return void(markSelection(proof::Kind::Strike));
+            if (e->key() == Qt::Key_Insert) return void(markSelection(proof::Kind::Insert));
+            if (letters) return void(markSelection(proof::Kind::Replace, typed));
+        } else if (m_caret.page >= 0 && (letters || e->key() == Qt::Key_Insert)) {
+            return insertAt(m_caret, letters ? typed : QString());
+        }
+    }
     // Edit objects without a mouse: Tab / Shift+Tab go from object to object on the page
     if (m_tool == Tool::EditObjects && (e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && !(e->modifiers() & Qt::ControlModifier)) {
         commitObjectMove();
@@ -2065,6 +2378,11 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
     }
     const int screenStep = std::max(40, viewport()->height() - 48);  // keep a little of the previous screen in view
     const int lineStep = std::max(40, viewport()->height() / 12);
+    if (wholePages() && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        const int k = e->key();
+        if (k == Qt::Key_PageDown || k == Qt::Key_Down || (k == Qt::Key_Space && !(e->modifiers() & Qt::ShiftModifier))) return turnPages(1);
+        if (k == Qt::Key_PageUp || k == Qt::Key_Up || k == Qt::Key_Space) return turnPages(-1);
+    }
     switch (e->key()) {
     case Qt::Key_PageDown:
         smoothScrollBy(screenStep);
@@ -2101,6 +2419,7 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
             return;
         }
         clearSelection();
+        m_caret = Caret();
         m_rubber = QRect();
         m_selAnnot = m_selObj = -1;
         if (m_tool != Tool::Select) setTool(Tool::Select);  // back to the arrow, the everyday tool

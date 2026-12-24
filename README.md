@@ -45,6 +45,7 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 - **Comfortable reading**: reading view (large text that wraps to the window, no sideways scrolling), dark or warm page colours, smooth scrolling, and a large zoom bar.
 - **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
 - **Forms**: fill interactive forms, create new ones (text fields, check boxes, radio buttons, drop-down lists, list boxes), flatten.
+- **Proof-reading**: replace, insert and delete text, comment on words, sticky notes, written the way Acrobat writes them so that typesetters see them there and the other way round; formatted comments, replies, a tick for what was done; a list sorted by place in the text, date, writer or kind.
 - **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.
 - **Pages**: rotate, delete, insert (blank / from file / from images), extract, drag-and-drop reorder, split, combine, crop, N-up, reverse.
 - **Content**: edit existing text in place (Hebrew and other right-to-left text included; keeps the document font when it has the letters), watermarks, headers/footers/page numbers, Bates numbering, move/delete page objects.

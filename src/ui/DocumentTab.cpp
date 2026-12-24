@@ -20,6 +20,7 @@
 #include "ui/AccessibilityDialog.h"
 #include "ui/Dialogs.h"
 #include "ui/ReaderView.h"
+#include "ui/CommentsPanel.h"
 #include "ui/Panels.h"
 #include "ui/SignDialog.h"
 #include "ui/StampDialog.h"
@@ -33,6 +34,7 @@
 #include <QColorDialog>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileSystemWatcher>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QImageReader>
@@ -197,7 +199,8 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     m_sidebar->setTabPosition(QTabWidget::North);
     m_thumbs = new ThumbnailPanel(m_sidebar);
     m_outline = new OutlinePanel(m_sidebar);
-    m_annots = new AnnotationPanel(m_sidebar);
+    m_annots = new CommentsPanel(m_sidebar);
+    m_annots->setMayChange([this] { return checkPermission(kPermAnnotate, tr("add comments")); });
     m_attachments = new AttachmentPanel(m_sidebar);
     m_signatures = new SignaturePanel(m_sidebar);
     m_ai = new AiAssistant(m_sidebar);
@@ -345,8 +348,26 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
         }
         applyBytes(r.data, label);
     });
-    connect(m_annots, &AnnotationPanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
-    connect(m_annots, &AnnotationPanel::annotationActivated, this, &DocumentTab::onAnnotationActivated);
+    connect(m_annots, &CommentsPanel::placeRequested, m_view, [this](int page, const QRectF& rect, int index) {
+        m_view->showPlace(page, rect);
+        m_view->selectAnnotation(page, index);
+    });
+    connect(m_annots, &CommentsPanel::layerActivated, this, &DocumentTab::onAnnotationActivated);
+    connect(m_annots, &CommentsPanel::pendingChanged, m_view, &PdfView::setPendingMark);
+    connect(m_annots, &CommentsPanel::finished, m_view, [this] { m_view->setFocus(); });
+    connect(m_annots, &CommentsPanel::message, this, &DocumentTab::statusMessage);
+    connect(m_view, &PdfView::proofRequested, this, &DocumentTab::onProof);
+    connect(m_view, &PdfView::annotationPicked, m_annots, &CommentsPanel::select);
+    m_diskTimer = new QTimer(this);
+    m_diskTimer->setSingleShot(true);
+    m_diskTimer->setInterval(900);  // (the other program may still be writing)
+    connect(m_diskTimer, &QTimer::timeout, this, &DocumentTab::checkDisk);
+    m_watch = new QFileSystemWatcher(this);
+    connect(m_watch, &QFileSystemWatcher::fileChanged, this, [this] {
+        m_diskTries = 0;
+        m_diskTimer->start();
+    });
+    rememberDisk();
     connect(m_signatures, &SignaturePanel::pageActivated, m_view, [this](int p) { m_view->goToPage(p); });
     connect(m_signatures, &SignaturePanel::openSignedRevision, this, &DocumentTab::openDataRequested);
     connect(m_signatures, &SignaturePanel::verified, this, &DocumentTab::updateInfoBar);
@@ -565,6 +586,7 @@ bool DocumentTab::checkPermission(unsigned long bit, const QString& what) {
 
 // ------------------------------------------------------------------ save
 bool DocumentTab::maybeSave() {
+    m_annots->commit();  // a comment that is being written
     if (!m_doc->isModified()) return true;
     auto r = QMessageBox::question(this, tr("Unsaved changes"), tr("Save changes to \"%1\"?").arg(m_doc->displayName()),
                                    QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
@@ -574,7 +596,9 @@ bool DocumentTab::maybeSave() {
 }
 
 bool DocumentTab::save() {
+    m_annots->commit();
     if (m_doc->filePath().isEmpty()) return saveAs();
+    if (!mayOverwrite()) return false;
     QString err;
     if (!m_doc->save(&err)) {
         // most often the file is open in another program, or the folder cannot be written to:
@@ -591,6 +615,7 @@ bool DocumentTab::save() {
         box.exec();
         return box.clickedButton() == other && saveAs();
     }
+    rememberDisk();
     Settings::instance().addRecentFile(m_doc->filePath());
     emit statusMessage(tr("Saved"));
     emit titleChanged();
@@ -599,6 +624,7 @@ bool DocumentTab::save() {
 }
 
 bool DocumentTab::saveAs() {
+    m_annots->commit();
     QString suggested = m_doc->filePath().isEmpty() ? QDir(Settings::instance().lastDirectory()).filePath(m_doc->displayName() + ".pdf")
                                                     : m_doc->filePath();
     QString path = QFileDialog::getSaveFileName(this, tr("Save as"), suggested, tr("PDF files (*.pdf)"));
@@ -611,6 +637,8 @@ bool DocumentTab::saveAs() {
     }
     Settings::instance().setLastDirectory(QFileInfo(path).absolutePath());
     Settings::instance().addRecentFile(path);
+    rememberDisk();
+    updateInfoBar();
     emit titleChanged();
     return true;
 }
@@ -687,11 +715,78 @@ void DocumentTab::reloadFromDisk() {
     if (m_doc->isModified() &&
         QMessageBox::question(this, tr("Reload"), tr("Discard your changes and reload the file from disk?")) != QMessageBox::Yes)
         return;
+    if (!readAgain()) QMessageBox::warning(this, tr("Reload"), tr("The file could not be opened."));
+}
+
+// ------------------------------------------------------------------ changes made to the file by other programs
+DocumentTab::DiskState DocumentTab::diskNow() const {
+    DiskState d;
+    const QFileInfo f(m_doc->filePath());
+    if (m_doc->filePath().isEmpty() || !f.exists()) return d;
+    d.when = f.lastModified();
+    d.size = f.size();
+    return d;
+}
+
+void DocumentTab::rememberDisk() {
+    m_disk = diskNow();
+    m_diskNewer = false;
+    if (!m_watch) return;
+    if (!m_watch->files().isEmpty()) m_watch->removePaths(m_watch->files());
+    if (m_disk.size >= 0) m_watch->addPath(m_doc->filePath());
+}
+
+bool DocumentTab::readAgain() {
     QFile f(m_doc->filePath());
-    if (!f.open(QIODevice::ReadOnly)) return;
-    m_doc->reloadFromBytes(f.readAll());
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    const QByteArray bytes = f.readAll();
+    f.close();
+    if (bytes.isEmpty() || !m_doc->reloadFromBytes(bytes)) return false;
+    m_doc->forgetHistory();
     m_doc->setModified(false);
+    rememberDisk();
+    updateInfoBar();
     m_signatures->verify();
+    return true;
+}
+
+void DocumentTab::checkDisk() {
+    if (m_doc->filePath().isEmpty()) return;
+    const DiskState now = diskNow();
+    if (now == m_disk) return;
+    if (now.size < 0) {  // taken away for a moment, while the other program writes it
+        if (++m_diskTries < 8) m_diskTimer->start();
+        return;
+    }
+    if (m_watch->files().isEmpty()) m_watch->addPath(m_doc->filePath());  // (a file that was replaced is not watched any more)
+    if (m_doc->isModified() || m_view->textBoxOpen()) {
+        m_diskNewer = true;
+        updateInfoBar();
+        return;
+    }
+    m_annots->commit();
+    if (m_doc->isModified()) return checkDisk();
+    if (readAgain()) emit statusMessage(tr("Another program changed this file; its new version is shown."));
+    else if (++m_diskTries < 8) m_diskTimer->start();
+}
+
+// Saving over what another program wrote in the meantime would lose it
+bool DocumentTab::mayOverwrite() {
+    const DiskState now = diskNow();
+    if (now.size < 0 || now == m_disk) return true;
+    QMessageBox box(QMessageBox::Warning, tr("Save"),
+                    tr("Another program changed \"%1\" after it was opened here (for example, comments were added to it). Saving will lose those changes.").arg(m_doc->displayName()),
+                    QMessageBox::NoButton, this);
+    QPushButton* other = box.addButton(tr("Save as..."), QMessageBox::AcceptRole);
+    QPushButton* over = box.addButton(tr("Save anyway"), QMessageBox::DestructiveRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(other);
+    box.exec();
+    if (box.clickedButton() == other) {
+        saveAs();
+        return false;
+    }
+    return box.clickedButton() == over;
 }
 
 bool DocumentTab::applyBytes(const QByteArray& bytes, const QString& label, const QByteArray& newPassword) {
@@ -721,6 +816,20 @@ void DocumentTab::updateInfoBar() {
         m_infoBar->setPalette(pal);
         m_infoBar->show();
     };
+    if (m_diskNewer) {
+        show(tr("Another program changed this file while it was open here (for example, comments were added to it)."), QColor(255, 240, 205));
+        m_infoAction1->setCheckable(false);
+        m_infoAction1->setText(tr("Show the new version"));
+        m_infoAction1->show();
+        connect(m_infoAction1, &QPushButton::clicked, this, &DocumentTab::reloadFromDisk);
+        m_infoAction2->setText(tr("Go on with mine"));
+        m_infoAction2->show();
+        connect(m_infoAction2, &QPushButton::clicked, this, [this] {
+            m_diskNewer = false;
+            updateInfoBar();
+        });
+        return;
+    }
     int marks = 0;
     for (const auto& v : m_view->redactionMarks()) marks += int(v.size());
     if (marks > 0) {
@@ -1431,6 +1540,8 @@ void DocumentTab::sign(int page, const QRectF& rect) {
     m_doc->setFilePath(path);
     m_doc->setModified(false);
     Settings::instance().addRecentFile(path);
+    rememberDisk();
+    updateInfoBar();
     emit titleChanged();
     m_signatures->verify();
     showSidebarPage(4);
@@ -1890,10 +2001,26 @@ void DocumentTab::onRequestImage(int page, QRectF rect) {
 }
 
 void DocumentTab::onRequestNote(int page, QPointF pos) {
+    proof::Mark m;
+    m.kind = proof::Kind::Note;
+    m.page = page;
+    m.caret = pos;
+    onProof(m, QString());
+}
+
+// What needs words is written in the comments panel; the rest is put on the page at once
+void DocumentTab::onProof(const proof::Mark& mark, const QString& marked) {
     if (!checkPermission(kPermAnnotate, tr("add comments"))) return;
-    bool ok;
-    QString text = QInputDialog::getMultiLineText(this, tr("Add note"), tr("Note text:"), QString(), &ok);
-    if (ok && !text.isEmpty()) m_doc->addNote(page, pos, text, m_view->color());
+    using K = proof::Kind;
+    if (mark.kind == K::Replace || mark.kind == K::Insert || mark.kind == K::CommentOn || mark.kind == K::Note) {
+        showSidebarPage(2);
+        m_annots->begin(mark, marked);
+        return;
+    }
+    m_annots->commit();
+    const int index = proof::add(*m_doc, mark);
+    if (index >= 0) m_annots->select(mark.page, index);
+    else emit statusMessage(tr("The comment could not be added."));
 }
 
 void DocumentTab::onRequestSignature(int page, QRectF rect) {
@@ -2204,9 +2331,14 @@ void DocumentTab::onAnnotationActivated(int page, int index) {
         if (ok && alt != info.contents) m_doc->setAnnotationContents(page, index, alt);
         return;
     }
-    QString text = QInputDialog::getMultiLineText(this, annotSubtypeName(info.subtype),
-                                                  info.author.isEmpty() ? tr("Comment:") : tr("Comment by %1:").arg(info.author), info.contents, &ok);
-    if (ok && text != info.contents) m_doc->setAnnotationContents(page, index, text);
+    if (info.subtype == FPDF_ANNOT_FREETEXT) {  // a text box of another program: from now on one of Yeria's, so that it shows what is typed
+        if (!checkPermission(kPermModify, tr("edit the document"))) return;
+        st.color = Qt::black;
+        m_view->beginTextBox(page, info.rect, false, index, info.contents, st);
+        return;
+    }
+    showSidebarPage(2);
+    m_annots->edit(page, index);
 }
 
 void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
@@ -2261,7 +2393,7 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
             m.addAction(Icons::get("pencil"), tr("Edit comment..."), this, [=, this] { onAnnotationActivated(page, annot); });
             m.addAction(Icons::get("palette"), tr("Change color..."), this, [=, this] {
                 QColor c = QColorDialog::getColor(m_view->color(), this);
-                if (c.isValid()) m_doc->setAnnotationColor(page, annot, c);
+                if (c.isValid()) proof::setColor(*m_doc, page, annot, c);
             });
         }
         tools::ShapeStyle shape;
@@ -2295,19 +2427,16 @@ void DocumentTab::onContextMenu(int page, QPointF pos, QPoint global) {
         m.addAction(Icons::get("copy"), tr("Copy"), m_view, &PdfView::copySelection);
         QVector<QRectF> rects = m_view->selectionRects();
         int sp = m_view->selectionPage();
-        QColor col = m_view->color();
-        m.addAction(Icons::get("highlight"), tr("Highlight"), this, [=, this] {
-            m_doc->addMarkup(sp, FPDF_ANNOT_HIGHLIGHT, rects, col);
-            m_view->clearSelection();
-        });
-        m.addAction(Icons::get("underline"), tr("Underline"), this, [=, this] {
-            m_doc->addMarkup(sp, FPDF_ANNOT_UNDERLINE, rects, QColor(0, 90, 220));
-            m_view->clearSelection();
-        });
-        m.addAction(Icons::get("strikethrough"), tr("Strike out"), this, [=, this] {
-            m_doc->addMarkup(sp, FPDF_ANNOT_STRIKEOUT, rects, QColor(220, 0, 0));
-            m_view->clearSelection();
-        });
+        using Tool = PdfView::Tool;
+        for (const auto& [tool, icon, name] : {std::tuple<Tool, const char*, QString>{Tool::Highlight, "highlight", tr("Highlight")},
+                                               {Tool::Underline, "underline", tr("Underline")},
+                                               {Tool::Strikeout, "proof-delete", tr("Delete (strike out)")},
+                                               {Tool::ReplaceText, "proof-replace", tr("Replace with other words...")},
+                                               {Tool::InsertText, "proof-insert", tr("Insert words after it...")},
+                                               {Tool::CommentText, "proof-comment", tr("Comment on these words...")}}) {
+            const Tool t = tool;
+            m.addAction(Icons::get(QLatin1String(icon)), name, this, [this, t] { m_view->applyToSelection(t); });
+        }
         m.addAction(Icons::get("eraser"), tr("Mark for redaction"), this, [=, this] {
             m_view->addRedactionMarks({{sp, rects}});
             m_view->clearSelection();

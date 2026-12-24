@@ -209,6 +209,19 @@ QString turnBrackets(const QString& logical) {
                 break;
             }
     }
+    // "(P(." and ")P).": two of a kind around a word, only one of them was turned
+    for (int kind = 0; kind < open.size(); ++kind)
+        for (int i = 0, depth = 0; i < s.size(); ++i) {
+            const bool o = s[i] == open[kind], c = s[i] == close[kind];
+            if (!o && !c) continue;
+            int next = i + 1;
+            while (next < s.size() && s[next] != open[kind] && s[next] != close[kind]) ++next;
+            const bool around = next < s.size() && s[next] == s[i] && edge(i - 1) && !edge(i + 1) && !edge(next - 1) && edge(next + 1) && next - i < 40;
+            if (o && around && s.indexOf(close[kind], next + 1) < 0) s[next] = close[kind];
+            else if (c && depth <= 0 && around) s[i] = open[kind];
+            depth += s[i] == open[kind] ? 1 : -1;
+            depth = std::max(depth, 0);
+        }
     return s;
 }
 
@@ -663,13 +676,43 @@ void placeWords(FPDF_DOCUMENT d, PageEdit& edit, const WordStyle& st, const QStr
 }
 
 // The installed font closest to the line's own font.
+QString findInstalled(const QString& pdfName) {
+    if (pdfName.isEmpty()) return {};
+    if (QFontDatabase::hasFamily(pdfName)) return pdfName;
+    auto bare = [](const QString& s) {
+        QString o;
+        for (QChar c : s)
+            if (c.isLetterOrNumber()) o += c.toLower();
+        return o;
+    };
+    static QHash<QString, QString> known;  // a PDF writes the names without spaces
+    if (known.isEmpty())
+        for (const QString& f : QFontDatabase::families()) known.insert(bare(f), f);
+    QString n = bare(pdfName);
+    if (auto it = known.constFind(n); it != known.constEnd()) return *it;
+    // without the style, which is set apart
+    static const char* styles[] = {"regular", "roman", "bold", "italic", "oblique", "light", "medium", "semibold", "demibold", "extrabold", "black", "book", "psmt", "mt", "ps"};
+    for (bool more = true; more;) {
+        more = false;
+        for (const char* st : styles)
+            if (n.size() > int(strlen(st)) + 2 && n.endsWith(QLatin1String(st))) {
+                n.chop(int(strlen(st)));
+                if (auto it = known.constFind(n); it != known.constEnd()) return *it;
+                more = true;
+                break;
+            }
+    }
+    return {};
+}
+
 QFont similarFont(const TextLine& line) {
     // not installed: Arial for Arial and Helvetica, Times for a serif font, and Segoe UI (in every
     // Windows, Hebrew included) for the modern sans fonts of web pages and forms (Open Sans, Heebo,
     // Assistant, Rubik ...), which Arial's heavy Hebrew letters do not resemble
     const QString fam = line.fontFamily;
     const bool arialLike = fam.contains(QLatin1String("Arial"), Qt::CaseInsensitive) || fam.contains(QLatin1String("Helvetica"), Qt::CaseInsensitive);
-    QFont font(QFontDatabase::hasFamily(fam)                                     ? fam
+    const QString own = findInstalled(fam);
+    QFont font(!own.isEmpty()                                                    ? own
                : line.serif || fam.contains(QLatin1String("Times"), Qt::CaseInsensitive) ? QStringLiteral("Times New Roman")
                : !arialLike && QFontDatabase::hasFamily(QStringLiteral("Segoe UI"))      ? QStringLiteral("Segoe UI")
                                                                                          : QStringLiteral("Arial"));
@@ -685,7 +728,7 @@ QFontMetricsF pointMetrics(QFont font, double size);
 // shorter at the same size - Arial's Hebrew letters are much taller than Open Sans Hebrew's. The
 // factor that draws them as tall as the page's own letters (measured on the line's words).
 double inkScale(const TextLine& line, const QFont& font) {
-    if (QFontDatabase::hasFamily(line.fontFamily) || line.wordRects.isEmpty()) return 1.0;
+    if (!findInstalled(line.fontFamily).isEmpty() || line.wordRects.isEmpty()) return 1.0;
     const QStringList words = logicalToVisual(line.text, line.rtl).split(' ', Qt::SkipEmptyParts);
     if (words.size() != line.wordRects.size()) return 1.0;
     const QFontMetricsF fm = pointMetrics(font, line.fontSize);
@@ -1623,6 +1666,11 @@ Paragraph paragraphAtImpl(PdfDocument& doc, int page, QPointF viewPos, bool with
                 const TextLine& upper = dir < 0 ? n : cur;
                 const TextLine& lower = dir < 0 ? cur : n;
                 if (endsPara(upper) || item.match(lower.text).hasMatch()) break;
+                // a sentence ended, and the next line begins further in: another paragraph, or an item whose number stands apart
+                const QString said = upper.text.trimmed();
+                const double in = first.rtl ? upper.viewRect.right() - lower.viewRect.right() : lower.viewRect.left() - upper.viewRect.left();
+                const double left = upper.viewRect.center().x() - lower.viewRect.center().x();
+                if (in > size && std::abs(left) > size && (said.endsWith(QLatin1Char('.')) || said.endsWith(QLatin1Char('?')) || said.endsWith(QLatin1Char('!')))) break;
                 if (dir < 0) lines.prepend(n);
                 else lines.append(n);
                 cur = n;
@@ -1962,6 +2010,8 @@ int replaceAll(PdfDocument& doc, const QString& find, const QString& replaceWith
             if (!pagesChanged->contains(p)) pagesChanged->append(p);
     return count;
 }
+
+QString installedFamily(const QString& pdfName) { return findInstalled(pdfName); }
 
 ParagraphFormat formatOf(const Paragraph& para) {
     ParagraphFormat f;

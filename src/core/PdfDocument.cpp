@@ -1,6 +1,7 @@
 #include "core/PdfDocument.h"
 
 #include "core/PageEdit.h"
+#include "core/Proof.h"
 #include "core/QpdfTools.h"
 #include "core/Layout.h"
 
@@ -27,6 +28,7 @@
 #include <fpdf_signature.h>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 #include <cstring>
 
@@ -284,6 +286,7 @@ PdfDocument::OpenStatus PdfDocument::statusFromError(unsigned long err) {
 }
 
 bool PdfDocument::load(const QByteArray& data, const QByteArray& password, OpenStatus* status) {
+    m_fresh.clear();
     YERIA_PDFIUM_LOCK;
     auto core = std::make_shared<PdfCore>();
     core->data = data;
@@ -558,6 +561,42 @@ QVector<QRectF> PdfDocument::textRects(int page, int start, int count) const {
             out.push_back(g.toView(QRectF(QPointF(l, b), QPointF(r, t)).normalized()));
     }
     return out;
+}
+
+QString PdfDocument::textInRects(int page, const QVector<QRectF>& rects, const QRectF& within) const {
+    YERIA_PDFIUM_LOCK;
+    FPDF_TEXTPAGE tp = m_core->textPage(page);
+    if (!tp) return {};
+    const PageGeom g = m_core->geom(page);
+    struct Letter {
+        QRectF r;
+        QChar c;
+    };
+    QVector<Letter> in;
+    const QRectF box = g.toPdf(within).normalized();
+    const int n = FPDFText_CountChars(tp);
+    for (int i = 0; i < n; ++i) {
+        double l, r, b, t;
+        if (!FPDFText_GetCharBox(tp, i, &l, &r, &b, &t) || r <= l) continue;
+        const QPointF c((l + r) / 2, (b + t) / 2);
+        if (!box.contains(c)) continue;
+        const QRectF v = g.toView(QRectF(QPointF(l, b), QPointF(r, t)).normalized()).normalized();
+        const unsigned int u = FPDFText_GetUnicode(tp, i);
+        if (u <= ' ' || u > 0xffff) continue;
+        for (const QRectF& m : rects)
+            if (m.adjusted(-0.2, -1, 0.2, 1).contains(v.center())) {
+                in << Letter{v, QChar(ushort(u))};
+                break;
+            }
+    }
+    QString s;
+    for (const Letter& x : std::as_const(in)) s += x.c;
+    if (!hasRtl(s)) return s;
+    // Hebrew letters from the right to the left (signs that stand over a letter keep their place after it)
+    std::stable_sort(in.begin(), in.end(), [](const Letter& a, const Letter& b) { return a.r.right() > b.r.right() + 0.01; });
+    s.clear();
+    for (const Letter& x : std::as_const(in)) s += x.c;
+    return s;
 }
 
 QString PdfDocument::textRange(int page, int start, int count) const {
@@ -1084,8 +1123,27 @@ QVector<AnnotInfo> PdfDocument::annotations(int page) const {
         ai.author = annotString(a, "T");
         ai.modified = annotString(a, "M");
         ai.layer = annotString(a, "YeriaText");
+        ai.name = annotString(a, "NM");
+        ai.created = annotString(a, "CreationDate");
+        if (FPDFAnnot_HasKey(a, "IRT")) {
+            if (FPDF_ANNOTATION to = FPDFAnnot_GetLinkedAnnot(a, "IRT")) {
+                ai.replyTo = FPDFPage_GetAnnotIndex(p, to);
+                FPDFPage_CloseAnnot(to);
+            }
+            ai.group = annotString(a, "RT") == QLatin1String("Group");
+            ai.state = annotString(a, "State");
+            ai.stateModel = annotString(a, "StateModel");
+        }
         unsigned int R = 0, G = 0, B = 0, A = 255;
         if (FPDFAnnot_GetColor(a, FPDFANNOT_COLORTYPE_Color, &R, &G, &B, &A)) ai.color = QColor(R, G, B, A);
+        else if (ai.layer.isEmpty() && FPDFAnnot_GetObjectCount(a) > 0) {  // (PDFium tells it only when nothing is drawn yet)
+            FPDF_PAGEOBJECT o = FPDFAnnot_GetObject(a, 0);
+            int fill = 0;
+            FPDF_BOOL stroke = false;
+            if (o && FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_PATH && FPDFPath_GetDrawMode(o, &fill, &stroke) &&
+                (fill ? FPDFPageObj_GetFillColor(o, &R, &G, &B, &A) : FPDFPageObj_GetStrokeColor(o, &R, &G, &B, &A)))
+                ai.color = QColor(R, G, B);
+        }
         FPDFPage_CloseAnnot(a);
         out.push_back(ai);
     }
@@ -1097,7 +1155,14 @@ int PdfDocument::annotationAt(int page, QPointF v) const {
     for (int i = list.size() - 1; i >= 0; --i) {
         const auto& a = list[i];
         if (a.subtype == FPDF_ANNOT_LINK || a.subtype == FPDF_ANNOT_WIDGET || a.subtype == FPDF_ANNOT_POPUP) continue;
-        if (a.rect.adjusted(-2, -2, 2, 2).contains(v)) return a.index;
+        if (!a.stateModel.isEmpty() || !a.rect.adjusted(-2, -2, 2, 2).contains(v)) continue;
+        int top = a.index;  // the comment that a reply or a part of a group belongs to
+        for (int guard = 0; guard < 50; ++guard) {
+            const auto it = std::find_if(list.begin(), list.end(), [&](const AnnotInfo& x) { return x.index == top; });
+            if (it == list.end() || it->replyTo < 0) break;
+            top = it->replyTo;
+        }
+        return top;
     }
     return -1;
 }
@@ -1289,6 +1354,8 @@ int PdfDocument::addTextLayer(int page, const QRectF& viewRect, const QByteArray
 }
 
 bool PdfDocument::removeAnnotation(int page, int index) {
+    // a comment goes with its replies and its other half; what Yeria put on the page is one annotation
+    if (annotations(page).value(index).layer.isEmpty()) return proof::remove(*this, page, index);
     checkpoint(QCoreApplication::translate("PdfDocument", "Delete annotation"));
     bool ok;
     {
@@ -1302,6 +1369,7 @@ bool PdfDocument::removeAnnotation(int page, int index) {
 }
 
 bool PdfDocument::setAnnotationContents(int page, int index, const QString& text) {
+    if (annotations(page).value(index).layer.isEmpty()) return proof::setText(*this, page, index, text, {});
     checkpoint(QCoreApplication::translate("PdfDocument", "Edit annotation"));
     {
         YERIA_PDFIUM_LOCK;
@@ -1707,6 +1775,7 @@ bool PdfDocument::saveAs(const QString& path, QString* error) {
 }
 
 void PdfDocument::setModified(bool m) {
+    if (m) m_fresh.clear();
     if (m_modified == m) return;
     m_modified = m;
     emit modifiedChanged(m);
@@ -1746,10 +1815,11 @@ static constexpr int kMaxUndo = 30;
 static constexpr qint64 kMaxUndoBytes = 256LL * 1024 * 1024;
 
 void PdfDocument::checkpoint(const QString& label) {
+    const QByteArray fresh = std::exchange(m_fresh, {});
     if (m_undoGroup > 0 && m_gathering) return;
     flushPageEdits();
     if (m_undoGroup > 0) return;  // inside a group: its one step covers this change
-    QByteArray snap = saveToBytes();
+    QByteArray snap = fresh.isEmpty() ? saveToBytes() : fresh;
     if (snap.isEmpty()) return;
     if (int(m_undo.size()) < m_cleanUndo) m_cleanUndo = -1;  // the saved state was undone past: it cannot come back
     m_undo.push_back(snap);
@@ -1765,6 +1835,20 @@ void PdfDocument::checkpoint(const QString& label) {
         if (m_cleanUndo >= 0) --m_cleanUndo;  // (-1 when the saved state is dropped)
     }
     setModified(true);
+    emit historyChanged();
+}
+
+QByteArray PdfDocument::checkpointBytes(const QString& label) {
+    checkpoint(label);
+    return m_undoGroup > 0 || m_undo.isEmpty() ? saveToBytes() : m_undo.last();
+}
+
+void PdfDocument::forgetHistory() {
+    m_undo.clear();
+    m_undoLabels.clear();
+    m_redo.clear();
+    m_redoLabels.clear();
+    m_cleanUndo = 0;
     emit historyChanged();
 }
 
@@ -1795,6 +1879,7 @@ bool PdfDocument::redo() {
 }
 
 void PdfDocument::notifyPageChanged(int page) {
+    m_fresh.clear();
     if (m_gathering) return setModified(true);
     flushPageEdits();
     setModified(true);
@@ -1802,6 +1887,7 @@ void PdfDocument::notifyPageChanged(int page) {
 }
 
 void PdfDocument::notifyStructureChanged() {
+    m_fresh.clear();
     flushPageEdits();
     m_core->closeAllPages();
     setModified(true);

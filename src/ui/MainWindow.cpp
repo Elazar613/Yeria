@@ -25,6 +25,7 @@
 #include "ui/CompareWindow.h"
 #include "ui/Dialogs.h"
 #include "ui/FolderSearchDialog.h"
+#include "ui/CommentsPanel.h"
 #include "ui/DocumentTab.h"
 #include "ui/HomePage.h"
 #include "ui/PreferencesDialog.h"
@@ -302,7 +303,11 @@ QAction* MainWindow::toolAction(PdfView::Tool t, const QString& icon, const QStr
     a->setCheckable(true);
     a->setActionGroup(m_toolGroup);
     m_toolActions[int(t)] = a;
-    onTab(a, [t](DocumentTab* tab) { tab->view()->setTool(t); });
+    onTab(a, [this, t](DocumentTab* tab) {
+        // words that are selected already are marked at once (as in Acrobat), and the arrow stays in the hand
+        if (tab->view()->applyToSelection(t)) updateActions();
+        else tab->view()->setTool(t);
+    });
     return a;
 }
 
@@ -314,7 +319,16 @@ void MainWindow::createActions() {
     toolAction(PdfView::Tool::Select, "cursor-text", tr("Select text"), QKeySequence(Qt::Key_V));
     toolAction(PdfView::Tool::Highlight, "highlight", tr("Highlight"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_H));
     toolAction(PdfView::Tool::Underline, "underline", tr("Underline"));
-    toolAction(PdfView::Tool::Strikeout, "strikethrough", tr("Strike out"));
+    toolAction(PdfView::Tool::Strikeout, "proof-delete", tr("Delete (strike out)"))->setIconText(tr("Delete"));
+    toolAction(PdfView::Tool::ReplaceText, "proof-replace", tr("Replace text"))
+        ->setToolTip(tr("Replace text: select the wrong words, and write the right ones beside the page"));
+    toolAction(PdfView::Tool::InsertText, "proof-insert", tr("Insert text"))
+        ->setToolTip(tr("Insert text: click between two letters, and write what is missing"));
+    toolAction(PdfView::Tool::CommentText, "proof-comment", tr("Comment on text"))
+        ->setToolTip(tr("Comment on text: select words, and write what to do with them (bold, larger, move ...)"));
+    m_toolActions[int(PdfView::Tool::ReplaceText)]->setIconText(tr("Replace"));
+    m_toolActions[int(PdfView::Tool::InsertText)]->setIconText(tr("Insert"));
+    m_toolActions[int(PdfView::Tool::CommentText)]->setIconText(tr("Comment"));
     toolAction(PdfView::Tool::Note, "note", tr("Note"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_N));
     toolAction(PdfView::Tool::TextBox, "typography", tr("Add text"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_T));
     toolAction(PdfView::Tool::Ink, "pencil", tr("Draw"), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_D));
@@ -495,6 +509,37 @@ void MainWindow::createToolBar() {
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
     tb->addAction(find);
 
+    // ---- proof-reading: a bar of its own under this one
+    m_proofAct = act("proofread", tr("Proof-reading"), QKeySequence(Qt::Key_F7));
+    m_proofAct->setCheckable(true);
+    m_proofAct->setToolTip(tr("Proof-reading: corrections that a typesetter can carry out - replace, insert, delete, comment"));
+    connect(m_proofAct, &QAction::triggered, this, [this](bool on) {
+        setProofing(on);
+        if (DocumentTab* t = currentTab(); t && on) t->showSidebarPage(2);
+    });
+    if (QAction* note = m_toolActions[int(PdfView::Tool::Note)]) tb->insertAction(note, m_proofAct);
+    addToolBarBreak();
+    m_proofBar = addToolBar(tr("Proof-reading"));
+    m_proofBar->setObjectName("proofToolbar");
+    m_proofBar->setMovable(false);
+    m_proofBar->setIconSize(QSize(24, 24));
+    m_proofBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_proofBar->toggleViewAction()->setVisible(false);  // (it is turned on and off with its button)
+    for (auto t : {PdfView::Tool::Select, PdfView::Tool::ReplaceText, PdfView::Tool::InsertText, PdfView::Tool::Strikeout, PdfView::Tool::CommentText,
+                   PdfView::Tool::Underline, PdfView::Tool::Highlight, PdfView::Tool::Note})
+        m_proofBar->addAction(m_toolActions[int(t)]);
+    m_proofBar->addSeparator();
+    QAction* prevComment = act("chevron-up", tr("Previous comment"), QKeySequence(Qt::SHIFT | Qt::Key_F9));
+    prevComment->setObjectName(QStringLiteral("comment.previous"));
+    onTab(prevComment, [](DocumentTab* t) { t->comments()->step(-1); });
+    QAction* nextComment = act("chevron-down", tr("Next comment"), QKeySequence(Qt::Key_F9));
+    nextComment->setObjectName(QStringLiteral("comment.next"));
+    onTab(nextComment, [](DocumentTab* t) { t->comments()->step(1); });
+    m_proofBar->addActions({prevComment, nextComment});
+    for (QAction* a : {prevComment, nextComment, m_toolActions[int(PdfView::Tool::Select)]})
+        if (auto* b = qobject_cast<QToolButton*>(m_proofBar->widgetForAction(a))) b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_proofAct->setChecked(Settings::instance().raw().value(QStringLiteral("proof/on"), false).toBool());
+
     // ---- with words, so they are noticed: Yeria can be added to Word; there is a newer version
     m_addWordAct = act("file-word", tr("Add to Word"));
     m_addWordAct->setObjectName(QStringLiteral("toolbar.addToWord"));
@@ -522,6 +567,15 @@ void MainWindow::createToolBar() {
         }
     m_updateAct->setVisible(false);
     refreshAddWordButton();
+}
+
+void MainWindow::setProofing(bool on) {
+    Settings::instance().raw().setValue(QStringLiteral("proof/on"), on);
+    m_proofAct->setChecked(on);
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i))) t->view()->setProofing(on);
+    updateActions();
+    if (on) statusBar()->showMessage(tr("Select words and type the right ones; Delete strikes them out. Click between letters and type to add words."), 12000);
 }
 
 // Shown while Word is on this computer without Yeria's tab in it, and the person did not hide it.
@@ -716,13 +770,14 @@ void MainWindow::createMenus() {
     onTab(zin, [](DocumentTab* t) { t->view()->zoomIn(); });
     QAction* zout = act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut);
     onTab(zout, [](DocumentTab* t) { t->view()->zoomOut(); });
-    QAction* actual = act({}, tr("Actual size"), QKeySequence(Qt::CTRL | Qt::Key_0));
+    QAction* actual = act({}, tr("Actual size"), QKeySequence(Qt::CTRL | Qt::Key_1));
     onTab(actual, [](DocumentTab* t) { t->view()->setZoom(1.0); });
     QAction* fitW = act("arrows-horizontal", tr("Fit width"), QKeySequence(Qt::CTRL | Qt::Key_2));
     onTab(fitW, [](DocumentTab* t) { t->view()->setZoomMode(PdfView::ZoomMode::FitWidth); });
-    QAction* fitP = act("arrows-maximize", tr("Fit page"), QKeySequence(Qt::CTRL | Qt::Key_1));
+    QAction* fitP = act("arrows-maximize", tr("Fit page"), QKeySequence(Qt::CTRL | Qt::Key_0));
     onTab(fitP, [](DocumentTab* t) { t->view()->setZoomMode(PdfView::ZoomMode::FitPage); });
-    view->addActions({zin, zout, actual, fitW, fitP});
+    fitP->setToolTip(tr("Fit page: the whole page fills the window, and the wheel turns whole pages"));
+    view->addActions({zin, zout, fitP, actual, fitW});
     view->addSeparator();
     auto* layoutGroup = new QActionGroup(this);
     m_continuous = act({}, tr("Continuous"), QKeySequence(Qt::CTRL | Qt::Key_3));
@@ -866,7 +921,11 @@ void MainWindow::createMenus() {
 
     // ---- Comment
     QMenu* comment = menuBar()->addMenu(tr("&Comment"));
-    for (auto t : {PdfView::Tool::Highlight, PdfView::Tool::Underline, PdfView::Tool::Strikeout, PdfView::Tool::Note, PdfView::Tool::TextBox,
+    comment->addAction(m_proofAct);
+    comment->addSeparator();
+    for (auto t : {PdfView::Tool::ReplaceText, PdfView::Tool::InsertText, PdfView::Tool::Strikeout, PdfView::Tool::CommentText}) comment->addAction(m_toolActions[int(t)]);
+    comment->addSeparator();
+    for (auto t : {PdfView::Tool::Highlight, PdfView::Tool::Underline, PdfView::Tool::Note, PdfView::Tool::TextBox,
                    PdfView::Tool::Ink, PdfView::Tool::Rect, PdfView::Tool::Ellipse, PdfView::Tool::Line, PdfView::Tool::Arrow, PdfView::Tool::Image})
         comment->addAction(m_toolActions[int(t)]);
     comment->addAction(m_mySignatureAct);
@@ -875,6 +934,7 @@ void MainWindow::createMenus() {
     QAction* list = act("message", tr("Comments list"));
     onTab(list, [](DocumentTab* t) { t->showSidebarPage(2); });
     comment->addAction(list);
+    for (const char* id : {"comment.next", "comment.previous"}) comment->addAction(findChild<QAction*>(QLatin1String(id)));
 
     // ---- Forms
     QMenu* forms = menuBar()->addMenu(tr("F&orms"));
@@ -1031,7 +1091,7 @@ void MainWindow::createMenus() {
         {ib, "pages.insertBlank"}, {iff, "pages.insertFile"}, {ex, "pages.extract"}, {dl, "pages.delete"}, {sp, "pages.split"},
         {rev, "pages.reverse"}, {nup, "pages.perSheet"}, {booklet, "pages.booklet"}, {hf, "pages.headerFooter"}, {bates, "pages.bates"},
         {wm, "pages.watermark"}, {fl, "pages.flatten"}, {list, "comment.list"}, {m_mySignatureAct, "comment.mySignature"},
-        {m_stampAct, "comment.stamp"}, {prepare, "forms.prepare"}, {toWord, "convert.toWord"}, {toExcel, "convert.toExcel"},
+        {m_stampAct, "comment.stamp"}, {m_proofAct, "comment.proofread"}, {prepare, "forms.prepare"}, {toWord, "convert.toWord"}, {toExcel, "convert.toExcel"},
         {toMd, "convert.toMarkdown"}, {fromOffice, "convert.fromOffice"}, {filesMd, "convert.filesToMarkdown"}, {enc, "protect.password"},
         {dec, "protect.removeSecurity"}, {findRedact, "protect.findAndRedact"}, {applyRedact, "protect.applyRedactions"}, {san, "protect.sanitize"},
         {signVis, "protect.sign"}, {signInv, "protect.signInvisibly"}, {verify, "protect.verify"}, {ids, "protect.idsFolder"},
@@ -1051,7 +1111,9 @@ void MainWindow::createMenus() {
         {int(PdfView::Tool::Redact), "tool.redact"},       {int(PdfView::Tool::Whiteout), "tool.whiteout"},
         {int(PdfView::Tool::EditObjects), "tool.editObjects"}, {int(PdfView::Tool::EditText), "tool.editText"},
         {int(PdfView::Tool::Crop), "tool.crop"},           {int(PdfView::Tool::Snapshot), "tool.snapshot"},
-        {int(PdfView::Tool::FormField), "tool.formField"}};
+        {int(PdfView::Tool::FormField), "tool.formField"},
+        {int(PdfView::Tool::ReplaceText), "tool.replaceText"}, {int(PdfView::Tool::InsertText), "tool.insertText"},
+        {int(PdfView::Tool::CommentText), "tool.commentText"}};
     for (auto it = m_toolActions.cbegin(); it != m_toolActions.cend(); ++it) it.value()->setObjectName(QLatin1String(toolIds.value(it.key(), "")));
 
     Shortcuts& keys = Shortcuts::instance();
@@ -1298,6 +1360,7 @@ void MainWindow::updateActions() {
     DocumentTab* t = currentTab();
     for (QAction* a : std::as_const(m_docActions)) a->setEnabled(t != nullptr);
     m_toolGroup->setEnabled(t != nullptr);
+    m_proofBar->setVisible(t && m_proofAct->isChecked());
     m_stack->setCurrentWidget(m_tabs->count() ? static_cast<QWidget*>(m_tabs) : m_welcome);
     if (!t) {
         setWindowTitle(QStringLiteral("Yeria"));
@@ -1350,6 +1413,7 @@ void MainWindow::onTabChanged() {
 
 void MainWindow::addTab(DocumentTab* tab) {
     tab->setPageColors(Settings::instance().raw().value("view/pageColors", 0).toInt());
+    tab->view()->setProofing(m_proofAct->isChecked());
     int idx = m_tabs->addTab(tab, Icons::get("file"), tab->title());
     m_tabs->setTabToolTip(idx, shownPath(tab->doc()->filePath()));
     m_tabs->setCurrentIndex(idx);
@@ -1438,6 +1502,7 @@ void MainWindow::openFiles(const QStringList& files) {
             auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i));
             if (t && QFileInfo(t->doc()->filePath()) == QFileInfo(abs)) {
                 m_tabs->setCurrentIndex(i);
+                t->checkDisk();  // (comments that were added to it elsewhere in the meantime)
                 found = true;
             }
         }
