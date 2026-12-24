@@ -109,12 +109,18 @@ bool PageEdit::write() {
     c.page = m_index;
     QSet<int> kept;
     int last = -1, added = 0;
+    // PDFium knows a font by its name when it writes a page, and Word keeps several parts of one font under the
+    // same name: new words would be written with another part, and not be seen. So it is kept which font each has.
+    QHash<FPDF_FONT, int> fontAt;
+    for (auto it = m->at.cbegin(); it != m->at.cend(); ++it)
+        if (it.key() && FPDFPageObj_GetType(it.key()) == FPDF_PAGEOBJ_TEXT) fontAt.insert(FPDFTextObj_GetFont(it.key()), it.value());
     const int n = FPDFPage_CountObjects(m->page);
     for (int i = 0; i < n; ++i) {
         FPDF_PAGEOBJECT o = FPDFPage_GetObject(m->page, i);
         const auto it = m->at.constFind(o);
         if (it == m->at.cend()) {
             ++added;
+            c.like << (FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_TEXT ? fontAt.value(FPDFTextObj_GetFont(o), -1) : -1);
             c.touched << describe(o).box;
             continue;
         }
@@ -155,6 +161,7 @@ bool PageEdit::write() {
         if (auto it = m_doc.m_pageChanges.find(m_index); it != m_doc.m_pageChanges.end()) {
             if (added > 0) ++it->newStreams;
             it->added += added;
+            it->like += QVector<int>(added, -1);  // (the page is not what it was at the first change)
             it->touched += c.touched;
         }
         core->closePage(m_index);
@@ -319,6 +326,8 @@ struct Piece {
     int codeBytes = 0;             // bytes of one letter in its font (0: not known)
     std::vector<Clip> inside;      // the rectangles it is cut to
     double gapBefore = 0;          // moves of number-only TJ between the show before it and this one
+    std::string font;              // its name in the resources
+    int fontToken = -1;            // where that name is written
 };
 
 struct Parsed {
@@ -350,6 +359,8 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
         QTransform ctm;
         double size = 0, stretch = 1, leading = 0, rise = 0;
         int codeBytes = 0;
+        std::string font;
+        int fontToken = -1;
         std::vector<Clip> inside;
     };
     // letters are written with one byte, or with two in the big fonts of Word and others
@@ -428,6 +439,8 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
             p.lead = lead;
             p.run = run;
             p.gapBefore = gap;
+            p.font = s.font;
+            p.fontToken = s.fontToken;
             gap = 0;
             r.pieces.push_back(p);
         };
@@ -471,6 +484,10 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
             gap = 0;
         } else if (n == "Tf") {
             s.size = arg(1);
+            if (o.count > 0 && r.tokens[size_t(o.first)].o.isName()) {
+                s.font = r.tokens[size_t(o.first)].o.getName();
+                s.fontToken = o.first;
+            }
             s.codeBytes = o.count > 0 && r.tokens[size_t(o.first)].o.isName() ? bytesOf(r.tokens[size_t(o.first)].o.getName()) : 0;
         }
         else if (n == "Tz") s.stretch = arg(0) / 100;
@@ -877,8 +894,10 @@ private:
     std::set<int> m_seen;
 };
 
-// The new streams in one, with other names for some of the fonts and the like that they use
-std::string withNames(QPDF& pdf, const std::vector<QPDFObjectHandle>& streams, int from, const std::map<std::string, std::map<std::string, std::string>>& renamed) {
+// The new streams in one, with other names for some of the fonts and the like that they use. `fonts`: the names
+// that belong at some places (offset in the streams together), whatever is written there
+std::string withNames(QPDF& pdf, const std::vector<QPDFObjectHandle>& streams, int from, const std::map<std::string, std::map<std::string, std::string>>& renamed,
+                      const std::map<size_t, std::string>& fonts) {
     std::string all;
     for (size_t i = size_t(from); i < streams.size(); ++i) {
         QPDFObjectHandle s = streams[i];
@@ -893,7 +912,15 @@ std::string withNames(QPDF& pdf, const std::vector<QPDFObjectHandle>& streams, i
     size_t at = 0;
     for (const Op& o : p.ops) {
         const auto kind = kinds.find(o.name);
-        if (kind == kinds.end() || !renamed.count(kind->second)) continue;
+        if (kind == kinds.end()) continue;
+        if (const auto own = o.name == "Tf" && o.count > 0 ? fonts.find(p.tokens[size_t(o.first)].at) : fonts.end(); own != fonts.end()) {
+            const Token& t = p.tokens[size_t(o.first)];
+            out.append(all, at, t.at - at);
+            out += own->second;
+            at = t.end;
+            continue;
+        }
+        if (!renamed.count(kind->second)) continue;
         const auto& names = renamed.at(kind->second);
         // (the tag of marked content is a name too, but the first one)
         for (int k = o.name == "BDC" || o.name == "DP" ? 1 : 0; k < o.count; ++k) {
@@ -992,6 +1019,7 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
             const char* why = nullptr;
             QPDFObjectHandle newRes;
             std::map<std::string, std::map<std::string, std::string>> renamed;  // in the new streams: kind, name -> name
+            std::map<size_t, std::string> ownFonts;                               // ... and the fonts of the page that belong at some places
             try {
                 if (own < 0) throw std::runtime_error("the new objects were not found");
                 if (h == How::Exact) {
@@ -1003,7 +1031,8 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                         fresh.append(reinterpret_cast<const char*>(data->getBuffer()), data->getSize());
                         fresh += '\n';
                     }
-                    if (int(parse(*now, fresh, resourcesOf(b)).pieces.size()) != c.added) throw std::runtime_error("some new objects are among the old ones");
+                    const Parsed added = parse(*now, fresh, resourcesOf(b));
+                    if (int(added.pieces.size()) != c.added) throw std::runtime_error("some new objects are among the old ones");
                     const Parsed p = parse(*was, src, oldRes);
                     std::map<int, std::string> names;
                     if (!c.images.isEmpty()) {  // what PDFium called the new pictures
@@ -1017,6 +1046,12 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                     auto out = rewrite(src, p, c, names, &why);
                     if (!out) throw std::runtime_error(why ? why : "?");
                     content = *out;
+                    for (int j = 0; j < c.like.size() && j < int(added.pieces.size()); ++j) {
+                        const Piece& it = added.pieces[size_t(j)];
+                        if (c.like[j] < 0 || c.like[j] >= int(p.pieces.size()) || it.type != FPDF_PAGEOBJ_TEXT || it.fontToken < 0) continue;
+                        const std::string& name = p.pieces[size_t(c.like[j])].font;
+                        if (!name.empty()) ownFonts[added.tokens[size_t(it.fontToken)].at] = name;
+                    }
                 }
                 // the page's own fonts and pictures by their own names, and those of the new objects
                 Carrier carry(*now, whole, written);
@@ -1076,10 +1111,10 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                 if (!id) id = free++;
                 written[id] = "<< /Length " + QByteArray::number(packed.size()) + " /Filter /FlateDecode >>\nstream\n" + packed + "\nendstream";
             }
-            if (renamed.empty()) {
+            if (renamed.empty() && ownFonts.empty()) {
                 for (int i = own; i < int(streams.size()) && added > 0; ++i) list.appendItem(streams[size_t(i)]);
             } else {
-                const std::string fresh = withNames(*now, streams, own, renamed);
+                const std::string fresh = withNames(*now, streams, own, renamed, ownFonts);
                 if (whole) list.appendItem(QPDFObjectHandle::newStream(now.get(), fresh));
                 else {
                     extra = free++;

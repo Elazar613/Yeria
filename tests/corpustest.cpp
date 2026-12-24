@@ -10,6 +10,8 @@
 //       over empty paper only, and survives saving; with <folder>, also converts every file
 //       with pictures to Word and Markdown and counts the pictures that arrive
 //
+//   yeria-corpustest paragraphs <folder>
+//       a paragraph of each page written anew: does it keep its font, its edges and its letters?
 //   yeria-corpustest content <folder> [edit]
 //       is every page's content followed as PDFium reads it (PageEdit)? With "edit", also changes a
 //       word on the first pages and says how the rest of the page looks
@@ -134,6 +136,68 @@ int checkContent(const QString& folder, bool edit) {
         fflush(stdout);
     }
     printf("%d pages, %d not followed; %d edits, %d refused\n", pages, bad, edits, refused);
+    return 0;
+}
+
+// ---------------------------------------------------------------- paragraphs
+// A whole paragraph is written anew with words of its own (the first two change places, the last one is doubled):
+// it keeps its edges, its font and the number of its letters, and nothing around it changes
+int checkParagraphs(const QString& folder) {
+    QDirIterator it(folder, {QStringLiteral("*.pdf")}, QDir::Files, QDirIterator::Subdirectories);
+    QStringList files;
+    while (it.hasNext()) files << it.next();
+    files.sort();
+    int n = 0, tried = 0, own = 0, similar = 0, failed = 0, moved = 0, lost = 0;
+    for (const QString& file : files) {
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(file, {}, &st);
+        ++n;
+        if (!doc) continue;
+        for (int p = 0; p < std::min(3, doc->pageCount()); ++p) {
+            const auto lines = layout::pageLines(*doc, p);
+            textedit::Paragraph para;
+            for (const auto& l : lines) {
+                para = textedit::paragraphAt(*doc, p, l.rect.center());
+                if (para.valid() && para.lines.size() >= 2 && !para.list && para.text.count(' ') > 6 && !para.text.contains('\n')) break;
+                para = {};
+            }
+            if (!para.valid() || textedit::isScanText(*doc, p, para.lines.first().objects.first())) continue;
+            QStringList w = para.text.split(' ', Qt::SkipEmptyParts);
+            w.swapItemsAt(0, 1);
+            w << w.last();
+            auto count = [&] {
+                QString t = doc->pageText(p);
+                t.removeIf([](QChar c) { return c.isSpace() || c.unicode() < 32; });
+                return int(t.size());
+            };
+            const int before = count();
+            const QRectF was = para.viewRect;
+            const auto r = textedit::replaceParagraph(*doc, para, w.join(' '));
+            ++tried;
+            own += r == textedit::EditResult::SameFont;
+            similar += r == textedit::EditResult::NewFont;
+            failed += r == textedit::EditResult::Failed;
+            if (r == textedit::EditResult::Failed) continue;
+            const auto now = textedit::paragraphAt(*doc, p, QPointF(para.rtl ? was.right() - 3 : was.left() + 3, para.lines.first().viewRect.center().y()));
+            const double over = now.valid() ? std::max(now.viewRect.right() - was.right(), was.left() - now.viewRect.left()) : 99;
+            const int letters = count() - before - int(w.last().size());
+            if (over > 1.5) ++moved;
+            if (std::abs(letters) > 1) ++lost;
+            if (over > 1.5 || std::abs(letters) > 1) {
+                if (qEnvironmentVariableIsSet("YERIA_PICTURES")) {  // (before and after, for a developer)
+                    const QString base = qEnvironmentVariable("YERIA_PICTURES") + QStringLiteral("/%1-%2-").arg(n).arg(p + 1);
+                    doc->render(p, 1.5).save(base + QStringLiteral("after.png"));
+                    doc->saveAs(base + QStringLiteral("after.pdf"));
+                    doc->undo();
+                    doc->render(p, 1.5).save(base + QStringLiteral("before.png"));
+                    doc->redo();
+                }
+                printf("file %d page %d: %s font, edge %+.1f, letters %+d, %d lines, rtl %d\n", n, p + 1, r == textedit::EditResult::SameFont ? "own" : "similar", over, letters, int(para.lines.size()), int(para.rtl));
+            }
+        }
+        fflush(stdout);
+    }
+    printf("%d paragraphs: %d in their own font, %d in a similar one, %d failed; %d beyond their edges, %d with letters more or less\n", tried, own, similar, failed, moved, lost);
     return 0;
 }
 
@@ -543,6 +607,7 @@ int main(int argc, char** argv) {
     initPdfium();
     const QStringList a = app.arguments();
     if (argc >= 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("content")) return checkContent(QString::fromLocal8Bit(argv[2]), argc > 3);
+    if (argc >= 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("paragraphs")) return checkParagraphs(QString::fromLocal8Bit(argv[2]));
     if (a.size() >= 4 && a[1] == QLatin1String("labels")) return findLabels(a[2], a[3]);
     if (a.size() >= 4 && a[1] == QLatin1String("fields")) return fields(a[2], a[3]);
     if (a.size() >= 3 && a[1] == QLatin1String("columns")) return columns(a[2]);

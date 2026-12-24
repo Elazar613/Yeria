@@ -56,6 +56,7 @@ struct PageChange {
     bool mustApply = false;           // never refused (redaction)
     bool reordered = false;
     int added = 0;                    // new objects
+    QVector<int> like;                // of each new object: one in `before` with the same font (-1: none, or not text)
     int newStreams = 0;               // streams PDFium added after the page's own
     QVector<QRectF> touched;          // where a difference is expected (PDF coordinates)
     QImage picture;                   // how the page looked
