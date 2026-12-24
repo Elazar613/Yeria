@@ -53,7 +53,7 @@ struct Paragraph {
     int page() const { return lines.isEmpty() ? -1 : lines.first().page; }
 };
 
-enum class EditResult { Failed, SameFont, NewFont };
+enum class EditResult { Failed, SameFont, NewFont, Later };  // Later: only while gathering, when the page has to be put together first
 
 // The editable line under `viewPos`, or an invalid line. With anyFont, words in other fonts
 // on the same baseline (bold, italic ...) belong to the line too.

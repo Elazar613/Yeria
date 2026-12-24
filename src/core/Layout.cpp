@@ -6,6 +6,7 @@
 #include "core/TextEdit.h"
 
 #include <QHash>
+#include <QMap>
 #include <QRegularExpression>
 #include <QTransform>
 
@@ -59,52 +60,26 @@ QImage toImage(FPDF_BITMAP bmp) {
     }
 }
 
-// Old Hebrew fonts (from DOS and early Windows) put the Hebrew letters where the Latin letters
-// à..ú are: "ìéòì" is "לעיל". On a page with many of them and few other accented Latin letters,
-// they are read as Hebrew (the order on the line is taken from their places, as for any Hebrew).
-void hebrewFromOldFonts(QVector<Glyph>& g) {
-    // the same old fonts read as Mac text: byte 0xE0 (א) .. 0xFA (ת) in the Mac character set
-    static const ushort mac[27] = {0x2021, 0x00B7, 0x201A, 0x201E, 0x2030, 0x00C2, 0x00CA, 0x00C1, 0x00CB, 0x00C8, 0x00CD, 0x00CE, 0x00CF, 0x00CC,
-                                   0x00D3, 0x00D4, 0xF8FF, 0x00D2, 0x00DA, 0x00DB, 0x00D9, 0x0131, 0x02C6, 0x02DC, 0x00AF, 0x02D8, 0x02D9};
-    auto hebrew = [](ushort u) -> int {  // the Hebrew letter, or 0
-        if (u >= 0xE0 && u <= 0xFA) return 0x05D0 + (u - 0xE0);
-        for (int k = 0; k < 27; ++k)
-            if (mac[k] == u) return 0x05D0 + k;
-        return 0;
-    };
-    int old = 0, latin = 0;
-    for (const Glyph& c : g) {
-        if (c.s.size() != 1) continue;
-        const ushort u = c.s[0].unicode();
-        if (hebrew(u)) ++old;
-        else if ((u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z')) ++latin;
-    }
-    // a page of such letters (French or Spanish has far more plain Latin letters than accented ones)
-    if (old < 20 || old < latin) return;
-    for (Glyph& c : g) {
-        if (c.s.size() != 1) continue;
-        if (const int h = hebrew(c.s[0].unicode())) c.s = QString(QChar(ushort(h)));
-    }
-}
-
 // Letters drawn twice or three times in the same place (a fake bold, a shadow, an outline under
 // the fill): one of each is kept.
 void dropDoubledLetters(QVector<Glyph>& g) {
     // (the copies may be drawn far apart in the file: a whole line, then the line again)
     QVector<Glyph> out;
     out.reserve(g.size());
-    QHash<QString, QVector<int>> cells;  // letter + place (in cells of 4 points) -> kept glyphs
+    QHash<quint64, QVector<int>> cells;  // letter + place (in cells of 4 points) -> kept glyphs
+    cells.reserve(g.size());
     auto key = [](const Glyph& c, int dx, int dy) {
-        return c.s + QLatin1Char('|') + QString::number(int(std::floor(c.left / 4)) + dx) + QLatin1Char('|') +
-               QString::number(int(std::floor(c.bottom / 4)) + dy);
+        const quint64 x = quint64(int(std::floor(c.left / 4)) + dx + 100000) & 0xFFFFF, y = quint64(int(std::floor(c.bottom / 4)) + dy + 100000) & 0xFFFFF;
+        return quint64(c.s.isEmpty() ? 0 : c.s[0].unicode()) << 40 | x << 20 | y;
     };
     for (const Glyph& c : g) {
         bool twin = false;
         const double a = std::max(1e-6, (c.right - c.left) * (c.top - c.bottom));
         for (int dx = -1; dx <= 1 && !twin; ++dx)
             for (int dy = -1; dy <= 1 && !twin; ++dy)
-                for (int k : cells.value(key(c, dx, dy))) {
+                for (const auto there = cells.constFind(key(c, dx, dy)); int k : there != cells.cend() ? there.value() : QVector<int>()) {
                     const Glyph& o = out[k];
+                    if (o.s != c.s) continue;
                     const double w = std::min(c.right, o.right) - std::max(c.left, o.left);
                     const double h = std::min(c.top, o.top) - std::max(c.bottom, o.bottom);
                     if (w > 0 && h > 0 && w * h > a * 0.6) {
@@ -227,7 +202,8 @@ QHash<FPDF_PAGEOBJECT, QRectF> clipAreas(FPDF_PAGE page) {
     return out;
 }
 
-QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE page = nullptr) {
+QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const PageGeom& geom, FPDF_PAGE page = nullptr) {
+    const QRectF box = geom.box;
     QHash<FPDF_PAGEOBJECT, QRectF> clips = clipAreas(page);
     if (!clips.isEmpty()) {
         int all = 0, hidden = 0;
@@ -252,7 +228,14 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
     out.reserve(n);
     char name[128];
     int word = 0;
-    SymbolReader symbols;
+    SymbolReader symbols(page, [geom](const QRectF& r) { return geom.toView(r).normalized(); });
+    struct Point {
+        int at;  // before this letter
+        double x, baseline;
+        QString sign;
+    };
+    QVector<Point> points;
+    bool afterPoint = false;
     // text drawn invisibly (hidden under the page, or a scan's recognized text): when the page
     // has text that can be seen, the invisible text is left out (it would mix into the lines)
     auto invisible = [&](int i) {
@@ -265,6 +248,33 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
     bool anyVisible = false;
     for (int i = 0; i < n && !anyVisible; ++i)
         if (FPDFText_GetUnicode(tp, i) > ' ' && FPDFText_IsGenerated(tp, i) != 1 && !invisible(i)) anyVisible = true;
+    // In some old fonts the box of a letter is just its drawing (a comma is tiny, "\u05E7" hangs lower than its
+    // neighbours): the line is then where the letters stand. Such a font has boxes of different heights.
+    auto textScale = [&](int i) {
+        FS_MATRIX m{};
+        return FPDFText_GetMatrix(tp, i, &m) ? std::sqrt(std::abs(double(m.a) * m.d - double(m.b) * m.c)) : 1.0;
+    };
+    struct Heights {
+        double least = 1e9, most = 0;  // for a size of 1
+        bool uneven() const { return most > 0 && least < most * 0.85; }
+    };
+    QHash<FPDF_FONT, Heights> heights;
+    auto fontOf = [&](int i) {
+        FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
+        return o ? FPDFTextObj_GetFont(o) : nullptr;
+    };
+    for (int i = 0; i < (symbols.oldHebrewPage(tp) ? n : 0); ++i) {
+        FS_RECTF r;
+        const double size = FPDFText_IsGenerated(tp, i) == 1 || FPDFText_GetUnicode(tp, i) <= ' ' ? 0 : FPDFText_GetFontSize(tp, i) * textScale(i);
+        if (size <= 0 || !FPDFText_GetLooseCharBox(tp, i, &r)) continue;
+        FS_MATRIX m{};
+        if (FPDFText_GetMatrix(tp, i, &m) && std::abs(m.b) + std::abs(m.c) > 0.01 * (std::abs(m.a) + std::abs(m.d))) continue;  // (turned)
+        const double h = std::abs(double(r.top) - r.bottom) / size;
+        if (h <= 0) continue;
+        Heights& f = heights[fontOf(i)];
+        f.least = std::min(f.least, h);
+        f.most = std::max(f.most, h);
+    }
     for (int i = 0; i < n; ++i) {
         if (anyVisible && invisible(i)) {
             ++word;
@@ -285,10 +295,16 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
             ++word;  // a word ends here
             continue;
         }
+        const unsigned stored = u;
         u = symbols.read(tp, at, u);  // "X" that is drawn as an ohm sign
+        const bool point = u != stored && SymbolReader::isPoint(u);
+        if (u == ' ') {
+            ++word;
+            continue;
+        }
         const QString s = QString::fromUcs4(reinterpret_cast<const char32_t*>(&u), 1);
         if (s.isEmpty() || (s[0].unicode() < 32 && s[0] != '\t')) continue;
-        if (s[0].isMark() && !out.isEmpty()) {  // vowel points and accents stay on their letter
+        if (s[0].isMark() && !point && !out.isEmpty()) {  // vowel points and accents stay on their letter
             out.last().s += s;
             continue;
         }
@@ -315,7 +331,6 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         // the line position comes from the box: the origin is not reliable in every file
         // (some writers place glyphs through matrices that leave it at the line start)
         g.baseline = g.bottom + (g.top - g.bottom) * 0.22;
-        Q_UNUSED(oy);
         g.size = FPDFText_GetFontSize(tp, at);
         // the reported size is before the text matrix: writers like Qt use size 1 with a scaled
         // matrix, or a large size with a small one
@@ -326,7 +341,22 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
             if (std::abs(m.b) > 2 * std::abs(m.a)) g.turn = m.b > 0 ? 1 : -1;
         }
         const double across = g.turn ? g.right - g.left : g.top - g.bottom;  // the box size across the line
-        if (g.size > across * 3 || g.size < across * 0.3) g.size = across / 1.15;
+        const Heights tall = heights.value(fontOf(at));
+        const bool standsHere = ox > g.left - g.size && ox < g.right + g.size && oy > g.bottom - g.size * 0.4 && oy < g.top + g.size * 0.4;
+        if (!g.turn && tall.uneven() && tall.most > 0.5 && tall.most < 1.8 && standsHere) {
+            g.baseline = oy;
+            g.bottom = oy - g.size * 0.22;
+            g.top = oy + g.size * 0.78;
+        } else if (g.size > across * 3 || g.size < across * 0.3) g.size = across / 1.15;
+        if (point) {
+            points.push_back({int(out.size()), (g.left + g.right) / 2, g.baseline, s});
+            afterPoint = true;
+            continue;
+        }
+        if (afterPoint && !out.isEmpty() && std::abs(g.left - out.last().right) < out.last().size * 0.12 && std::abs(g.baseline - out.last().baseline) < out.last().size * 0.3)
+            g.word = word = out.last().word;  // (the step back to draw the point is not a space)
+        afterPoint = false;
+        Q_UNUSED(oy);
         int flags = 0;
         const unsigned long len = FPDFText_GetFontInfo(tp, at, name, sizeof name, &flags);
         const QString fontName = len > 1 ? QString::fromUtf8(name) : QString();
@@ -342,7 +372,19 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         for (int k = 0; k < std::min<int>(qEnvironmentVariableIntValue("YERIA_DEBUG_GLYPHS"), int(out.size())); ++k)
             fprintf(stderr, "glyph %s U+%04X word %d box %.1f-%.1f x %.1f-%.1f\n", out[k].s.toUtf8().constData(), out[k].s.isEmpty() ? 0 : out[k].s[0].unicode(),
                     out[k].word, out[k].left, out[k].right, out[k].bottom, out[k].top);
-    hebrewFromOldFonts(out);
+    // vowel points drawn as letters of their own: each goes to the letter it stands at
+    for (const Point& pt : std::as_const(points)) {
+        int best = -1;
+        double nearest = 1e9;
+        for (int k = std::max(0, pt.at - 6); k < std::min(int(out.size()), pt.at + 7); ++k) {
+            const double away = std::abs((out[k].left + out[k].right) / 2 - pt.x);
+            if (std::abs(out[k].baseline - pt.baseline) < out[k].size * 0.5 && away < nearest) {
+                nearest = away;
+                best = k;
+            }
+        }
+        if (best >= 0 && nearest < out[best].size * 0.6) out[best].s += pt.sign;
+    }
     dropDoubledLetters(out);
     joinSpacedLetters(out);
     return out;
@@ -488,7 +530,7 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             QString visual;
             double prevRight = -1e9, sizeSum = 0, boldW = 0, italicW = 0, count = 0;
             QRectF pdf;
-            QHash<int, int> sizes;
+            QMap<int, int> sizes;
             QVector<QPair<QString, QRectF>> vwords;  // visual words with their boxes (PDF space)
             QVector<QByteArray> vlooks;              // and how each letter of them looks
             double lineSize = 0;
@@ -1043,7 +1085,7 @@ QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>&
         for (int j = 0; j < nv; ++j)
             if (vs[j].at >= hs[i].from - tol && vs[j].at <= hs[i].to + tol && hs[i].at >= vs[j].from - tol && hs[i].at <= vs[j].to + tol)
                 parent[find(i)] = find(nh + j);
-    QHash<int, QVector<int>> groups;
+    QMap<int, QVector<int>> groups;  // (in a fixed order: the same file gives the same result each time)
     for (int i = 0; i < nh + nv; ++i) groups[find(i)].push_back(i);
 
     // glyph centres, view space
@@ -1650,7 +1692,7 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         }
         const PageGeom geom = core->geom(pg);
         page.size = geom.viewSize();
-        QVector<Glyph> gs = glyphs(tp, geom.box, core->page(pg));
+        QVector<Glyph> gs = glyphs(tp, geom, core->page(pg));
         for (const Glyph& g : std::as_const(gs))
             if (!g.space) ++page.fonts[g.family];
         const QVector<Glyph> all = opt.drawings ? gs : QVector<Glyph>();
@@ -1775,6 +1817,30 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
             };
             const int n = FPDFPage_CountObjects(p);
             for (int i = 0; i < n && pictures.size() < 400; ++i) walk(FPDFPage_GetObject(p, i), QTransform(), 0);
+            // how many dots of its own a picture has for an inch of the page
+            auto dotsOf = [](const Picture& pic) {
+                unsigned w = 0, h = 0;
+                return FPDFImageObj_GetImagePixelSize(pic.obj, &w, &h) && pic.rect.width() > 1 ? std::max(w, h) * 72.0 / std::max(pic.rect.width(), pic.rect.height()) : 150.0;
+            };
+            // a scanned page: programs cut it into layers (the paper, the ink); it is one picture
+            if (!hasText && visibleText == 0 && !pictures.isEmpty()) {
+                double covered = 0, dots = 0;
+                for (const auto& pic : std::as_const(pictures)) {
+                    const QRectF r = pic.rect.intersected(QRectF(QPointF(0, 0), page.size));
+                    covered = std::max(covered, r.width() * r.height());
+                    dots = std::max(dots, dotsOf(pic));
+                }
+                if (covered > pageArea * 0.6) {
+                    Block blk;
+                    blk.kind = Block::Kind::Image;
+                    blk.rect = QRectF(QPointF(0, 0), page.size);
+                    blk.image = core->render(pg, std::clamp(dots, 100.0, doc.pageCount() > 60 ? 150.0 : 200.0) / 72, false, false);  // (a long book would be a huge file)
+                    if (!blk.image.isNull()) {
+                        page.blocks.push_back(blk);
+                        pictures.clear();
+                    }
+                }
+            }
             for (const auto& pic : std::as_const(pictures)) {
                 FPDF_PAGEOBJECT o = pic.obj;
                 const QRectF vr = pic.rect.intersected(QRectF(QPointF(0, 0), page.size));
@@ -1785,7 +1851,16 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 // scan is not; a designed page (an invitation) with visible text over a picture keeps it
                 const bool scanWithText = hasText && invisibleText > visibleText;
                 if (scanWithText && vr.width() * vr.height() > pageArea * 0.8) continue;
+                // (PDFium draws it with one dot for a point: for a sharp picture it is made larger for a moment)
+                FS_MATRIX own{};
+                const double more = std::clamp(dotsOf(pic), 72.0, 150.0) / 72;
+                const bool larger = more > 1.05 && FPDFPageObj_GetMatrix(o, &own);
+                if (larger) {
+                    FS_MATRIX big{float(own.a * more), float(own.b * more), float(own.c * more), float(own.d * more), own.e, own.f};
+                    FPDFPageObj_SetMatrix(o, &big);
+                }
                 FPDF_BITMAP bmp = FPDFImageObj_GetRenderedBitmap(core->doc, p, o);
+                if (larger) FPDFPageObj_SetMatrix(o, &own);
                 QImage img = toImage(bmp);
                 if (bmp) FPDFBitmap_Destroy(bmp);
                 if (img.isNull()) continue;
@@ -1896,7 +1971,7 @@ QVector<Line> pageLines(PdfDocument& doc, int pg) {
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return {};
     const PageGeom geom = core->geom(pg);
-    QVector<Line> lines = buildLines(glyphs(tp, geom.box, core->page(pg)), geom);
+    QVector<Line> lines = buildLines(glyphs(tp, geom, core->page(pg)), geom);
     joinIndexes(lines);
     orderLines(lines, geom.viewSize().width());
     return lines;
@@ -1909,14 +1984,14 @@ QVector<WordBox> pageWords(PdfDocument& doc, int pg) {
     FPDF_TEXTPAGE tp = core->textPage(pg);
     if (!tp) return out;
     const PageGeom geom = core->geom(pg);
-    QVector<Line> lines = buildLines(glyphs(tp, geom.box, core->page(pg)), geom);
+    QVector<Line> lines = buildLines(glyphs(tp, geom, core->page(pg)), geom);
     orderLines(lines, geom.viewSize().width());
     for (const Line& l : lines) out += l.words;
     return out;
 }
 
 double bodySize(const QVector<Page>& pages) {
-    QHash<int, qint64> weight;  // half points -> characters
+    QMap<int, qint64> weight;  // half points -> characters
     for (const Page& p : pages)
         for (const Block& b : p.blocks)
             if (b.kind != Block::Kind::Image && b.kind != Block::Kind::Table) weight[int(std::lround(b.size * 2))] += b.text.size();

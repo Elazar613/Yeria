@@ -199,6 +199,11 @@ int PdfCore::indexOfPage(FPDF_PAGE p) const {
     return -1;
 }
 
+void PdfCore::closeText(int index) {
+    YERIA_PDFIUM_LOCK;
+    if (auto tp = textPages.take(index)) FPDFText_ClosePage(tp);
+}
+
 void PdfCore::closePage(int index) {
     YERIA_PDFIUM_LOCK;
     if (auto tp = textPages.take(index)) FPDFText_ClosePage(tp);
@@ -564,7 +569,7 @@ QString PdfDocument::textRange(int page, int start, int count) const {
     if (got <= 0) return {};
     // signs that the file keeps as other letters ("X" drawn as an ohm sign)
     if (got == count + 1) {
-        SymbolReader symbols;
+        SymbolReader symbols(m_core->page(page), [g = m_core->geom(page)](const QRectF& r) { return g.toView(r).normalized(); });
         for (int i = 0; i < count; ++i)
             if (buf[i] > ' ' && FPDFText_GetUnicode(tp, start + i) == buf[i]) buf[i] = ushort(symbols.read(tp, start + i, buf[i]));
     }
@@ -1741,6 +1746,7 @@ static constexpr int kMaxUndo = 30;
 static constexpr qint64 kMaxUndoBytes = 256LL * 1024 * 1024;
 
 void PdfDocument::checkpoint(const QString& label) {
+    if (m_undoGroup > 0 && m_gathering) return;
     flushPageEdits();
     if (m_undoGroup > 0) return;  // inside a group: its one step covers this change
     QByteArray snap = saveToBytes();
@@ -1789,6 +1795,7 @@ bool PdfDocument::redo() {
 }
 
 void PdfDocument::notifyPageChanged(int page) {
+    if (m_gathering) return setModified(true);
     flushPageEdits();
     setModified(true);
     emit pageChanged(page);

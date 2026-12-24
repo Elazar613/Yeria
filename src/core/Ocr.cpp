@@ -5,10 +5,12 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QRegularExpression>
 #include <QTextBoundaryFinder>
 #include <QFuture>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <fpdf_edit.h>
 
 #ifdef YERIA_HAVE_TESSERACT
@@ -271,6 +273,14 @@ static QString toVisualOrder(const QString& wordIn) {
         else if (g == "[") g = "]";
         else if (g == "]") g = "[";
         out += g;
+    }
+    // numbers and English words inside a Hebrew word ("\u05EA\u05E9\u05E2\"\u05D1-2012") are drawn from the left like anywhere else
+    static const QRegularExpression ltr(QStringLiteral("[0-9A-Za-z]+(?:[.,/:][0-9A-Za-z]+)*"));
+    for (auto it = ltr.globalMatch(out); it.hasNext();) {
+        const auto m = it.next();
+        QString run = m.captured();
+        std::reverse(run.begin(), run.end());
+        out.replace(m.capturedStart(), run.size(), run);
     }
     return out;
 }

@@ -96,6 +96,7 @@ struct AttachmentInfo {
 
 struct FormInfo;
 struct PageChange;
+struct OpenPage;
 
 // Owns the PDFium handles. Shared with the render thread so that rendering
 // can safely finish even if the document is closed or reloaded meanwhile.
@@ -115,6 +116,7 @@ public:
     FPDF_TEXTPAGE textPage(int index);
     int indexOfPage(FPDF_PAGE p) const;
     void closePage(int index);
+    void closeText(int index);  // only its text (the page was changed)
     void closeAllPages();
     PageGeom geom(int index);
     // clip: a sub-rectangle of the page in device pixels at `scale` (empty = whole page),
@@ -299,6 +301,14 @@ public:
     // puts pages changed through PageEdit together (saving and notifyPageChanged do it by themselves);
     // false: a change was refused, because it would have spoiled the rest of the page
     bool flushPageEdits();
+    // While on (inside an undo group), changed pages wait to be put together until flushPageEdits: many pages
+    //    // in one go, each written once however many changes it has.
+    void setGathering(bool on) {
+        flushPageEdits();
+        m_gathering = on;
+    }
+    bool isOpen(int page) const { return m_openPages.contains(page); }  // has changes that are not written yet
+    QSet<int> refusedPages() const { return m_refused; }  // of the last flushPageEdits
     void notifyStructureChanged();     // page count/order/sizes changed
 
 signals:
@@ -333,7 +343,9 @@ private:
     int m_undoGroup = 0;
     QMap<int, PageChange> m_pageChanges;  // pages waiting to be put together
     QByteArray m_beforeEdits;             // the document before them
-    bool m_flushing = false;
+    bool m_flushing = false, m_gathering = false;
+    QSet<int> m_refused;
+    QMap<int, std::shared_ptr<OpenPage>> m_openPages;  // while gathering
     QVector<QByteArray> m_undo, m_redo;
     int m_cleanUndo = 0;  // how many undo steps there were when the file was opened or saved (-1: that state is gone)
     QStringList m_undoLabels, m_redoLabels;

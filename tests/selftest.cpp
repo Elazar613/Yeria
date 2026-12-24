@@ -436,6 +436,58 @@ int main(int argc, char** argv) {
             }
         }
     }
+    // a file that lies about its digits (its "3" and "4" say they are "1") is read as it looks
+    if (QFile::exists(QStringLiteral("testdata/pdfs/gov_id_procedure.pdf"))) {
+        auto d = PdfDocument::open(QStringLiteral("testdata/pdfs/gov_id_procedure.pdf"), {}, &st);
+        const QString t = d ? d->readableText(0) : QString();
+        check(t.contains(QStringLiteral("לסעיף 24 לחוק")) && t.contains(QStringLiteral("1.13.0001")) && t.contains(QStringLiteral("1.4.3.")), "digits are read as they are drawn");
+        const QString once = convert::pdfToMarkdown(*d), twice = convert::pdfToMarkdown(*PdfDocument::open(QStringLiteral("testdata/pdfs/gov_id_procedure.pdf"), {}, &st));
+        check(once == twice && !once.isEmpty(), "the same file gives the same result every time");
+    }
+    // recognized text: a year that is joined to a Hebrew word is not turned around
+    {
+        QImage img(1000, 200, QImage::Format_RGB32);
+        img.fill(Qt::white);
+        QPainter pt(&img);
+        QFont f("Arial");
+        f.setPixelSize(48);
+        pt.setFont(f);
+        QTextOption o(Qt::AlignRight | Qt::AlignAbsolute);
+        o.setTextDirection(Qt::RightToLeft);
+        pt.drawText(QRectF(20, 60, 960, 90), QStringLiteral("חוק חדש משנת תשע\"ב-2012 לאזרח"), o);
+        pt.end();
+        const QString png = out.filePath("year.png");
+        img.save(png);
+        QString e;
+        auto d = tools::imagesToPdf({png}, QSizeF(500, 100), 0, &e);
+        if (d && defaultOcrLanguage().contains("heb")) {
+            ocrDocument(*d, {0}, defaultOcrLanguage(), 200, {}, &e);
+            const QString t = d->readableText(0);
+            check(t.contains(QStringLiteral("2012")) && !t.contains(QStringLiteral("2102")), "a year in recognized Hebrew: " + t.simplified() + e);
+        }
+    }
+    // Hebrew from an old Mac: the letters, the punctuation, the digits and the brackets are under other codes
+    {
+        // "(a book, 1948)." in Hebrew, drawn from the left: . ) 1948 , r p s (
+        const QByteArray content = "BT /F1 12 Tf 72 700 Td (\\256\\2501948 \\254\\370\\364\\361\\251) Tj 0 -20 Td (\\372\\351\\370\\341\\362\\340 \\355\\351\\354\\351\\356 \\344\\341\\370\\344) Tj 0 -20 Td (\\372\\351\\370\\341\\362\\340 \\355\\351\\354\\351\\356 \\344\\341\\370\\344) Tj ET\n";
+        const QByteArray pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+                               "3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>> endobj\n4 0 obj <</Length " +
+                               QByteArray::number(content.size()) + ">>\nstream\n" + content +
+                               "\nendstream endobj\n5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/MacRomanEncoding>> endobj\ntrailer <</Root 1 0 R/Size 6>>\n%%EOF\n";
+        auto d = PdfDocument::fromData(pdf, {}, &st);
+        const QString t = d ? d->readableText(0) : QString();
+        check(t.contains(QStringLiteral("(ספר, 1948).")) && t.contains(QStringLiteral("הרבה מילים")), "old Mac Hebrew: " + t.simplified());
+        check(d && !d->search(QStringLiteral("הרבה מילים"), false, false).isEmpty(), "old Mac Hebrew is found");
+    }
+    // replacing in many lines of a page at once
+    {
+        auto d = tools::textToPdf(QStringLiteral("שורה ראשונה עם כלב\nשורה שנייה עם כלב וכלב\nשורה שלישית בלי\nשורה רביעית עם כלב"), QFont("Arial", 12), QSizeF(595, 842), 56);
+        const int n = textedit::replaceAll(*d, QStringLiteral("כלב"), QStringLiteral("כלב גדול"), {});
+        const QString t = d->readableText(0);
+        check(n == 4 && t.count(QStringLiteral("כלב גדול")) == 4 && !t.contains(QStringLiteral("גדול גדול")), QStringLiteral("replace all, several lines (%1): ").arg(n) + t.simplified());
+        check(d->undo() && !d->readableText(0).contains(QStringLiteral("גדול")), "one undo takes all of it back");
+    }
+
     // an open book: the side of the binding from the words or from the file, two pages and a cover as it asks
     {
         const auto he = tools::textToPdf(QStringLiteral("ספר עברי עם כמה מילים בעברית and some English words בתוך הטקסט"), QFont("Arial", 12), QSizeF(595, 842), 56);
@@ -916,12 +968,12 @@ int main(int argc, char** argv) {
             p.drawText(QPointF(330, 100), QStringLiteral("מגדר"));
             QFont f("Arial", 12);
             p.setFont(f);
-            p.drawText(QPointF(400, 118), QStringLiteral("0502919363"));
+            p.drawText(QPointF(400, 118), QStringLiteral("0500000003"));
             p.drawText(QPointF(372, 118), QStringLiteral("זכר"));
             p.drawText(QPointF(300, 160), QStringLiteral("שעה 07:04"));
         }
         auto cd = PdfDocument::open(cp, {}, &st);
-        auto ph = cd ? cd->search(QStringLiteral("0502919363"), false, false) : QVector<SearchHit>();
+        auto ph = cd ? cd->search(QStringLiteral("0500000003"), false, false) : QVector<SearchHit>();
         check(!ph.isEmpty(), "find the phone number in the table");
         if (!ph.isEmpty()) {
             Paragraph para = paragraphAt(*cd, 0, ph.first().rects.first().center());
@@ -929,9 +981,9 @@ int main(int argc, char** argv) {
                   "a value in a table is not joined to the bold title above it: " + para.text);
             const auto g0 = cd->search(QStringLiteral("זכר"), false, false);
             QString t = para.text;
-            t.replace(QStringLiteral("0502919363"), QStringLiteral("0502919364"));
+            t.replace(QStringLiteral("0500000003"), QStringLiteral("0500000004"));
             check(replaceParagraph(*cd, para, t) == EditResult::SameFont, "a digit changed in a table keeps the document's font");
-            check(!cd->search(QStringLiteral("0502919364"), false, false).isEmpty(), "the new number is in the text");
+            check(!cd->search(QStringLiteral("0500000004"), false, false).isEmpty(), "the new number is in the text");
             const auto g1 = cd->search(QStringLiteral("זכר"), false, false);
             check(!g0.isEmpty() && !g1.isEmpty() && QLineF(g0.first().rects.first().center(), g1.first().rects.first().center()).length() < 0.3,
                   "the cell beside it did not move");
@@ -939,18 +991,18 @@ int main(int argc, char** argv) {
             {
                 const auto zh = cd->search(QStringLiteral("זכר"), false, false);
                 const Paragraph again = zh.isEmpty() ? Paragraph() : paragraphAt(*cd, 0, zh.first().rects.first().center());
-                const auto n0 = cd->search(QStringLiteral("0502919364"), false, false);
+                const auto n0 = cd->search(QStringLiteral("0500000004"), false, false);
                 QString t2 = again.text;
                 t2.replace(QStringLiteral("זכר"), QStringLiteral("זכרים"));
                 const EditResult er = replaceParagraph(*cd, again, t2);
                 check(er == EditResult::NewFont, QStringLiteral("a word with new letters is set in a similar font (%1, [%2] -> [%3])").arg(int(er)).arg(again.text, t2));
-                const auto n1 = cd->search(QStringLiteral("0502919364"), false, false);
+                const auto n1 = cd->search(QStringLiteral("0500000004"), false, false);
                 check(!cd->search(QStringLiteral("זכרים"), false, false).isEmpty(), "the word with new letters is in the text");
                 check(!n0.isEmpty() && !n1.isEmpty() && QLineF(n0.first().rects.first().center(), n1.first().rects.first().center()).length() < 0.3,
                       "the number beside it was not touched");
                 cd->undo();
             }
-            const auto t1 = cd->search(QStringLiteral("0502919364"), false, false);
+            const auto t1 = cd->search(QStringLiteral("0500000004"), false, false);
             auto unite = [](const QVector<QRectF>& rs) {
                 QRectF u;
                 for (const QRectF& r : rs) u = u.isNull() ? r : u.united(r);

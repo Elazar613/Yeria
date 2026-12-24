@@ -462,16 +462,66 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
         }
     const bool docRtl = rtlChars * 2 > allChars;
 
-    QVector<QPair<QString, QByteArray>> media;  // relId, png
+    struct Media {
+        QString first;      // relId
+        QByteArray second;  // the file
+        const char* kind;
+    };
+    QVector<Media> media;
     int imageId = 0;
     Numbering numbering_;
     auto addMedia = [&](const QImage& img) {
         QByteArray png;
         QBuffer buf(&png);
         buf.open(QIODevice::WriteOnly);
-        img.save(&buf, "PNG");
+        // (pictures come with room for transparency, also when nothing in them is transparent)
+        auto seeThrough = [](const QImage& i) {
+            if (!i.hasAlphaChannel()) return false;
+            const QImage a = i.convertToFormat(QImage::Format_ARGB32);
+            for (int y = 0; y < a.height(); ++y) {
+                const QRgb* line = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+                if (std::any_of(line, line + a.width(), [](QRgb c) { return qAlpha(c) < 255; })) return true;
+            }
+            return false;
+        };
+        const bool large = img.width() * img.height() > 40000, solid = large && !seeThrough(img);
+        QImage kept = solid ? img.convertToFormat(QImage::Format_RGB32) : img;
+        // a scanned page (a scanner leaves a little colour in the gray)
+        auto nearlyGray = [](const QImage& i) {
+            int coloured = 0;
+            for (int y = 0; y < i.height(); ++y) {
+                const QRgb* line = reinterpret_cast<const QRgb*>(i.constScanLine(y));
+                for (int x = 0; x < i.width(); ++x) {
+                    const int r = qRed(line[x]), g = qGreen(line[x]), b = qBlue(line[x]);
+                    coloured += std::max({r, g, b}) - std::min({r, g, b}) > 16;
+                }
+            }
+            return coloured < i.width() * i.height() / 2000;
+        };
+        const bool gray = solid && nearlyGray(kept);
+        if (gray) {
+            kept = kept.convertToFormat(QImage::Format_Grayscale8);
+            // a few shades, clean white and full black are enough for letters, and a third of the size
+            for (int y = 0; y < kept.height(); ++y) {
+                uchar* line = kept.scanLine(y);
+                for (int x = 0; x < kept.width(); ++x) line[x] = line[x] > 225 ? 255 : line[x] < 40 ? 0 : uchar(std::min(255, (line[x] + 17) / 34 * 34));
+            }
+        }
+        const char* kind = "png";
+        QByteArray jpg;
+        if (solid) {  // photographs: as JPEG, when that saves much
+            QBuffer to(&jpg);
+            to.open(QIODevice::WriteOnly);
+            (gray ? img.convertToFormat(QImage::Format_Grayscale8) : kept).save(&to, "JPG", 85);
+        }
+        // (a large picture in colour is never smaller as PNG, and takes long to write)
+        if (jpg.isEmpty() || gray || kept.width() * kept.height() < 400000) kept.save(&buf, "PNG");
+        if (!jpg.isEmpty() && (png.isEmpty() || jpg.size() < png.size() * 0.7)) {
+            png = jpg;
+            kind = "jpeg";
+        }
         ++imageId;
-        media.push_back({QStringLiteral("rIdImg%1").arg(imageId), png});
+        media.push_back({QStringLiteral("rIdImg%1").arg(imageId), png, kind});
         return media.last().first;
     };
     const std::function<QString(const QImage&, double, double)> picture = [&](const QImage& img, double w, double h) {
@@ -825,9 +875,10 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
         QString r;
         for (int i = from; i < to; ++i)
             r += QStringLiteral("<Relationship Id=\"%1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
-                                "Target=\"media/image%2.png\"/>")
+                                "Target=\"media/image%2.%3\"/>")
                      .arg(media[i].first)
-                     .arg(i + 1);
+                     .arg(i + 1)
+                     .arg(QLatin1String(media[i].kind));
         return r;
     };
     docRels += imageRels(0, bodyImages) + QStringLiteral("</Relationships>");
@@ -840,7 +891,7 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-        "<Default Extension=\"png\" ContentType=\"image/png\"/>"
+        "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>"
         "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
         "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
         "<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>"
@@ -880,7 +931,7 @@ bool pdfToDocx(PdfDocument& doc, const QString& outPath, QString* error, const Q
         files.push_back({QStringLiteral("word/footer1.xml"), footerXml.toUtf8()});
         files.push_back({QStringLiteral("word/_rels/footer1.xml.rels"), partRels(headerImages, int(media.size())).toUtf8()});
     }
-    for (int i = 0; i < media.size(); ++i) files.push_back({QStringLiteral("word/media/image%1.png").arg(i + 1), media[i].second});
+    for (int i = 0; i < media.size(); ++i) files.push_back({QStringLiteral("word/media/image%1.%2").arg(i + 1).arg(QLatin1String(media[i].kind)), media[i].second});
     return writePackage(outPath, files, error);
 }
 

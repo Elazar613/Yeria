@@ -22,6 +22,8 @@
 #include <QTransform>
 #include <QVector>
 
+#include <memory>
+
 #include <fpdf_edit.h>
 
 namespace yeria {
@@ -56,37 +58,47 @@ struct PageChange {
     QImage picture;                   // how the page looked
 };
 
+// A page while it is being changed
+struct OpenPage {
+    FPDF_PAGE page = nullptr;
+    bool insertOnly = false, dropSpelled = false, must = false;
+    QVector<PageChange::Object> before;
+    QHash<FPDF_PAGEOBJECT, int> at;
+    QHash<FPDF_PAGEOBJECT, QByteArray> marks;
+    QMap<int, PageChange::Letters> cut;
+    QSet<FPDF_PAGEOBJECT> images;
+    QImage picture;
+    QVector<FPDF_PAGEOBJECT> gone;
+    ~OpenPage();
+};
+
+// (While the document gathers changes - PdfDocument::setGathering - the page stays open after commit():
+// the next PageEdit goes on with it, and it is written once, by flushPageEdits.)
 class PageEdit {
 public:
     // insertOnly: nothing that is on the page is removed or changed
     PageEdit(PdfDocument& doc, int page, bool insertOnly = false);
-    ~PageEdit();
     PageEdit(const PageEdit&) = delete;
     PageEdit& operator=(const PageEdit&) = delete;
-    FPDF_PAGE page() const { return m_page; }
+    FPDF_PAGE page() const { return m->page; }
     // Takes an object off the page. (Always this way: an object that is destroyed at once may leave its
     // address to a new one, which would then be taken for it.)
     bool remove(FPDF_PAGEOBJECT o);
     // Takes only some letters of a text off the page (see pagecontent::letterCounts: it must have as many)
     bool cut(FPDF_PAGEOBJECT text, const PageChange::Letters& letters);
-    void imageChanged(FPDF_PAGEOBJECT o) { m_images << o; }
+    void imageChanged(FPDF_PAGEOBJECT o) { m->images << o; }
     void mark(FPDF_PAGEOBJECT o, const QByteArray& tag, int mcid);  // mcid -1: none
-    void dropSpelledText() { m_dropSpelled = true; }
-    void mustApply() { m_must = true; }
+    void dropSpelledText() { m->dropSpelled = true; }
+    void mustApply() { m->must = true; }
     bool commit();
 
 private:
+    friend class PdfDocument;
+    PageEdit(PdfDocument& doc, int page, std::shared_ptr<OpenPage> open) : m_doc(doc), m_index(page), m(std::move(open)) {}
+    bool write();
     PdfDocument& m_doc;
     int m_index;
-    FPDF_PAGE m_page = nullptr;
-    bool m_insertOnly, m_dropSpelled = false, m_must = false;
-    QVector<PageChange::Object> m_before;
-    QHash<FPDF_PAGEOBJECT, int> m_at;
-    QHash<FPDF_PAGEOBJECT, QByteArray> m_marks;
-    QMap<int, PageChange::Letters> m_cut;
-    QSet<FPDF_PAGEOBJECT> m_images;
-    QImage m_picture;
-    QVector<FPDF_PAGEOBJECT> m_gone;
+    std::shared_ptr<OpenPage> m;
 };
 
 namespace pagecontent {

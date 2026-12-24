@@ -39,46 +39,54 @@ static PageChange::Object describe(FPDF_PAGEOBJECT o) {
     return d;
 }
 
-PageEdit::PageEdit(PdfDocument& doc, int page, bool insertOnly) : m_doc(doc), m_index(page), m_insertOnly(insertOnly) {
+PageEdit::PageEdit(PdfDocument& doc, int page, bool insertOnly) : m_doc(doc), m_index(page) {
     YERIA_PDFIUM_LOCK;
+    if (doc.m_gathering) {
+        m = doc.m_openPages.value(page);
+        if (m) return;
+        insertOnly = false;
+    }
+    m = std::make_shared<OpenPage>();
+    m->insertOnly = insertOnly;
     // the page as it really is (an earlier change of it is still in PDFium's words)
     // (and not too many pages at once: a picture of each is kept to compare)
     if (!insertOnly && (doc.m_pageChanges.contains(page) || doc.m_pageChanges.size() >= 60)) doc.flushPageEdits();
     auto core = doc.core();
-    m_page = core->page(page);
-    if (!m_page) return;
-    const int n = FPDFPage_CountObjects(m_page);
-    m_before.reserve(n);
+    m->page = core->page(page);
+    if (!m->page) return;
+    const int n = FPDFPage_CountObjects(m->page);
+    m->before.reserve(n);
     for (int i = 0; i < n; ++i) {
-        FPDF_PAGEOBJECT o = FPDFPage_GetObject(m_page, i);
-        m_at.insert(o, i);
-        m_before << (insertOnly ? PageChange::Object{} : describe(o));
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(m->page, i);
+        m->at.insert(o, i);
+        m->before << (insertOnly ? PageChange::Object{} : describe(o));
     }
-    if (!insertOnly) m_picture = core->render(page, 1.0, false, false).convertToFormat(QImage::Format_Grayscale8);
+    if (!insertOnly) m->picture = core->render(page, 1.0, false, false).convertToFormat(QImage::Format_Grayscale8);
+    if (doc.m_gathering) doc.m_openPages.insert(page, m);
 }
 
-PageEdit::~PageEdit() {
+OpenPage::~OpenPage() {
     YERIA_PDFIUM_LOCK;
-    for (FPDF_PAGEOBJECT o : std::as_const(m_gone)) FPDFPageObj_Destroy(o);
+    for (FPDF_PAGEOBJECT o : std::as_const(gone)) FPDFPageObj_Destroy(o);
 }
 
 bool PageEdit::remove(FPDF_PAGEOBJECT o) {
-    if (!m_page || !o || !FPDFPage_RemoveObject(m_page, o)) return false;
-    m_gone << o;
+    if (!m->page || !o || !FPDFPage_RemoveObject(m->page, o)) return false;
+    m->gone << o;
     return true;
 }
 
 bool PageEdit::cut(FPDF_PAGEOBJECT text, const PageChange::Letters& letters) {
-    const auto it = m_at.constFind(text);
-    if (it == m_at.cend()) return false;
+    const auto it = m->at.constFind(text);
+    if (it == m->at.cend()) return false;
     const int k = it.value();
     if (!remove(text)) return false;
-    m_cut.insert(k, letters);
+    m->cut.insert(k, letters);
     return true;
 }
 
 void PageEdit::mark(FPDF_PAGEOBJECT o, const QByteArray& tag, int mcid) {
-    m_marks.insert(o, mcid < 0 ? '/' + tag + " BMC" : '/' + tag + " <</MCID " + QByteArray::number(mcid) + ">> BDC");
+    m->marks.insert(o, mcid < 0 ? '/' + tag + " BMC" : '/' + tag + " <</MCID " + QByteArray::number(mcid) + ">> BDC");
 }
 
 static bool same(const QTransform& a, const QTransform& b) {
@@ -89,17 +97,23 @@ static bool same(const QTransform& a, const QTransform& b) {
 
 bool PageEdit::commit() {
     YERIA_PDFIUM_LOCK;
-    if (!m_page) return false;
+    if (!m->page) return false;
+    if (!m_doc.m_gathering) return write();
+    m_doc.core()->closeText(m_index);  // (its text is read again, from the page as it is now)
+    return true;
+}
+
+bool PageEdit::write() {
     auto core = m_doc.core();
     PageChange c;
     c.page = m_index;
     QSet<int> kept;
     int last = -1, added = 0;
-    const int n = FPDFPage_CountObjects(m_page);
+    const int n = FPDFPage_CountObjects(m->page);
     for (int i = 0; i < n; ++i) {
-        FPDF_PAGEOBJECT o = FPDFPage_GetObject(m_page, i);
-        const auto it = m_at.constFind(o);
-        if (it == m_at.cend()) {
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(m->page, i);
+        const auto it = m->at.constFind(o);
+        if (it == m->at.cend()) {
             ++added;
             c.touched << describe(o).box;
             continue;
@@ -108,8 +122,8 @@ bool PageEdit::commit() {
         kept << k;
         if (k < last) c.reordered = true;
         last = k;
-        if (m_insertOnly) continue;
-        const PageChange::Object now = describe(o), &was = m_before[k];
+        if (m->insertOnly) continue;
+        const PageChange::Object now = describe(o), &was = m->before[k];
         if (now.hasMatrix && was.hasMatrix && !same(now.m, was.m)) {
             bool ok = false;
             const QTransform inv = was.m.inverted(&ok);
@@ -122,22 +136,22 @@ bool PageEdit::commit() {
                 fprintf(stderr, "object %d of type %d: box %.2f %.2f %.2f %.2f, was %.2f %.2f %.2f %.2f\n", k, was.type, now.box.x(), now.box.y(), now.box.width(), now.box.height(), was.box.x(), was.box.y(), was.box.width(), was.box.height());
             c.touched << now.box << was.box;
         }
-        if (m_marks.contains(o)) c.marks.insert(k, m_marks.value(o));
-        if (m_images.contains(o)) {
+        if (m->marks.contains(o)) c.marks.insert(k, m->marks.value(o));
+        if (m->images.contains(o)) {
             c.images.insert(k, i);
             c.touched << now.box << was.box;
         }
     }
-    if (!m_insertOnly)
-        for (int k = 0; k < m_before.size(); ++k)
+    if (!m->insertOnly)
+        for (int k = 0; k < m->before.size(); ++k)
             if (!kept.contains(k)) {
                 c.removed << k;
-                c.touched << m_before[k].box;
+                c.touched << m->before[k].box;
             }
-    const bool changes = !m_insertOnly && (c.reordered || m_dropSpelled || !c.removed.isEmpty() || !c.moved.isEmpty() || !c.marks.isEmpty() || !c.images.isEmpty());
+    const bool changes = !m->insertOnly && (c.reordered || m->dropSpelled || !c.removed.isEmpty() || !c.moved.isEmpty() || !c.marks.isEmpty() || !c.images.isEmpty());
     if (!changes) {
         // PDFium puts new objects in a stream of their own: nothing to protect
-        const bool ok = FPDFPage_GenerateContent(m_page);
+        const bool ok = FPDFPage_GenerateContent(m->page);
         if (auto it = m_doc.m_pageChanges.find(m_index); it != m_doc.m_pageChanges.end()) {
             if (added > 0) ++it->newStreams;
             it->added += added;
@@ -147,14 +161,14 @@ bool PageEdit::commit() {
         return ok;
     }
     if (m_doc.m_beforeEdits.isEmpty()) m_doc.m_beforeEdits = m_doc.rawBytes();
-    c.before = m_before;
-    c.cut = m_cut;
-    c.picture = m_picture;
-    c.dropSpelledText = m_dropSpelled;
-    c.mustApply = m_must;
+    c.before = m->before;
+    c.cut = m->cut;
+    c.picture = m->picture;
+    c.dropSpelledText = m->dropSpelled;
+    c.mustApply = m->must;
     c.newStreams = added > 0 ? 1 : 0;
     c.added = added;
-    const bool ok = FPDFPage_GenerateContent(m_page);
+    const bool ok = FPDFPage_GenerateContent(m->page);
     m_doc.m_pageChanges.insert(m_index, c);
     core->closePage(m_index);
     return ok;
@@ -181,6 +195,13 @@ static int differences(const QImage& a, const QImage& b, const QVector<QRectF>& 
 }
 
 bool PdfDocument::flushPageEdits() {
+    if (!m_flushing) m_refused.clear();
+    if (!m_flushing && !m_openPages.isEmpty()) {  // pages that gathered changes: each is written once
+        YERIA_PDFIUM_LOCK;
+        const auto open = std::move(m_openPages);
+        m_openPages.clear();
+        for (auto it = open.cbegin(); it != open.cend(); ++it) PageEdit(*this, it.key(), it.value()).write();
+    }
     if (m_pageChanges.isEmpty() || m_flushing) return true;
     YERIA_PDFIUM_LOCK;
     m_flushing = true;
@@ -192,46 +213,63 @@ bool PdfDocument::flushPageEdits() {
     const QByteArray after = rawBytes();
     using pagecontent::How;
     QMap<int, How> how;
-    QMap<int, int> asPdfium;  // the damage PDFium's own writing would do
     for (const PageChange& c : changes) how.insert(c.page, c.reordered ? How::AsPdfium : How::Exact);
-    auto damage = [&](const PageChange& c) { return differences(c.picture, m_core->render(c.page, 1.0, false, false), c.touched, m_core->geom(c.page)); };
-    for (const PageChange& c : changes) asPdfium.insert(c.page, damage(c));
+    const int few = 60;  // a few points: edges drawn a little differently
+    QMap<int, int> exact, asPdfium;  // how much of the page looks different; and as PDFium itself writes it
+    auto damage = [&](const PageChange& c) {
+        const QImage now = m_core->render(c.page, 1.0, false, false).convertToFormat(QImage::Format_Grayscale8);
+        return differences(c.picture, now, c.touched, m_core->geom(c.page));
+    };
 
     bool refused = false;
     QByteArray merged = pagecontent::merge(before, after, m_password, changes, &how);
     if (!merged.isEmpty() && reloadQuietly(merged)) {
-        bool again = false;
+        QVector<const PageChange*> doubtful;
         for (const PageChange& c : changes) {
-            const int d = how[c.page] == How::Exact ? damage(c) : asPdfium[c.page];
-            if (debug) fprintf(stderr, "page %d: %s, %d points differ (by PDFium: %d)\n", c.page + 1, how[c.page] == How::Exact ? "exact" : "as PDFium wrote it", d, asPdfium[c.page]);
-            if (d > 20 && QDir(qEnvironmentVariable("YERIA_DEBUG_PAGEEDIT")).isAbsolute()) {  // (pictures for a developer)
-                static int n = 0;
-                const QString base = qEnvironmentVariable("YERIA_DEBUG_PAGEEDIT") + QStringLiteral("/%1-").arg(++n);
-                c.picture.save(base + QStringLiteral("before.png"));
-                m_core->render(c.page, 1.0, false, false).save(base + QStringLiteral("after.png"));
+            if (how[c.page] == How::Exact) {
+                const int d = damage(c);
+                exact.insert(c.page, d);
+                if (debug) fprintf(stderr, "page %d: exact, %d points differ\n", c.page + 1, d);
+                if (d > 20 && QDir(qEnvironmentVariable("YERIA_DEBUG_PAGEEDIT")).isAbsolute()) {  // (pictures for a developer)
+                    static int n = 0;
+                    const QString base = qEnvironmentVariable("YERIA_DEBUG_PAGEEDIT") + QStringLiteral("/%1-").arg(++n);
+                    c.picture.save(base + QStringLiteral("before.png"));
+                    m_core->render(c.page, 1.0, false, false).save(base + QStringLiteral("after.png"));
+                }
+                if (d <= few) continue;
             }
-            // a few points: edges drawn a little differently
-            const int few = 60, many = std::max(300, c.picture.width() * c.picture.height() / 1500);
-            if (d <= few) continue;
-            if (how[c.page] == How::Exact && asPdfium[c.page] < d) {
-                how[c.page] = How::AsPdfium;
-                again = true;
-            }
-            if (std::min(d, asPdfium[c.page]) > many && !c.mustApply) {
-                how[c.page] = How::Unchanged;
-                again = refused = true;
-            }
+            doubtful << &c;
         }
-        if (again) {
-            merged = pagecontent::merge(before, after, m_password, changes, &how);
+        if (!doubtful.isEmpty()) {  // would PDFium's own writing do better?
+            bool again = false;
+            if (reloadQuietly(after))
+                for (const PageChange* c : std::as_const(doubtful)) {
+                    const int d = damage(*c);
+                    asPdfium.insert(c->page, d);
+                    if (debug) fprintf(stderr, "page %d: as PDFium wrote it, %d points differ\n", c->page + 1, d);
+                    const int was = how[c->page] == How::Exact ? exact[c->page] : d;
+                    if (d < was) {
+                        how[c->page] = How::AsPdfium;
+                        again = true;
+                    }
+                    if (std::min(d, was) > std::max(300, c->picture.width() * c->picture.height() / 1500) && !c->mustApply) {
+                        how[c->page] = How::Unchanged;
+                        again = refused = true;
+                        m_refused << c->page;
+                    }
+                }
+            if (again) merged = pagecontent::merge(before, after, m_password, changes, &how);
             if (merged.isEmpty() || !reloadQuietly(merged)) reloadQuietly(after);
         }
     } else {
         if (debug) fprintf(stderr, "the pages could not be put together\n");
         // as PDFium wrote them, unless that spoils a page
+        reloadQuietly(after);
         for (const PageChange& c : changes)
-            if (asPdfium[c.page] > std::max(300, c.picture.width() * c.picture.height() / 1500) && !c.mustApply) refused = true;
+            if (damage(c) > std::max(300, c.picture.width() * c.picture.height() / 1500) && !c.mustApply) refused = true;
         reloadQuietly(refused ? before : after);
+        if (refused)
+            for (const PageChange& c : changes) m_refused << c.page;
     }
     m_flushing = false;
     if (refused) emit editRefused();

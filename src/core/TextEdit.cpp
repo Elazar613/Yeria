@@ -358,7 +358,9 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
         struct Glyph { double x, l, r, b, t; QString s, stored; FPDF_PAGEOBJECT o; };
         QVector<QVector<Glyph>> words(1);
         const int n = FPDFText_CountChars(tp);
-        SymbolReader symbols;
+        SymbolReader symbols(p, [g](const QRectF& r) { return g.toView(r).normalized(); });
+        QVector<Glyph> points;
+        bool afterPoint = false;
         for (int i = 0; i < n; ++i) {
             QChar c(ushort(FPDFText_GetUnicode(tp, i)));
             if (c.unicode() == 0x00AD) c = QChar('-');
@@ -376,10 +378,26 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
                 continue;
             }
             const QChar sign(ushort(symbols.read(tp, i, c.unicode())));  // an ohm sign that is stored as "X"
+            if (sign != c && SymbolReader::isPoint(sign.unicode())) {  // a point drawn as a letter of its own
+                points.push_back({cx, l, r, b, t, QString(sign), QString(c), FPDFText_GetTextObject(tp, i)});
+                afterPoint = true;
+                continue;
+            }
+            if (afterPoint && words.size() > 1 && words.last().isEmpty() && std::abs(l - words[words.size() - 2].last().r) < h.size * 0.12) words.removeLast();
+            afterPoint = false;
             if (c.isMark() && !words.last().isEmpty()) {  // vowel points stay on their letter
                 words.last().last().s += sign;
                 words.last().last().stored += c;
             } else words.last().push_back({cx, l, r, b, t, QString(sign), QString(c), FPDFText_GetTextObject(tp, i)});
+        }
+        for (const Glyph& pt : std::as_const(points)) {
+            Glyph* best = nullptr;
+            for (auto& w : words)
+                for (Glyph& gl : w)
+                    if (!best || std::abs(gl.x - pt.x) < std::abs(best->x - pt.x)) best = &gl;
+            if (!best) continue;
+            best->s += pt.s;
+            best->stored += pt.stored;
         }
         // Formula editors draw letters that stand far apart as one piece: "=" and "=" of "R = 2, R = 8".
         // They are not one word when other letters stand between them.
@@ -514,16 +532,22 @@ struct FontLetters {
         return text;
     }
 };
-FontLetters fontLetters(FPDF_TEXTPAGE tp, const QVector<TextObj>& all) {
+FontLetters fontLetters(FPDF_PAGE page, const PageGeom& g, FPDF_TEXTPAGE tp, const QVector<TextObj>& all) {
     FontLetters out;
+    QSet<QPair<FPDF_FONT, QChar>> lying;
     for (const TextObj& t : all)
         for (QChar c : t.text) out.have[t.font].insert(c);
-    SymbolReader symbols;
+    SymbolReader symbols(page, [g](const QRectF& r) { return g.toView(r).normalized(); });
     const int n = FPDFText_CountChars(tp);
     for (int i = 0; i < n; ++i) {
         const unsigned u = FPDFText_GetUnicode(tp, i);
-        const char32_t s = u > ' ' && u < 0xD800 ? symbols.read(tp, i, u) : u;
+        const char32_t s = u > ' ' && (u < 0xD800 || u >= 0xE000) ? symbols.read(tp, i, u) : u;
         if (s == u) continue;
+        if (QChar(ushort(s)).isDigit() && QChar(ushort(u)).isDigit()) {  // a "4" that is said to be a "1" cannot be asked for by a name
+            FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
+            lying.insert({o ? FPDFTextObj_GetFont(o) : nullptr, QChar(ushort(s))});
+            continue;
+        }
         FPDF_PAGEOBJECT o = FPDFText_GetTextObject(tp, i);
         FPDF_FONT font = o ? FPDFTextObj_GetFont(o) : nullptr;
         out.storedAs[font].insert(QChar(ushort(s)), QChar(ushort(u)));
@@ -532,6 +556,7 @@ FontLetters fontLetters(FPDF_TEXTPAGE tp, const QVector<TextObj>& all) {
     for (auto f = out.storedAs.cbegin(); f != out.storedAs.cend(); ++f)
         for (auto it = f->cbegin(); it != f->cend(); ++it)
             if (!f->contains(it.value())) out.have[f.key()].remove(it.value());  // (its "X" is not an X)
+    for (const auto& l : std::as_const(lying)) out.have[l.first].remove(l.second);
     return out;
 }
 
@@ -1149,9 +1174,12 @@ EditResult replaceWords(PdfDocument& doc, const TextLine& line, const QString& v
     auto isRtl = [](const QString& w) {
         return std::any_of(w.cbegin(), w.cend(), [](QChar c) { return c.direction() == QChar::DirR || c.direction() == QChar::DirAL; });
     };
-    const FontLetters letters = fontLetters(tp, textObjects(p, tp));
+    const FontLetters letters = fontLetters(p, core->geom(line.page), tp, textObjects(p, tp));
     auto shows = [&](FPDF_PAGEOBJECT o, const QString& w) {
         FPDF_FONT font = FPDFTextObj_GetFont(o);
+        // a point that is a letter of its own in this font cannot be written under another letter
+        const auto own = letters.storedAs.constFind(font);
+        if (own != letters.storedAs.constEnd() && std::any_of(w.cbegin(), w.cend(), [&](QChar c) { return c.isMark() && own->contains(c); })) return false;
         if (!FPDFFont_GetIsEmbedded(font)) return true;
         const QSet<QChar> have = letters.have.value(font);
         return std::all_of(w.cbegin(), w.cend(), [&](QChar c) { return have.contains(c) || (c.hasMirrored() && have.contains(c.mirroredChar()) && SymbolReader::bracketIsTurned(font, c.mirroredChar().unicode())); });
@@ -1446,6 +1474,7 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
     // (a line may mix fonts - letters in one, digits in another, signs in a third - and its words may be
     // cells of a table). With a word more or a word less, the words after it move along as they are.
     if (const EditResult done = replaceWords(doc, line, visual); done != EditResult::Failed) return done;
+    if (doc.isOpen(line.page)) return EditResult::Later;  // (below, the page is closed after a trial)
 
     // ---- 2. keep the document's own font when it can show every character
     bool sameFont = false;
@@ -1460,7 +1489,7 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
         // text recognized in a scan is invisible, over the picture of the words: changing it would
         // not change what is seen
         if (FPDFTextObj_GetTextRenderMode(first) == FPDF_TEXTRENDERMODE_INVISIBLE) return EditResult::Failed;
-        const FontLetters letters = fontLetters(tp, textObjects(p, tp));
+        const FontLetters letters = fontLetters(p, core->geom(line.page), tp, textObjects(p, tp));
         sameFont = newText.isEmpty() || fitsOwnFont(p, first, FPDFTextObj_GetFont(first), letters, visual);
         if (sameFont) stored = letters.stored(FPDFTextObj_GetFont(first), visual);
         core->closePage(line.page);  // drop the trial edit
@@ -1807,66 +1836,129 @@ int replaceAll(PdfDocument& doc, const QString& find, const QString& replaceWith
     if (find.isEmpty()) return 0;
     const QRegularExpression re = findPattern(find, opt);
     int count = 0;
-    bool refused = false;  // (the page was left as it was: not counted)
-    const auto listen = QObject::connect(&doc, &PdfDocument::editRefused, [&refused] { refused = true; });
     doc.beginUndoGroup(tr("Replace"));
-    for (int p = 0; p < doc.pageCount(); ++p) {
-        if (opt.onlyPage >= 0 && p != opt.onlyPage) continue;
-        if (progress && !progress(p, doc.pageCount())) break;
-        // a line at a time, reading the page again after each change (its objects change)
+    // Putting a page together means writing and reading the whole document: many pages are changed first,
+    // each in all its lines, and then put together in one go.
+    struct Work {
+        int page;
         QVector<QRectF> done;  // where it was done (a replacement that contains the words again)
+        bool finished = false;
+        bool single = false;   // the page was refused with all its changes: line by line then
+        int lines = 0;         // changed since the pages were last put together
+        int pending = 0;       // replaced since the pages were last put together
+    };
+    QVector<Work> work;
+    for (int p = 0; p < doc.pageCount(); ++p)
+        if (opt.onlyPage < 0 || p == opt.onlyPage) work.push_back({p, {}});
+    const int total = int(work.size());
+    QSet<int> changed;
+    auto together = [&] {
+        doc.flushPageEdits();
+        const QSet<int> refused = doc.refusedPages();  // (a page that was left as it was: not counted)
+        for (Work& w : work) {
+            if (w.pending > 0 && !refused.contains(w.page)) {
+                count += w.pending;
+                changed << w.page;
+            } else if (w.lines > 1 && !w.single) {
+                w.single = true;
+                w.finished = false;
+                w.done.clear();
+            }
+            w.pending = w.lines = 0;
+        }
+    };
+    // changes one line of the page; false: nothing is left to change there
+    auto changeOne = [&](Work& w) {
+        const int p = w.page;
         for (int guard = 0; guard < 2000; ++guard) {
             QPointF point;
             bool found = false;
-            for (const auto& l : layout::pageLines(doc, p)) {
+            const auto lines = layout::pageLines(doc, p);
+            for (const auto& l : lines) {
                 for (auto it = re.globalMatch(l.text); it.hasNext() && !found;) {
                     // the first word of the match
                     const int at = int(it.next().capturedStart());
                     point = l.rect.center();
                     int pos = 0;
-                    for (const auto& w : l.words) {
-                        const int start = int(l.text.indexOf(w.text, pos));
+                    for (const auto& word : l.words) {
+                        const int start = int(l.text.indexOf(word.text, pos));
                         if (start < 0) continue;
-                        pos = start + int(w.text.size());
+                        pos = start + int(word.text.size());
                         if (at < pos) {
-                            point = w.rect.center();
+                            point = word.rect.center();
                             break;
                         }
                     }
-                    found = std::none_of(done.cbegin(), done.cend(), [&](const QRectF& r) { return r.contains(point); });
+                    found = std::none_of(w.done.cbegin(), w.done.cend(), [&](const QRectF& r) { return r.contains(point); });
                 }
                 if (found) break;
             }
-            if (!found) break;
+            if (!found) return false;
             // the editable line under it
             const TextLine line = lineAt(doc, p, point, true);
+            const QRectF here(point.x() - 1, point.y() - 1, 2, 2);
             if (!line.valid() || isScanText(doc, p, line.objects.first())) {
-                done << QRectF(point.x() - 1, point.y() - 1, 2, 2);
+                w.done << here;
                 continue;
             }
             QString text = line.text;
-            int here = 0;
-            auto it = re.globalMatch(text);
-            while (it.hasNext()) {
-                it.next();
-                ++here;
-            }
-            if (here == 0) {
-                done << QRectF(point.x() - 1, point.y() - 1, 2, 2);
+            int times = 0;
+            for (auto it = re.globalMatch(text); it.hasNext(); it.next()) ++times;
+            if (times == 0) {
+                w.done << here;
                 continue;
             }
             text.replace(re, replaceWith);
             // (a longer text grows to the side it is read to)
             const double grows = std::max(0.0, line.viewRect.width() * (double(text.size()) / std::max<qsizetype>(1, line.text.size()) - 1)) * 1.3 + 2;
-            done << line.viewRect.adjusted(line.rtl ? -grows : -1, -1, line.rtl ? 1 : grows, 1);
-            refused = false;
-            if (replaceLine(doc, line, text) == EditResult::Failed || refused) continue;
-            count += here;
-            if (pagesChanged && !pagesChanged->contains(p)) pagesChanged->append(p);
+            w.done << line.viewRect.adjusted(line.rtl ? -grows : -1, -1, line.rtl ? 1 : grows, 1);
+            const EditResult how = replaceLine(doc, line, text);
+            if (how == EditResult::Later) {
+                w.done.removeLast();
+                return true;  // (after the pages are put together)
+            }
+            if (how == EditResult::Failed) continue;
+            w.pending += times;
+            ++w.lines;
+            return true;
         }
+        return false;
+    };
+    doc.setGathering(true);
+    int finished = 0;
+    bool stop = false;
+    while (!work.isEmpty() && !stop) {
+        int waiting = 0;
+        for (Work& w : work) {
+            if (progress && !progress(finished, total)) {
+                stop = true;
+                break;
+            }
+            bool more = true;
+            for (int before = -1; more && w.pending != before;) {
+                before = w.pending;
+                more = changeOne(w);
+                if (w.single) break;
+            }
+            if (!more) ++finished;
+            if (w.pending > 0) ++waiting;
+            w.finished = !more;
+            if (waiting >= 40) {
+                together();
+                waiting = 0;
+            }
+        }
+        together();
+        work.erase(std::remove_if(work.begin(), work.end(), [](const Work& w) { return w.finished; }), work.end());
     }
-    QObject::disconnect(listen);
+    doc.setGathering(false);
     doc.endUndoGroup();
+    QList<int> pages(changed.cbegin(), changed.cend());
+    std::sort(pages.begin(), pages.end());
+    for (int p : std::as_const(pages)) doc.notifyPageChanged(p);
+    if (pagesChanged)
+        for (int p : std::as_const(pages))
+            if (!pagesChanged->contains(p)) pagesChanged->append(p);
     return count;
 }
 
@@ -2011,7 +2103,7 @@ EditResult copyLook(PdfDocument& doc, const Paragraph& source, const Paragraph& 
         if (so && stp && FPDFPageObj_GetType(so) == FPDF_PAGEOBJ_TEXT) {
             const WordStyle src = styleOf(so);
             bool fits = true;
-            const FontLetters letters = fontLetters(stp, textObjects(sp, stp));
+            const FontLetters letters = fontLetters(sp, core->geom(source.page()), stp, textObjects(sp, stp));
             if (FPDFFont_GetIsEmbedded(src.font)) {
                 const QSet<QChar> have = letters.have.value(src.font);
                 for (const TextLine& l : target.lines)
