@@ -7809,6 +7809,34 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Что нашла проверка</translation>
     </message>
     <message>
+        <source>Corrections from the PDF</source>
+        <translation>Правки из PDF</translation>
+    </message>
+    <message>
+        <source>&amp;Accept</source>
+        <translation>&amp;Принять</translation>
+    </message>
+    <message>
+        <source>&amp;Leave as it was</source>
+        <translation>&amp;Оставить как было</translation>
+    </message>
+    <message>
+        <source>Accept all that are sure</source>
+        <translation>Принять все надёжные</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n correction(s) were carried out. Ctrl+Z takes them back one by one.</source>
+        <translation>
+            <numerusform>Выполнено правок: %n. Ctrl+Z отменяет их по одной.</numerusform>
+            <numerusform>Выполнено правок: %n. Ctrl+Z отменяет их по одной.</numerusform>
+            <numerusform>Выполнено правок: %n. Ctrl+Z отменяет их по одной.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;Dealt with</source>
+        <translation>&amp;Готово</translation>
+    </message>
+    <message>
         <source>The pages</source>
         <translation>Страницы</translation>
     </message>
@@ -8291,6 +8319,50 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Choose, and change the letters and the numbers in the text afterwards.</source>
         <translation>Выберите, а буквы и числа измените потом в тексте.</translation>
+    </message>
+    <message>
+        <source>Replace "%1" with "%2"</source>
+        <translation>Заменить "%1" на "%2"</translation>
+    </message>
+    <message>
+        <source>Delete "%1"</source>
+        <translation>Удалить "%1"</translation>
+    </message>
+    <message>
+        <source>Add "%1" before "%2"</source>
+        <translation>Добавить "%1" перед "%2"</translation>
+    </message>
+    <message>
+        <source>Add "%1" after "%2"</source>
+        <translation>Добавить "%1" после "%2"</translation>
+    </message>
+    <message>
+        <source>About "%1": %2</source>
+        <translation>О "%1": %2</translation>
+    </message>
+    <message>
+        <source>(marked, without words)</source>
+        <translation>(отмечено, без слов)</translation>
+    </message>
+    <message>
+        <source>[the place was not found; do it by hand]</source>
+        <translation>[место не найдено; исправьте вручную]</translation>
+    </message>
+    <message>
+        <source>[these words are here more than once; see that this is the place]</source>
+        <translation>[эти слова встречаются не один раз; проверьте, то ли это место]</translation>
+    </message>
+    <message>
+        <source>All the corrections from the PDF were dealt with.</source>
+        <translation>Все правки из PDF обработаны.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n correction(s) came with the PDF:</source>
+        <translation>
+            <numerusform>Правок в PDF: %n</numerusform>
+            <numerusform>Правок в PDF: %n</numerusform>
+            <numerusform>Правок в PDF: %n</numerusform>
+        </translation>
     </message>
     <message>
         <source>Nothing was found. It is still worth reading it once yourself.</source>

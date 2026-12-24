@@ -290,6 +290,13 @@ Save the document to keep the result.</source>
 <context>
     <name>yeria::WriterWindow</name>
     <message numerus="yes">
+        <source>%n correction(s) were carried out. Ctrl+Z takes them back one by one.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n page(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -298,6 +305,13 @@ Save the document to keep the result.</source>
     </message>
     <message numerus="yes">
         <source>%n word(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n correction(s) came with the PDF:</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>

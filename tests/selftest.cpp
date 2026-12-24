@@ -811,6 +811,26 @@ int main(int argc, char** argv) {
             auto vs3 = verifySignatures(sd->saveToBytes());
             check(put && vs3.size() == 2 && vs3[0].integrityOk && vs3[1].integrityOk, "both signatures are valid after comments were added");
         }
+        // a contract is signed by both sides, on its signature lines: YERIA_SIGN="in.pdf|out.pdf|page|x1 y1|x2 y2"
+        if (const QStringList job = qEnvironmentVariable("YERIA_SIGN").split('|'); job.size() == 5) {
+            QByteArray doc = readAll(job[0]);
+            for (int k = 0; k < 2; ++k) {
+                const QString id = out.filePath(QStringLiteral("side-%1.pfx").arg(k));
+                QFile::remove(id);
+                const QString name = k == 0 ? QStringLiteral("שר האוצר והקינוחים") : QStringLiteral("נציבת המכרות");
+                Certificate::createSelfSigned(name, "test@example.com", k == 0 ? QStringLiteral("ממלכת אפרסמונה") : QStringLiteral("הרפובליקה של צפון-שם"), "1234", 2, id, &err);
+                SignOptions o;
+                o.page = job[2].toInt();
+                o.viewRect = QRectF(job[3 + k].section(' ', 0, 0).toDouble(), job[3 + k].section(' ', 1).toDouble(), 150, 44);
+                o.reason = QStringLiteral("חתימה על ההסכם");
+                doc = signPdf(doc, Certificate::fromPfx(id, "1234", &err), o, &err);
+            }
+            QFile f3(job[1]);
+            f3.open(QIODevice::WriteOnly);
+            f3.write(doc);
+            const auto v = verifySignatures(doc);
+            printf("       signed: %d signatures, whole: %d %d\n", int(v.size()), v.value(0).integrityOk, v.value(1).integrityOk);
+        }
         // tamper
         QByteArray tampered = signedBytes;
         // change one byte inside the signed range (the header comment, harmless for parsing)

@@ -60,4 +60,6 @@ HE_ONE = {
     "%n page(s)": "עמוד אחד",
     "%n word(s)": "מילה אחת",
     "%n thing(s) to look at:": "דבר אחד לראות:",
+    "%n correction(s) came with the PDF:": "תיקון אחד הגיע עם ה-PDF:",
+    "%n correction(s) were carried out. Ctrl+Z takes them back one by one.": "תיקון אחד בוצע. Ctrl+Z מחזיר אותו.",
 }

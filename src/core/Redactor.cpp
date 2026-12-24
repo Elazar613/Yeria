@@ -253,8 +253,32 @@ QStringList textUnder(FPDF_PAGE page, const QVector<QRectF>& marks) {
 
 }  // namespace
 
-bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, RedactMode mode, const QColor& fill,
+// "1,200" is found as three pieces of different heights. Black boxes in those shapes still say that there was a digit, a
+// comma and three digits: what stands together on a line gets one box, of one height.
+static QVector<QRectF> oneBoxEach(QVector<QRectF> rects) {
+    for (QRectF& r : rects) r = r.normalized();
+    for (bool again = true; again;) {
+        again = false;
+        for (int i = 0; i < rects.size() && !again; ++i)
+            for (int k = i + 1; k < rects.size() && !again; ++k) {
+                const QRectF &a = rects[i], &b = rects[k];
+                const double high = std::max(a.height(), b.height()), low = std::min(a.height(), b.height());
+                const double shared = std::min(a.bottom(), b.bottom()) - std::max(a.top(), b.top());
+                const double gap = std::max(a.left(), b.left()) - std::min(a.right(), b.right());
+                // (a line of its own, or a drawing that was marked beside the words, is left as it is)
+                if (shared < low * 0.4 || gap > high * 0.35 || high > 60) continue;
+                rects[i] = a.united(b);
+                rects.removeAt(k);
+                again = true;
+            }
+    }
+    return rects;
+}
+
+bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marksIn, RedactMode mode, const QColor& fill,
                      RedactionResult* result) {
+    QMap<int, QVector<QRectF>> marks;
+    for (auto it = marksIn.cbegin(); it != marksIn.cend(); ++it) marks.insert(it.key(), oneBoxEach(it.value()));
     if (marks.isEmpty()) return false;
     RedactionResult res;
     QMap<int, QStringList> removed;

@@ -241,6 +241,8 @@ private:
     bool m_selOne = false;               // they are the same letter, and it is selected
     int m_selFrom = -1;                  // the gap where the mouse was pressed: before the letter with this index
     int gapAt(int page, int letter, QPointF pt) const;
+    int m_selFromLetter = -1;            // the letter that was pressed on
+    QPair<int, int> foreignRun(int page, int letter) const;
 
     // proof-reading
     bool m_proofing = false;

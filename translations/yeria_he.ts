@@ -7769,6 +7769,33 @@ Open them now? After checking them, save them as usual.</source>
         <translation>מה הבדיקה מצאה</translation>
     </message>
     <message>
+        <source>Corrections from the PDF</source>
+        <translation>תיקונים שהגיעו עם ה-PDF</translation>
+    </message>
+    <message>
+        <source>&amp;Accept</source>
+        <translation>ל&amp;קבל</translation>
+    </message>
+    <message>
+        <source>&amp;Leave as it was</source>
+        <translation>להשאיר כמו ש&amp;היה</translation>
+    </message>
+    <message>
+        <source>Accept all that are sure</source>
+        <translation>לקבל את כל הבטוחים</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n correction(s) were carried out. Ctrl+Z takes them back one by one.</source>
+        <translation>
+            <numerusform>תיקון אחד בוצע. Ctrl+Z מחזיר אותו.</numerusform>
+            <numerusform>%n תיקונים בוצעו. Ctrl+Z מחזיר אותם אחד אחד.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;Dealt with</source>
+        <translation>&amp;טופל</translation>
+    </message>
+    <message>
         <source>The pages</source>
         <translation>העמודים</translation>
     </message>
@@ -8249,6 +8276,49 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Choose, and change the letters and the numbers in the text afterwards.</source>
         <translation>בוחרים, ואחר כך משנים בטקסט את האותיות והמספרים.</translation>
+    </message>
+    <message>
+        <source>Replace "%1" with "%2"</source>
+        <translation>להחליף "%1" ב-"%2"</translation>
+    </message>
+    <message>
+        <source>Delete "%1"</source>
+        <translation>למחוק "%1"</translation>
+    </message>
+    <message>
+        <source>Add "%1" before "%2"</source>
+        <translation>להוסיף "%1" לפני "%2"</translation>
+    </message>
+    <message>
+        <source>Add "%1" after "%2"</source>
+        <translation>להוסיף "%1" אחרי "%2"</translation>
+    </message>
+    <message>
+        <source>About "%1": %2</source>
+        <translation>על "%1": %2</translation>
+    </message>
+    <message>
+        <source>(marked, without words)</source>
+        <translation>(סומן, בלי מילים)</translation>
+    </message>
+    <message>
+        <source>[the place was not found; do it by hand]</source>
+        <translation>[המקום לא נמצא. צריך לתקן ביד]</translation>
+    </message>
+    <message>
+        <source>[these words are here more than once; see that this is the place]</source>
+        <translation>[המילים האלה מופיעות יותר מפעם אחת. כדאי לוודא שזה המקום]</translation>
+    </message>
+    <message>
+        <source>All the corrections from the PDF were dealt with.</source>
+        <translation>כל התיקונים שהגיעו עם ה-PDF טופלו.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n correction(s) came with the PDF:</source>
+        <translation>
+            <numerusform>תיקון אחד הגיע עם ה-PDF:</numerusform>
+            <numerusform>%n תיקונים הגיעו עם ה-PDF:</numerusform>
+        </translation>
     </message>
     <message>
         <source>Nothing was found. It is still worth reading it once yourself.</source>

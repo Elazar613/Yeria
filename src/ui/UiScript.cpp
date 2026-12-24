@@ -222,7 +222,7 @@ private:
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit", "push"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));
@@ -343,6 +343,54 @@ private:
                 W::handleExtendedKeyEvent(win, QEvent::KeyRelease, sent, mods, 1, vk, 0);
             });
             return 500;
+        }
+        if (cmd == QLatin1String("push")) {  // a button of the window itself
+            for (QAbstractButton* b : front()->findChildren<QAbstractButton*>())
+                if (QString(b->text()).remove('&') == arg && b->isVisible()) {
+                    if (!b->isEnabled()) say(QStringLiteral("  the button is grey"));
+                    QTimer::singleShot(0, b, &QAbstractButton::click);
+                    return 400;
+                }
+            say(QStringLiteral("  no such button: ") + arg);
+            return 0;
+        }
+        if (cmd == QLatin1String("over")) {  // the mouse is dragged over these words of the page, from the right
+            QPoint at;
+            if (!find(arg, &at)) {
+                say(QStringLiteral("  not found: ") + arg);
+                return 0;
+            }
+            const auto hit = view()->m_doc->search(arg, false, false).first();
+            QRectF r = hit.rects.first(), l = hit.rects.last();
+            for (const QRectF& x : hit.rects) {  // (a number is a piece of its own)
+                if (std::abs(x.center().y() - r.center().y()) < 4) r = r.united(x);
+                if (std::abs(x.center().y() - l.center().y()) < 4) l = l.united(x);
+            }
+            const QPoint a = view()->toViewport(hit.page, QPointF(r.right() - 0.5, r.center().y())).toPoint(), b = view()->toViewport(hit.page, QPointF(l.left() + 0.5, l.center().y())).toPoint();
+            mouse(QEvent::MouseMove, a, Qt::NoModifier);
+            mouse(QEvent::MouseButtonPress, a, Qt::NoModifier);
+            for (int i = 1; i <= 8; ++i) mouse(QEvent::MouseMove, a + (b - a) * i / 8, Qt::NoModifier);
+            mouse(QEvent::MouseButtonRelease, b, Qt::NoModifier);
+            say(QStringLiteral("  [%1]").arg(view()->selectedText()));
+            if (qEnvironmentVariableIsSet("YERIA_UIDEBUG")) {
+                const int c = view()->m_doc->charIndexAt(hit.page, r.center(), 4);
+                for (int i = c - 6; i < c + 12; ++i) say(QStringLiteral("    %1 %2 x=%3").arg(i).arg(view()->m_doc->textRange(hit.page, i, 1)).arg(view()->m_doc->textRects(hit.page, i, 1).value(0).center().x()));
+                say(QStringLiteral("    from %1 to %2").arg(view()->m_selStart).arg(view()->m_selEnd));
+            }
+            return 400;
+        }
+        if (cmd == QLatin1String("after")) {  // a click between the letters, after these words of a Hebrew line
+            QPoint at;
+            if (!find(arg, &at)) {
+                say(QStringLiteral("  not found: ") + arg);
+                return 0;
+            }
+            const auto hit = view()->m_doc->search(arg, false, false).first();
+            const QPoint a = view()->toViewport(hit.page, QPointF(hit.rects.last().left() - 0.3, hit.rects.last().center().y())).toPoint();
+            mouse(QEvent::MouseMove, a, Qt::NoModifier);
+            mouse(QEvent::MouseButtonPress, a, Qt::NoModifier);
+            mouse(QEvent::MouseButtonRelease, a, Qt::NoModifier);
+            return 400;
         }
         if (cmd == QLatin1String("wheel")) {  // notches, away from the person: positive
             QWidget* vp = view()->viewport();

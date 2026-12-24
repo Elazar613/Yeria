@@ -497,6 +497,45 @@ int PdfView::gapAt(int page, int letter, QPointF pt) const {
     return (pt.x() < r.center().x()) == leftwards ? letter + 1 : letter;
 }
 
+// A number or foreign words in a Hebrew line are read the other way: the first and the last letter of the piece that
+// `letter` belongs to; (-1, -1): it is not such a letter
+QPair<int, int> PdfView::foreignRun(int page, int letter) const {
+    const QPair<int, int> none(-1, -1);
+    auto dir = [&](int i) {
+        const QString t = i < 0 || std::abs(i - letter) > 60 ? QString() : m_doc->textRange(page, i, 1);
+        if (t.isEmpty() || t[0] == '\n' || t[0] == '\r') return 'x';
+        const auto d = t[0].direction();
+        return d == QChar::DirL || d == QChar::DirEN || d == QChar::DirAN ? 'l' : d == QChar::DirR || d == QChar::DirAL ? 'r' : 'n';
+    };
+    // the point after "4" in "סעיף 4." is kept before it, and goes with it
+    auto place = [&](int i) { return m_doc->textRects(page, i, 1).value(0).center().x(); };
+    auto sign = [&](int i) { return i >= 0 && dir(i) == 'n' && !m_doc->textRange(page, i, 1).trimmed().isEmpty(); };
+    if (sign(letter) && dir(letter + 1) == 'l' && place(letter + 1) > place(letter)) ++letter;
+    if (dir(letter) != 'l') return none;
+    int a = letter, b = letter;
+    char before = 'x', after = 'x';
+    for (int k = letter - 1;; --k)
+        if (const char d = dir(k); d == 'l') a = k;
+        else if (d != 'n') {
+            before = d;
+            break;
+        }
+    for (int k = letter + 1;; ++k)
+        if (const char d = dir(k); d == 'l') b = k;
+        else if (d != 'n') {
+            after = d;
+            break;
+        }
+    if (before != 'r' && after != 'r') return none;
+    while (sign(a - 1) && place(a - 1) < place(a)) --a;
+    // (some files keep Hebrew from its last letter to its first; there nothing is turned)
+    const QRectF first = m_doc->textRects(page, a, 1).value(0), last = m_doc->textRects(page, b, 1).value(0);
+    if (first.isEmpty() || last.isEmpty() || first.center().x() > last.center().x()) return none;
+    for (int k : {b + 1, b + 2, b + 3})
+        if (dir(k) == 'r') return m_doc->textRects(page, k, 1).value(0).center().x() < first.center().x() || after != 'r' ? qMakePair(a, b) : none;
+    return qMakePair(a, b);
+}
+
 // The end of the selected words, in the direction they are read
 PdfView::Caret PdfView::caretAfterSelection() const {
     Caret c;
@@ -1596,6 +1635,7 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
                 m_selPage = m_pressPage;
                 m_selStart = m_selEnd = ci;
                 m_selFrom = gapAt(m_pressPage, ci, m_pressPt);
+                m_selFromLetter = ci;
             } else if (m_tool != Tool::Select && m_tool != Tool::ReplaceText) {
                 m_rubber = QRect(pos, pos);  // area highlight for scanned pages
             }
@@ -1865,7 +1905,19 @@ void PdfView::mouseMoveEvent(QMouseEvent* e) {
         int ci = m_doc->charIndexAt(m_selPage, pt, 12.0);
         if (ci < 0) return;
         // from gap to gap, so that exactly the letters passed over are taken, even a single one
-        const int gap = gapAt(m_selPage, ci, pt), a = std::min(gap, m_selFrom), b = std::max(gap, m_selFrom) - 1;
+        int gap = gapAt(m_selPage, ci, pt), from = m_selFrom;
+        // "85 כתרים", passed over from the right: the number is taken whole. Inside a number: its digits, one by one
+        const auto run = foreignRun(m_selPage, ci), fromRun = foreignRun(m_selPage, m_selFromLetter);
+        auto middle = [&](int i) { return m_doc->textRects(m_selPage, i, 1).value(0).center().x(); };
+        auto side = [&](const QPair<int, int>& r, double x) { return x > (middle(r.first) + middle(r.second)) / 2 ? r.first : r.second + 1; };
+        if (run.first >= 0 && run == fromRun) {
+            gap = pt.x() < middle(ci) ? ci : ci + 1;
+            from = m_pressPt.x() < middle(m_selFromLetter) ? m_selFromLetter : m_selFromLetter + 1;
+        } else {
+            if (run.first >= 0) gap = side(run, pt.x());
+            if (fromRun.first >= 0) from = side(fromRun, m_pressPt.x());
+        }
+        const int a = std::min(gap, from), b = std::max(gap, from) - 1;
         const int start = b < a ? ci : a, end = b < a ? ci : b;
         if (start != m_selStart || end != m_selEnd || m_selOne != (a == b)) {
             m_selStart = start;
@@ -2332,8 +2384,8 @@ void PdfView::keyPressEvent(QKeyEvent* e) {
             if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) return void(markSelection(proof::Kind::Strike));
             if (e->key() == Qt::Key_Insert) return void(markSelection(proof::Kind::Insert));
             if (letters) return void(markSelection(proof::Kind::Replace, typed));
-        } else if (m_caret.page >= 0 && (letters || e->key() == Qt::Key_Insert)) {
-            return insertAt(m_caret, letters ? typed : QString());
+        } else if (m_caret.page >= 0 && (letters || typed == QLatin1String(" ") || e->key() == Qt::Key_Insert)) {
+            return insertAt(m_caret, e->key() == Qt::Key_Insert ? QString() : typed);  // (also a space that is missing)
         }
     }
     // Edit objects without a mouse: Tab / Shift+Tab go from object to object on the page

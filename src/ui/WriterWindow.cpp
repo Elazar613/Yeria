@@ -4,6 +4,7 @@
 #include "app/Settings.h"
 #include "app/ShownPath.h"
 #include "app/SpellCheck.h"
+#include "core/ComposeMarks.h"
 #include "core/Drawing.h"
 #include "core/PdfDocument.h"
 #include "ui/Busy.h"
@@ -481,6 +482,11 @@ WriterWindow* WriterWindow::continueDocument(const PdfDocument& doc, const QStri
     auto* w = new WriterWindow(compose::takeOut(doc, dir), dir);
     w->m_warnOverwrite = true;
     w->setPath(path);
+    // what was marked on the pages comes along, to be carried out in the text
+    for (int p = 0; p < doc.pageCount(); ++p)
+        for (const auto& c : proof::comments(const_cast<PdfDocument&>(doc), p))
+            if (!c.done && c.layer.isEmpty()) w->m_marks << Marked{c, {}, {}, false, false, false};
+    w->showMarks();
     w->show();
     return w;
 }
@@ -634,6 +640,50 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
         m_edit->setFocus();
     });
     connect(m_review, &QListWidget::itemActivated, m_review, &QListWidget::itemClicked);
+    m_marksBox = new QWidget(side);
+    auto* ml = new QVBoxLayout(m_marksBox);
+    ml->setContentsMargins(6, 4, 6, 4);
+    m_marksSay = new QLabel(m_marksBox);
+    m_marksSay->setFont(rf);
+    m_marksSay->setWordWrap(true);
+    ml->addWidget(m_marksSay);
+    m_marksList = new QListWidget(m_marksBox);
+    m_marksList->setAccessibleName(tr("Corrections from the PDF"));
+    m_marksList->setWordWrap(true);
+    m_marksList->setMaximumHeight(fontMetrics().height() * 11);
+    ml->addWidget(m_marksList);
+    auto* mb = new QHBoxLayout;
+    m_take = new QPushButton(Icons::get("check"), tr("&Accept"), m_marksBox);
+    m_leave = new QPushButton(Icons::get("x"), tr("&Leave as it was"), m_marksBox);
+    m_takeAll = new QPushButton(tr("Accept all that are sure"), m_marksBox);
+    auto* hideMarks = new QPushButton(tr("Close"), m_marksBox);
+    mb->addWidget(m_take);
+    mb->addWidget(m_leave);
+    mb->addWidget(m_takeAll);
+    mb->addStretch(1);
+    mb->addWidget(hideMarks);
+    ml->addLayout(mb);
+    m_marksBox->hide();
+    sl->addWidget(m_marksBox);
+    connect(m_take, &QPushButton::clicked, this, [this] { takeMark(m_marksList->currentRow()); });
+    connect(m_leave, &QPushButton::clicked, this, [this] { leaveMark(m_marksList->currentRow()); });
+    connect(m_takeAll, &QPushButton::clicked, this, [this] {
+        int n = 0;
+        for (int k = 0; k < m_marks.size(); ++k)
+            if (!m_marks[k].done && m_marks[k].change && m_marks[k].sure) takeMark(k), ++n;
+        statusBar()->showMessage(tr("%n correction(s) were carried out. Ctrl+Z takes them back one by one.", nullptr, n), 8000);
+    });
+    connect(hideMarks, &QPushButton::clicked, m_marksBox, &QWidget::hide);
+    connect(m_marksList, &QListWidget::currentRowChanged, this, [this](int k) {
+        const bool on = k >= 0 && k < m_marks.size() && m_marksPlaced && !m_marks[k].done;
+        m_take->setEnabled(on);
+        m_leave->setEnabled(on);
+        if (!on) return;
+        m_take->setText(m_marks[k].change ? tr("&Accept") : tr("&Dealt with"));
+        m_edit->setTextCursor(m_marks[k].at);
+        m_edit->centerCursor();
+        showPlaceOfCursor();
+    });
     m_view = new PdfView(m_split);
     m_view->setAccessibleName(tr("The pages"));
     m_view->setTool(PdfView::Tool::Hand);
@@ -758,6 +808,7 @@ void WriterWindow::typesetDone() {
         m_doc = std::move(doc);
         m_places = r.places;
         m_clauses = r.clauses;
+        if (!m_marks.isEmpty() && !m_marksPlaced) placeMarks();
     }
     // what was not understood, by the lines of the text that is seen
     m_problems->clear();
@@ -1373,6 +1424,85 @@ void WriterWindow::insertSymbol() {
     }
     if (m_edit->textCursor().block().text().trimmed().isEmpty()) insertBlock(QStringLiteral("$$ ") + code + QStringLiteral(" $$"));
     else insertInline('$' + code + '$');
+}
+
+// ---- corrections that somebody marked on the PDF
+void WriterWindow::showMarks() {
+    if (m_marks.isEmpty()) return;
+    m_marksList->clear();
+    int left = 0;
+    for (const Marked& m : std::as_const(m_marks)) {
+        const proof::Comment& c = m.comment;
+        auto cut = [](const QString& s) { const QString t = s.simplified(); return t.size() > 70 ? t.left(67) + QStringLiteral("...") : t; };
+        QString what;
+        switch (c.kind) {
+        case proof::Kind::Replace: what = tr("Replace \"%1\" with \"%2\"").arg(cut(c.marked), cut(c.text)); break;
+        case proof::Kind::Strike: what = tr("Delete \"%1\"").arg(cut(c.marked)) + (c.text.isEmpty() ? QString() : QStringLiteral(" (") + cut(c.text) + ')'); break;
+        case proof::Kind::Insert: what = c.before.isEmpty() ? tr("Add \"%1\" before \"%2\"").arg(cut(c.text), cut(c.after)) : tr("Add \"%1\" after \"%2\"").arg(cut(c.text), cut(c.before)); break;
+        default: what = c.marked.isEmpty() ? cut(c.text) : tr("About \"%1\": %2").arg(cut(c.marked), c.text.isEmpty() ? tr("(marked, without words)") : cut(c.text)); break;
+        }
+        if (!c.author.isEmpty()) what.prepend(c.author + QStringLiteral(": "));
+        if (m_marksPlaced && !m.done) {
+            if (c.kind == proof::Kind::Replace || c.kind == proof::Kind::Strike || c.kind == proof::Kind::Insert) {
+                if (!m.change) what += QStringLiteral("  ") + tr("[the place was not found; do it by hand]");
+                else if (!m.sure) what += QStringLiteral("  ") + tr("[these words are here more than once; see that this is the place]");
+            }
+        }
+        auto* i = new QListWidgetItem((m.done ? QString::fromUtf8("✓ ") : QString()) + what, m_marksList);
+        if (m.done) i->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
+        else ++left;
+    }
+    m_marksSay->setText(left == 0 ? tr("All the corrections from the PDF were dealt with.") : tr("%n correction(s) came with the PDF:", nullptr, left));
+    m_takeAll->setEnabled(m_marksPlaced && std::any_of(m_marks.begin(), m_marks.end(), [](const Marked& m) { return !m.done && m.change && m.sure; }));
+    m_take->setEnabled(false);
+    m_leave->setEnabled(false);
+    m_marksBox->show();
+}
+
+// (once, while the text is still the one that the PDF was written from; then they move with the text)
+void WriterWindow::placeMarks() {
+    m_marksPlaced = true;
+    QVector<proof::Comment> comments;
+    for (const Marked& m : std::as_const(m_marks)) comments << m.comment;
+    const auto found = compose::locate(m_edit->toPlainText(), m_shownBodyLine, m_places, m_clauses, comments);
+    const int end = m_edit->document()->characterCount() - 1;
+    for (int k = 0; k < m_marks.size() && k < found.size(); ++k) {
+        QTextCursor c(m_edit->document());
+        c.setPosition(std::clamp(found[k].from, 0, end));
+        c.setPosition(std::clamp(found[k].to, 0, end), QTextCursor::KeepAnchor);
+        m_marks[k].at = c;
+        m_marks[k].put = found[k].put;
+        m_marks[k].change = found[k].change;
+        m_marks[k].sure = found[k].sure;
+    }
+    showMarks();
+    nextMark();
+}
+
+void WriterWindow::nextMark() {
+    for (int k = 0; k < m_marks.size(); ++k)
+        if (!m_marks[k].done) return m_marksList->setCurrentRow(k);
+}
+
+void WriterWindow::takeMark(int k) {
+    if (k < 0 || k >= m_marks.size() || m_marks[k].done) return;
+    Marked& m = m_marks[k];
+    if (m.change) {
+        m.at.beginEditBlock();
+        m.at.insertText(m.put);
+        renumber(m_edit->document(), m.at.block());
+        m.at.endEditBlock();
+    }
+    m.done = true;
+    showMarks();
+    nextMark();
+}
+
+void WriterWindow::leaveMark(int k) {
+    if (k < 0 || k >= m_marks.size()) return;
+    m_marks[k].done = true;
+    showMarks();
+    nextMark();
 }
 
 // ---- the text is read once more

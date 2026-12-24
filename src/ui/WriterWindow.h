@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/Compose.h"
+#include "core/Proof.h"
 
 #include <QFutureWatcher>
 #include <QMainWindow>
@@ -20,6 +21,7 @@ class QMenu;
 class QPlainTextEdit;
 class QSplitter;
 class QToolBar;
+class QPushButton;
 
 namespace yeria {
 
@@ -89,6 +91,12 @@ private:
     void find();
     void review();
     void insertClause();
+    // corrections that somebody marked on the PDF
+    void showMarks();
+    void placeMarks();
+    void takeMark(int k);
+    void leaveMark(int k);
+    void nextMark();
 
     WriterEdit* m_edit = nullptr;
     WriterColours* m_colours = nullptr;
@@ -99,6 +107,18 @@ private:
     QLabel* m_reviewSays = nullptr;
     QListWidget* m_review = nullptr;
     QVector<QTextCursor> m_reviewAt;
+    struct Marked {
+        proof::Comment comment;
+        QTextCursor at;
+        QString put;
+        bool change = false, sure = false, done = false;
+    };
+    QVector<Marked> m_marks;
+    bool m_marksPlaced = false;
+    QWidget* m_marksBox = nullptr;
+    QLabel* m_marksSay = nullptr;
+    QListWidget* m_marksList = nullptr;
+    QPushButton *m_take = nullptr, *m_leave = nullptr, *m_takeAll = nullptr;
     QLabel* m_count = nullptr;
     QSplitter* m_split = nullptr;
     QTimer m_later, m_keep, m_follow;

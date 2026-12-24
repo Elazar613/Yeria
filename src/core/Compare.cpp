@@ -4,11 +4,14 @@
 #include "core/PdfDocument.h"
 
 #include <QCoreApplication>
+#include <QSet>
+#include <QRegularExpression>
 #include <QHash>
 
 #include <fpdf_annot.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -241,8 +244,54 @@ Result compare(const QVector<Word>& older, const QVector<Word>& newer, const Opt
     return r;
 }
 
+// Lines that stand at the top or the bottom of nearly every page ("עמוד 2 מתוך 4"): word -> the line, its digits
+// written as #. When a paragraph moves to another page they come between other words, and that is not a change.
+static QHash<int, QString> runningLines(const PdfDocument& doc, const QVector<Word>& words) {
+    struct L {
+        int page;
+        double y;
+        QString text;
+        QVector<int> words;
+    };
+    QVector<L> lines;
+    for (int i = 0; i < words.size(); ++i) {
+        const Word& w = words[i];
+        const double h = doc.pageSizeQuick(w.page).height(), y = w.rect.center().y();
+        if (h <= 0 || (y > h * 0.11 && y < h * 0.89)) continue;
+        auto it = std::find_if(lines.rbegin(), lines.rend(), [&](const L& l) { return l.page == w.page && std::abs(l.y - y) < 4; });
+        if (it == lines.rend()) {
+            lines << L{w.page, y, {}, {}};
+            it = lines.rbegin();
+        }
+        for (QChar c : w.text) it->text += c.isDigit() ? QChar('#') : c;
+        it->words << i;
+    }
+    QHash<QString, QSet<int>> pages;
+    for (L& l : lines) {
+        l.text.replace(QRegularExpression(QStringLiteral("#+")), QStringLiteral("#"));
+        pages[l.text].insert(l.page);
+    }
+    const int n = doc.pageCount(), enough = std::max(2, int(std::ceil((n - 1) * 0.6)));
+    QHash<int, QString> out;
+    for (const L& l : std::as_const(lines))
+        if (pages[l.text].size() >= enough)
+            for (int i : l.words) out.insert(i, l.text);
+    return out;
+}
+
 Result compare(PdfDocument& older, PdfDocument& newer, const Options& opt) {
-    Result r = compare(documentWords(older), documentWords(newer), opt);
+    QVector<Word> a = documentWords(older), b = documentWords(newer);
+    const auto ra = runningLines(older, a), rb = runningLines(newer, b);
+    // (what is the same in both; a header that was changed is a change)
+    auto without = [](const QVector<Word>& w, const QHash<int, QString>& mine, const QHash<int, QString>& others) {
+        const auto values = others.values();
+        const QSet<QString> also(values.begin(), values.end());
+        QVector<Word> out;
+        for (int i = 0; i < w.size(); ++i)
+            if (const auto it = mine.constFind(i); it == mine.cend() || !also.contains(*it)) out << w[i];
+        return out;
+    };
+    Result r = compare(without(a, ra, rb), without(b, rb, ra), opt);
     r.oldPages = older.pageCount();
     r.newPages = newer.pageCount();
     return r;
