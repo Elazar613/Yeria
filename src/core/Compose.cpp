@@ -460,14 +460,18 @@ struct Registry {  // what the pages have besides ink
         int level;
         QString text, id;
     };
-    struct Figure {
+    struct Tag {      // what a place on a page is, for people who do not see it
         int page;
+        QRectF rect;
+        QString type;  // P, H1, LI, TH, TD, Figure ...
+        int id = 0;    // of the paragraph, the item, the table
+        int row = 0;
         QString alt;
     };
     QVector<Link> links;
     QVector<Field> fields;
     QVector<Head> heads;
-    QVector<Figure> figures;
+    QVector<Tag> tags;
     QVector<Place> places;
     int page = 0;
 };
@@ -483,6 +487,8 @@ struct Piece {
     bool keep = false;    // with the one after it
     bool breaks = false;  // a new page begins here
     int columns = 0;      // from here on (0: as before)
+    QString tag, alt;     // what it is (Registry::Tag)
+    int tagId = 0;
     int line = 0;
     QString chapter;      // it begins one
     QVector<Note> notes;
@@ -898,6 +904,13 @@ private:
         return st;
     }
 
+    Pieces tagged(Pieces p, const QString& type, const QString& alt = {}) {
+        ++m_tagId;
+        for (Piece& x : p)
+            if (x.tag.isEmpty() && x.draw) x.tag = type, x.tagId = m_tagId, x.alt = alt;
+        return p;
+    }
+
     Pieces piecesOf(const QVector<Block>& blocks, double width, const Style& base) {
         Pieces out;
         for (int i = 0; i < blocks.size(); ++i) {
@@ -905,7 +918,7 @@ private:
             Pieces p;
             switch (b.kind) {
             case Block::Paragraph: {
-                p = lines(b.spans, styled(base, b.opts), width, b.line);
+                p = tagged(lines(b.spans, styled(base, b.opts), width, b.line), QStringLiteral("P"));
                 if (b.opts.contains(QStringLiteral("fill"))) {  // a strip of colour behind it
                     const QColor f(b.opts[QStringLiteral("fill")]);
                     for (Piece& x : p) x.draw = [d = x.draw, f, width, h = x.h](QPainter& pt, double x0, double y, Registry& reg) {
@@ -977,7 +990,7 @@ private:
         st = styled(st, b.opts);
         const bool rule = lv == 1 && yes(b.opts.value(QStringLiteral("rule"), m_set.value(QStringLiteral("heading-rule"))));
         if (rule) st.after = 0;
-        Pieces p = lines(b.spans, st, width, b.line, true);
+        Pieces p = tagged(lines(b.spans, st, width, b.line, true), QStringLiteral("H%1").arg(lv));
         const QString text = plainOf(b.spans), id = b.opts.value(QStringLiteral("id"), text);
         const bool listed = !yes(b.opts.value(QStringLiteral("quiet")));
         if (!p.isEmpty()) {
@@ -1008,7 +1021,7 @@ private:
         if (more) st.after = std::min(st.after, st.size * 0.28);
         const QString marker = b.text == QLatin1String("-") || b.text == QString::fromUtf8("•") ? (b.level % 2 ? QStringLiteral("◦") : QStringLiteral("•")) : b.text;
         const double em = st.size * U, in = em * (0.5 + 1.5 * b.level), gap = em * (marker.size() > 2 ? 1.9 : marker.size() > 1 ? 1.6 : 1.1);
-        Pieces p = lines(b.spans, st, width - in - gap, b.line);
+        Pieces p = tagged(lines(b.spans, st, width - in - gap, b.line), QStringLiteral("LI"));
         const bool bullet = marker == QString::fromUtf8("•") || marker == QString::fromUtf8("◦");
         Style ms = st;
         ms.bold = !bullet;
@@ -1045,6 +1058,9 @@ private:
             p.after = i + 1 == rows.size() ? st.size * 0.6 * U : 0;
             p.keep = i + 1 < rows.size();
             p.line = b.line + i;
+            p.tag = QStringLiteral("Formula");
+            p.alt = drawing::formulaAsText(rows[i]);
+            p.tagId = ++m_tagId;
             const double k = std::min(1.0, width / std::max(1.0, m->width));
             p.draw = [=, c = st.color](QPainter& pt, double x, double y, Registry&) {
                 pt.save();
@@ -1078,7 +1094,7 @@ private:
             n.look.bold = true;
             s.prepend(n);
         }
-        return lines(s, st, width, 0);
+        return tagged(lines(s, st, width, 0), QStringLiteral("Caption"));
     }
 
     Pieces figureOf(const Block& b, double width, const Style& base) {
@@ -1136,8 +1152,10 @@ private:
         p.after = cap.isEmpty() ? base.size * 0.7 * U : 0;
         p.keep = !cap.isEmpty();
         p.line = b.line;
-        p.draw = [=](QPainter& pt, double x, double y, Registry& reg) {
-            reg.figures << Registry::Figure{reg.page, alt};
+        p.tag = QStringLiteral("Figure");
+        p.alt = alt;
+        p.tagId = ++m_tagId;
+        p.draw = [=](QPainter& pt, double x, double y, Registry&) {
             paint(pt, QRectF(x + (width - w) / 2, y, w, h));
         };
         out << p;
@@ -1172,7 +1190,7 @@ private:
             t.after = 1;
             t.justify = false;
             t.indent = 0;
-            inner = lines(b.spans, t, in, b.line, true);
+            inner = tagged(lines(b.spans, t, in, b.line, true), QStringLiteral("P"));
         }
         inner += piecesOf(b.children, in, st);
         if (!boxed || inner.isEmpty()) return inner;
@@ -1233,7 +1251,7 @@ private:
                 Span s;
                 s.text = text;
                 s.link = '#' + b.opts.value(QStringLiteral("id"), text);
-                Pieces p = lines({s}, st, width - in - room, 0);
+                Pieces p = tagged(lines({s}, st, width - in - room, 0), QStringLiteral("TOCI"));
                 Style ps = st;
                 ps.align = 'e';
                 Span n;
@@ -1340,6 +1358,7 @@ private:
         Pieces out = captionOf(b.opts, m_rtl ? QString::fromUtf8("טבלה") : QStringLiteral("Table"), m_tables, width, base, true);
         for (Piece& p : out) p.keep = true;
         std::shared_ptr<Piece> head;
+        const int table = ++m_tagId;
         for (int r = 0; r < nr; ++r) {
             Piece q;
             q.h = h[r];
@@ -1353,6 +1372,7 @@ private:
                 for (const Piece& l : p.text) q.notes += l.notes;
             QVector<double> below(h.begin() + r, h.end());
             const bool isHead = r < b.headRows;
+            const bool withHead = b.headRows > 0;
             const QColor fill = isHead ? headFill : zebra && (r - b.headRows) % 2 == 0 ? QColor("#f5f8fc") : QColor();
             q.draw = [=, rtl = m_rtl](QPainter& pt, double x0, double y, Registry& reg) {
                 for (const Put& p : mine) {
@@ -1362,6 +1382,9 @@ private:
                     const QRectF box(x0 + off + (rtl ? tw - e : a), y, e - a, ch);
                     const QColor f = p.cell->opts.contains(QStringLiteral("fill")) ? QColor(p.cell->opts[QStringLiteral("fill")]) : fill;
                     if (f.isValid()) pt.fillRect(box, f);
+                    // (without headings it only puts things in their places, and is read as paragraphs)
+                    if (withHead) reg.tags << Registry::Tag{reg.page, box, isHead ? QStringLiteral("TH") : QStringLiteral("TD"), table, r, {}};
+                    else reg.tags << Registry::Tag{reg.page, box, QStringLiteral("P"), -(table * 10000 + r * 50 + p.col), 0, {}};
                     if (border != QLatin1String("none")) {
                         pt.setPen(QPen(line, thick, Qt::SolidLine, Qt::SquareCap));
                         pt.setBrush(Qt::NoBrush);
@@ -1436,7 +1459,7 @@ private:
                 mark.look.color = m_accent;
                 s.prepend(mark);
                 s.erase(std::remove_if(s.begin(), s.end(), [](const Span& x) { return x.kind == Span::Note; }), s.end());
-                m_noteCache.insert(n.number, lines(s, m_note, width, 0));
+                m_noteCache.insert(n.number, tagged(lines(s, m_note, width, 0), QStringLiteral("Note")));
             }
             out += m_noteCache[n.number];
         }
@@ -1570,6 +1593,7 @@ private:
                 pt.fillRect(QRectF(m_rtl ? m_area.right() - rw : m_area.left(), ny - U * 4, rw, U * 0.6), QColor("#8a94a0"));
                 for (const Piece& p : n) {
                     p.draw(pt, m_area.left(), ny, m_reg);
+                    m_reg.tags << Registry::Tag{page, QRectF(m_area.left(), ny, m_area.width(), p.h), p.tag, p.tagId, 0, {}};
                     ny += p.h + p.after;
                 }
             }
@@ -1627,6 +1651,7 @@ private:
                             chapter = p.chapter;
                         }
                         if (p.draw) p.draw(pt, cx, at, m_reg);
+                        if (!p.tag.isEmpty()) m_reg.tags << Registry::Tag{page, QRectF(cx, at, cw, p.h), p.tag, p.tagId, 0, p.alt};
                     }
                     used = std::max(used, cols[c].h);
                 }
@@ -1715,6 +1740,7 @@ private:
     QPdfWriter* m_w = nullptr;
     Registry m_reg;
     double m_spacing = 0;
+    int m_tagId = 0;
     int m_notes = 0, m_figures = 0, m_tables = 0, m_total = 0, m_lastTotal = 0;
     QHash<int, Pieces> m_noteCache;
     QVector<int> m_pageOf;  // of each heading, from the pass before
@@ -1791,49 +1817,50 @@ QVector<OutlineNode> outlineOf(const Registry& reg, QSizeF paper) {
     return out;
 }
 
-// The words that say what is in each picture, on the pictures that the tagging found (in the same order on each page)
-QByteArray withPictureWords(const QByteArray& in, const Registry& reg) {
-    try {
-        QPDF pdf;
-        pdf.setSuppressWarnings(true);
-        pdf.processMemoryFile("document", in.constData(), size_t(in.size()));
-        const auto pages = QPDFPageDocumentHelper(pdf).getAllPages();
-        QHash<int, int> pageOf;
-        for (int i = 0; i < int(pages.size()); ++i) pageOf.insert(pages[size_t(i)].getObjectHandle().getObjectID(), i);
-        QHash<int, QVector<H>> found;
-        std::function<void(H, int, int)> walk = [&](H e, int page, int depth) {
-            if (depth > 60) return;
-            if (e.isArray()) {
-                for (int i = 0; i < e.getArrayNItems(); ++i) walk(e.getArrayItem(i), page, depth + 1);
-                return;
-            }
-            if (!e.isDictionary()) return;
-            if (e.hasKey("/Pg")) page = pageOf.value(e.getKey("/Pg").getObjectID(), page);
-            if (e.getKey("/S").isName() && e.getKey("/S").getName() == "/Figure") found[page] << e;
-            else walk(e.getKey("/K"), page, depth + 1);
+// What everything on the pages is, for screen readers
+QVector<QVector<access::Elem>> elementsOf(const Registry& reg, int pages) {
+    QVector<QVector<access::Elem>> out(pages);
+    int page = -1, id = 0, row = -1;
+    double x = 0;
+    for (const auto& t : reg.tags) {
+        if (t.page < 0 || t.page >= pages) continue;
+        auto& all = out[t.page];
+        access::Elem e;
+        e.type = t.type;
+        e.page = t.page;
+        e.rect = QRectF(t.rect.topLeft() / U, t.rect.size() / U);
+        e.alt = t.alt;
+        const bool goesOn = page == t.page && id == t.id && !all.isEmpty(), sameColumn = goesOn && std::abs(x - e.rect.left()) < 1;
+        auto holder = [&](const char* type) {
+            access::Elem h;
+            h.type = QLatin1String(type);
+            h.page = t.page;
+            return h;
         };
-        walk(pdf.getRoot().getKey("/StructTreeRoot").getKeyIfDict("/K"), -1, 0);
-        bool any = false;
-        for (auto it = found.begin(); it != found.end(); ++it) {
-            QStringList alts;
-            for (const auto& f : reg.figures)
-                if (f.page == it.key()) alts << f.alt;
-            for (int i = 0; i < it->size(); ++i) {
-                const QString alt = i < alts.size() ? alts[i] : alts.value(alts.size() - 1);
-                if (alt.isEmpty()) continue;
-                (*it)[i].replaceKey("/Alt", H::newUnicodeString(alt.toUtf8().toStdString()));
-                any = true;
-            }
-        }
-        if (!any) return in;
-        QPDFWriter w(pdf);
-        w.setOutputMemory();
-        w.write();
-        auto b = w.getBufferSharedPointer();
-        return QByteArray(reinterpret_cast<const char*>(b->getBuffer()), qsizetype(b->getSize()));
-    } catch (const std::exception&) {
-        return in;
+        if (t.type == QLatin1String("TH") || t.type == QLatin1String("TD")) {
+            if (!goesOn || all.last().type != QLatin1String("Table")) all << holder("Table"), row = -1;
+            if (row != t.row) all.last().kids << holder("TR");
+            row = t.row;
+            all.last().kids.last().kids << e;
+        } else if (t.type == QLatin1String("LI") || t.type == QLatin1String("TOCI")) {
+            const bool item = t.type == QLatin1String("LI");
+            if (all.isEmpty() || all.last().type != QLatin1String(item ? "L" : "TOC")) all << holder(item ? "L" : "TOC");
+            auto& list = all.last().kids;
+            if (sameColumn && !list.isEmpty()) {
+                access::Elem& leaf = item ? list.last().kids.last() : list.last();
+                leaf.rect = leaf.rect.united(e.rect);
+            } else if (item) {
+                e.type = QStringLiteral("LBody");
+                list << holder("LI");
+                list.last().kids << e;
+            } else list << e;
+        } else if (sameColumn && all.last().type == t.type) all.last().rect = all.last().rect.united(e.rect);
+        else all << e;
+        page = t.page;
+        id = t.id;
+        x = e.rect.left();
     }
+    return out;
 }
 
 }  // namespace
@@ -1899,8 +1926,8 @@ Result write(const QString& source, const Options& o) {
 
     PdfDocument::OpenStatus st;
     if (auto doc = PdfDocument::fromData(r.pdf, {}, &st)) {
-        take(access::autoTag(*doc));
-        r.pdf = withPictureWords(r.pdf, reg);
+        const auto known = elementsOf(reg, doc->pageCount());
+        take(access::autoTag(*doc, &known));
     }
     if (auto doc = PdfDocument::fromData(r.pdf, {}, &st)) {
         // with its pictures, each by a name of its own

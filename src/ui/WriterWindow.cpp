@@ -220,8 +220,10 @@ public:
     std::function<QString(const QImage&)> onImage;       // keeps a picture, returns its name
     std::function<QString(const QString&)> onImageFile;
 
+    std::function<int(const QString&)> widthOf;  // of a picture on the page, mm
+
     void insertPicture(const QString& name) {
-        if (!name.isEmpty()) textCursor().insertText(QStringLiteral("\n\n![](%1){width=120mm}\n\n").arg(name));
+        if (!name.isEmpty()) textCursor().insertText(QStringLiteral("\n\n![](%1){width=%2mm}\n\n").arg(name).arg(widthOf(name)));
     }
 
 protected:
@@ -390,6 +392,7 @@ WriterWindow* WriterWindow::start(QWidget* asker) {
     kinds->setSpacing(3);
     kinds->setMinimumWidth(QFontMetrics(lf).averageCharWidth() * 38);
     for (const auto& t : list) kinds->addItem(t.name);
+    kinds->setMinimumWidth(std::max(kinds->minimumWidth(), kinds->sizeHintForColumn(0) + 40));
     row->addWidget(kinds, 1);
     auto* picture = new QLabel(&d);
     const QSize box(420, 300);
@@ -535,6 +538,8 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
         const QString name = QStringLiteral("picture-%1.png").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")));
         return img.save(m_dir + QLatin1Char('/') + name) ? name : QString();
     };
+    // as large as it is at 150 points to the inch, and not more than the page takes well
+    m_edit->widthOf = [this](const QString& name) { return std::clamp(int(QImageReader(m_dir + '/' + name).size().width() / 150.0 * 25.4), 10, 120); };
     m_edit->onImageFile = [this](const QString& file) { return takePicture(file); };
     sl->addWidget(m_edit, 1);
     m_problems = new QListWidget(side);
@@ -1147,7 +1152,7 @@ void WriterWindow::insertPicture() {
     if (name.isEmpty()) return;
     bool ok = false;
     const QString what = QInputDialog::getText(this, tr("Picture"), tr("What is seen in the picture? (for people who cannot see it; it is not printed)"), QLineEdit::Normal, {}, &ok);
-    insertBlock(QStringLiteral("![](%1){width=120mm%2}").arg(name, ok && !what.trimmed().isEmpty() ? QStringLiteral(" alt=\"%1\"").arg(what.trimmed().replace('"', QString::fromUtf8("״"))) : QString()));
+    insertBlock(QStringLiteral("![](%1){width=%2mm%3}").arg(name, QString::number(m_edit->widthOf(name)), ok && !what.trimmed().isEmpty() ? QStringLiteral(" alt=\"%1\"").arg(what.trimmed().replace('"', QString::fromUtf8("״"))) : QString()));
 }
 
 void WriterWindow::insertField(const QString& kind) {

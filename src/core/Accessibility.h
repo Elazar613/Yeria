@@ -4,6 +4,7 @@
 // bookmarks and tags (structure).
 #pragma once
 
+#include <QRectF>
 #include "core/PdfDocument.h"
 #include "core/QpdfTools.h"
 
@@ -61,7 +62,17 @@ qpdftools::Result describeFields(PdfDocument& doc);
 // Tags the document from its layout (headings, paragraphs, lists, tables, pictures; page
 // decoration as artifacts), so screen readers know its structure and reading order. Also sets
 // the language when missing and the tab order. For documents without tags.
-qpdftools::Result autoTag(PdfDocument& doc);
+// One structure element: a leaf holds content of its page, others hold kids.
+struct Elem {
+    QString type;  // P, H1, L, LI, LBody, Table, TR, TH, TD, Figure ...
+    int page = -1;
+    QRectF rect;  // view coordinates (leaves)
+    QString alt;
+    QVector<int> mcids;
+    QVector<Elem> kids;
+};
+// `known`: the elements of each page, when it is known what they are (a document written in Yeria); else they are guessed
+qpdftools::Result autoTag(PdfDocument& doc, const QVector<QVector<Elem>>* known = nullptr);
 // Long documents take a while to tag: progress(done, total) is called along the way (on the
 // calling thread); returning false cancels. Empty: no progress.
 void setProgress(std::function<bool(int done, int total)> progress);

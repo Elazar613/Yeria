@@ -31,6 +31,7 @@
 #include <QTemporaryDir>
 #include <QProcess>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -2069,6 +2070,18 @@ numbers: א
         for (const QString& s : {QString(), QStringLiteral("---"), QStringLiteral("|"), QStringLiteral("```draw"), QStringLiteral(":::"), QStringLiteral("$$"), QStringLiteral("{"), QStringLiteral("^["), QStringLiteral("[columns 9]\nא"), QStringLiteral("|---|"), QStringLiteral("::: tip\n::: warn\nא"), QStringLiteral("---\npage: 0x0\nsize: -5\nmargins: 900\n---\nא"),
                                  QStringLiteral("```draw\nsize 0 0\nplot 0 0 0 0 0 0 0 0\ncurve 1/x\n```"), QStringLiteral("$\\frac{a}{$ $\\sqrt$"), QStringLiteral("| {:cols=50 rows=50} |\n| א |"), QStringLiteral("א").repeated(3000)})
             check(compose::write(s).ok(), QStringLiteral("odd text is still a document: %1").arg(s.left(20).simplified()));
+        if (const QString file = qEnvironmentVariable("YERIA_WRITE"); !file.isEmpty()) {  // how long the quick look of a real document takes
+            QFile f(file);
+            if (f.open(QIODevice::ReadOnly)) {
+                compose::Options q;
+                q.draft = true;
+                q.baseDir = QFileInfo(file).absolutePath();
+                QElapsedTimer t;
+                t.start();
+                const auto x = compose::write(QString::fromUtf8(f.readAll()), q);
+                printf("       quick look: %d pages in %lld ms\n", x.pages, t.elapsed());
+            }
+        }
         double v = 0;
         check(drawing::evaluate(QStringLiteral("2*sin(pi/2)+3^2"), 0, &v) && std::abs(v - 11) < 1e-9 && !drawing::evaluate(QStringLiteral("2+*3"), 0, &v), "expressions of graphs");
         check(compose::hebrewNumber(15) == QStringLiteral("טו") && compose::hebrewNumber(344) == QStringLiteral("שמד"), "numbers in Hebrew letters");

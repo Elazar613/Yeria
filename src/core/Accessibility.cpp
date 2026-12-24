@@ -546,15 +546,6 @@ Result describeFields(PdfDocument& doc) {
 // ===================================================================== tags
 namespace {
 
-// One structure element: a leaf holds marked content (MCIDs on its page), others hold kids.
-struct Elem {
-    QString type;
-    int page = -1;
-    QRectF rect;  // view coordinates (leaves)
-    QVector<int> mcids;
-    QVector<Elem> kids;
-};
-
 // Elements of one page from its layout, in reading order; `leaves` points at the elements that
 // receive content.
 QVector<Elem> pageElements(const layout::Page& page, int p) {
@@ -639,7 +630,7 @@ bool hasContent(const Elem& e) {
 
 }  // namespace
 
-Result autoTag(PdfDocument& doc) {
+Result autoTag(PdfDocument& doc, const QVector<QVector<Elem>>* known) {
     Result r;
     const QByteArray original = doc.saveToBytes();
     PdfDocument::OpenStatus st;
@@ -651,7 +642,7 @@ Result autoTag(PdfDocument& doc) {
     layout::Options opt;
     opt.images = true;
     opt.tables = true;
-    const QVector<layout::Page> laid = analyzeAll(*copy, opt, 2);
+    const QVector<layout::Page> laid = known ? QVector<layout::Page>(copy->pageCount()) : analyzeAll(*copy, opt, 2);
     if (g_cancelled) {
         r.error = tr("Cancelled.");
         return r;
@@ -665,7 +656,7 @@ Result autoTag(PdfDocument& doc) {
                 r.error = tr("Cancelled.");
                 return r;
             }
-            pagesElems[p] = pageElements(laid[p], p);
+            pagesElems[p] = known ? known->value(p) : pageElements(laid[p], p);
             QVector<Elem*> leaves;
             leavesOf(pagesElems[p], leaves);
             PageEdit edit(*copy, p);
@@ -684,8 +675,15 @@ Result autoTag(PdfDocument& doc) {
                 const QPointF c = vr.center();
                 const int type = FPDFPageObj_GetType(o);
                 Elem* best = nullptr;
-                const bool content = type == FPDF_PAGEOBJ_TEXT || type == FPDF_PAGEOBJ_IMAGE ||
-                                     (type == FPDF_PAGEOBJ_FORM && vr.width() * vr.height() < 0.5 * ps.width() * ps.height());
+                if (known) {  // everything inside a drawing or a formula is a part of it, also its lines
+                    for (Elem* e : leaves) {
+                        const bool drawing = e->type == QLatin1String("Figure") || e->type == QLatin1String("Formula");
+                        if (!drawing && type != FPDF_PAGEOBJ_TEXT && type != FPDF_PAGEOBJ_IMAGE) continue;
+                        if (e->rect.adjusted(-0.5, -0.5, 0.5, 0.5).contains(c) && (!best || e->rect.width() * e->rect.height() < best->rect.width() * best->rect.height())) best = e;
+                    }
+                }
+                const bool content = !known && (type == FPDF_PAGEOBJ_TEXT || type == FPDF_PAGEOBJ_IMAGE ||
+                                     (type == FPDF_PAGEOBJ_FORM && vr.width() * vr.height() < 0.5 * ps.width() * ps.height()));
                 if (content) {
                     double bestArea = 1e18, bestDist = 1e18;
                     for (Elem* e : leaves) {
@@ -755,6 +753,7 @@ Result autoTag(PdfDocument& doc) {
                     a.replaceKey("/Scope", QPDFObjectHandle::newName("/Column"));
                     d.replaceKey("/A", a);
                 }
+                if (!e.alt.isEmpty()) d.replaceKey("/Alt", ustr(e.alt));
                 QPDFObjectHandle k = QPDFObjectHandle::newArray();
                 for (int id : e.mcids) {
                     k.appendItem(QPDFObjectHandle::newInteger(id));

@@ -29,6 +29,7 @@
 - **תוסף לוורד**: מותקן מתוך יריעה (כלים > התקנת התוסף לוורד) בלי הרשאות מנהל, ומוסיף לוורד לשונית "יריעה" עם כפתורים גדולים: פתיחה כ-PDF ביריעה, חתימה כ-PDF ושמירה כ-Markdown.
 - **ייצוא**: לתמונות, לטקסט, ל-HTML, חילוץ תמונות וקבצים מצורפים.
 - **עוזר בינה מלאכותית מקומי** (Ollama): סיכום, הסבר ושאלות על המסמך — הכול על המחשב שלכם.
+- **כתיבת מסמך** מהמילה הראשונה: כותבים בצד אחד ורואים את העמודים בצד השני. כותרות ותוכן עניינים, טבלאות, הערות שוליים, טורים כמו בספר, ניקוד, נוסחאות, מעגלים וגרפים, ושדות למילוי. את ה-PDF שנשמר אפשר לפתוח שוב ולהמשיך לכתוב.
 - **שרת MCP**: עוזרי AI כמו Claude יכולים לעבוד עם קובצי PDF דרך יריעה, באופן מאובטח.
 
 ### התקנה ובנייה
@@ -45,6 +46,7 @@ Yeria is a PDF viewer/editor written in C++ (Qt 6, PDFium, qpdf), designed to ru
 - **Comfortable reading**: reading view (large text that wraps to the window, no sideways scrolling), dark or warm page colours, smooth scrolling, and a large zoom bar.
 - **View**: continuous scroll, book (two-page) view, fit width/page, thumbnails, bookmarks, fast search (RTL aware), dark mode.
 - **Forms**: fill interactive forms, create new ones (text fields, check boxes, radio buttons, drop-down lists, list boxes), flatten.
+- **Write a document** from its first word: the text on one side, the pages on the other. Headings with a table of contents, lists, tables, footnotes, columns, pictures, formulas, circuits and logic gates, graphs, coloured boxes and form fields; vowel signs and Hebrew page numbers. The PDF is tagged for screen readers, carries its text inside, and can be opened and written on. AI programs can write documents this way too.
 - **Proof-reading**: replace, insert and delete text, comment on words, sticky notes, written the way Acrobat writes them so that typesetters see them there and the other way round; formatted comments, replies, a tick for what was done; a list sorted by place in the text, date, writer or kind.
 - **Comment**: highlight, underline, strike-out, sticky notes, freehand ink, rectangles, ellipses, lines/arrows, add text in any language (proper Hebrew/Arabic shaping and bidi), add images.
 - **Pages**: rotate, delete, insert (blank / from file / from images), extract, drag-and-drop reorder, split, combine, crop, N-up, reverse.
