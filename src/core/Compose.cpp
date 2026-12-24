@@ -18,6 +18,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QGlyphRun>
+#include <QRawFont>
 #include <QHash>
 #include <QImageReader>
 #include <QPageSize>
@@ -417,9 +419,14 @@ QString plainOf(const Spans& spans) {
 // read from the left. Such pieces are marked with the signs that Unicode has for it (they are not seen).
 constexpr QChar kLri(0x2066), kPdi(0x2069);
 
+QString glued(QString t) {
+    static const QRegularExpression unit(QStringLiteral("(?<=\\d) (?=(?:[pnµmkMG]?(?:V|A|Ω|F|Hz|W|H|s|m|g|B|Ah)|cm|km|kg|°C|°F|dB|%|₪|€)(?![A-Za-z0-9]))"));
+    return t.replace(unit, QString(QChar(0x00A0)));
+}
+
 QString isolated(const QString& t) {
     if (!hasHebrew(t)) return t;
-    static const QRegularExpression piece(QStringLiteral("[A-Za-z0-9µΩ°±−+=×÷·≈≤≥<>½⅓⅔√π∞→%#@&][A-Za-z0-9µΩ°±−+=×÷·≈≤≥<>½⅓⅔√π∞→%–./'’_:,\\-#@&?~\\x{00A0} ()]*[A-Za-z0-9µΩ°%)½⅓⅔∞+/]")),
+    static const QRegularExpression piece(QStringLiteral("[A-Za-z0-9µΩ°±−+=×÷·≈≤≥<>½⅓⅔√π∞→%#@&][A-Za-z0-9µΩ°±−+=×÷·≈≤≥<>½⅓⅔√π∞→%–./'’_:,\\-#@&?~\\x{00A0}\\x{2060} ()]*[A-Za-z0-9µΩ°%)½⅓⅔∞+/]")),
         foreign(QStringLiteral("[A-Za-zµΩ°=<>≈≤≥×÷±−+@]|\\d–\\d")), glued(QStringLiteral("[\\x{05D0}-\\x{05EA}]-$"));
     QString out;
     qsizetype at = 0;
@@ -677,9 +684,9 @@ private:
             switch (x.kind) {
             case Span::Text: {
                 const int from = int(s.size());
-                if (x.link.isEmpty()) put(m_rtl ? isolated(x.text) : x.text, x.look);
+                if (x.link.isEmpty()) put(m_rtl ? isolated(glued(x.text)) : glued(x.text), x.look);
                 else {
-                    put(m_rtl ? isolated(x.text) : x.text, x.look, false, m_accent);
+                    put(m_rtl ? isolated(glued(x.text)) : glued(x.text), x.look, false, m_accent);
                     laid->links << std::make_tuple(from, int(s.size()), x.link, x.text);
                 }
                 break;
@@ -809,7 +816,21 @@ private:
                     int e = b;
                     const QString& all = laid->layout->text();
                     while (e > a && all[e - 1].isSpace() && all[e - 1] != QChar(0x00A0)) --e;
-                    const double u = l.cursorToX(a), v = l.cursorToX(e), lo = std::min(u, v), wide = std::abs(u - v);
+                    double lo = 1e18, hi = -1e18;
+                    const bool plain = std::none_of(laid->atoms.begin(), laid->atoms.end(), [&](const Atom& m) { return m.at >= a && m.at < b; });
+                    if (plain) {
+                        for (const QGlyphRun& run : l.glyphRuns(a, e - a)) {
+                            const auto at = run.positions();
+                            const auto wide = run.rawFont().advancesForGlyphIndexes(run.glyphIndexes());
+                            for (int i = 0; i < at.size() && i < wide.size(); ++i) lo = std::min(lo, at[i].x()), hi = std::max(hi, at[i].x() + wide[i].x());
+                        }
+                    } else {
+                        for (int i = a; i <= e; ++i) {
+                            const double at = l.cursorToX(i);
+                            lo = std::min(lo, at), hi = std::max(hi, at);
+                        }
+                    }
+                    const double wide = hi - lo;
                     if (wide > l.width() * 0.93 && wide < l.width() * 1.03) wider = l.width() / wide, at = l.x() - lo * wider;
                 }
                 pt.save();
@@ -1439,6 +1460,7 @@ private:
             if (r == 0 && out.isEmpty()) q.before = base.size * 0.4 * U;
             if (r + 1 == nr) q.after = base.size * b.opts.value(QStringLiteral("gap"), QStringLiteral("0.9")).toDouble() * U;
             if (r == nr - 2 && r >= b.headRows) q.keep = true;  // the last row is not alone
+            if (r == b.headRows && r + 1 < nr) q.keep = true;  // and the first is not alone either
             if (r + 1 < nr && (small || yes(b.opts.value(QStringLiteral("whole"))))) q.keep = true;
             out << q;
             if (b.headRows == 1 && r == 0) head = std::make_shared<Piece>(q);

@@ -587,7 +587,7 @@ QVector<Problem> paint(QPainter& painter, const QString& code, const QFont& font
             }
             d.ink = was;
         } else if (g.on && cmd == QLatin1String("axes")) {
-            const QString xn = rest.section('|', 0, 0).trimmed(), yn = rest.section('|', 1).trimmed();
+            const QString xn = rest.section('|', 0, 0).trimmed().replace('~', ' '), yn = rest.section('|', 1).trimmed().replace('~', ' ');
             const QColor was = d.ink;
             d.ink = colorOf("ink");
             d.arrow(g.box.left(), g.box.bottom(), g.box.left(), g.box.top() - 10);

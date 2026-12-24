@@ -21,6 +21,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QTemporaryDir>
 #include <QHash>
 #include <QJsonDocument>
 #include <QSaveFile>
@@ -256,7 +257,7 @@ QJsonArray McpServer::toolList() const {
     t << toolDef("write_document", "Write a document",
                  "Typesets a text into a PDF: headings, **bold**, lists, | tables |, $formulas$, circuits and graphs, footnotes, columns, form fields, Hebrew. "
                  "Call it without `source` and `input` for the full description of the signs.",
-                 {{"source", prop("string", "The text")}, {"input", prop("string", "Or: a text file with it (pictures are looked for beside it)")}, {"output", output}, {"overwrite", overwrite}}, {}, false);
+                 {{"source", prop("string", "The text")}, {"input", prop("string", "Or: a text file with it (pictures are looked for beside it), or a PDF that was written in Yeria")}, {"output", output}, {"overwrite", overwrite}}, {}, false);
     t << toolDef("pdf_outline", "Bookmarks", "List the bookmarks (table of contents) with page numbers.",
                  {{"path", path}, {"password", password}}, {"path"}, true);
     t << toolDef("pdf_list_annotations", "List annotations", "List comments/annotations per page.",
@@ -710,12 +711,23 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             if (str(a, "source").isEmpty() && str(a, "input").isEmpty()) return textResult(compose::help());
             QString source = str(a, "source");
             compose::Options o;
+            std::unique_ptr<QTemporaryDir> written;
             if (!str(a, "input").isEmpty()) {
                 const QString in = inPath("input");
+                if (in.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive)) {  // one that was written in Yeria: its text, typeset again
+                    auto d = openDoc(in);
+                    written = std::make_unique<QTemporaryDir>();
+                    source = compose::takeOut(*d, written->path());
+                    if (source.isEmpty()) throw ToolError(QStringLiteral("this PDF was not written in Yeria; it does not carry its text"));
+                    o.baseDir = written->path();
+                    o.byName = true;
+                }
                 QFile f(in);
-                if (!f.open(QIODevice::ReadOnly)) throw ToolError(QStringLiteral("cannot open %1").arg(in));
-                source = QString::fromUtf8(f.readAll());
-                o.baseDir = QFileInfo(in).absolutePath();
+                if (!written) {
+                    if (!f.open(QIODevice::ReadOnly)) throw ToolError(QStringLiteral("cannot open %1").arg(in));
+                    source = QString::fromUtf8(f.readAll());
+                    o.baseDir = QFileInfo(in).absolutePath();
+                }
             }
             const compose::Result r = compose::write(source, o);
             QString said;

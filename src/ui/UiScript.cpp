@@ -7,6 +7,10 @@
 #include "ui/WriterWindow.h"
 
 #include <QAbstractButton>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QLabel>
+#include <QLineEdit>
 #include <QAction>
 #include <QApplication>
 #include <QElapsedTimer>
@@ -141,6 +145,55 @@ private:
             front()->activateWindow();
             return 300;
         }
+        if (m_writer && !QApplication::activeModalWidget()) {
+            auto typed = [this](const QString& t) { for (QChar c : t) key(0, QString(c)); };
+            if (cmd == QLatin1String(">")) {  // these words, and Enter
+                typed(arg);
+                key(Qt::Key_Return);
+                return 25;
+            }
+            if (cmd == QLatin1String(">>")) {  // these words
+                typed(arg);
+                return 25;
+            }
+            if (cmd == QLatin1String("lastcells")) {  // the last row: no Tab after it
+                const QStringList v = arg.split(QStringLiteral(" ; "));
+                for (int i = 0; i < v.size(); ++i) {
+                    typed(v[i].trimmed());
+                    if (i + 1 < v.size()) key(Qt::Key_Tab);
+                }
+                return 40;
+            }
+            if (cmd == QLatin1String("cells")) {  // into the cells of a table, with Tab between them and after the last: "cells a ; b ; c"
+                for (const QString& x : arg.split(QStringLiteral(" ; "))) typed(x.trimmed()), key(Qt::Key_Tab);
+                return 40;
+            }
+        }
+        if (cmd == QLatin1String("hit")) {  // any keys: "hit Ctrl+Shift+End"
+            const QKeySequence seq = QKeySequence::fromString(arg);
+            if (!seq.isEmpty()) key(seq[0].key(), {}, seq[0].keyboardModifiers());
+            return 60;
+        }
+        if (cmd == QLatin1String("set")) {  // a box of the window that is open, by its label: "set Columns: = 4"
+            const QString label = arg.section(QStringLiteral(" = "), 0, 0), value = arg.section(QStringLiteral(" = "), 1);
+            QWidget* top = QApplication::activeModalWidget();
+            for (QLabel* l : top ? top->findChildren<QLabel*>() : QList<QLabel*>()) {
+                if (QString(l->text()).remove('&') != label || !l->buddy()) continue;
+                l->buddy()->setFocus();
+                if (auto* s = qobject_cast<QAbstractSpinBox*>(l->buddy())) s->selectAll();
+                if (auto* e = qobject_cast<QLineEdit*>(l->buddy())) e->selectAll();
+                if (auto* c = qobject_cast<QComboBox*>(l->buddy())) {
+                    const int i = c->findText(value);
+                    if (i < 0) say(QStringLiteral("  not in the list: ") + value);
+                    c->setCurrentIndex(i);
+                    return 60;
+                }
+                for (QChar c : value) QApplication::sendEvent(l->buddy(), std::make_unique<QKeyEvent>(QEvent::KeyPress, 0, Qt::NoModifier, QString(c)).get());
+                return 60;
+            }
+            say(QStringLiteral("  no such box: ") + label);
+            return 0;
+        }
         if (cmd == QLatin1String("words") && m_writer) {  // the text, as it is now
             say(QStringLiteral("  [") + m_writer->editor()->toPlainText().replace('\n', QStringLiteral("|")) + ']');
             return 0;
@@ -153,10 +206,11 @@ private:
             m_writer->editor()->setTextCursor(c);
             return 300;
         }
-        if (cmd == QLatin1String("select") && m_writer) {
-            m_writer->editor()->moveCursor(QTextCursor::Start);
-            if (!m_writer->editor()->find(arg)) say(QStringLiteral("  not found: ") + arg);
-            return 300;
+        if (cmd == QLatin1String("select") && m_writer) {  // the first place with these words; with | after them, the last
+            const bool last = arg.endsWith('|');
+            m_writer->editor()->moveCursor(last ? QTextCursor::End : QTextCursor::Start);
+            if (!m_writer->editor()->find(last ? arg.chopped(1) : arg, last ? QTextDocument::FindBackward : QTextDocument::FindFlags())) say(QStringLiteral("  not found: ") + arg);
+            return 200;
         }
         if (cmd == QLatin1String("log")) return 0;
         if (cmd == QLatin1String("resize")) {
@@ -168,7 +222,7 @@ private:
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));

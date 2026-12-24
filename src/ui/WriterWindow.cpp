@@ -24,6 +24,7 @@
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFontComboBox>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
@@ -236,15 +237,14 @@ protected:
             c.beginEditBlock();
             if (e->modifiers() & Qt::ShiftModifier) {  // a new line of the same paragraph
                 c.insertText(QStringLiteral("\\\n"));
-            } else if (line.trimmed().startsWith('|') && c.atBlockEnd()) {  // the next row of a table
+            } else if (line.trimmed().startsWith('|') && c.positionInBlock() > line.indexOf('|')) {  // the next row of a table
+                c.movePosition(QTextCursor::EndOfBlock);
                 const int cells = std::max(1, int(line.count('|')) - 1);
                 if (QString(line).remove('|').trimmed().isEmpty()) {  // an empty row: the table is over
                     c.movePosition(QTextCursor::StartOfBlock, QTextCursor::KeepAnchor);
                     c.insertText(QStringLiteral("\n"));
                 } else {
-                    c.insertText(QStringLiteral("\n|") + QStringLiteral("  |").repeated(cells));
-                    c.movePosition(QTextCursor::StartOfBlock);
-                    c.movePosition(QTextCursor::Right, QTextCursor::MoveAnchor, 2);
+                    newRow(c, cells);
                 }
             } else if (const auto m = markerRe().match(line); m.hasMatch() && c.positionInBlock() >= m.capturedLength()) {
                 if (line.size() == m.capturedLength()) {  // an empty item: the list is over
@@ -275,6 +275,12 @@ protected:
             const bool back = e->key() == Qt::Key_Backtab;
             QTextDocument* d = document();
             int at = c.position();
+            if (const QTextBlock next = c.block().next(); !back && line.indexOf('|', c.positionInBlock()) == line.lastIndexOf('|') && !next.text().trimmed().startsWith('|') && !isRule(line)) {
+                c.movePosition(QTextCursor::EndOfBlock);  // after the last cell: another row
+                newRow(c, std::max(1, int(line.count('|')) - 1));
+                setTextCursor(c);
+                return;
+            }
             if (back) {
                 QTextCursor before = d->find(QStringLiteral("|"), std::max(0, at), QTextDocument::FindBackward);
                 if (!before.isNull()) before = d->find(QStringLiteral("|"), before.selectionStart(), QTextDocument::FindBackward);
@@ -303,6 +309,11 @@ protected:
             return;
         }
         QPlainTextEdit::keyPressEvent(e);
+    }
+    static void newRow(QTextCursor& c, int cells) {  // after the row that the cursor is at the end of
+        c.insertText(QStringLiteral("\n|") + QStringLiteral("  |").repeated(cells));
+        c.movePosition(QTextCursor::StartOfBlock);
+        c.setPosition(c.position() + 2);
     }
     bool canInsertFromMimeData(const QMimeData* m) const override { return m->hasImage() || m->hasUrls() || QPlainTextEdit::canInsertFromMimeData(m); }
     void insertFromMimeData(const QMimeData* m) override {
@@ -885,6 +896,16 @@ void WriterWindow::createBar() {
     add(look, "bold", tr("Bold"), {}, QKeySequence::Bold, [this] { surround(QStringLiteral("**"), QStringLiteral("**")); });
     add(look, "italic", tr("Italic"), {}, QKeySequence::Italic, [this] { surround(QStringLiteral("*"), QStringLiteral("*")); });
     add(look, "underline", tr("Underline"), {}, QKeySequence::Underline, [this] { surround(QStringLiteral("__"), QStringLiteral("__")); });
+    auto* fonts = new QMenu(this);
+    for (const QString& f : QFontDatabase::families(isRtl() ? QFontDatabase::Hebrew : QFontDatabase::Latin)) {
+        if (QFontDatabase::isPrivateFamily(f) || fontRight(QFont(f)) != FontRight::Free) continue;
+        QAction* a = fonts->addAction(f);
+        QFont own(f);
+        own.setPointSizeF(font().pointSizeF() * 1.15);
+        a->setFont(own);
+        connect(a, &QAction::triggered, this, [this, f] { surround(QStringLiteral("{font=\"%1\"}").arg(f), QStringLiteral("{/}")); });
+    }
+    button(look, "cursor-text", tr("Font"), tr("Font of the selected words"), fonts);
     auto* sizes = new QMenu(this);
     for (int s : {8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48}) item(sizes, {}, QString::number(s), [this, s] { surround(QStringLiteral("{size=%1}").arg(s), QStringLiteral("{/}")); });
     button(look, "line-height", tr("Size"), tr("Size of the selected words"), sizes);
@@ -1007,7 +1028,7 @@ static void onLines(QPlainTextEdit* e, const std::function<void(QTextCursor&, co
 void WriterWindow::heading(int level) {
     onLines(m_edit, [&](QTextCursor& q, const QString& t, int) {
         if (const auto m = headingRe().match(t); m.hasMatch()) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(m.capturedLength()));
-        else if (const auto k = markerRe().match(t); k.hasMatch() && level > 0) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(k.capturedLength()));
+        else if (const auto k = markerRe().match(t); k.hasMatch() && level > 0 && !k.captured(2)[0].isLetterOrNumber()) q.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, int(k.capturedLength()));
         q.insertText(level > 0 ? QString(level, '#') + ' ' : QString());
     });
 }
@@ -1424,6 +1445,8 @@ void WriterWindow::pageSettings() {
     auto* leading = num(f2, tr("&Line spacing:"), 0.9, 4, 0.05, p.value(QStringLiteral("leading"), QStringLiteral("1.45")).toDouble());
     auto* space = num(f2, tr("Space between &paragraphs:"), 0, 60, 1, p.value(QStringLiteral("space"), QStringLiteral("6")).toDouble(), tr(" pt"));
     auto* indent = num(f2, tr("&Indent of the first line:"), 0, 50, 1, p.value(QStringLiteral("indent"), QStringLiteral("0")).remove(QStringLiteral("mm")).toDouble(), mm);
+    auto* noteFamily = font(f2, tr("Font of the foo&tnotes:"), QStringLiteral("note-font"), family->currentFont().family());
+    auto* noteSize = num(f2, tr("Si&ze of the footnotes:"), 5, 40, 0.5, p.value(QStringLiteral("note-size"), QString::number(size->value() * 0.82)).toDouble());
     auto* justify = check(f2, tr("Both edges of the text are straight (&justified)"), isYes("justify", true));
 
     auto* f3 = page(tr("Headings"));
@@ -1474,7 +1497,8 @@ void WriterWindow::pageSettings() {
     connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
     d.resize(std::max(d.sizeHint().width(), tabs->tabBar()->sizeHint().width() + 60), d.sizeHint().height());
-    const double headWas = headSize->value();
+    const double headWas = headSize->value(), noteWas = noteSize->value();
+    const QString noteFontWas = noteFamily->currentFont().family();
     const QString headFontWas = headFamily->currentFont().family();
     if (d.exec() != QDialog::Accepted) return;
 
@@ -1489,6 +1513,8 @@ void WriterWindow::pageSettings() {
     p.set(QStringLiteral("leading"), n(leading->value()));
     p.set(QStringLiteral("space"), n(std::max(0.1, space->value())));
     p.set(QStringLiteral("indent"), indent->value() > 0 ? n(indent->value()) : QString());
+    if (noteFamily->currentFont().family() != noteFontWas) p.set(QStringLiteral("note-font"), noteFamily->currentFont().family());
+    if (std::abs(noteSize->value() - noteWas) > 0.01) p.set(QStringLiteral("note-size"), n(noteSize->value()));
     p.set(QStringLiteral("justify"), yn(justify->isChecked()));
     if (headFamily->currentFont().family() != headFontWas) p.set(QStringLiteral("heading-font"), headFamily->currentFont().family());
     if (std::abs(headSize->value() - headWas) > 0.01) p.set(QStringLiteral("heading1-size"), n(headSize->value()));

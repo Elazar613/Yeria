@@ -8017,6 +8017,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Подчёркивание</translation>
     </message>
     <message>
+        <source>Font</source>
+        <translation>Шрифт</translation>
+    </message>
+    <message>
+        <source>Font of the selected words</source>
+        <translation>Шрифт выделенных слов</translation>
+    </message>
+    <message>
         <source>Size</source>
         <translation>Размер</translation>
     </message>
@@ -8439,6 +8447,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>&amp;Indent of the first line:</source>
         <translation>Отступ &amp;первой строки:</translation>
+    </message>
+    <message>
+        <source>Font of the foo&amp;tnotes:</source>
+        <translation>Шрифт сносок:</translation>
+    </message>
+    <message>
+        <source>Si&amp;ze of the footnotes:</source>
+        <translation>Размер сносок:</translation>
     </message>
     <message>
         <source>Both edges of the text are straight (&amp;justified)</source>

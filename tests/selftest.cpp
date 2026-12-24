@@ -2040,6 +2040,7 @@ numbers: א
             const QString text = d->readableText(0);
             for (const QString& w : {QStringLiteral("המתח הוא"), QStringLiteral("5$ או 10$"), QStringLiteral("C:\\Users\\x"), QStringLiteral("________"), QStringLiteral("{הערה}"), QStringLiteral("2*3*4"), QStringLiteral("סעיף שני"), QStringLiteral("הערה בתחתית העמוד")})
                 check(text.contains(w), QStringLiteral("written: %1").arg(w));
+            check(d->search(QStringLiteral("5 V"), false, false).size() == 1, "a quantity in a Hebrew line is found as it is written");
             check(d->outline().size() == 1 && d->outline().first().children.size() == 1, "its headings are bookmarks");
             int kinds = 0;
             for (const auto& a : d->annotations(0)) kinds += a.subtype == FPDF_ANNOT_WIDGET;

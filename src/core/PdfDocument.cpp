@@ -738,6 +738,10 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
         wanted.remove(' ');
         if (wanted.isEmpty()) parts.clear();
     }
+    // "4.7 kΩ" that stands in a Hebrew line is read from its right side: "kΩ 4.7"
+    QString turned;
+    static const QRegularExpression quantity(QStringLiteral("^\\s*([\\d.,]*\\d)\\s+([A-Za-z\u00B5\u03BC\u2126\u03A9\u00B0/]{1,8})\\s*$"));
+    if (const auto m = quantity.match(query); m.hasMatch()) turned = alike(m.captured(2) + m.captured(1), matchCase).remove(' ');
     int first = onlyPage >= 0 ? onlyPage : 0;
     int last = onlyPage >= 0 ? onlyPage : pageCount() - 1;
     for (int p = first; p <= last; ++p) {
@@ -774,23 +778,25 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
                     line += t;
                     for (int k = 0; k < t.size(); ++k) wordAt << w;
                 }
-                for (qsizetype at = line.indexOf(wanted); at >= 0; at = line.indexOf(wanted, at + 1)) {
-                    const qsizetype end = at + wanted.size() - 1;
-                    const int from = wordAt[int(at)], to = wordAt[int(end)];
-                    const bool startsWord = at == 0 || wordAt[int(at) - 1] != from || !line[at - 1].isLetterOrNumber() || !wanted[0].isLetterOrNumber();
-                    const bool endsWord = end + 1 == line.size() || wordAt[int(end) + 1] != to || !line[end + 1].isLetterOrNumber() || !wanted.back().isLetterOrNumber();
-                    if ((wholeWord || from != to) && !(startsWord && endsWord)) continue;
-                    if ((from != to) && !query.contains(' ') && std::all_of(query.cbegin(), query.cend(), [&](QChar c) { return c.isLetter() && !isSign(c); })) continue;
-                    SearchHit h;
-                    h.page = p;
-                    h.charIndex = -1;
-                    h.line = l.text;
-                    for (int w = from; w <= to; ++w) h.rects << l.words[w].rect;
-                    const QRectF box = h.rects.first();
-                    const bool known = std::any_of(hits.cbegin(), hits.cend(), [&](const SearchHit& o) {
-                        return o.page == p && std::any_of(o.rects.cbegin(), o.rects.cend(), [&](const QRectF& x) { return x.adjusted(0.5, 0.5, -0.5, -0.5).intersects(box); });
-                    });
-                    if (!known) hits.push_back(std::move(h));
+                for (const QString& way : l.rtl && !turned.isEmpty() ? QStringList{wanted, turned} : QStringList{wanted}) {
+                    for (qsizetype at = line.indexOf(way); at >= 0; at = line.indexOf(way, at + 1)) {
+                        const qsizetype end = at + way.size() - 1;
+                        const int from = wordAt[int(at)], to = wordAt[int(end)];
+                        const bool startsWord = at == 0 || wordAt[int(at) - 1] != from || !line[at - 1].isLetterOrNumber() || !way[0].isLetterOrNumber();
+                        const bool endsWord = end + 1 == line.size() || wordAt[int(end) + 1] != to || !line[end + 1].isLetterOrNumber() || !way.back().isLetterOrNumber();
+                        if ((wholeWord || from != to) && !(startsWord && endsWord)) continue;
+                        if ((from != to) && !query.contains(' ') && std::all_of(query.cbegin(), query.cend(), [&](QChar c) { return c.isLetter() && !isSign(c); })) continue;
+                        SearchHit h;
+                        h.page = p;
+                        h.charIndex = -1;
+                        h.line = l.text;
+                        for (int w = from; w <= to; ++w) h.rects << l.words[w].rect;
+                        const QRectF box = h.rects.first();
+                        const bool known = std::any_of(hits.cbegin(), hits.cend(), [&](const SearchHit& o) {
+                            return o.page == p && std::any_of(o.rects.cbegin(), o.rects.cend(), [&](const QRectF& x) { return x.adjusted(0.5, 0.5, -0.5, -0.5).intersects(box); });
+                        });
+                        if (!known) hits.push_back(std::move(h));
+                    }
                 }
             }
         }

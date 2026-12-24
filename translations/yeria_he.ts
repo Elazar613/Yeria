@@ -7975,6 +7975,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>קו תחתון</translation>
     </message>
     <message>
+        <source>Font</source>
+        <translation>גופן</translation>
+    </message>
+    <message>
+        <source>Font of the selected words</source>
+        <translation>גופן המילים המסומנות</translation>
+    </message>
+    <message>
         <source>Size</source>
         <translation>גודל</translation>
     </message>
@@ -8397,6 +8405,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>&amp;Indent of the first line:</source>
         <translation>&amp;הזחה של השורה הראשונה:</translation>
+    </message>
+    <message>
+        <source>Font of the foo&amp;tnotes:</source>
+        <translation>גופן הערות השוליים:</translation>
+    </message>
+    <message>
+        <source>Si&amp;ze of the footnotes:</source>
+        <translation>גודל הערות השוליים:</translation>
     </message>
     <message>
         <source>Both edges of the text are straight (&amp;justified)</source>
