@@ -32,6 +32,8 @@ set_target_properties(qpdf PROPERTIES
 
 if(MSVC)
     add_compile_options(/utf-8 /permissive- /Zc:__cplusplus /W3 /EHsc)
+    add_compile_options(/guard:cf)  # Control Flow Guard (ASLR, DEP and /GS are on by default)
+    add_link_options(/guard:cf)
     add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 endif()
 

@@ -14,13 +14,16 @@
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFWriter.hh>
 
+#include <QHash>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <set>
 
 namespace yeria::qpdftools {
 
@@ -535,8 +538,44 @@ QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password
 
 static bool isJavaScriptAction(QPDFObjectHandle a) {
     return a.isDictionary() && a.getKey("/S").isName() &&
-           (a.getKey("/S").getName() == "/JavaScript" || a.getKey("/S").getName() == "/Launch" ||
-            a.getKey("/S").getName() == "/ImportData" || a.getKey("/S").getName() == "/SubmitForm");
+           std::set<std::string>{"/JavaScript", "/Launch", "/ImportData", "/SubmitForm", "/Rendition", "/Movie", "/Sound",
+                                 "/RichMediaExecute", "/GoTo3DView", "/ResetForm", "/Hide"}
+               .count(a.getKey("/S").getName()) > 0;
+}
+
+// Calls `fn` for every dictionary (streams' too) and array of the file, also those written inside others.
+static void eachContainer(QPDF& pdf, const std::function<void(QPDFObjectHandle)>& fn) {
+    const std::function<void(QPDFObjectHandle, int)> walk = [&](QPDFObjectHandle o, int depth) {
+        if (depth > 60) return;
+        if (o.isStream()) return walk(o.getDict(), depth);
+        if (o.isDictionary()) {
+            fn(o);
+            for (const auto& [k, v] : o.getDictAsMap())
+                if (!v.isIndirect() && (v.isDictionary() || v.isArray())) walk(v, depth + 1);
+        } else if (o.isArray()) {
+            fn(o);
+            for (int i = 0; i < o.getArrayNItems(); ++i) {
+                QPDFObjectHandle v = o.getArrayItem(i);
+                if (!v.isIndirect() && (v.isDictionary() || v.isArray())) walk(v, depth + 1);
+            }
+        }
+    };
+    for (QPDFObjectHandle obj : pdf.getAllObjects()) walk(obj, 0);
+}
+
+// An action, or a list of them, without those that run something.
+static void dropActions(QPDFObjectHandle owner, const std::string& key, int* removed) {
+    QPDFObjectHandle a = owner.getKey(key);
+    if (isJavaScriptAction(a)) {
+        owner.removeKey(key);
+        ++*removed;
+    } else if (a.isArray()) {
+        for (int i = a.getArrayNItems() - 1; i >= 0; --i)
+            if (isJavaScriptAction(a.getArrayItem(i))) {
+                a.eraseItem(i);
+                ++*removed;
+            }
+    }
 }
 
 Result sanitize(const QByteArray& in, const QByteArray& password, const SanitizeOptions& o, int* removedCount) {
@@ -559,21 +598,14 @@ Result sanitize(const QByteArray& in, const QByteArray& password, const Sanitize
                 acro.removeKey("/XFA");
                 ++removed;
             }
-            for (QPDFObjectHandle obj : pdf->getAllObjects()) {
-                if (!obj.isDictionary()) continue;
+            eachContainer(*pdf, [&](QPDFObjectHandle obj) {
+                if (!obj.isDictionary()) return;
                 if (obj.hasKey("/AA")) {
                     obj.removeKey("/AA");
                     ++removed;
                 }
-                if (obj.hasKey("/A") && isJavaScriptAction(obj.getKey("/A"))) {
-                    obj.removeKey("/A");
-                    ++removed;
-                }
-                if (obj.hasKey("/Next") && isJavaScriptAction(obj.getKey("/Next"))) {
-                    obj.removeKey("/Next");
-                    ++removed;
-                }
-            }
+                for (const char* k : {"/A", "/PA", "/Next"}) dropActions(obj, k, &removed);
+            });
         }
         if (o.removeEmbeddedFiles && names.isDictionary() && names.hasKey("/EmbeddedFiles")) {
             names.removeKey("/EmbeddedFiles");
@@ -588,13 +620,15 @@ Result sanitize(const QByteArray& in, const QByteArray& password, const Sanitize
                 pdf->getTrailer().removeKey("/Info");
                 ++removed;
             }
-            for (QPDFObjectHandle obj : pdf->getAllObjects()) {
-                if (obj.isDictionary() && obj.hasKey("/PieceInfo")) {
-                    obj.removeKey("/PieceInfo");
-                    ++removed;
-                }
-                if (obj.isStream() && obj.getDict().hasKey("/Metadata")) obj.getDict().removeKey("/Metadata");
-            }
+            eachContainer(*pdf, [&](QPDFObjectHandle obj) {
+                if (!obj.isDictionary()) return;
+                for (const char* k : {"/PieceInfo", "/Thumb"})  // private data of other programs; small pictures of the pages
+                    if (obj.hasKey(k)) {
+                        obj.removeKey(k);
+                        ++removed;
+                    }
+                if (obj.hasKey("/Metadata")) obj.removeKey("/Metadata");
+            });
         }
         if (o.removeForms && root.hasKey("/AcroForm")) {
             root.removeKey("/AcroForm");
@@ -627,6 +661,200 @@ Result sanitize(const QByteArray& in, const QByteArray& password, const Sanitize
     });
     if (removedCount) *removedCount = removed;
     return res;
+}
+
+// ===================================================== copies of redacted words
+namespace {
+
+// Finds words in a text whatever the spaces, signs and capital letters between them.
+struct Needles {
+    QStringList list;
+    static bool counts(QChar c) { return c.isLetterOrNumber(); }
+    static QString bare(const QString& s) {
+        QString o;
+        for (QChar c : s)
+            if (counts(c)) o += c.toCaseFolded();
+        return o;
+    }
+    void add(const QString& s) {
+        const QString b = bare(s);
+        if (b.size() >= 3 && !list.contains(b)) list << b;
+    }
+    bool in(const QString& s) const {
+        const QString b = bare(s);
+        for (const QString& n : list)
+            if (b.contains(n)) return true;
+        return false;
+    }
+    QString without(const QString& s) const {
+        QString b;
+        QVector<int> at;
+        for (int i = 0; i < s.size(); ++i)
+            if (counts(s[i])) {
+                b += s[i].toCaseFolded();
+                at << i;
+            }
+        QVector<bool> cut(s.size(), false);
+        for (const QString& n : list)
+            for (qsizetype i = b.indexOf(n); i >= 0; i = b.indexOf(n, i + 1))
+                for (int k = at[int(i)]; k <= at[int(i + n.size() - 1)]; ++k) cut[k] = true;
+        QString out;
+        for (int i = 0; i < s.size(); ++i) {
+            if (!cut[i]) out += s[i];
+            else if (i == 0 || !cut[i - 1]) out += QStringLiteral("\u2588\u2588\u2588");
+        }
+        return out;
+    }
+};
+
+bool isAnnotation(QPDFObjectHandle o) {
+    static const std::set<std::string> kinds{"/Text", "/Link", "/FreeText", "/Line", "/Square", "/Circle", "/Polygon", "/PolyLine", "/Highlight",
+                                             "/Underline", "/Squiggly", "/StrikeOut", "/Stamp", "/Caret", "/Ink", "/Popup", "/FileAttachment",
+                                             "/Sound", "/Movie", "/Widget", "/Screen", "/PrinterMark", "/TrapNet", "/Watermark", "/3D", "/Redact"};
+    return o.isDictionary() && o.hasKey("/Rect") && o.getKey("/Subtype").isName() && kinds.count(o.getKey("/Subtype").getName()) > 0;
+}
+
+std::string fieldType(QPDFObjectHandle f) {
+    for (int i = 0; i < 40 && f.isDictionary(); ++i, f = f.getKey("/Parent"))
+        if (f.getKey("/FT").isName()) return f.getKey("/FT").getName();
+    return {};
+}
+
+}  // namespace
+
+Result scrubRemoved(const QByteArray& in, const QByteArray& password, const QMap<int, QStringList>& removed, const QSet<int>& flattened) {
+    return guarded([&](Result& r) {
+        auto pdf = openPdf(in, password);
+        QPDFObjectHandle root = pdf->getRoot();
+        const auto pages = QPDFPageDocumentHelper(*pdf).getAllPages();
+
+        // anywhere: whole lines, long numbers (an ID, a phone), two words together (a name); on the
+        // page itself: every word that was removed
+        Needles anywhere;
+        std::map<QPDFObjGen, Needles> onPage;
+        std::set<QPDFObjGen> flat;
+        static const QRegularExpression space(QStringLiteral("\\s+")), number(QStringLiteral("\\d[\\d\\-./ ]{3,}\\d"));
+        for (auto it = removed.cbegin(); it != removed.cend(); ++it) {
+            if (it.key() < 0 || it.key() >= int(pages.size())) continue;
+            const QPDFObjGen page = pages[size_t(it.key())].getObjectHandle().getObjGen();
+            if (flattened.contains(it.key())) flat.insert(page);
+            for (const QString& text : it.value())
+                for (const QString& line : text.split('\n', Qt::SkipEmptyParts)) {
+                    anywhere.add(line);
+                    for (auto m = number.globalMatch(line); m.hasNext();) anywhere.add(m.next().captured());
+                    const QStringList words = line.split(space, Qt::SkipEmptyParts);
+                    for (int i = 0; i < words.size(); ++i) {
+                        onPage[page].add(words[i]);
+                        if (i + 1 < words.size() && Needles::bare(words[i]).size() >= 2 && Needles::bare(words[i + 1]).size() >= 2)
+                            anywhere.add(words[i] + words[i + 1]);
+                    }
+                }
+        }
+
+        // ---- comments and fields taken off a page still hang on other parts of the file
+        std::set<QPDFObjGen> shown, gone;
+        for (const auto& p : pages) {
+            QPDFObjectHandle annots = p.getObjectHandle().getKey("/Annots");
+            for (int i = 0; annots.isArray() && i < annots.getArrayNItems(); ++i) shown.insert(annots.getArrayItem(i).getObjGen());
+        }
+        for (QPDFObjectHandle o : pdf->getAllObjects())
+            if (isAnnotation(o) && !shown.count(o.getObjGen()) && fieldType(o) != "/Sig") gone.insert(o.getObjGen());
+        // the answers to a removed comment, and its window
+        for (bool more = true; more;) {
+            more = false;
+            for (const auto& p : pages) {
+                QPDFObjectHandle annots = p.getObjectHandle().getKey("/Annots");
+                if (!annots.isArray()) continue;
+                for (int i = annots.getArrayNItems() - 1; i >= 0; --i) {
+                    QPDFObjectHandle a = annots.getArrayItem(i);
+                    if (!a.isDictionary()) continue;
+                    const bool popup = a.getKey("/Subtype").isName() && a.getKey("/Subtype").getName() == "/Popup";
+                    if (gone.count(a.getKey("/IRT").getObjGen()) || (popup && gone.count(a.getKey("/Parent").getObjGen()))) {
+                        if (a.isIndirect()) gone.insert(a.getObjGen());
+                        annots.eraseItem(i);
+                        more = true;
+                    }
+                }
+            }
+        }
+        gone.erase(QPDFObjGen());
+        auto isGone = [&](QPDFObjectHandle v) {
+            return (v.isIndirect() && gone.count(v.getObjGen())) ||
+                   (v.isDictionary() && v.getKey("/Type").isName() && v.getKey("/Type").getName() == "/OBJR" && v.getKey("/Obj").isIndirect() &&
+                    gone.count(v.getKey("/Obj").getObjGen()));
+        };
+        eachContainer(*pdf, [&](QPDFObjectHandle o) {
+            if (o.isArray()) {
+                for (int i = o.getArrayNItems() - 1; i >= 0; --i)
+                    if (isGone(o.getArrayItem(i))) o.eraseItem(i);
+            } else {
+                for (const auto& [k, v] : o.getDictAsMap())
+                    if (isGone(v)) o.removeKey(k);
+            }
+        });
+        // a field that is on no page any more takes its value with it
+        const std::function<bool(QPDFObjectHandle, int)> empty = [&](QPDFObjectHandle f, int depth) {
+            if (!f.isDictionary() || depth > 40 || !f.getKey("/Kids").isArray()) return false;
+            QPDFObjectHandle kids = f.getKey("/Kids");
+            for (int i = kids.getArrayNItems() - 1; i >= 0; --i)
+                if (empty(kids.getArrayItem(i), depth + 1)) kids.eraseItem(i);
+            return kids.getArrayNItems() == 0 && fieldType(f) != "/Sig";
+        };
+        if (QPDFObjectHandle fields = root.getKey("/AcroForm").isDictionary() ? root.getKey("/AcroForm").getKey("/Fields") : QPDFObjectHandle::newNull(); fields.isArray())
+            for (int i = fields.getArrayNItems() - 1; i >= 0; --i)
+                if (empty(fields.getArrayItem(i), 0)) fields.eraseItem(i);
+
+        // ---- the words themselves, where they are not seen
+        QPDFObjectHandle info = pdf->getTrailer().getKey("/Info");
+        if (info.isDictionary())
+            for (const auto& [k, v] : info.getDictAsMap())
+                if (v.isString() && anywhere.in(QString::fromStdString(v.getUTF8Value())))
+                    info.replaceKey(k, QPDFObjectHandle::newUnicodeString(utf8(anywhere.without(QString::fromStdString(v.getUTF8Value())))));
+        static const std::set<std::string> texts{"/Title", "/ActualText", "/Alt", "/E", "/Contents", "/RC", "/DV", "/TU", "/Desc", "/Subj", "/T", "/URI"};
+        eachContainer(*pdf, [&](QPDFObjectHandle o) {
+            if (!o.isDictionary()) return;
+            o.removeKey("/PieceInfo");
+            o.removeKey("/Thumb");
+            if (QPDFObjectHandle md = o.getKey("/Metadata"); md.isStream()) {
+                auto data = md.getStreamData(qpdf_dl_generalized);
+                const QString xmp = QString::fromUtf8(reinterpret_cast<const char*>(data->getBuffer()), qsizetype(data->getSize()));
+                if (anywhere.in(xmp)) o.removeKey("/Metadata");
+            }
+            // tags of a page that was changed: any of the removed words
+            QPDFObjectHandle pg = o.getKey("/Pg");
+            for (int i = 0; !pg.isIndirect() && i < 40; ++i) {  // (taken from the tag above when it has none)
+                QPDFObjectHandle up = o;
+                for (int k = 0; k <= i && up.isDictionary(); ++k) up = up.getKey("/P");
+                if (!up.isDictionary()) break;
+                pg = up.getKey("/Pg");
+            }
+            const bool tag = o.hasKey("/S") && o.hasKey("/P");
+            if (tag && pg.isIndirect()) {
+                auto words = onPage.find(pg.getObjGen());
+                for (const char* k : {"/ActualText", "/Alt", "/E", "/T"})
+                    if (o.getKey(k).isString() && (flat.count(pg.getObjGen()) ||
+                                                   (words != onPage.end() && words->second.in(QString::fromStdString(o.getKey(k).getUTF8Value())))))
+                        o.removeKey(k);
+            }
+            if (o.hasKey("/ByteRange")) return;  // (a signature)
+            const bool seen = o.getKey("/Subtype").isName() && o.getKey("/Subtype").getName() == "/FreeText";
+            const bool field = o.hasKey("/FT") || o.hasKey("/Kids") || (o.getKey("/Subtype").isName() && o.getKey("/Subtype").getName() == "/Widget");
+            for (const std::string& k : texts) {
+                if ((seen && (k == "/Contents" || k == "/RC")) || (field && k == "/T")) continue;  // written on the page; a field's name
+                QPDFObjectHandle v = o.getKey(k);
+                if (!v.isString()) continue;
+                const QString old = QString::fromStdString(v.getUTF8Value());
+                if (!anywhere.in(old)) continue;
+                if (k == "/URI" || k == "/RC") o.removeKey(k);
+                else o.replaceKey(k, QPDFObjectHandle::newUnicodeString(utf8(anywhere.without(old))));
+            }
+        });
+        QPDFWriter w(*pdf);
+        w.setOutputMemory();
+        w.setCompressStreams(true);
+        r.data = writeOut(w);
+        collectWarnings(*pdf, r);
+    });
 }
 
 Result repair(const QByteArray& in, const QByteArray& password) {

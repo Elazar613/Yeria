@@ -15,7 +15,7 @@ namespace yeria {
 MailResult sendFilesByMail(const QStringList& files, const QString& subject, const QString& body, QString* error) {
 #ifdef _WIN32
     // Simple MAPI: every desktop e-mail program (Outlook, Thunderbird, Windows Mail ...) answers it
-    HMODULE mapi = LoadLibraryW(L"mapi32.dll");
+    HMODULE mapi = LoadLibraryExW(L"mapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);  // (Windows' own, not one put beside Yeria)
     if (!mapi) return MailResult::NoMailProgram;
     using SendW = ULONG(WINAPI*)(LHANDLE, ULONG_PTR, lpMapiMessageW, FLAGS, ULONG);
     auto send = reinterpret_cast<SendW>(GetProcAddress(mapi, "MAPISendMailW"));

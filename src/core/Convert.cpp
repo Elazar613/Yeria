@@ -1200,7 +1200,8 @@ bool officeToPdf(const QString& in, const QString& outPdf, QString* error, int t
     if (msOffice(app)) {
         // Office automation through PowerShell. The paths travel in environment variables,
         // never inside the script text. The application is closed only if this conversion
-        // started it (a document the user has open is never touched).
+        // started it (a document the user has open is never touched). AutomationSecurity 3: macros in
+        // the file never run (a file opened by a program would otherwise be trusted).
         static const char* script = R"PS(
 $ErrorActionPreference = 'Stop'
 $in = $env:YERIA_IN; $out = $env:YERIA_OUT; $kind = $env:YERIA_KIND
@@ -1208,25 +1209,28 @@ switch ($kind) {
   'word' {
     $app = New-Object -ComObject Word.Application
     $app.Visible = $false; $app.DisplayAlerts = 0
+    $was = $app.AutomationSecurity; $app.AutomationSecurity = 3
     try {
       $d = $app.Documents.Open($in, $false, $true, $false, 'yeria-no-password')
       $d.ExportAsFixedFormat($out, 17)
-    } finally { if ($d) { try { $d.Close(0) } catch {} }; if ($app.Documents.Count -eq 0) { $app.Quit() } }
+    } finally { if ($d) { try { $d.Close(0) } catch {} }; $app.AutomationSecurity = $was; if ($app.Documents.Count -eq 0) { $app.Quit() } }
   }
   'excel' {
     $app = New-Object -ComObject Excel.Application
     $app.Visible = $false; $app.DisplayAlerts = $false
+    $was = $app.AutomationSecurity; $app.AutomationSecurity = 3
     try {
       $wb = $app.Workbooks.Open($in, 0, $true, [Type]::Missing, 'yeria-no-password')
       $wb.ExportAsFixedFormat(0, $out)
-    } finally { if ($wb) { try { $wb.Close($false) } catch {} }; if ($app.Workbooks.Count -eq 0) { $app.Quit() } }
+    } finally { if ($wb) { try { $wb.Close($false) } catch {} }; $app.AutomationSecurity = $was; if ($app.Workbooks.Count -eq 0) { $app.Quit() } }
   }
   'powerpoint' {
     $app = New-Object -ComObject PowerPoint.Application
+    $was = $app.AutomationSecurity; $app.AutomationSecurity = 3
     try {
       $p = $app.Presentations.Open($in, -1, 0, 0)
       $p.SaveAs($out, 32)
-    } finally { if ($p) { try { $p.Close() } catch {} }; if ($app.Presentations.Count -eq 0) { $app.Quit() } }
+    } finally { if ($p) { try { $p.Close() } catch {} }; $app.AutomationSecurity = $was; if ($app.Presentations.Count -eq 0) { $app.Quit() } }
   }
 }
 )PS";

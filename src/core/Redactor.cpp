@@ -8,10 +8,12 @@
 #include <QCoreApplication>
 #include <QImageWriter>
 #include <QPainter>
+#include <QSet>
 #include <QTransform>
 
 #include <fpdf_annot.h>
 #include <fpdf_edit.h>
+#include <fpdf_text.h>
 
 #include <cstring>
 
@@ -167,12 +169,42 @@ bool formUnderMarks(FPDF_PAGE page, const QVector<QRectF>& marks) {
     return false;
 }
 
+// The words under the marks, before they are removed: their copies elsewhere are looked for.
+QStringList textUnder(FPDF_PAGE page, const QVector<QRectF>& marks) {
+    QStringList out;
+    FPDF_TEXTPAGE tp = FPDFText_LoadPage(page);
+    if (!tp) return out;
+    for (const QRectF& m : marks) {
+        const int n = FPDFText_GetBoundedText(tp, m.left(), m.bottom(), m.right(), m.top(), nullptr, 0);
+        if (n <= 0) continue;
+        QVector<unsigned short> buf(n + 1, 0);
+        FPDFText_GetBoundedText(tp, m.left(), m.bottom(), m.right(), m.top(), buf.data(), n);
+        out << QString::fromUtf16(reinterpret_cast<const char16_t*>(buf.constData())).replace('\r', '\n');
+    }
+    FPDFText_ClosePage(tp);
+    return out;
+}
+
+// What is left on the page may carry a spelled-out copy of its text ("ActualText") that also has the
+// words that were removed beside it.
+void dropSpelledText(FPDF_PAGE page) {
+    for (int i = FPDFPage_CountObjects(page) - 1; i >= 0; --i) {
+        FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
+        for (int k = FPDFPageObj_CountMarks(o) - 1; k >= 0; --k) {
+            FPDF_PAGEOBJECTMARK m = FPDFPageObj_GetMark(o, (unsigned long)k);
+            for (const char* key : {"ActualText", "Alt", "E"}) FPDFPageObjMark_RemoveParam(o, m, key);
+        }
+    }
+}
+
 }  // namespace
 
 bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, RedactMode mode, const QColor& fill,
                      RedactionResult* result) {
     if (marks.isEmpty()) return false;
     RedactionResult res;
+    QMap<int, QStringList> removed;
+    QSet<int> flattened;
     doc.checkpoint(QCoreApplication::translate("Redactor", "Apply redactions"));
     {
         YERIA_PDFIUM_LOCK;
@@ -185,7 +217,10 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
             QVector<QRectF> pdfMarks;
             for (const QRectF& v : it.value()) pdfMarks << g.toPdf(v);
 
+            removed.insert(pg, textUnder(page, pdfMarks));
+
             if (mode == RedactMode::Rasterize || formUnderMarks(page, pdfMarks)) {
+                flattened << pg;
                 const double scale = 200.0 / 72.0;
                 QImage img = core->render(pg, scale, true, true);
                 {
@@ -234,6 +269,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
                 ++res.rasterizedPages;
             } else {
                 processObjects(page, nullptr, QTransform(), pdfMarks, fill, res);
+                dropSpelledText(page);
                 // annotations under the marks
                 for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0; --i) {
                     FPDF_ANNOTATION a = FPDFPage_GetAnnot(page, i);
@@ -257,12 +293,13 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
     }
     // PDFium may keep now-unreferenced objects (e.g. the old content stream) in
     // its output. Rewrite through qpdf, which only writes reachable objects, so
-    // the redacted content is really gone from the file.
-    qpdftools::Result clean = qpdftools::repair(doc.saveToBytes(), doc.password());
+    // the redacted content is really gone from the file. The same words elsewhere in the
+    // file (bookmarks, tags, comments, form values ...) go too.
+    qpdftools::Result clean = qpdftools::scrubRemoved(doc.saveToBytes(), doc.password(), removed, flattened);
     if (clean.ok()) doc.reloadFromBytes(clean.data);
     for (auto it = marks.cbegin(); it != marks.cend(); ++it) doc.notifyPageChanged(it.key());
     if (result) *result = res;
-    return true;
+    return clean.ok();
 }
 
 }  // namespace yeria

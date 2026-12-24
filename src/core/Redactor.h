@@ -23,7 +23,8 @@ struct RedactionResult {
     int rasterizedPages = 0;
 };
 
-// marks: page -> rectangles in view coordinates
+// marks: page -> rectangles in view coordinates. False: nothing to do, or the file could not be written
+// anew, so copies of what was removed may still be inside it.
 bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, RedactMode mode,
                      const QColor& fill, RedactionResult* result = nullptr);
 

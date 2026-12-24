@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QMap>
 #include <QRectF>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -55,6 +56,12 @@ Result optimize(const QByteArray& in, const QByteArray& password, const Optimize
 Result setInfo(const QByteArray& in, const QByteArray& password, const QMap<QString, QString>& info, bool removeXmp);
 Result sanitize(const QByteArray& in, const QByteArray& password, const SanitizeOptions& opt, int* removedCount = nullptr);
 Result repair(const QByteArray& in, const QByteArray& password);
+
+// After content was removed from pages: removes its copies elsewhere in the file (bookmarks, tags, document
+// details, comments that were under the marks, form values, small page pictures, private data of other
+// programs), and writes only what is still used. `removed`: page -> the words that were there;
+// `flattened`: pages that became pictures.
+Result scrubRemoved(const QByteArray& in, const QByteArray& password, const QMap<int, QStringList>& removed, const QSet<int>& flattened);
 
 // ---- form building (AcroForm fields)
 enum class FieldKind { Text, CheckBox, Radio, ComboBox, ListBox };

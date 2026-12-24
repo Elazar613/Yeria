@@ -33,6 +33,7 @@
 
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
 
 namespace yeria {
 
@@ -79,11 +80,38 @@ QStringList strList(const QJsonObject& a, const char* k) {
 
 }  // namespace
 
+// Where a path really leads: links and junctions anywhere on the way are followed. The end of the path
+// may not exist yet (a file to be written).
+static QString realPath(const QString& abs) {
+    QString dir = abs, rest;
+    for (;;) {
+        HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(dir).utf16()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            std::wstring buf(33000, L'\0');
+            const DWORD n = GetFinalPathNameByHandleW(h, buf.data(), DWORD(buf.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+            CloseHandle(h);
+            if (n == 0 || n >= buf.size()) return {};
+            QString p = QString::fromWCharArray(buf.data(), int(n));
+            if (p.startsWith(QLatin1String("\\\\?\\UNC\\"))) p = QStringLiteral("\\\\") + p.mid(8);
+            else if (p.startsWith(QLatin1String("\\\\?\\"))) p = p.mid(4);
+            return QDir::cleanPath(QDir::fromNativeSeparators(p) + rest);
+        }
+        // only a part that is not there yet may be left out; one that cannot be looked at may not
+        const DWORD e = GetLastError();
+        const qsizetype cut = dir.lastIndexOf('/');
+        if ((e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) || cut <= 0) return {};
+        rest = dir.mid(cut) + rest;
+        dir = dir.left(cut);
+        if (dir.endsWith(':')) dir += '/';
+    }
+}
+
 McpServer::McpServer() = default;
 
 void McpServer::setAllowedRoots(const QStringList& roots) {
     m_roots.clear();
-    for (const QString& r : roots) m_roots << QDir::cleanPath(QFileInfo(r).absoluteFilePath());
+    for (const QString& r : roots) m_roots << realPath(QDir::cleanPath(QFileInfo(r).absoluteFilePath()));
 }
 
 QString McpServer::checkPath(const QString& path, bool forWrite, bool* ok, QString* error) const {
@@ -92,10 +120,15 @@ QString McpServer::checkPath(const QString& path, bool forWrite, bool* ok, QStri
         *error = QStringLiteral("missing path");
         return {};
     }
-    QFileInfo fi(path);
-    QString abs = QDir::cleanPath(fi.isSymLink() ? fi.symLinkTarget() : fi.absoluteFilePath());
-    if (abs.startsWith(QLatin1String("//")) || abs.startsWith(QLatin1String("\\\\"))) {
+    // (before anything touches it: asking about a network path already contacts that computer)
+    QString abs = QDir::cleanPath(QFileInfo(QDir::fromNativeSeparators(path)).absoluteFilePath());
+    if (abs.startsWith(QLatin1String("//")) || QDir::fromNativeSeparators(path).startsWith(QLatin1String("//"))) {
         *error = QStringLiteral("network paths are not allowed");
+        return {};
+    }
+    abs = realPath(abs);
+    if (abs.isEmpty()) {
+        *error = QStringLiteral("cannot look at this path: %1").arg(path);
         return {};
     }
     if (!m_roots.isEmpty()) {
@@ -835,7 +868,8 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
             }
             if (marks.isEmpty()) return textResult(QStringLiteral("No occurrences found; nothing changed."));
             RedactionResult rr;
-            applyRedactions(*d, marks, a.value("rasterize").toBool() ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &rr);
+            if (!applyRedactions(*d, marks, a.value("rasterize").toBool() ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &rr))
+                throw ToolError(QStringLiteral("the file is damaged and could not be cleaned; nothing was saved"));
             QString msg = saveDoc(*d, outPath());
             return textResult(QStringLiteral("%1\nRedacted %2 occurrences on %3 pages (text objects removed: %4, images masked: %5)")
                                   .arg(msg).arg(count).arg(marks.size()).arg(rr.removedText).arg(rr.maskedImages));

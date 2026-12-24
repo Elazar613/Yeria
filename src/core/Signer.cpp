@@ -980,6 +980,26 @@ static QString trustProblem(DWORD status) {
     return p.join(QStringLiteral("; "));
 }
 
+// What a signature leaves out may be only the signature itself: "<hex digits>", the very bytes that are
+// checked. Anything else between the two signed parts is content that nobody signed (a forged page
+// can hide there while the signed bytes stay as they were).
+static bool gapIsOnlySignature(const QByteArray& pdf, qint64 from, qint64 to, const std::string& contents) {
+    // (a few programs leave the < and > themselves inside the signed parts)
+    const bool outside = from < to && pdf[from] == '<';
+    if (!outside && !(from > 0 && pdf[from - 1] == '<' && to < pdf.size() && pdf[to] == '>')) return false;
+    if (outside && (to - from < 2 || pdf[to - 1] != '>')) return false;
+    const qint64 a = outside ? from + 1 : from, b = outside ? to - 1 : to;
+    QByteArray hex;
+    hex.reserve(b - a);
+    for (qint64 i = a; i < b; ++i) {
+        const char c = pdf[i];
+        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) hex += c;
+        else if (c != ' ' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\0') return false;
+    }
+    if (hex.size() % 2) hex += '0';
+    return QByteArray::fromHex(hex) == QByteArray::fromStdString(contents);
+}
+
 QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArray& password) {
     QVector<SignatureStatus> out;
     try {
@@ -1050,6 +1070,11 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArra
             for (int i = 0; i < 4; ++i) br[i] = brObj.getArrayItem(i).isInteger() ? brObj.getArrayItem(i).getIntValue() : -1;
             if (br[0] != 0 || br[1] < 0 || br[2] < br[1] || br[3] < 0 || br[2] + br[3] > pdf.size()) {
                 s.error = tr("Invalid byte range");
+                out << s;
+                continue;
+            }
+            if (!gapIsOnlySignature(pdf, br[1], br[2], contentsObj.getStringValue())) {
+                s.error = tr("Part of this file is not protected by the signature: it may have been forged");
                 out << s;
                 continue;
             }
@@ -1146,7 +1171,8 @@ QVector<SignatureStatus> verifySignatures(const QByteArray& pdf, const QByteArra
             if (signer) {
                 s.signerSubject = certName(signer, CERT_NAME_SIMPLE_DISPLAY_TYPE);
                 s.issuer = certName(signer, CERT_NAME_SIMPLE_DISPLAY_TYPE, CERT_NAME_ISSUER_FLAG);
-                if (s.signerName.isEmpty()) s.signerName = s.signerSubject;
+                // the name comes from the certificate; the one written in the document proves nothing
+                if (!s.signerSubject.isEmpty()) s.signerName = s.signerSubject;
                 s.signerCertDer = QByteArray(reinterpret_cast<const char*>(signer->pbCertEncoded), int(signer->cbCertEncoded));
                 CERT_CHAIN_PARA cp{};
                 cp.cbSize = sizeof(cp);

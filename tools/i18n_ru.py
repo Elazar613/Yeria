@@ -1656,4 +1656,7 @@ RU = {
 "What's new in Yeria": "Что нового в Yeria",
 "Version %1": "Версия %1",
 "Got it": "Понятно",
+"Part of this file is not protected by the signature: it may have been forged": "Часть этого файла не защищена подписью: возможно, он подделан",
+"This document was changed after it was signed. The signature does not cover the changes.": "Документ был изменён после подписания. Подпись не распространяется на изменения.",
+"The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.": "Отмеченные места закрыты, но файл повреждён, и внутри могли остаться копии текста. Не отправляйте его. Распечатайте его в новый PDF и отправьте новый.",
 }

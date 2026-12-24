@@ -502,6 +502,10 @@ Enter the password to open it:</source>
         <source>The signatures could not be checked: the file could not be read</source>
         <translation>לא ניתן לבדוק את החתימות: לא הצלחנו לקרוא את הקובץ</translation>
     </message>
+    <message>
+        <source>Part of this file is not protected by the signature: it may have been forged</source>
+        <translation>חלק מהקובץ הזה לא מוגן על ידי החתימה: ייתכן שהוא זויף</translation>
+    </message>
 </context>
 <context>
     <name>yeria::AccessibilityDialog</name>
@@ -2717,6 +2721,14 @@ Continue?</source>
     <message>
         <source>Stop reading</source>
         <translation>עצירת ההקראה</translation>
+    </message>
+    <message>
+        <source>This document was changed after it was signed. The signature does not cover the changes.</source>
+        <translation>המסמך הזה שונה אחרי שנחתם. החתימה לא חלה על השינויים.</translation>
+    </message>
+    <message>
+        <source>The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.</source>
+        <translation>המקומות המסומנים כוסו, אבל הקובץ הזה פגום וייתכן שנשארו בתוכו עותקים של הטקסט. לא לשלוח אותו. כדאי להדפיס אותו ל-PDF חדש ולשלוח את החדש.</translation>
     </message>
 </context>
 <context>

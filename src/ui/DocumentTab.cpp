@@ -619,7 +619,10 @@ void DocumentTab::updateInfoBar() {
         const auto& r = m_signatures->results();
         bool allOk = !r.isEmpty() && std::all_of(r.begin(), r.end(), [](const SignatureStatus& s) { return s.integrityOk && s.certificateTrusted; });
         bool anyBad = std::any_of(r.begin(), r.end(), [](const SignatureStatus& s) { return !s.integrityOk; });
+        const bool changed = !r.isEmpty() && std::none_of(r.begin(), r.end(), [](const SignatureStatus& s) { return s.coversWholeDocument; });
+        allOk = allOk && !changed;
         show(anyBad ? tr("At least one signature is INVALID.")
+             : changed ? tr("This document was changed after it was signed. The signature does not cover the changes.")
              : allOk ? tr("Signed and all signatures are valid.")
                      : tr("This document is signed. Some signatures could not be fully verified."),
              anyBad ? QColor(255, 220, 220) : allOk ? QColor(220, 245, 220) : QColor(255, 245, 205));
@@ -1222,8 +1225,11 @@ void DocumentTab::applyRedactions() {
     if (box.clickedButton() != remove && box.clickedButton() != raster) return;
     QApplication::setOverrideCursor(Qt::WaitCursor);
     RedactionResult res;
-    yeria::applyRedactions(*m_doc, marks, box.clickedButton() == raster ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &res);
+    const bool done = yeria::applyRedactions(*m_doc, marks, box.clickedButton() == raster ? RedactMode::Rasterize : RedactMode::RemoveObjects, Qt::black, &res);
     QApplication::restoreOverrideCursor();
+    if (!done)
+        QMessageBox::warning(this, tr("Apply redactions"), tr("The marked places are covered, but this file is damaged and copies of the text may remain inside it. "
+                                                             "Do not send it. Print it to a new PDF and send that instead."));
     m_view->clearRedactionMarks();
     emit statusMessage(tr("Redaction applied: %1 text objects, %2 images removed, %3 images masked")
                            .arg(res.removedText).arg(res.removedImages).arg(res.maskedImages));

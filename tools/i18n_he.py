@@ -1656,4 +1656,7 @@ HE = {
 "What's new in Yeria": "מה חדש ביריעה",
 "Version %1": "גרסה %1",
 "Got it": "הבנתי",
+"Part of this file is not protected by the signature: it may have been forged": "חלק מהקובץ הזה לא מוגן על ידי החתימה: ייתכן שהוא זויף",
+"This document was changed after it was signed. The signature does not cover the changes.": "המסמך הזה שונה אחרי שנחתם. החתימה לא חלה על השינויים.",
+"The marked places are covered, but this file is damaged and copies of the text may remain inside it. Do not send it. Print it to a new PDF and send that instead.": "המקומות המסומנים כוסו, אבל הקובץ הזה פגום וייתכן שנשארו בתוכו עותקים של הטקסט. לא לשלוח אותו. כדאי להדפיס אותו ל-PDF חדש ולשלוח את החדש.",
 }

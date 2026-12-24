@@ -19,6 +19,11 @@
 #include "core/TextEdit.h"
 #include "core/Tools.h"
 
+#include <qpdf/Buffer.hh>
+#include <qpdf/QPDF.hh>
+#include <qpdf/QPDFObjectHandle.hh>
+#include <QTemporaryDir>
+#include <QProcess>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -265,6 +270,53 @@ int main(int argc, char** argv) {
         check(!raw.isEmpty(), "save redacted.pdf");
     }
 
+    // ---- copies of a redacted word: tags, bookmark, details, thumbnail, private data, form value, comment
+    {
+        const QByteArray content = "/P <</MCID 0>> BDC BT /F1 14 Tf 72 700 Td (SECRETA 312345678) Tj ET EMC\nBT /F1 14 Tf 72 600 Td (Public) Tj ET";
+        const QByteArray pdf =
+            "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R/MarkInfo<</Marked true>>/StructTreeRoot 6 0 R/Outlines 8 0 R/AcroForm<</Fields[11 0 R 14 0 R]>>>> endobj\n"
+            "2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+            "3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/StructParents 0/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R"
+            "/PieceInfo<</X<</Private(SECRETA)>>>>/Thumb 10 0 R/Annots[11 0 R 12 0 R 13 0 R 14 0 R]>> endobj\n"
+            "4 0 obj <</Length " + QByteArray::number(content.size()) + ">>\nstream\n" + content + "\nendstream endobj\n"
+            "5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>> endobj\n"
+            "6 0 obj <</Type/StructTreeRoot/K 7 0 R/ParentTree<</Nums[0[7 0 R]]>>>> endobj\n"
+            "7 0 obj <</Type/StructElem/S/P/P 6 0 R/Pg 3 0 R/K 0/ActualText(Name: SECRETA)>> endobj\n"
+            "8 0 obj <</Type/Outlines/First 9 0 R/Last 9 0 R/Count 1>> endobj\n"
+            "9 0 obj <</Title(About SECRETA 312-345678)/Parent 8 0 R/Dest[3 0 R/Fit]>> endobj\n"
+            "10 0 obj <</Width 7/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 7>>\nstream\nSECRETA\nendstream endobj\n"
+            "11 0 obj <</Type/Annot/Subtype/Widget/FT/Tx/T(id)/V(SECRETA in a field)/Rect[60 690 300 720]/P 3 0 R/F 4>> endobj\n"
+            "12 0 obj <</Type/Annot/Subtype/Highlight/Rect[60 690 300 720]/QuadPoints[60 720 300 720 60 690 300 690]/C[1 1 0]/Contents(SECRETA in a comment)/Popup 13 0 R/F 4>> endobj\n"
+            "13 0 obj <</Type/Annot/Subtype/Popup/Rect[400 100 500 200]/Parent 12 0 R>> endobj\n"
+            "14 0 obj <</Type/Annot/Subtype/Widget/FT/Tx/T(other)/V(stays)/Rect[60 400 300 420]/P 3 0 R/F 4>> endobj\n"
+            "15 0 obj <</Title(SECRETA letter)/Author(Dana)>> endobj\n"
+            "trailer <</Root 1 0 R/Info 15 0 R/Size 16>>\n%%EOF\n";
+        auto d = PdfDocument::fromData(pdf, {}, &st);
+        check(d != nullptr, "open the document with hidden copies");
+        if (d) {
+            QMap<int, QVector<QRectF>> marks;
+            for (const auto& h : d->search("SECRETA 312345678", false, false)) marks[h.page] += h.rects;
+            RedactionResult rr;
+            check(!marks.isEmpty() && applyRedactions(*d, marks, RedactMode::RemoveObjects, Qt::black, &rr), "redact it");
+            // everything in the file, unpacked
+            QPDF q;
+            const QByteArray saved = d->saveToBytes();
+            q.processMemoryFile("redacted", saved.constData(), size_t(saved.size()));
+            std::string all;
+            for (auto& o : q.getAllObjects()) {
+                all += o.unparseResolved() + "\n";
+                if (o.isStream()) {
+                    auto b = o.getStreamData(qpdf_dl_generalized);
+                    all.append(reinterpret_cast<const char*>(b->getBuffer()), b->getSize());
+                }
+            }
+            check(all.find("SECRET") == std::string::npos && all.find("345678") == std::string::npos, "no copy of the redacted words is left in the file");
+            check(all.find("(stays)") != std::string::npos && all.find("(id)") == std::string::npos,
+                  "a field elsewhere stays, the covered field is gone");
+            check(d->pageText(0).contains("Public"), "the rest of the page stays");
+        }
+    }
+
     // ---- encryption
     qpdftools::EncryptOptions eo;
     eo.userPassword = "1234";
@@ -308,6 +360,17 @@ int main(int argc, char** argv) {
         check(vs.size() == 1 && vs[0].integrityOk, "verify: integrity " + (vs.isEmpty() ? QString() : vs[0].error));
         check(!vs.isEmpty() && vs[0].coversWholeDocument, "verify: covers whole document");
         check(!vs.isEmpty() && !vs[0].certificateTrusted, "verify: self-signed reported as not trusted");
+        // content hidden in the only place a signature does not cover: beside its own digits
+        {
+            QByteArray forged = signedBytes;
+            const qsizetype lt = forged.indexOf("/Contents <", forged.lastIndexOf("/ByteRange")) + 10;
+            const qsizetype gt = forged.indexOf('>', lt);
+            const QByteArray hidden = "> /Evil (pay Mallory) ";
+            check(lt > 10 && gt - lt > 2000 && forged.mid(gt - 200, 200).count('0') == 200, "the signature has room to hide in");
+            forged.replace(gt + 1 - hidden.size(), hidden.size(), hidden);
+            auto vf = verifySignatures(forged);
+            check(vf.isEmpty() || !vf[0].integrityOk, "content hidden beside the signature is detected");
+        }
         // second signature (incremental) keeps the first valid
         so.viewRect = QRectF(50, 700, 200, 60);
         so.pades = false;
@@ -328,6 +391,26 @@ int main(int argc, char** argv) {
         tampered[3] = tampered[3] == '1' ? '2' : '1';
         auto vt = verifySignatures(tampered);
         check(!vt.isEmpty() && !vt[0].integrityOk, "tampered document detected");
+    }
+
+    // ---- the tool server: a link out of the allowed folder leads nowhere
+    {
+        QTemporaryDir box;
+        QDir b(box.path());
+        b.mkpath("allowed");
+        b.mkpath("private");
+        QFile::copy(in, b.filePath("private/a.pdf"));
+        QFile::copy(in, b.filePath("allowed/a.pdf"));
+        QProcess link;
+        link.start("cmd.exe", {"/c", "mklink", "/J", QDir::toNativeSeparators(b.filePath("allowed/link")), QDir::toNativeSeparators(b.filePath("private"))});
+        link.waitForFinished(10000);
+        McpServer server;
+        server.setAllowedRoots({b.filePath("allowed")});
+        auto fails = [&](const QString& path) { return server.callTool("pdf_info", {{"path", path}}).value("isError").toBool(); };
+        check(!fails(b.filePath("allowed/a.pdf")), "tool server: a file in the allowed folder opens");
+        check(QFileInfo::exists(b.filePath("allowed/link/a.pdf")) && fails(b.filePath("allowed/link/a.pdf")), "tool server: a link out of the folder is refused");
+        check(fails(b.filePath("allowed/../private/a.pdf")), "tool server: .. is refused");
+        QDir().rmdir(b.filePath("allowed/link"));
     }
 
     // ---- OCR
