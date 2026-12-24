@@ -1,5 +1,7 @@
 #include "core/Accessibility.h"
 
+#include "core/PageEdit.h"
+
 #include "core/Layout.h"
 #include "core/Pdfium.h"
 
@@ -658,7 +660,6 @@ Result autoTag(PdfDocument& doc) {
     QVector<int> mcidCount(laid.size(), 0);
     {
         YERIA_PDFIUM_LOCK;
-        auto core = copy->core();
         for (int p = 0; p < laid.size(); ++p) {
             if (g_progress && !g_progress(int(laid.size()) + p, int(laid.size()) * 2)) {
                 r.error = tr("Cancelled.");
@@ -667,7 +668,9 @@ Result autoTag(PdfDocument& doc) {
             pagesElems[p] = pageElements(laid[p], p);
             QVector<Elem*> leaves;
             leavesOf(pagesElems[p], leaves);
-            FPDF_PAGE page = core->page(p);
+            PageEdit edit(*copy, p);
+            auto core = copy->core();
+            FPDF_PAGE page = edit.page();
             if (!page) continue;
             const PageGeom geom = core->geom(p);
             const QSizeF ps = geom.viewSize();
@@ -708,15 +711,18 @@ Result autoTag(PdfDocument& doc) {
                 }
                 if (best) {
                     FPDF_PAGEOBJECTMARK m = FPDFPageObj_AddMark(o, best->type.toLatin1().constData());
-                    if (m && FPDFPageObjMark_SetIntParam(core->doc, o, m, "MCID", mcid)) best->mcids.push_back(mcid++);
+                    if (m && FPDFPageObjMark_SetIntParam(core->doc, o, m, "MCID", mcid)) {
+                        edit.mark(o, best->type.toLatin1(), mcid);
+                        best->mcids.push_back(mcid++);
+                    }
                 } else {
                     // lines, frames, backgrounds, watermarks: not read out
                     FPDFPageObj_AddMark(o, "Artifact");
+                    edit.mark(o, "Artifact", -1);
                 }
             }
             mcidCount[p] = mcid;
-            FPDFPage_GenerateContent(page);
-            core->closePage(p);
+            edit.commit();
         }
     }
     const QByteArray marked = copy->saveToBytes();

@@ -362,6 +362,10 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
         });
     });
     connect(m_doc.get(), &PdfDocument::historyChanged, this, &DocumentTab::stateChanged);
+    connect(m_doc.get(), &PdfDocument::editRefused, this, [this] {
+        QMessageBox::information(this, tr("Edit"), tr("This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. "
+                                                      "You can cover the words with the eraser and write over them with \"Add text\"."));
+    }, Qt::QueuedConnection);
     connect(m_doc.get(), &PdfDocument::structureChanged, this, [this] {
         emit pageInfoChanged(m_view->currentPage(), m_doc->pageCount());
         m_attachments->rebuild();

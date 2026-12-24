@@ -10,11 +10,16 @@
 //       over empty paper only, and survives saving; with <folder>, also converts every file
 //       with pictures to Word and Markdown and counts the pictures that arrive
 //
+//   yeria-corpustest content <folder> [edit]
+//       is every page's content followed as PDFium reads it (PageEdit)? With "edit", also changes a
+//       word on the first pages and says how the rest of the page looks
+//
 // values.json maps a label to the text to type (made by a language model, or by hand); labels
 // without a value get a plain one.
 #include "core/Convert.h"
 #include "core/FormDetect.h"
 #include "core/Layout.h"
+#include "core/PageEdit.h"
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
 #include "core/TextEdit.h"
@@ -92,6 +97,44 @@ QJsonDocument readJson(const QString& path) {
 void writeJson(const QString& path, const QJsonDocument& d) {
     QFile f(path);
     if (f.open(QIODevice::WriteOnly)) f.write(d.toJson());
+}
+
+// ---------------------------------------------------------------- content
+int checkContent(const QString& folder, bool edit) {
+    QDirIterator it(folder, {QStringLiteral("*.pdf")}, QDir::Files, QDirIterator::Subdirectories);
+    QStringList files;
+    while (it.hasNext()) files << it.next();
+    files.sort();
+    int pages = 0, bad = 0, edits = 0, refused = 0, n = 0;
+    for (const QString& file : files) {
+        PdfDocument::OpenStatus st;
+        auto doc = PdfDocument::open(file, {}, &st);
+        ++n;
+        if (!doc) continue;
+        if (doc->pageCount() <= 120) {
+            const QStringList u = pagecontent::unmatchedPages(*doc);
+            pages += doc->pageCount();
+            bad += int(u.size());
+            for (const QString& x : u) printf("file %d  %s\n", n, qPrintable(x));
+        }
+        for (int p = 0; edit && p < std::min(3, doc->pageCount()); ++p) {
+            const auto lines = layout::pageLines(*doc, p);
+            if (lines.isEmpty()) continue;
+            const auto line = textedit::lineAt(*doc, p, lines[lines.size() / 2].rect.center(), true);
+            if (!line.valid() || line.text.size() < 3) continue;
+            QString t = line.text;
+            t.chop(1);
+            bool no = false;
+            QObject::connect(doc.get(), &PdfDocument::editRefused, doc.get(), [&no] { no = true; });
+            fprintf(stderr, "file %d ", n);
+            textedit::replaceLine(*doc, line, t);
+            ++edits;
+            refused += no;
+        }
+        fflush(stdout);
+    }
+    printf("%d pages, %d not followed; %d edits, %d refused\n", pages, bad, edits, refused);
+    return 0;
 }
 
 // ---------------------------------------------------------------- labels
@@ -499,6 +542,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     initPdfium();
     const QStringList a = app.arguments();
+    if (argc >= 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("content")) return checkContent(QString::fromLocal8Bit(argv[2]), argc > 3);
     if (a.size() >= 4 && a[1] == QLatin1String("labels")) return findLabels(a[2], a[3]);
     if (a.size() >= 4 && a[1] == QLatin1String("fields")) return fields(a[2], a[3]);
     if (a.size() >= 3 && a[1] == QLatin1String("columns")) return columns(a[2]);

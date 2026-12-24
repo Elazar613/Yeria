@@ -3,6 +3,7 @@
 
 #include <QColor>
 #include <QHash>
+#include <QMap>
 #include <QImage>
 #include <QObject>
 #include <QPointF>
@@ -92,6 +93,7 @@ struct AttachmentInfo {
 };
 
 struct FormInfo;
+struct PageChange;
 
 // Owns the PDFium handles. Shared with the render thread so that rendering
 // can safely finish even if the document is closed or reloaded meanwhile.
@@ -256,6 +258,9 @@ public:
 
     // ---- persistence and history
     QByteArray saveToBytes(bool removeSecurity = false) const;
+    // the same for a copy kept in the background: a form field being typed in keeps the cursor (what
+    // was typed in it so far may be missing from the copy)
+    QByteArray bytesWhileTyping();
     bool save(QString* error = nullptr);
     bool saveAs(const QString& path, QString* error = nullptr);
     bool isModified() const { return m_modified; }
@@ -279,6 +284,9 @@ public:
     bool redo();
 
     void notifyPageChanged(int page);  // content of one page changed
+    // puts pages changed through PageEdit together (saving and notifyPageChanged do it by themselves);
+    // false: a change was refused, because it would have spoiled the rest of the page
+    bool flushPageEdits();
     void notifyStructureChanged();     // page count/order/sizes changed
 
 signals:
@@ -286,10 +294,14 @@ signals:
     void structureChanged();
     void modifiedChanged(bool modified);
     void historyChanged();
+    void editRefused();  // the page was left as it was
     void formInvalidated(int page);
 
 private:
-    PdfDocument() = default;
+    friend class PageEdit;
+    PdfDocument();
+    QByteArray rawBytes(bool removeSecurity = false) const;
+    bool reloadQuietly(const QByteArray& data);
     bool load(const QByteArray& data, const QByteArray& password, OpenStatus* status);
     static OpenStatus statusFromError(unsigned long err);
 
@@ -299,9 +311,13 @@ private:
     QByteArray m_password;
     QString m_author;
     bool m_modified = false;
+    bool m_keepFocus = false;
     bool m_formTyping = false;  // an undo step was taken for the typing in the focused field
     int m_formRtl = -1;         // the fields are read right to left (-1: not known yet)
     int m_undoGroup = 0;
+    QMap<int, PageChange> m_pageChanges;  // pages waiting to be put together
+    QByteArray m_beforeEdits;             // the document before them
+    bool m_flushing = false;
     QVector<QByteArray> m_undo, m_redo;
     int m_cleanUndo = 0;  // how many undo steps there were when the file was opened or saved (-1: that state is gone)
     QStringList m_undoLabels, m_redoLabels;

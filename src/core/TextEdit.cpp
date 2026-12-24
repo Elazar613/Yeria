@@ -1,5 +1,7 @@
 #include "core/TextEdit.h"
 
+#include "core/PageEdit.h"
+
 #include "core/Layout.h"
 
 #include "core/PdfDocument.h"
@@ -365,13 +367,10 @@ bool fitsOwnFont(FPDF_PAGE p, FPDF_PAGEOBJECT o, FPDF_FONT font, const QVector<T
     return after == letters;
 }
 
-void removeObjects(FPDF_PAGE p, QVector<int> indices) {
+void removeObjects(PageEdit& edit, QVector<int> indices) {
     std::sort(indices.begin(), indices.end(), std::greater<int>());
     indices.erase(std::unique(indices.begin(), indices.end()), indices.end());  // an index twice would remove another object
-    for (int i : indices) {
-        FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
-        if (o && FPDFPage_RemoveObject(p, o)) FPDFPageObj_Destroy(o);
-    }
+    for (int i : indices) edit.remove(FPDFPage_GetObject(edit.page(), i));
 }
 
 struct WordStyle {
@@ -395,7 +394,7 @@ WordStyle styleOf(FPDF_PAGEOBJECT o) {
 // Replaces the line's objects with one text object per word (visual order, left to right),
 // about a space apart, so the font needs no space glyph. Right-to-left lines keep their right
 // edge, left-to-right lines their left edge.
-void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString& visual, const TextLine& line, const QRectF& oldPdf,
+void placeWords(FPDF_DOCUMENT d, PageEdit& edit, const WordStyle& st, const QString& visual, const TextLine& line, const QRectF& oldPdf,
                 bool removeOld = true) {
     const double scaleX = std::sqrt(double(st.m.a) * st.m.a + double(st.m.b) * st.m.b);
     const double em = st.fs * scaleX;
@@ -430,7 +429,7 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
         }
         made << o;
     }
-    if (removeOld) removeObjects(p, line.objects);
+    if (removeOld) removeObjects(edit, line.objects);
     const double dx = made.isEmpty() ? 0 : line.rtl ? oldPdf.right() - right : oldPdf.left() - left;
     // as many words as before: each word stays where it was (a changed digit does not move the
     // words after it, and cells of a table on the same line keep their columns), lined up on its
@@ -446,7 +445,7 @@ void placeWords(FPDF_DOCUMENT d, FPDF_PAGE p, const WordStyle& st, const QString
         if (std::abs(shift) > 0.01) FPDFPageObj_Transform(made[i], 1, 0, 0, 1, shift, 0);
     }
     if (line.rtl) std::reverse(made.begin(), made.end());  // content in reading order, as text extractors expect
-    for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(p, o);
+    for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(edit.page(), o);
 }
 
 // The installed font closest to the line's own font.
@@ -526,6 +525,7 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
     const QByteArray tmp = qpdftools::uniqueFontNames(paintToPdf({item}));
     if (tmp.isEmpty()) return false;
     YERIA_PDFIUM_LOCK;
+    PageEdit edit(doc, page, remove.isEmpty());
     auto core = doc.core();
     FPDF_DOCUMENT src = FPDF_LoadMemDocument64(tmp.constData(), size_t(tmp.size()), nullptr);
     if (!src) return false;
@@ -534,7 +534,7 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
     FPDF_CloseDocument(src);
     if (!imported) return false;
     FPDF_PAGE sp = FPDF_LoadPage(core->doc, scratch);
-    FPDF_PAGE target = core->page(page);
+    FPDF_PAGE target = edit.page();
     if (!sp || !target) {
         if (sp) FPDF_ClosePage(sp);
         FPDFPage_Delete(core->doc, scratch);
@@ -542,7 +542,7 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
     }
     double m[6];
     core->geom(page).stampMatrix(item.viewRect, m);
-    removeObjects(target, remove);
+    removeObjects(edit, remove);
     if (editable) {
         // New text objects in the typeset font. (Objects moved over as they are would keep the
         // scratch page's font resource names, which can collide with the page's own fonts.)
@@ -632,8 +632,7 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
         if (xo) FPDF_CloseXObject(xo);
         if (src2) FPDF_CloseDocument(src2);
     }
-    FPDFPage_GenerateContent(target);
-    core->closePage(page);
+    edit.commit();
     return true;
 }
 
@@ -934,7 +933,8 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
                 if (ws.size() == 1) was[ws.first()] = was[ws.first()].isNull() ? objBounds[k] : was[ws.first()].united(objBounds[k]);
             }
             doc.checkpoint(tr("Edit text"));  // (the lock is recursive)
-            FPDF_PAGE pg = core->page(line.page);
+            PageEdit edit(doc, line.page);
+            FPDF_PAGE pg = edit.page();
             QVector<FPDF_PAGEOBJECT> made;
             for (int i = 0; i < nw; ++i) {
                 if (!dirty[i] || missing.contains(i)) continue;
@@ -956,11 +956,10 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
                 }
                 made << o;
             }
-            removeObjects(pg, remove);
+            removeObjects(edit, remove);
             if (line.rtl) std::reverse(made.begin(), made.end());  // content in reading order
             for (FPDF_PAGEOBJECT o : made) FPDFPage_InsertObject(pg, o);
-            FPDFPage_GenerateContent(pg);
-            core->closePage(line.page);
+            edit.commit();
             // the words with letters the font lacks: each in a similar installed font, in its place
             const PageGeom g = core->geom(line.page);
             const QFont font = similarFont(line);
@@ -1000,11 +999,11 @@ EditResult replaceLine(PdfDocument& doc, const TextLine& line, const QString& ne
     if (sameFont) {
         doc.checkpoint(tr("Edit text"));
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = core->page(line.page);
-        if (newText.isEmpty()) removeObjects(p, line.objects);
-        else placeWords(doc.handle(), p, styleOf(FPDFPage_GetObject(p, line.objects.first())), visual, line, oldPdf);
-        FPDFPage_GenerateContent(p);
-        core->closePage(line.page);
+        PageEdit edit(doc, line.page);
+        FPDF_PAGE p = edit.page();
+        if (newText.isEmpty()) removeObjects(edit, line.objects);
+        else placeWords(doc.handle(), edit, styleOf(FPDFPage_GetObject(p, line.objects.first())), visual, line, oldPdf);
+        edit.commit();
         doc.notifyPageChanged(line.page);
         return EditResult::SameFont;
     }
@@ -1293,11 +1292,9 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     doc.checkpoint(QCoreApplication::translate("TextEdit", "Edit text"));
     if (lines.join(QString()).trimmed().isEmpty()) {
         YERIA_PDFIUM_LOCK;
-        auto core = doc.core();
-        FPDF_PAGE p = core->page(para.page());
-        removeObjects(p, remove);
-        FPDFPage_GenerateContent(p);
-        core->closePage(para.page());
+        PageEdit edit(doc, para.page());
+        removeObjects(edit, remove);
+        edit.commit();
     } else if (!placeTypeset(doc, para.page(),
                              typesetItem(para.page(), lines, font, first.fontSize, first.color, para.rtl, para.viewRect.left() - 1, width + 2,
                                          first.baselineY, para.lineSpacing, para.alignRight ? Qt::AlignRight : Qt::AlignLeft),
@@ -1508,11 +1505,9 @@ EditResult replaceParagraph(PdfDocument& doc, const Paragraph& para, const QStri
     doc.checkpoint(QCoreApplication::translate("TextEdit", "Format text"));
     if (text.isEmpty()) {
         YERIA_PDFIUM_LOCK;
-        auto core = doc.core();
-        FPDF_PAGE p = core->page(para.page());
-        removeObjects(p, remove);
-        FPDFPage_GenerateContent(p);
-        core->closePage(para.page());
+        PageEdit edit(doc, para.page());
+        removeObjects(edit, remove);
+        edit.commit();
     } else if (!placeTypeset(doc, para.page(), typesetRich(para.page(), spec, left, baseline), remove, simpleScript(text))) {
         return EditResult::Failed;
     }
@@ -1543,7 +1538,8 @@ EditResult copyLook(PdfDocument& doc, const Paragraph& source, const Paragraph& 
             }
             if (fits) {
                 doc.checkpoint(tr("Format painter"));
-                FPDF_PAGE tp = core->page(target.page());
+                PageEdit edit(doc, target.page());
+                FPDF_PAGE tp = edit.page();
                 QVector<int> old;
                 for (const TextLine& l : target.lines) {
                     FPDF_PAGEOBJECT first = FPDFPage_GetObject(tp, l.objects.first());
@@ -1555,12 +1551,11 @@ EditResult copyLook(PdfDocument& doc, const Paragraph& source, const Paragraph& 
                     st.m.f = m.f;  // on the target's own baseline
                     TextLine plain = l;
                     plain.wordRects.clear();  // set a space apart: the letters are of another size
-                    placeWords(doc.handle(), tp, st, logicalToVisual(l.text, l.rtl), plain, core->geom(target.page()).toPdf(l.viewRect), false);
+                    placeWords(doc.handle(), edit, st, logicalToVisual(l.text, l.rtl), plain, core->geom(target.page()).toPdf(l.viewRect), false);
                     old += l.objects;
                 }
-                removeObjects(tp, old);
-                FPDFPage_GenerateContent(tp);
-                core->closePage(target.page());
+                removeObjects(edit, old);
+                edit.commit();
                 doc.notifyPageChanged(target.page());
                 return EditResult::SameFont;
             }

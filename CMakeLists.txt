@@ -53,6 +53,7 @@ add_library(yeria_core STATIC
     src/core/PdfDocument.cpp
     src/core/RenderWorker.cpp
     src/core/PageOps.cpp
+    src/core/PageEdit.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp

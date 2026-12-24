@@ -1,4 +1,6 @@
 #include "core/PdfDocument.h"
+
+#include "core/PageEdit.h"
 #include "core/Layout.h"
 
 #include "core/Pdfium.h"
@@ -328,6 +330,8 @@ std::unique_ptr<PdfDocument> PdfDocument::createEmpty() {
     d->m_core->doc = FPDF_CreateNewDocument();
     return d;
 }
+
+PdfDocument::PdfDocument() = default;
 
 PdfDocument::~PdfDocument() {
     YERIA_PDFIUM_LOCK;
@@ -668,11 +672,14 @@ bool PdfDocument::formKeyUp(int page, int vkey, int mods) {
 }
 
 bool PdfDocument::formChar(int page, uint ch, int mods) {
+    YERIA_PDFIUM_LOCK;
     if (!m_formTyping && formHasFocus()) {  // Ctrl+Z takes back what was typed in this field
+        // (nothing was typed yet, so the field may keep the cursor while the document is saved for it)
+        m_keepFocus = true;
         checkpoint(tr("Fill in the form"));
+        m_keepFocus = false;
         m_formTyping = true;
     }
-    YERIA_PDFIUM_LOCK;
     if (!m_core->form) return false;
     return FORM_OnChar(m_core->form, m_core->page(page), int(ch), mods);
 }
@@ -1182,14 +1189,13 @@ bool PdfDocument::removePageObject(int page, int index) {
     checkpoint(QCoreApplication::translate("PdfDocument", "Delete object"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         if (!p) return false;
         FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, index);
-        if (!o || !FPDFPage_RemoveObject(p, o)) return false;
-        FPDFPageObj_Destroy(o);
-        FPDFPage_GenerateContent(p);
+        if (!edit.remove(o)) return false;
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1198,16 +1204,16 @@ bool PdfDocument::translatePageObject(int page, int index, QPointF d) {
     checkpoint(QCoreApplication::translate("PdfDocument", "Move object"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         if (!p) return false;
         FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, index);
         if (!o) return false;
         PageGeom g = m_core->geom(page);
         QPointF a = g.toPdf(QPointF(0, 0)), b = g.toPdf(d);
         FPDFPageObj_Transform(o, 1, 0, 0, 1, b.x() - a.x(), b.y() - a.y());
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1217,16 +1223,16 @@ bool PdfDocument::placePageObject(int page, int index, const QRectF& viewRect) {
     checkpoint(QCoreApplication::translate("PdfDocument", "Resize object"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         FPDF_PAGEOBJECT o = p ? FPDFPage_GetObject(p, index) : nullptr;
         float l, b, r, t;
         if (!o || !FPDFPageObj_GetBounds(o, &l, &b, &r, &t) || r - l < 0.01f || t - b < 0.01f) return false;
         const QRectF to = m_core->geom(page).toPdf(viewRect).normalized();
         const double sx = to.width() / (r - l), sy = to.height() / (t - b);
         FPDFPageObj_Transform(o, sx, 0, 0, sy, to.left() - l * sx, to.top() - b * sy);
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1235,7 +1241,8 @@ bool PdfDocument::turnPageObject(int page, int index, int quarterTurns, bool fli
     checkpoint(quarterTurns ? QCoreApplication::translate("PdfDocument", "Rotate object") : QCoreApplication::translate("PdfDocument", "Flip object"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         FPDF_PAGEOBJECT o = p ? FPDFPage_GetObject(p, index) : nullptr;
         float l, b, r, t;
         if (!o || !FPDFPageObj_GetBounds(o, &l, &b, &r, &t)) return false;
@@ -1254,9 +1261,8 @@ bool PdfDocument::turnPageObject(int page, int index, int quarterTurns, bool fli
         }
         // about the middle: the middle stays where it is
         FPDFPageObj_Transform(o, a, bb, c, d, cx - (a * cx + c * cy), cy - (bb * cx + d * cy));
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1266,7 +1272,8 @@ int PdfDocument::restackPageObject(int page, int index, bool toFront) {
     int at = -1;
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         FPDF_PAGEOBJECT o = p ? FPDFPage_GetObject(p, index) : nullptr;
         if (!o || !FPDFPage_RemoveObject(p, o)) return -1;
         if (toFront) {
@@ -1276,9 +1283,8 @@ int PdfDocument::restackPageObject(int page, int index, bool toFront) {
             FPDFPage_InsertObjectAtIndex(p, o, 0);
             at = 0;
         }
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return at;
 }
@@ -1288,7 +1294,8 @@ bool PdfDocument::transformPageObjects(int page, const QVector<int>& indices, co
     checkpoint(undoLabel);
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         if (!p) return false;
         // the change in PDF space: to view space, the change, back to PDF space
         const PageGeom g = m_core->geom(page);
@@ -1299,9 +1306,8 @@ bool PdfDocument::transformPageObjects(int page, const QVector<int>& indices, co
         const QTransform m = pdfToView * view * pdfToView.inverted();
         for (int i : indices)
             if (FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i)) FPDFPageObj_Transform(o, m.m11(), m.m12(), m.m21(), m.m22(), m.dx(), m.dy());
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1311,16 +1317,15 @@ bool PdfDocument::removePageObjects(int page, QVector<int> indices) {
     checkpoint(QCoreApplication::translate("PdfDocument", "Delete object"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         if (!p) return false;
         std::sort(indices.begin(), indices.end(), std::greater<int>());  // from the end: the others keep their index
         for (int i : indices) {
-            FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
-            if (o && FPDFPage_RemoveObject(p, o)) FPDFPageObj_Destroy(o);
+            edit.remove(FPDFPage_GetObject(p, i));
         }
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1331,7 +1336,8 @@ QVector<int> PdfDocument::restackPageObjects(int page, const QVector<int>& indic
     checkpoint(toFront ? QCoreApplication::translate("PdfDocument", "Bring to front") : QCoreApplication::translate("PdfDocument", "Send to back"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         if (!p) return out;
         QVector<int> indices = indicesIn;
         std::sort(indices.begin(), indices.end());
@@ -1349,9 +1355,8 @@ QVector<int> PdfDocument::restackPageObjects(int page, const QVector<int>& indic
                 out << k;
             }
         }
-        FPDFPage_GenerateContent(p);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return out;
 }
@@ -1412,7 +1417,8 @@ bool PdfDocument::replacePageObjectImage(int page, int index, const QImage& imag
     checkpoint(QCoreApplication::translate("PdfDocument", "Replace picture"));
     {
         YERIA_PDFIUM_LOCK;
-        FPDF_PAGE p = m_core->page(page);
+        PageEdit edit(*this, page);
+        FPDF_PAGE p = edit.page();
         FPDF_PAGEOBJECT o = p ? FPDFPage_GetObject(p, index) : nullptr;
         if (!o || FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_IMAGE) return false;
         float l, b, r, t;
@@ -1431,9 +1437,9 @@ bool PdfDocument::replacePageObjectImage(int page, int index, const QImage& imag
         const double w = src.width() * k, h = src.height() * k;
         FS_MATRIX m{float(w), 0, 0, float(h), float(l + (boxW - w) / 2), float(b + (boxH - h) / 2)};
         FPDFPageObj_SetMatrix(o, &m);
-        FPDFPage_GenerateContent(p);
+        edit.imageChanged(o);
+        edit.commit();
     }
-    m_core->closePage(page);
     notifyPageChanged(page);
     return true;
 }
@@ -1450,8 +1456,21 @@ int writeBlock(FPDF_FILEWRITE* self, const void* data, unsigned long size) {
 }  // namespace
 
 QByteArray PdfDocument::saveToBytes(bool removeSecurity) const {
+    const_cast<PdfDocument*>(this)->flushPageEdits();
+    return rawBytes(removeSecurity);
+}
+
+QByteArray PdfDocument::bytesWhileTyping() {
+    flushPageEdits();
+    m_keepFocus = true;
+    const QByteArray b = rawBytes();
+    m_keepFocus = false;
+    return b;
+}
+
+QByteArray PdfDocument::rawBytes(bool removeSecurity) const {
     YERIA_PDFIUM_LOCK;
-    if (m_core->form) FORM_ForceToKillFocus(m_core->form);
+    if (m_core->form && !m_keepFocus) FORM_ForceToKillFocus(m_core->form);
     QByteArray out;
     ByteWriter w;
     w.version = 1;
@@ -1511,10 +1530,24 @@ bool PdfDocument::reloadFromBytes(const QByteArray& data, const QByteArray& pass
     return true;
 }
 
+bool PdfDocument::reloadQuietly(const QByteArray& data) {
+    auto old = m_core;
+    OpenStatus st;
+    if (!load(data, m_password, &st)) {
+        m_core = old;
+        return false;
+    }
+    YERIA_PDFIUM_LOCK;
+    old->onInvalidate = nullptr;
+    old->onFormChange = nullptr;
+    return true;
+}
+
 static constexpr int kMaxUndo = 30;
 static constexpr qint64 kMaxUndoBytes = 256LL * 1024 * 1024;
 
 void PdfDocument::checkpoint(const QString& label) {
+    flushPageEdits();
     if (m_undoGroup > 0) return;  // inside a group: its one step covers this change
     QByteArray snap = saveToBytes();
     if (snap.isEmpty()) return;
@@ -1562,11 +1595,13 @@ bool PdfDocument::redo() {
 }
 
 void PdfDocument::notifyPageChanged(int page) {
+    flushPageEdits();
     setModified(true);
     emit pageChanged(page);
 }
 
 void PdfDocument::notifyStructureChanged() {
+    flushPageEdits();
     m_core->closeAllPages();
     setModified(true);
     emit structureChanged();

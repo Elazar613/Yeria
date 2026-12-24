@@ -1,4 +1,6 @@
 #include "core/Tools.h"
+
+#include "core/PageEdit.h"
 #include "core/Layout.h"
 
 #include "core/PdfDocument.h"
@@ -687,10 +689,11 @@ int compressImages(PdfDocument& doc, const CompressImagesOptions& o) {
     QSet<int> touched;
     {
         YERIA_PDFIUM_LOCK;
-        auto core = doc.core();
         const int n = doc.pageCount();
         for (int pg = 0; pg < n; ++pg) {
-            FPDF_PAGE page = core->page(pg);
+            PageEdit edit(doc, pg);
+            auto core = doc.core();
+            FPDF_PAGE page = edit.page();
             if (!page) continue;
             const int count = FPDFPage_CountObjects(page);
             for (int i = 0; i < count; ++i) {
@@ -744,11 +747,12 @@ int compressImages(PdfDocument& doc, const CompressImagesOptions& o) {
                 FPDF_PAGE pages[1] = {page};
                 if (FPDFImageObj_LoadJpegFileInline(pages, 1, obj, &fa)) {
                     ++changed;
+                    edit.imageChanged(obj);
                     touched.insert(pg);
                 }
             }
-            if (touched.contains(pg)) FPDFPage_GenerateContent(page);
-            core->closePage(pg);
+            if (touched.contains(pg)) edit.commit();
+            else core->closePage(pg);
         }
     }
     for (int pg : std::as_const(touched)) doc.notifyPageChanged(pg);

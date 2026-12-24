@@ -113,7 +113,7 @@ void Recovery::flush() {
         PdfDocument* doc = tab->doc();
         // a password-protected document is never kept in the open on the disk
         if (!doc->isModified() || doc->isEncrypted()) continue;
-        const QByteArray bytes = doc->saveToBytes();
+        const QByteArray bytes = doc->bytesWhileTyping();  // (a person may be typing in a form)
         if (bytes.isEmpty() || bytes.size() > kMaxBytes) continue;
         const QString base = folder() + QLatin1Char('/') + it->id;
         QSaveFile f(base + QStringLiteral(".pdf"));

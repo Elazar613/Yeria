@@ -1,5 +1,6 @@
 #include "core/Redactor.h"
 
+#include "core/PageEdit.h"
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
 #include "core/QpdfTools.h"
@@ -49,7 +50,7 @@ bool insideAny(const QRectF& r, const QVector<QRectF>& marks) {
 // does not remove a whole unrelated line when the object is a single glyph run.
 // PDFium cannot split a text object, so any intersecting text object is removed.
 
-void maskImage(FPDF_PAGE page, FPDF_PAGEOBJECT obj, const QTransform& toPage, const QVector<QRectF>& marks,
+void maskImage(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT obj, const QTransform& toPage, const QVector<QRectF>& marks,
                const QColor& fill) {
     FPDF_BITMAP bmp = FPDFImageObj_GetBitmap(obj);
     if (!bmp) return;
@@ -88,10 +89,11 @@ void maskImage(FPDF_PAGE page, FPDF_PAGEOBJECT obj, const QTransform& toPage, co
     FPDF_BITMAP out = FPDFBitmap_CreateEx(w, h, FPDFBitmap_BGRA, img.bits(), int(img.bytesPerLine()));
     FPDF_PAGE pages[1] = {page};
     FPDFImageObj_SetBitmap(pages, 1, obj, out);
+    edit.imageChanged(obj);
     FPDFBitmap_Destroy(out);
 }
 
-void processObjects(FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& parent, const QVector<QRectF>& marks,
+void processObjects(PageEdit& edit, FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& parent, const QVector<QRectF>& marks,
                     const QColor& fill, RedactionResult& res) {
     int n = form ? FPDFFormObj_CountObjects(form) : FPDFPage_CountObjects(page);
     for (int i = n - 1; i >= 0; --i) {
@@ -112,7 +114,7 @@ void processObjects(FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& pare
                 ++res.removedImages;
             } else {
                 QTransform m = matrixOf(o) * parent;
-                maskImage(page, o, m, marks, fill);
+                maskImage(edit, page, o, m, marks, fill);
                 ++res.maskedImages;
             }
             break;
@@ -130,8 +132,8 @@ void processObjects(FPDF_PAGE page, FPDF_PAGEOBJECT form, const QTransform& pare
         default: break;
         }
         if (remove) {
-            bool ok = form ? FPDFFormObj_RemoveObject(form, o) : FPDFPage_RemoveObject(page, o);
-            if (ok) FPDFPageObj_Destroy(o);
+            if (!form) edit.remove(o);
+            else if (FPDFFormObj_RemoveObject(form, o)) FPDFPageObj_Destroy(o);
         }
     }
 }
@@ -185,18 +187,6 @@ QStringList textUnder(FPDF_PAGE page, const QVector<QRectF>& marks) {
     return out;
 }
 
-// What is left on the page may carry a spelled-out copy of its text ("ActualText") that also has the
-// words that were removed beside it.
-void dropSpelledText(FPDF_PAGE page) {
-    for (int i = FPDFPage_CountObjects(page) - 1; i >= 0; --i) {
-        FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
-        for (int k = FPDFPageObj_CountMarks(o) - 1; k >= 0; --k) {
-            FPDF_PAGEOBJECTMARK m = FPDFPageObj_GetMark(o, (unsigned long)k);
-            for (const char* key : {"ActualText", "Alt", "E"}) FPDFPageObjMark_RemoveParam(o, m, key);
-        }
-    }
-}
-
 }  // namespace
 
 bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, RedactMode mode, const QColor& fill,
@@ -208,11 +198,16 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
     doc.checkpoint(QCoreApplication::translate("Redactor", "Apply redactions"));
     {
         YERIA_PDFIUM_LOCK;
-        auto core = doc.core();
         for (auto it = marks.cbegin(); it != marks.cend(); ++it) {
             const int pg = it.key();
-            FPDF_PAGE page = core->page(pg);
-            if (!page || it.value().isEmpty()) continue;
+            if (it.value().isEmpty()) continue;
+            PageEdit edit(doc, pg);
+            edit.mustApply();
+            // what is left on the page may carry a spelled-out copy of its text ("ActualText")
+            edit.dropSpelledText();
+            FPDF_PAGE page = edit.page();
+            auto core = doc.core();
+            if (!page) continue;
             PageGeom g = core->geom(pg);
             QVector<QRectF> pdfMarks;
             for (const QRectF& v : it.value()) pdfMarks << g.toPdf(v);
@@ -231,7 +226,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
                 // remove everything
                 for (int i = FPDFPage_CountObjects(page) - 1; i >= 0; --i) {
                     FPDF_PAGEOBJECT o = FPDFPage_GetObject(page, i);
-                    if (FPDFPage_RemoveObject(page, o)) FPDFPageObj_Destroy(o);
+                    edit.remove(o);
                 }
                 for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0; --i) {
                     FPDFPage_RemoveAnnot(page, i);
@@ -268,8 +263,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
                 FPDFPage_InsertObject(page, imgObj);
                 ++res.rasterizedPages;
             } else {
-                processObjects(page, nullptr, QTransform(), pdfMarks, fill, res);
-                dropSpelledText(page);
+                processObjects(edit, page, nullptr, QTransform(), pdfMarks, fill, res);
                 // annotations under the marks
                 for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0; --i) {
                     FPDF_ANNOTATION a = FPDFPage_GetAnnot(page, i);
@@ -287,8 +281,7 @@ bool applyRedactions(PdfDocument& doc, const QMap<int, QVector<QRectF>>& marks, 
                     FPDFPage_InsertObject(page, box);
                 }
             }
-            FPDFPage_GenerateContent(page);
-            core->closePage(pg);
+            edit.commit();
         }
     }
     // PDFium may keep now-unreferenced objects (e.g. the old content stream) in

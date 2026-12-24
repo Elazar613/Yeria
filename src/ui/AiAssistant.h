@@ -19,6 +19,11 @@ class AiAssistant : public QWidget {
     Q_OBJECT
 public:
     explicit AiAssistant(QWidget* parent = nullptr);
+
+protected:
+    void showEvent(QShowEvent* e) override;
+
+public:
     void setDocument(PdfDocument* doc);
     void setSelectionProvider(std::function<QString()> fn) { m_selection = std::move(fn); }
 
@@ -30,6 +35,7 @@ private:
 
     QPointer<PdfDocument> m_doc;
     QNetworkAccessManager* m_net;
+    bool m_looked = false;
     QPointer<QNetworkReply> m_reply;
     QComboBox* m_model;
     QTextBrowser* m_chat;

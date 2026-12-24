@@ -1,5 +1,7 @@
 #include "core/Translate.h"
 
+#include "core/PageEdit.h"
+
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
 #include "core/TextEdit.h"
@@ -310,16 +312,14 @@ int translateDocument(PdfDocument& doc, const Translator& translator, const Opti
         // the translated paragraphs' old text goes, all at once
         if (!oldObjects.isEmpty()) {
             YERIA_PDFIUM_LOCK;
-            auto core = doc.core();
-            FPDF_PAGE p = core->page(page);
+            PageEdit edit(doc, page);
+            FPDF_PAGE p = edit.page();
             std::sort(oldObjects.begin(), oldObjects.end(), std::greater<int>());
             oldObjects.erase(std::unique(oldObjects.begin(), oldObjects.end()), oldObjects.end());
             for (int i : oldObjects) {
-                FPDF_PAGEOBJECT o = FPDFPage_GetObject(p, i);
-                if (o && FPDFPage_RemoveObject(p, o)) FPDFPageObj_Destroy(o);
+                edit.remove(FPDFPage_GetObject(p, i));
             }
-            FPDFPage_GenerateContent(p);
-            core->closePage(page);
+            edit.commit();
             doc.notifyPageChanged(page);
         }
     }

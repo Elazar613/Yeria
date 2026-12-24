@@ -25,6 +25,7 @@
 #include <QTextBrowser>
 #include <QToolButton>
 #include <QUrl>
+#include <QShowEvent>
 #include <QVBoxLayout>
 
 namespace yeria {
@@ -100,6 +101,13 @@ AiAssistant::AiAssistant(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     connect(m_stop, &QPushButton::clicked, this, [this] {
         if (m_reply) m_reply->abort();
     });
+}
+
+// Ollama is looked for (and started) only when a person opens the assistant, not with every document.
+void AiAssistant::showEvent(QShowEvent* e) {
+    QWidget::showEvent(e);
+    if (e->spontaneous() || m_looked) return;
+    m_looked = true;
     refreshModels();
 }
 
