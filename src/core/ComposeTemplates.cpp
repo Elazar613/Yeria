@@ -243,7 +243,7 @@ first-header: yes
 1. כל שינוי בהסכם זה ייעשה בכתב ובחתימת שני הצדדים.
 2. סמכות השיפוט הבלעדית תהיה לבתי המשפט ב[עיר].
 
-{align=center b before=12 after=16 keep}
+{align=center b before=12 after=44 keep}
 ולראיה באו הצדדים על החתום:
 
 {border=none size=12 whole}

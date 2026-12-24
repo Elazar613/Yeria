@@ -2039,6 +2039,7 @@ RU = {
 "Name, ID number, address and phone: written once, and put into every form": "Имя, номер удостоверения, адрес и телефон: записать один раз и вставлять в любую форму",
 "Forms that know you": "Формы, которые вас знают",
 "Write your name, ID number, address and phone once, and Yeria puts them into the right fields of every form. For several people too: Forms > Fill in my details.": "Запишите один раз имя, номер удостоверения, адрес и телефон, и Yeria вставит их в нужные поля любой формы. Можно и для нескольких человек: Формы > Заполнить мои данные.",
+"a footnote is opened with ^[ and not closed with ]": "сноска открыта знаком ^[ и не закрыта знаком ]",
 "Themes": "Темы",
 "Shade": "Оттенок",
 "Start": "Начать",

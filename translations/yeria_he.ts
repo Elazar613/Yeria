@@ -29,6 +29,10 @@
         <translation>החלק הזה לא נסגר בסימן ":::"</translation>
     </message>
     <message>
+        <source>a footnote is opened with ^[ and not closed with ]</source>
+        <translation>הערת שוליים נפתחת בסימן ^[ ולא נסגרת בסימן ]</translation>
+    </message>
+    <message>
         <source>a clause is mentioned here and is not there: %1</source>
         <translation>מוזכר כאן סעיף שאיננו: %1</translation>
     </message>

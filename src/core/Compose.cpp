@@ -305,6 +305,11 @@ public:
                     if (text[e] == '[') ++depth;
                     if (text[e] == ']' && --depth == 0) break;
                 }
+                if (e >= text.size()) {  // it swallows nothing
+                    problem(QCoreApplication::translate("Compose", "a footnote is opened with ^[ and not closed with ]"));
+                    cur += c;
+                    continue;
+                }
                 add(Span::Note, text.mid(i + 2, e - i - 2));
                 i = int(e);
             } else if (rest.startsWith(QLatin1String("[[")) && text.indexOf(QLatin1String("]]"), i) > i + 2) {

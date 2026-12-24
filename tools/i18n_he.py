@@ -2039,6 +2039,7 @@ HE = {
 "Name, ID number, address and phone: written once, and put into every form": "שם, מספר זהות, כתובת וטלפון: כותבים פעם אחת, והם נכנסים לכל טופס",
 "Forms that know you": "טפסים שמכירים אתכם",
 "Write your name, ID number, address and phone once, and Yeria puts them into the right fields of every form. For several people too: Forms > Fill in my details.": "כותבים פעם אחת שם, מספר זהות, כתובת וטלפון, ויריעה מכניסה אותם לשדות הנכונים בכל טופס. גם לכמה אנשים: טפסים > מילוי הפרטים שלי.",
+"a footnote is opened with ^[ and not closed with ]": "הערת שוליים נפתחת בסימן ^[ ולא נסגרת בסימן ]",
 "Themes": "ערכות נושא",
 "Shade": "גוון",
 "Start": "להתחיל",

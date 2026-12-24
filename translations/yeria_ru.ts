@@ -30,6 +30,10 @@
         <translation>эта часть не закрыта знаком ":::"</translation>
     </message>
     <message>
+        <source>a footnote is opened with ^[ and not closed with ]</source>
+        <translation>сноска открыта знаком ^[ и не закрыта знаком ]</translation>
+    </message>
+    <message>
         <source>a clause is mentioned here and is not there: %1</source>
         <translation>здесь упомянут пункт, которого нет: %1</translation>
     </message>
