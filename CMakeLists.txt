@@ -60,6 +60,9 @@ add_library(yeria_core STATIC
     src/core/PageOps.cpp
     src/core/PageEdit.cpp
     src/core/Proof.cpp
+    src/core/Drawing.cpp
+    src/core/Compose.cpp
+    src/core/ComposeTemplates.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp
@@ -115,6 +118,7 @@ qt_add_executable(yeria WIN32
     src/app/Updater.cpp
     src/ui/ShortcutsDialog.cpp
     src/ui/WhatsNew.cpp
+    src/ui/WriterWindow.cpp
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
     src/ui/TextBoxEditor.cpp

@@ -71,6 +71,13 @@ bool PdfDocument::deletePages(QList<int> pagesIn) {
         m_core->closeAllPages();
         for (auto it = pages.crbegin(); it != pages.crend(); ++it) FPDFPage_Delete(m_core->doc, *it);
     }
+    // the text that a document written in Yeria carries with it has the words of these pages too
+    for (int i = int(attachments().size()) - 1; i >= 0; --i) {
+        const QString name = attachments().at(i).name;
+        if (!name.startsWith(QLatin1String("yeria-document")) && !name.startsWith(QLatin1String("yeria-picture-"))) continue;
+        YERIA_PDFIUM_LOCK;
+        FPDFDoc_DeleteAttachment(m_core->doc, i);
+    }
     notifyStructureChanged();
     return true;
 }

@@ -6,6 +6,7 @@
 #include "app/Icons.h"
 #include "app/Settings.h"
 #include "app/Shortcuts.h"
+#include "core/Compose.h"
 #include "core/FormDetect.h"
 #include "core/Layout.h"
 #include "core/Exporter.h"
@@ -858,8 +859,15 @@ void DocumentTab::updateInfoBar() {
         connect(m_infoAction1, &QPushButton::clicked, this, [this] { showSidebarPage(4); });
         return;
     }
+    const bool written = !m_hideWritten && !compose::sourceOf(*m_doc).isEmpty();
+    if (written) {
+        m_infoAction2->setText(tr("Go on writing it"));
+        m_infoAction2->setToolTip(tr("This document was written in Yeria, and its text can be opened and changed"));
+        connect(m_infoAction2, &QPushButton::clicked, this, &DocumentTab::writeRequested);
+    }
     if (m_doc->hasForm()) {
         show(tr("This document contains form fields you can fill in."), QColor(225, 235, 255));
+        m_infoAction2->setVisible(written);
         m_infoAction1->setText(m_doc->isEncrypted() && !(m_doc->permissions() & (1 << 8)) ? QString() : tr("Highlight fields"));
         m_infoAction1->setCheckable(true);
         m_infoAction1->setChecked(Settings::instance().highlightForms());
@@ -872,6 +880,18 @@ void DocumentTab::updateInfoBar() {
     }
     if (m_doc->isEncrypted()) {
         show(tr("This document is protected. Some actions may be restricted by its author."), QColor(255, 245, 205));
+        return;
+    }
+    if (written) {
+        show(tr("This document was written in Yeria, and its text can be opened and changed."), QColor(225, 235, 255));
+        m_infoAction2->show();
+        m_infoAction1->setCheckable(false);
+        m_infoAction1->setText(tr("Hide"));
+        m_infoAction1->show();
+        connect(m_infoAction1, &QPushButton::clicked, this, [this] {
+            m_hideWritten = true;
+            updateInfoBar();
+        });
         return;
     }
     m_infoBar->hide();

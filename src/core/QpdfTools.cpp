@@ -5,6 +5,7 @@
 #include <qpdf/DLL.h>
 #include <qpdf/Pl_Flate.hh>
 #include <qpdf/QPDF.hh>
+#include <qpdf/QPDFEmbeddedFileDocumentHelper.hh>
 #include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFAnnotationObjectHelper.hh>
 #include <qpdf/QPDFFormFieldObjectHelper.hh>
@@ -302,6 +303,7 @@ Result addField(const QByteArray& in, const QByteArray& password, const FieldSpe
             if (isText) {
                 if (s.multiline) ff |= kFfMultiline;
                 if (s.maxLength > 0) widget.replaceKey("/MaxLen", QPDFObjectHandle::newInteger(s.maxLength));
+                if (s.comb && s.maxLength > 0) ff |= 1 << 24;
             } else {
                 if (s.kind == FieldKind::ComboBox) ff |= kFfCombo | (s.editable ? kFfEdit : 0);
                 auto opt = QPDFObjectHandle::newArray();
@@ -795,6 +797,15 @@ std::string fieldType(QPDFObjectHandle f) {
 Result scrubRemoved(const QByteArray& in, const QByteArray& password, const QMap<int, QStringList>& removed, const QSet<int>& flattened) {
     return guarded([&](Result& r) {
         auto pdf = openPdf(in, password);
+        // the text that a document written in Yeria carries with it has these words too
+        {
+            QPDFEmbeddedFileDocumentHelper files(*pdf);
+            std::vector<std::string> ours;
+            for (const auto& [key, spec] : files.getEmbeddedFiles())
+                if (key.rfind("yeria-document", 0) == 0 || key.rfind("yeria-picture-", 0) == 0 || (spec && (spec->getFilename().rfind("yeria-document", 0) == 0 || spec->getFilename().rfind("yeria-picture-", 0) == 0)))
+                    ours.push_back(key);
+            for (const auto& key : ours) files.removeEmbeddedFile(key);
+        }
         QPDFObjectHandle root = pdf->getRoot();
         // a picture that was blacked out has a new copy; the old one may still be on the list of what the
         // page (or all the pages together) can draw

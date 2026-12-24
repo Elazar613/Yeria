@@ -23,6 +23,7 @@ namespace yeria {
 
 class DocumentTab;
 class Updater;
+class WriterWindow;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -56,6 +57,8 @@ private slots:
     void editShortcuts();
     void importFromAddin(const QString& spec);
     void newBlank();
+    void writeNew();
+    void continueWriting();
     void createFromImages();
     void scanToPdf();
     void createFromClipboard();
@@ -81,6 +84,8 @@ private:
     void runOnPdf(const QString& title, const std::function<void(DocumentTab*)>& fn);
     void addTab(DocumentTab* tab);
     void openData(const QByteArray& data, const QString& title);
+    void addWriter(WriterWindow* w);
+    QList<QPointer<WriterWindow>> m_writers;
     QAction* act(const QString& icon, const QString& text, const QKeySequence& key = {}, const QString& tip = {});
     QAction* toolAction(PdfView::Tool t, const QString& icon, const QString& text, const QKeySequence& key = {});
     template <typename F>

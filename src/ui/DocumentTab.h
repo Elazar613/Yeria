@@ -129,6 +129,7 @@ signals:
     void zoomInfoChanged(double zoom);
     void openDataRequested(const QByteArray& data, const QString& title);
     void openFileRequested(const QString& path);
+    void writeRequested();  // to go on writing a document that was written in Yeria
     void stateChanged();  // undo/redo/selection availability
 
 private slots:
@@ -170,6 +171,7 @@ private:
     QTimer* m_diskTimer = nullptr;
     int m_diskTries = 0;
     bool m_diskNewer = false;  // the file has changes of another program, and so has the document here
+    bool m_hideWritten = false;  // the bar about a document written in Yeria
 
     std::unique_ptr<PdfDocument> m_doc;
     PdfView* m_view;

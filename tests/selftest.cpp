@@ -1,5 +1,7 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Drawing.h"
+#include "core/Compose.h"
 #include "core/Accessibility.h"
 #include "core/Compare.h"
 #include "core/Convert.h"
@@ -1973,6 +1975,103 @@ int main(int argc, char** argv) {
             check(r.ok() && pdfa::verify(r.data).isEmpty() && rep.problems.isEmpty(),
                   QStringLiteral("%1 as PDF/A: %2").arg(QString::fromLatin1(name), rep.problems.join(QStringLiteral("; "))));
         }
+    }
+
+    // ---- documents written in Yeria
+    {
+        QDir wdir(out.filePath("written"));
+        QDir().mkpath(wdir.path());
+        for (const char* lang : {"he", "en"})
+            for (const auto& t : compose::templates(QString::fromLatin1(lang))) {
+                const auto r = compose::write(t.source);
+                QStringList bad;
+                for (const auto& p : r.problems) bad << QStringLiteral("%1: %2").arg(p.line).arg(p.text);
+                check(r.ok() && r.pages > 0 && bad.isEmpty(), QStringLiteral("template %1/%2: %3 page(s) %4").arg(QString::fromLatin1(lang), t.id).arg(r.pages).arg(bad.join(QStringLiteral("; "))));
+                QFile f(wdir.filePath(QStringLiteral("%1-%2.pdf").arg(QString::fromLatin1(lang), t.id)));
+                if (f.open(QIODevice::WriteOnly)) f.write(r.pdf);
+                auto d = PdfDocument::fromData(r.pdf, {}, &st);
+                check(d && compose::sourceOf(*d) == t.source, "its text is inside it");
+            }
+
+        QImage pic(60, 40, QImage::Format_RGB32);
+        pic.fill(Qt::red);
+        pic.save(wdir.filePath("red [1].png"));
+        QFile::remove(wdir.filePath("red.png"));
+        QFile::copy(wdir.filePath("red [1].png"), wdir.filePath("red.png"));
+        const QString source = QString::fromUtf8(R"TXT(---
+lang: he
+font: David
+title: בדיקה
+numbers: א
+---
+# כותרת ראשונה
+
+המתח הוא 5 V, והסכום 5$ או 10$. שביל C:\Users\x, קו ________, {הערה} ו-2*3*4 כאן^[הערה בתחתית העמוד].
+
+הנוסחה $V_{in} = 12 V$ בתוך השורה, ו**מודגש**.
+
+- סעיף ראשון
+- סעיף שני
+
+1. אחת
+2. שתיים
+
+| שם | סכום |
+|---|:-:|
+| אבא | 100 |
+
+![תמונה](red.png){width=20mm alt="ריבוע אדום"}
+
+{field name="שם פרטי" w=40mm} {check name="מסכים"} {digits name="זהות" n=9}
+
+## כותרת קטנה
+
+---page---
+
+[קישור](#כותרת קטנה) לסוף.
+)TXT");
+        compose::Options o;
+        o.baseDir = wdir.path();
+        const auto r = compose::write(source, o);
+        auto d = PdfDocument::fromData(r.pdf, {}, &st);
+        check(r.ok() && r.problems.isEmpty() && r.pages == 2 && d, QStringLiteral("a document is written: %1 pages, %2").arg(r.pages).arg(r.problems.isEmpty() ? QString() : r.problems.first().text));
+        if (d) {
+            const QString text = d->readableText(0);
+            for (const QString& w : {QStringLiteral("המתח הוא"), QStringLiteral("5$ או 10$"), QStringLiteral("C:\\Users\\x"), QStringLiteral("________"), QStringLiteral("{הערה}"), QStringLiteral("2*3*4"), QStringLiteral("סעיף שני"), QStringLiteral("הערה בתחתית העמוד")})
+                check(text.contains(w), QStringLiteral("written: %1").arg(w));
+            check(d->outline().size() == 1 && d->outline().first().children.size() == 1, "its headings are bookmarks");
+            int kinds = 0;
+            for (const auto& a : d->annotations(0)) kinds += a.subtype == FPDF_ANNOT_WIDGET;
+            check(d->hasForm() && kinds == 3, QStringLiteral("its fields can be filled in (%1)").arg(kinds));
+            QDir back(wdir.filePath("back"));
+            back.removeRecursively();
+            QDir().mkpath(back.path());
+            check(compose::takeOut(*d, back.path()) == source && QFile::exists(back.filePath("red.png")), "the text and its picture come out again");
+            // a word that is blacked out does not stay in the text inside the file
+            const auto hits = d->search(QStringLiteral("אבא"), false, false);
+            QMap<int, QVector<QRectF>> marks;
+            if (!hits.isEmpty()) marks.insert(hits.first().page, hits.first().rects);
+            RedactionResult rr;
+            check(!hits.isEmpty() && applyRedactions(*d, marks, RedactMode::RemoveObjects, Qt::black, &rr) && compose::sourceOf(*d).isEmpty() && !d->saveToBytes().contains("yeria-document"), "blacking out also removes the text inside the file");
+        }
+        {
+            auto e = PdfDocument::fromData(r.pdf, {}, &st);
+            check(e && e->deletePages({1}) && compose::sourceOf(*e).isEmpty(), "deleting a page also removes the text inside the file");
+        }
+        // a text from somebody else reaches no file but its own pictures
+        o.byName = true;
+        for (const char* name : {"../written/red.png", "C:/Windows/red.png", "\\\\server\\share\\red.png"}) {
+            const auto x = compose::write(QStringLiteral("א\n\n![](%1)\n").arg(QString::fromLatin1(name)), o);
+            check(x.ok() && x.problems.size() == 1, QStringLiteral("a picture elsewhere is not opened: %1").arg(QString::fromLatin1(name)));
+        }
+        const auto parts = compose::split(source);
+        check(compose::join(parts) == source && parts.bodyLine == 7 && parts.value(QStringLiteral("title")) == QStringLiteral("בדיקה"), "settings and text, apart and together");
+        for (const QString& s : {QString(), QStringLiteral("---"), QStringLiteral("|"), QStringLiteral("```draw"), QStringLiteral(":::"), QStringLiteral("$$"), QStringLiteral("{"), QStringLiteral("^["), QStringLiteral("[columns 9]\nא"), QStringLiteral("|---|"), QStringLiteral("::: tip\n::: warn\nא"), QStringLiteral("---\npage: 0x0\nsize: -5\nmargins: 900\n---\nא"),
+                                 QStringLiteral("```draw\nsize 0 0\nplot 0 0 0 0 0 0 0 0\ncurve 1/x\n```"), QStringLiteral("$\\frac{a}{$ $\\sqrt$"), QStringLiteral("| {:cols=50 rows=50} |\n| א |"), QStringLiteral("א").repeated(3000)})
+            check(compose::write(s).ok(), QStringLiteral("odd text is still a document: %1").arg(s.left(20).simplified()));
+        double v = 0;
+        check(drawing::evaluate(QStringLiteral("2*sin(pi/2)+3^2"), 0, &v) && std::abs(v - 11) < 1e-9 && !drawing::evaluate(QStringLiteral("2+*3"), 0, &v), "expressions of graphs");
+        check(compose::hebrewNumber(15) == QStringLiteral("טו") && compose::hebrewNumber(344) == QStringLiteral("שמד"), "numbers in Hebrew letters");
     }
 
     // ---- search in a folder

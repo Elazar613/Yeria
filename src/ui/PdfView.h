@@ -40,6 +40,8 @@ public:
 
     void setDocument(PdfDocument* doc);
     PdfDocument* document() const { return m_doc; }
+    // the same document, written again: the place and the zoom stay, and the old pages are seen until the new ones are drawn
+    void replaceDocument(PdfDocument* doc);
 
     int currentPage() const { return m_currentPage; }
     double viewTopPt() const;  // points from the top of the current page to the top of the window
@@ -115,6 +117,7 @@ public:
     void refresh();  // drop cache and repaint
 
 signals:
+    void pageClicked(int page, QPointF pos);  // with the hand: a click that did not drag (view coordinates)
     void currentPageChanged(int page);
     void zoomChanged(double zoom);
     void selectionChanged();

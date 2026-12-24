@@ -85,6 +85,7 @@ struct FieldSpec {
     bool required = false;
     bool readOnly = false;
     int maxLength = 0;
+    bool comb = false;      // text: each letter in a box of its own (needs maxLength)
     double fontSize = 0;    // 0 = auto
     bool plain = false;     // no frame and no background: the printed form's own lines show
     int alignment = 0;      // 0 left, 1 centre, 2 right

@@ -4,6 +4,7 @@
 #include "ui/DocumentTab.h"
 #include "ui/MainWindow.h"
 #include "ui/PdfView.h"
+#include "ui/WriterWindow.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -16,6 +17,8 @@
 #include <QMouseEvent>
 #include <QTextStream>
 #include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QPointer>
 #include <QTimer>
 #include <QWheelEvent>
 #include <QListWidget>
@@ -51,6 +54,8 @@ public:
 
 private:
     MainWindow* m_w;
+    QPointer<WriterWindow> m_writer;
+    QWidget* front() const { return m_writer ? static_cast<QWidget*>(m_writer) : m_w; }
     QStringList m_lines;
     int m_at = 0;
     QFile m_log;
@@ -61,7 +66,7 @@ private:
         m_log.write((QStringLiteral("%1 ").arg(m_clock.elapsed(), 6) + s + QLatin1Char('\n')).toUtf8());
         m_log.flush();
     }
-    PdfView* view() const { return m_w->currentTab() ? m_w->currentTab()->view() : nullptr; }
+    PdfView* view() const { return m_writer ? m_writer->pages() : m_w->currentTab() ? m_w->currentTab()->view() : nullptr; }
 
     // where `text` is, in the view's pixels
     bool find(const QString& text, QPoint* at) {
@@ -88,6 +93,7 @@ private:
         QApplication::sendEvent(vp, &e);
     }
     QWidget* keyTarget() const {
+        if (m_writer && !QApplication::activeModalWidget()) return m_writer->focusWidget() ? m_writer->focusWidget() : m_writer->editor();
         // the text being edited (after a window closes, nothing may have the focus)
         if (!view()) {  // a window over the home page (e.g. choosing a file)
             QWidget* f = QApplication::focusWidget();
@@ -102,12 +108,12 @@ private:
         QKeyEvent p(QEvent::KeyPress, k, mods, text), r(QEvent::KeyRelease, k, mods, text);
         QWidget* t = keyTarget();
         if (qEnvironmentVariableIsSet("YERIA_UIDEBUG"))
-            say(QStringLiteral("  key to %1 %2").arg(QString::fromLatin1(t->metaObject()->className()), t->objectName()));
+            say(QStringLiteral("  key to %1 %2 in %3").arg(QString::fromLatin1(t->metaObject()->className()), t->objectName(), t->window()->windowTitle()));
         QApplication::sendEvent(t, &p);
         QApplication::sendEvent(t, &r);
     }
     QAction* actionNamed(const QString& name) {
-        for (QAction* a : m_w->findChildren<QAction*>()) {
+        for (QAction* a : front()->findChildren<QAction*>()) {
             QString t = a->text();
             t.remove('&');
             if (t.compare(name, Qt::CaseInsensitive) == 0 || a->objectName() == name) return a;
@@ -126,17 +132,43 @@ private:
             return 1500;
         }
         if (cmd == QLatin1String("wait")) return arg.toInt();
+        if (cmd == QLatin1String("window")) {  // "window writer": the writing window; "window main"
+            m_writer = nullptr;
+            if (arg == QLatin1String("writer"))
+                for (QWidget* w : QApplication::topLevelWidgets())
+                    if (auto* x = qobject_cast<WriterWindow*>(w); x && x->isVisible()) m_writer = x;
+            if (arg == QLatin1String("writer") && !m_writer) say(QStringLiteral("  no writing window"));
+            front()->activateWindow();
+            return 300;
+        }
+        if (cmd == QLatin1String("words") && m_writer) {  // the text, as it is now
+            say(QStringLiteral("  [") + m_writer->editor()->toPlainText().replace('\n', QStringLiteral("|")) + ']');
+            return 0;
+        }
+        if (cmd == QLatin1String("cursor") && m_writer) {  // after these words
+            m_writer->editor()->moveCursor(QTextCursor::Start);
+            if (!m_writer->editor()->find(arg)) say(QStringLiteral("  not found: ") + arg);
+            QTextCursor c = m_writer->editor()->textCursor();
+            c.setPosition(c.selectionEnd());
+            m_writer->editor()->setTextCursor(c);
+            return 300;
+        }
+        if (cmd == QLatin1String("select") && m_writer) {
+            m_writer->editor()->moveCursor(QTextCursor::Start);
+            if (!m_writer->editor()->find(arg)) say(QStringLiteral("  not found: ") + arg);
+            return 300;
+        }
         if (cmd == QLatin1String("log")) return 0;
         if (cmd == QLatin1String("resize")) {
-            m_w->showNormal();
-            m_w->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
+            front()->showNormal();
+            front()->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
             return 800;
         }
         if (cmd == QLatin1String("quit")) {
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));
@@ -197,7 +229,7 @@ private:
                 if (t == arg) {
                     QTimer::singleShot(0, b, &QAbstractButton::click);
                     // the window is the active one again, as when a person closes a message
-                    QTimer::singleShot(200, m_w, [this] { QApplication::setActiveWindow(QApplication::activeModalWidget() ? QApplication::activeModalWidget() : m_w); });
+                    QTimer::singleShot(200, m_w, [this] { QApplication::setActiveWindow(QApplication::activeModalWidget() ? QApplication::activeModalWidget() : front()); });
                     return 600;
                 }
             }
@@ -229,7 +261,7 @@ private:
             return 0;
         }
         if (cmd == QLatin1String("focus")) {  // a box of the window, by its accessible name
-            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : static_cast<QWidget*>(m_w);
+            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : front();
             for (QWidget* w : top->findChildren<QWidget*>())
                 if (w->accessibleName() == arg) {
                     top->activateWindow();
@@ -243,7 +275,7 @@ private:
         // the same place on the keyboard while its language is Hebrew
         if (cmd == QLatin1String("keys") || cmd == QLatin1String("hebkeys")) {
             const QKeySequence seq = QKeySequence::fromString(arg);
-            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : static_cast<QWidget*>(m_w);
+            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : front();
             QWindow* win = top->windowHandle();
             if (seq.isEmpty() || !win) return 0;
             const Qt::KeyboardModifiers mods = seq[0].keyboardModifiers();
@@ -285,7 +317,7 @@ private:
             return 400;
         }
         if (cmd == QLatin1String("title")) {
-            say(QStringLiteral("  title: ") + m_w->windowTitle());
+            say(QStringLiteral("  title: ") + front()->windowTitle());
             return 0;
         }
         if (cmd == QLatin1String("clickat")) {  // a point of the page, in points from its top left
@@ -298,7 +330,7 @@ private:
             return 600;
         }
         if (cmd == QLatin1String("shot")) {
-            m_w->grab().save(arg);
+            front()->grab().save(arg);
             return 0;
         }
         if (cmd == QLatin1String("saveas")) {

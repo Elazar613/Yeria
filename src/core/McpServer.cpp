@@ -5,6 +5,7 @@
 
 #include "core/Accessibility.h"
 #include "core/Compare.h"
+#include "core/Compose.h"
 #include "core/Convert.h"
 #include "core/FolderSearch.h"
 
@@ -252,6 +253,10 @@ QJsonArray McpServer::toolList() const {
                  {{"path", path}, {"password", password}, {"query", prop("string", "Text to find")},
                   {"match_case", prop("boolean", "Case sensitive")}, {"whole_word", prop("boolean", "Whole words only")}},
                  {"path", "query"}, true);
+    t << toolDef("write_document", "Write a document",
+                 "Typesets a text into a PDF: headings, **bold**, lists, | tables |, $formulas$, circuits and graphs, footnotes, columns, form fields, Hebrew. "
+                 "Call it without `source` and `input` for the full description of the signs.",
+                 {{"source", prop("string", "The text")}, {"input", prop("string", "Or: a text file with it (pictures are looked for beside it)")}, {"output", output}, {"overwrite", overwrite}}, {}, false);
     t << toolDef("pdf_outline", "Bookmarks", "List the bookmarks (table of contents) with page numbers.",
                  {{"path", path}, {"password", password}}, {"path"}, true);
     t << toolDef("pdf_list_annotations", "List annotations", "List comments/annotations per page.",
@@ -700,6 +705,27 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& a) {
                 out += QStringLiteral("page %1: …%2…\n").arg(h.page + 1).arg(ctx);
             }
             return textResult(out);
+        }
+        if (name == "write_document") {
+            if (str(a, "source").isEmpty() && str(a, "input").isEmpty()) return textResult(compose::help());
+            QString source = str(a, "source");
+            compose::Options o;
+            if (!str(a, "input").isEmpty()) {
+                const QString in = inPath("input");
+                QFile f(in);
+                if (!f.open(QIODevice::ReadOnly)) throw ToolError(QStringLiteral("cannot open %1").arg(in));
+                source = QString::fromUtf8(f.readAll());
+                o.baseDir = QFileInfo(in).absolutePath();
+            }
+            const compose::Result r = compose::write(source, o);
+            QString said;
+            for (const auto& p : r.problems) said += p.line > 0 ? QStringLiteral("line %1: %2\n").arg(p.line).arg(p.text) : p.text + QLatin1Char('\n');
+            if (!r.ok()) throw ToolError(said);
+            const QString out = outPath();
+            QFile file(out);
+            if (!file.open(QIODevice::WriteOnly) || file.write(r.pdf) != r.pdf.size()) throw ToolError(QStringLiteral("cannot write %1").arg(out));
+            file.close();
+            return textResult(QStringLiteral("Saved %1 (%2 pages)\n%3").arg(out).arg(r.pages).arg(said));
         }
         if (name == "pdf_outline") {
             auto d = openDoc(inPath());

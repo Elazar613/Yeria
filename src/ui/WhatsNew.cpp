@@ -34,6 +34,9 @@ static QList<Version> releases() {
     return {
         {QStringLiteral("0.2.0"),
          {
+             {"pencil", WhatsNewDialog::tr("Write a document in Yeria"),
+              WhatsNewDialog::tr("A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, "
+                                 "formulas, circuits and graphs. File > Create > Write a new document.")},
              {"file-word", WhatsNewDialog::tr("Yeria inside Word"),
               WhatsNewDialog::tr("A \"Yeria\" tab in Word: open the document as a PDF, sign it, or save it. To add it: the \"Add to Word\" button at the top "
                     "of the window, or Tools > Install the Word add-in.")},

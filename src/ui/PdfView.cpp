@@ -90,6 +90,33 @@ void PdfView::setDocument(PdfDocument* doc) {
     viewport()->update();
 }
 
+void PdfView::replaceDocument(PdfDocument* doc) {
+    if (!m_doc || !doc) return setDocument(doc);
+    disconnect(m_doc, nullptr, this, nullptr);
+    m_doc = doc;
+    connect(m_doc, &PdfDocument::structureChanged, this, &PdfView::onStructureChanged);
+    connect(m_doc, &PdfDocument::pageChanged, this, &PdfView::onPageChanged);
+    connect(m_doc, &PdfDocument::formInvalidated, this, &PdfView::onPageChanged);
+    const int n = m_doc->pageCount();
+    for (auto it = m_cache.begin(); it != m_cache.end();) {
+        if (it.key() >= n) it = m_cache.erase(it);
+        else it->scale = -1, ++it;
+    }
+    for (auto it = m_detail.begin(); it != m_detail.end();) {
+        if (it.key() >= n) it = m_detail.erase(it);
+        else it->stale = true, ++it;
+    }
+    m_links.clear();
+    m_hits.clear();
+    m_selAnnot = m_selObj = -1;
+    m_caret = Caret();
+    clearSelection();
+    m_currentPage = std::clamp(m_currentPage, 0, std::max(0, n - 1));
+    relayout(true);
+    m_renderTimer.start();
+    viewport()->update();
+}
+
 // ------------------------------------------------------------------ geometry
 double PdfView::pxPerPt() const { return m_zoom * logicalDpiX() / 72.0; }
 double PdfView::renderScale() const { return pxPerPt() * devicePixelRatioF(); }
@@ -2039,6 +2066,10 @@ void PdfView::mouseReleaseEvent(QMouseEvent* e) {
     if (m_dragging) {
         m_dragging = false;
         updateCursor(pos);
+        if ((pos - m_pressPos).manhattanLength() < 5) {
+            QPointF pt;
+            if (const int page = pageAtViewport(pos, &pt); page >= 0) emit pageClicked(page, pt);
+        }
         return;
     }
     if (m_formCapture) {

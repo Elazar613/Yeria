@@ -288,6 +288,23 @@ Save the document to keep the result.</source>
     </message>
 </context>
 <context>
+    <name>yeria::WriterWindow</name>
+    <message numerus="yes">
+        <source>%n page(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n word(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::access</name>
     <message numerus="yes">
         <source>Not needed for %n page(s).</source>

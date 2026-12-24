@@ -57,4 +57,6 @@ HE_ONE = {
     "on %n page(s). Ctrl+Z undoes all of it.": "בעמוד אחד. Ctrl+Z מבטל הכול.",
     "A booklet of %n page(s), to print on both sides of A4 sheets and fold in the middle.":
         "חוברת של עמוד אחד, להדפסה דו-צדדית על דף A4 ולקיפול באמצע.",
+    "%n page(s)": "עמוד אחד",
+    "%n word(s)": "מילה אחת",
 }

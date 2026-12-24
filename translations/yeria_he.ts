@@ -11,6 +11,140 @@
     </message>
 </context>
 <context>
+    <name>Compose</name>
+    <message>
+        <source>a setting is written "name: value"</source>
+        <translation>הגדרה כותבים "שם: ערך"</translation>
+    </message>
+    <message>
+        <source>":::" closes something that was not opened</source>
+        <translation>":::" סוגר משהו שלא נפתח</translation>
+    </message>
+    <message>
+        <source>this drawing is not closed with ```</source>
+        <translation>השרטוט הזה לא נסגר בסימן ```</translation>
+    </message>
+    <message>
+        <source>this part is not closed with ":::"</source>
+        <translation>החלק הזה לא נסגר בסימן ":::"</translation>
+    </message>
+    <message>
+        <source>the font "%1" is not on this computer; "%2" is used</source>
+        <translation>הגופן "%1" לא נמצא במחשב הזה, ובמקומו נלקח "%2"</translation>
+    </message>
+    <message>
+        <source>the font "%1" has no bold letters; another font or a colour can stress a word</source>
+        <translation>לגופן "%1" אין אותיות מודגשות. אפשר להבליט מילה בגופן אחר או בצבע</translation>
+    </message>
+    <message>
+        <source>the font "%1" has no slanted letters; another font or bold can stress a word</source>
+        <translation>לגופן "%1" אין אותיות נטויות. אפשר להבליט מילה בגופן אחר או בהדגשה</translation>
+    </message>
+    <message>
+        <source>the picture cannot be opened: %1</source>
+        <translation>אי אפשר לפתוח את התמונה: %1</translation>
+    </message>
+    <message>
+        <source>unknown kind of part: %1</source>
+        <translation>סוג לא מוכר של חלק: %1</translation>
+    </message>
+    <message>
+        <source>a link leads to a heading that is not there: %1</source>
+        <translation>קישור מוביל לכותרת שאיננה: %1</translation>
+    </message>
+    <message>
+        <source>The document could not be written.</source>
+        <translation>לא היה אפשר לכתוב את המסמך.</translation>
+    </message>
+</context>
+<context>
+    <name>Drawing</name>
+    <message>
+        <source>plot needs 8 numbers: x y width height, and the ends of both axes</source>
+        <translation>הפקודה plot צריכה 8 מספרים: x y רוחב גובה, וקצות שני הצירים</translation>
+    </message>
+    <message>
+        <source>this expression is not understood: %1</source>
+        <translation>הביטוי הזה לא מובן: %1</translation>
+    </message>
+    <message>
+        <source>unknown command: %1</source>
+        <translation>פקודה לא מוכרת: %1</translation>
+    </message>
+    <message>
+        <source>Resistor</source>
+        <translation>נגד</translation>
+    </message>
+    <message>
+        <source>Capacitor</source>
+        <translation>קבל</translation>
+    </message>
+    <message>
+        <source>Diode</source>
+        <translation>דיודה</translation>
+    </message>
+    <message>
+        <source>Light-emitting diode</source>
+        <translation>נורת LED</translation>
+    </message>
+    <message>
+        <source>Zener diode</source>
+        <translation>דיודת זנר</translation>
+    </message>
+    <message>
+        <source>NPN transistor</source>
+        <translation>טרנזיסטור NPN</translation>
+    </message>
+    <message>
+        <source>PNP transistor</source>
+        <translation>טרנזיסטור PNP</translation>
+    </message>
+    <message>
+        <source>MOSFET</source>
+        <translation>טרנזיסטור MOSFET</translation>
+    </message>
+    <message>
+        <source>Comparator, amplifier</source>
+        <translation>משווה, מגבר</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>מתח אספקה</translation>
+    </message>
+    <message>
+        <source>Ground</source>
+        <translation>אדמה</translation>
+    </message>
+    <message>
+        <source>Battery</source>
+        <translation>סוללה</translation>
+    </message>
+    <message>
+        <source>Current source</source>
+        <translation>מקור זרם</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>הדק</translation>
+    </message>
+    <message>
+        <source>AND gate</source>
+        <translation>שער וגם (AND)</translation>
+    </message>
+    <message>
+        <source>OR gate</source>
+        <translation>שער או (OR)</translation>
+    </message>
+    <message>
+        <source>NOT gate</source>
+        <translation>שער היפוך (NOT)</translation>
+    </message>
+    <message>
+        <source>Graph</source>
+        <translation>גרף</translation>
+    </message>
+</context>
+<context>
     <name>PdfDocument</name>
     <message>
         <source>Untitled</source>
@@ -212,10 +346,6 @@ Enter the password to open it:</source>
 </context>
 <context>
     <name>TextEdit</name>
-    <message>
-        <source>Edit text</source>
-        <translation>עריכת טקסט</translation>
-    </message>
     <message>
         <source>Format text</source>
         <translation>עיצוב טקסט</translation>
@@ -2116,6 +2246,22 @@ Make it anyway?</source>
         <translation>להמשיך עם שלי</translation>
     </message>
     <message>
+        <source>Go on writing it</source>
+        <translation>להמשיך לכתוב אותו</translation>
+    </message>
+    <message>
+        <source>This document was written in Yeria, and its text can be opened and changed</source>
+        <translation>המסמך נכתב ביריעה, ואפשר לפתוח את הטקסט שלו ולשנות אותו</translation>
+    </message>
+    <message>
+        <source>This document was written in Yeria, and its text can be opened and changed.</source>
+        <translation>המסמך נכתב ביריעה, ואפשר לפתוח את הטקסט שלו ולשנות אותו.</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>להסתיר</translation>
+    </message>
+    <message>
         <source>Signed document</source>
         <translation>מסמך חתום</translation>
     </message>
@@ -3913,6 +4059,14 @@ Continue?</source>
         <translation>מסמך ריק</translation>
     </message>
     <message>
+        <source>&amp;Write a new document...</source>
+        <translation>&amp;כתיבת מסמך חדש...</translation>
+    </message>
+    <message>
+        <source>Headings, tables, pictures, formulas and fields: write, and see the pages</source>
+        <translation>כותרות, טבלאות, תמונות, נוסחאות ושדות: כותבים, ורואים את העמודים</translation>
+    </message>
+    <message>
         <source>PDF from images...</source>
         <translation>PDF מתמונות...</translation>
     </message>
@@ -3923,6 +4077,14 @@ Continue?</source>
     <message>
         <source>Combine files...</source>
         <translation>איחוד קבצים...</translation>
+    </message>
+    <message>
+        <source>Go on writing this document...</source>
+        <translation>להמשיך לכתוב את המסמך הזה...</translation>
+    </message>
+    <message>
+        <source>Open the text of a document that was written in Yeria; of another PDF, a copy of its words</source>
+        <translation>פתיחת הטקסט של מסמך שנכתב ביריעה. במסמך PDF אחר: עותק של המילים שבו</translation>
     </message>
     <message>
         <source>Save &amp;as...</source>
@@ -4209,6 +4371,14 @@ Continue?</source>
         <translation>אודות Qt</translation>
     </message>
     <message>
+        <source>Write a document</source>
+        <translation>כתיבת מסמך</translation>
+    </message>
+    <message>
+        <source>A letter, a report, a form or a book, from the first word</source>
+        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה</translation>
+    </message>
+    <message>
         <source>Clear list</source>
         <translation>ניקוי הרשימה</translation>
     </message>
@@ -4227,6 +4397,28 @@ Continue?</source>
     <message>
         <source>Open</source>
         <translation>פתיחה</translation>
+    </message>
+    <message>
+        <source>Go on writing</source>
+        <translation>המשך כתיבה</translation>
+    </message>
+    <message>
+        <source>This PDF was not written in Yeria, so it has no text to go on with.
+
+Take the words out of it, and write a new document from them? The PDF itself does not change, and the new document will look different.
+(To change a few words in this PDF, use Edit text.)</source>
+        <translation>ה-PDF הזה לא נכתב ביריעה, ולכן אין בו טקסט שאפשר להמשיך ממנו.
+
+להוציא ממנו את המילים, ולכתוב מהן מסמך חדש? ה-PDF עצמו לא ישתנה, והמסמך החדש ייראה אחרת.
+(כדי לשנות כמה מילים ב-PDF הזה, יש "עריכת טקסט".)</translation>
+    </message>
+    <message>
+        <source>Reading the document...</source>
+        <translation>קורא את המסמך...</translation>
+    </message>
+    <message>
+        <source>There are no words in this PDF. If it is a scan, use Tools &gt; Recognize text (OCR) first.</source>
+        <translation>אין מילים ב-PDF הזה. אם הוא סריקה, מתחילים ב"כלים &gt; זיהוי טקסט (OCR)".</translation>
     </message>
     <message>
         <source>Choose images</source>
@@ -7336,6 +7528,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>יריעה בתוך וורד</translation>
     </message>
     <message>
+        <source>Write a document in Yeria</source>
+        <translation>כותבים מסמך ביריעה</translation>
+    </message>
+    <message>
+        <source>A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, formulas, circuits and graphs. File &gt; Create &gt; Write a new document.</source>
+        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה: כותבים בצד אחד ורואים את העמודים בצד השני. עם טבלאות, הערות שוליים, נוסחאות, מעגלים וגרפים. קובץ &gt; יצירה &gt; כתיבת מסמך חדש.</translation>
+    </message>
+    <message>
         <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>
         <translation>לשונית "יריעה" בוורד: פתיחת המסמך כ-PDF, חתימה או שמירה. כדי להוסיף אותה: הכפתור "הוספה לוורד" למעלה בחלון, או כלים &gt; התקנת התוסף לוורד.</translation>
     </message>
@@ -7456,6 +7656,851 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.</source>
         <translation>שרטוטים, מעגלים ונוסחאות נשארים שלמים, הרשימות שומרות על המספרים והאותיות שלהן, וגם כותרות עליונות, מספרי עמודים, הדגשות וקווים תחתונים עוברים.</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WriterWindow</name>
+    <message>
+        <source>Write a new document</source>
+        <translation>כתיבת מסמך חדש</translation>
+    </message>
+    <message>
+        <source>What would you like to write?</source>
+        <translation>מה כותבים?</translation>
+    </message>
+    <message>
+        <source>Kind of document</source>
+        <translation>סוג המסמך</translation>
+    </message>
+    <message>
+        <source>Everything can be changed afterwards. The PDF that you save can be opened here again and written on.</source>
+        <translation>אפשר לשנות הכול אחר כך. את ה-PDF ששומרים אפשר לפתוח כאן שוב ולהמשיך לכתוב.</translation>
+    </message>
+    <message>
+        <source>Start writing</source>
+        <translation>להתחיל לכתוב</translation>
+    </message>
+    <message>
+        <source>Document without a name</source>
+        <translation>מסמך בלי שם</translation>
+    </message>
+    <message>
+        <source>Documents that were being written</source>
+        <translation>מסמכים שהיו באמצע כתיבה</translation>
+    </message>
+    <message>
+        <source>Yeria closed before these documents were saved:</source>
+        <translation>יריעה נסגרה לפני שהמסמכים האלה נשמרו:</translation>
+    </message>
+    <message>
+        <source>Go on writing them</source>
+        <translation>להמשיך לכתוב אותם</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>לא עכשיו</translation>
+    </message>
+    <message>
+        <source>Delete them</source>
+        <translation>למחוק אותם</translation>
+    </message>
+    <message>
+        <source>What was written and not saved will be lost. Delete it?</source>
+        <translation>מה שנכתב ולא נשמר יאבד. למחוק?</translation>
+    </message>
+    <message>
+        <source>The text</source>
+        <translation>הטקסט</translation>
+    </message>
+    <message>
+        <source>What was not understood</source>
+        <translation>מה לא הובן</translation>
+    </message>
+    <message>
+        <source>The pages</source>
+        <translation>העמודים</translation>
+    </message>
+    <message>
+        <source>New document</source>
+        <translation>מסמך חדש</translation>
+    </message>
+    <message>
+        <source>Writing</source>
+        <translation>כתיבה</translation>
+    </message>
+    <message>
+        <source>Line %1: %2</source>
+        <translation>שורה %1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s)</source>
+        <translation>
+            <numerusform>עמוד אחד</numerusform>
+            <numerusform>%n עמודים</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n word(s)</source>
+        <translation>
+            <numerusform>מילה אחת</numerusform>
+            <numerusform>%n מילים</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>שמירה</translation>
+    </message>
+    <message>
+        <source>The PDF will be written anew from the text.</source>
+        <translation>ה-PDF ייכתב מחדש מתוך הטקסט.</translation>
+    </message>
+    <message>
+        <source>What was done on the PDF itself after it was written (comments, words typed in fields, signatures) is not in the text, and will not be in the new file.</source>
+        <translation>מה שנעשה על ה-PDF עצמו אחרי שנכתב (הערות, מילוי שדות, חתימות) לא נמצא בטקסט, ולא יהיה בקובץ החדש.</translation>
+    </message>
+    <message>
+        <source>Write it anew</source>
+        <translation>לכתוב מחדש</translation>
+    </message>
+    <message>
+        <source>Save under another name...</source>
+        <translation>שמירה בשם אחר...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Save the PDF</source>
+        <translation>שמירת ה-PDF</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>קובצי PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Writing the PDF...</source>
+        <translation>כותב את ה-PDF...</translation>
+    </message>
+    <message>
+        <source>The document could not be written.</source>
+        <translation>לא היה אפשר לכתוב את המסמך.</translation>
+    </message>
+    <message>
+        <source>Saved: %1</source>
+        <translation>נשמר: %1</translation>
+    </message>
+    <message>
+        <source>Save what you have written?</source>
+        <translation>לשמור את מה שנכתב?</translation>
+    </message>
+    <message>
+        <source>Don't save</source>
+        <translation>לא לשמור</translation>
+    </message>
+    <message>
+        <source>Document</source>
+        <translation>מסמך</translation>
+    </message>
+    <message>
+        <source>Save PDF</source>
+        <translation>שמירת PDF</translation>
+    </message>
+    <message>
+        <source>Open in Yeria</source>
+        <translation>פתיחה ביריעה</translation>
+    </message>
+    <message>
+        <source>Save, and show the PDF in Yeria's window: to print, send, sign or fill in</source>
+        <translation>שמירה, והצגת ה-PDF בחלון של יריעה: להדפסה, לשליחה, לחתימה או למילוי</translation>
+    </message>
+    <message>
+        <source>Page and font...</source>
+        <translation>עמוד וגופן...</translation>
+    </message>
+    <message>
+        <source>Paper, margins, font, columns, page numbers</source>
+        <translation>נייר, שוליים, גופן, טורים, מספרי עמודים</translation>
+    </message>
+    <message>
+        <source>Picture...</source>
+        <translation>תמונה...</translation>
+    </message>
+    <message>
+        <source>Table...</source>
+        <translation>טבלה...</translation>
+    </message>
+    <message>
+        <source>Footnote</source>
+        <translation>הערת שוליים</translation>
+    </message>
+    <message>
+        <source>Formula, symbol or graph...</source>
+        <translation>נוסחה, סימן או גרף...</translation>
+    </message>
+    <message>
+        <source>Link...</source>
+        <translation>קישור...</translation>
+    </message>
+    <message>
+        <source>New page</source>
+        <translation>עמוד חדש</translation>
+    </message>
+    <message>
+        <source>Line across the page</source>
+        <translation>קו לרוחב העמוד</translation>
+    </message>
+    <message>
+        <source>Empty space</source>
+        <translation>רווח ריק</translation>
+    </message>
+    <message>
+        <source>Table of contents</source>
+        <translation>תוכן עניינים</translation>
+    </message>
+    <message>
+        <source>Two columns from here</source>
+        <translation>שני טורים מכאן</translation>
+    </message>
+    <message>
+        <source>One column from here</source>
+        <translation>טור אחד מכאן</translation>
+    </message>
+    <message>
+        <source>Coloured box</source>
+        <translation>תיבה צבעונית</translation>
+    </message>
+    <message>
+        <source>Blue: good to know</source>
+        <translation>כחולה: כדאי לדעת</translation>
+    </message>
+    <message>
+        <source>Orange: a warning</source>
+        <translation>כתומה: אזהרה</translation>
+    </message>
+    <message>
+        <source>Green: an example</source>
+        <translation>ירוקה: דוגמה</translation>
+    </message>
+    <message>
+        <source>A frame</source>
+        <translation>מסגרת</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>כותרת</translation>
+    </message>
+    <message>
+        <source>Field to fill in</source>
+        <translation>שדה למילוי</translation>
+    </message>
+    <message>
+        <source>Text...</source>
+        <translation>טקסט...</translation>
+    </message>
+    <message>
+        <source>Check box...</source>
+        <translation>תיבת סימון...</translation>
+    </message>
+    <message>
+        <source>Boxes for digits...</source>
+        <translation>משבצות לספרות...</translation>
+    </message>
+    <message>
+        <source>Line to write on by hand</source>
+        <translation>קו לכתיבה ביד</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>הוספה</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>חיפוש</translation>
+    </message>
+    <message>
+        <source>Find next</source>
+        <translation>חיפוש הבא</translation>
+    </message>
+    <message>
+        <source>The signs</source>
+        <translation>הסימנים</translation>
+    </message>
+    <message>
+        <source>What each sign in the text means</source>
+        <translation>מה אומר כל סימן בטקסט</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>טקסט</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>ביטול פעולה</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>ביצוע חוזר</translation>
+    </message>
+    <message>
+        <source>Large heading</source>
+        <translation>כותרת גדולה</translation>
+    </message>
+    <message>
+        <source>Medium heading</source>
+        <translation>כותרת בינונית</translation>
+    </message>
+    <message>
+        <source>Small heading</source>
+        <translation>כותרת קטנה</translation>
+    </message>
+    <message>
+        <source>Ordinary text</source>
+        <translation>טקסט רגיל</translation>
+    </message>
+    <message>
+        <source>Heading</source>
+        <translation>כותרת</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>מודגש</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>נטוי</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>גודל</translation>
+    </message>
+    <message>
+        <source>Size of the selected words</source>
+        <translation>גודל המילים המסומנות</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>אדום</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>כחול</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>ירוק</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>אפור</translation>
+    </message>
+    <message>
+        <source>Other colour...</source>
+        <translation>צבע אחר...</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>צבע הטקסט</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>צבע</translation>
+    </message>
+    <message>
+        <source>Colour of the selected words</source>
+        <translation>צבע המילים המסומנות</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>רשימה</translation>
+    </message>
+    <message>
+        <source>Numbered list</source>
+        <translation>רשימה ממוספרת</translation>
+    </message>
+    <message>
+        <source>List with letters</source>
+        <translation>רשימה באותיות</translation>
+    </message>
+    <message>
+        <source>To the right</source>
+        <translation>לימין</translation>
+    </message>
+    <message>
+        <source>Centred</source>
+        <translation>לאמצע</translation>
+    </message>
+    <message>
+        <source>To the left</source>
+        <translation>לשמאל</translation>
+    </message>
+    <message>
+        <source>Justified</source>
+        <translation>לשני הצדדים</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>טבלה</translation>
+    </message>
+    <message>
+        <source>The first row is a heading</source>
+        <translation>השורה הראשונה היא כותרת</translation>
+    </message>
+    <message>
+        <source>&amp;Columns:</source>
+        <translation>&amp;עמודות:</translation>
+    </message>
+    <message>
+        <source>&amp;Rows:</source>
+        <translation>&amp;שורות:</translation>
+    </message>
+    <message>
+        <source>&amp;Name of the table (not needed):</source>
+        <translation>ש&amp;ם הטבלה (לא חובה):</translation>
+    </message>
+    <message>
+        <source>In the text, the cells stand between the signs | |. The Tab key goes from cell to cell, and Enter adds a row.</source>
+        <translation>בטקסט, התאים עומדים בין הסימנים | |. מקש Tab עובר מתא לתא, ו-Enter מוסיף שורה.</translation>
+    </message>
+    <message>
+        <source>Heading %1</source>
+        <translation>כותרת %1</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>תמונה</translation>
+    </message>
+    <message>
+        <source>This picture cannot be opened: %1</source>
+        <translation>אי אפשר לפתוח את התמונה: %1</translation>
+    </message>
+    <message>
+        <source>Choose a picture</source>
+        <translation>בחירת תמונה</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp *.svg)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp *.svg)</translation>
+    </message>
+    <message>
+        <source>What is seen in the picture? (for people who cannot see it; it is not printed)</source>
+        <translation>מה רואים בתמונה? (בשביל מי שאינו יכול לראות אותה. זה לא יודפס)</translation>
+    </message>
+    <message>
+        <source>What is written in this field? (for example: first name)</source>
+        <translation>מה כותבים בשדה הזה? (למשל: שם פרטי)</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>שדה</translation>
+    </message>
+    <message>
+        <source>How many digits?</source>
+        <translation>כמה ספרות?</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>קישור</translation>
+    </message>
+    <message>
+        <source>The address, or # and the words of a heading in this document:</source>
+        <translation>הכתובת, או # והמילים של כותרת במסמך הזה:</translation>
+    </message>
+    <message>
+        <source>Formula, symbol or graph</source>
+        <translation>נוסחה, סימן או גרף</translation>
+    </message>
+    <message>
+        <source>Formulas</source>
+        <translation>נוסחאות</translation>
+    </message>
+    <message>
+        <source>Fraction</source>
+        <translation>שבר</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>חזקה</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>אינדקס</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>שורש</translation>
+    </message>
+    <message>
+        <source>Ohm's law</source>
+        <translation>חוק אוהם</translation>
+    </message>
+    <message>
+        <source>Parallel resistors</source>
+        <translation>נגדים במקביל</translation>
+    </message>
+    <message>
+        <source>Voltage divider</source>
+        <translation>מחלק מתח</translation>
+    </message>
+    <message>
+        <source>Quadratic equation</source>
+        <translation>משוואה ריבועית</translation>
+    </message>
+    <message>
+        <source>Area of a circle</source>
+        <translation>שטח עיגול</translation>
+    </message>
+    <message>
+        <source>Average</source>
+        <translation>ממוצע</translation>
+    </message>
+    <message>
+        <source>Percent</source>
+        <translation>אחוז</translation>
+    </message>
+    <message>
+        <source>Power, electric</source>
+        <translation>הספק חשמלי</translation>
+    </message>
+    <message>
+        <source>Electronic symbols and graphs</source>
+        <translation>סימנים אלקטרוניים וגרפים</translation>
+    </message>
+    <message>
+        <source>Signs</source>
+        <translation>סימנים</translation>
+    </message>
+    <message>
+        <source>Choose, and change the letters and the numbers in the text afterwards.</source>
+        <translation>בוחרים, ואחר כך משנים בטקסט את האותיות והמספרים.</translation>
+    </message>
+    <message>
+        <source>Words to find:</source>
+        <translation>מה לחפש:</translation>
+    </message>
+    <message>
+        <source>Not found: %1</source>
+        <translation>לא נמצא: %1</translation>
+    </message>
+    <message>
+        <source>An empty line</source>
+        <translation>שורה ריקה</translation>
+    </message>
+    <message>
+        <source>a new paragraph (Enter puts it by itself)</source>
+        <translation>פסקה חדשה (מקש Enter עושה אותה לבד)</translation>
+    </message>
+    <message>
+        <source>a heading; ## a smaller one</source>
+        <translation>כותרת. ## כותרת קטנה יותר</translation>
+    </message>
+    <message>
+        <source>**words**</source>
+        <translation>**מילים**</translation>
+    </message>
+    <message>
+        <source>bold</source>
+        <translation>מודגש</translation>
+    </message>
+    <message>
+        <source>*words*</source>
+        <translation>*מילים*</translation>
+    </message>
+    <message>
+        <source>italic</source>
+        <translation>נטוי</translation>
+    </message>
+    <message>
+        <source>__words__</source>
+        <translation>__מילים__</translation>
+    </message>
+    <message>
+        <source>underlined</source>
+        <translation>קו תחתון</translation>
+    </message>
+    <message>
+        <source>- words</source>
+        <translation>- מילים</translation>
+    </message>
+    <message>
+        <source>an item of a list; also 1. or a letter and a dot</source>
+        <translation>סעיף ברשימה. גם 1. או אות ונקודה</translation>
+    </message>
+    <message>
+        <source>^[words]</source>
+        <translation>^[מילים]</translation>
+    </message>
+    <message>
+        <source>a footnote</source>
+        <translation>הערת שוליים</translation>
+    </message>
+    <message>
+        <source>| cell | cell |</source>
+        <translation>| תא | תא |</translation>
+    </message>
+    <message>
+        <source>a row of a table; |---|---| under the headings</source>
+        <translation>שורה בטבלה. |---|---| מתחת לכותרות</translation>
+    </message>
+    <message>
+        <source>a formula in the line; $$ ... $$ in the middle of the page</source>
+        <translation>נוסחה בתוך השורה. $$ ... $$ באמצע העמוד</translation>
+    </message>
+    <message>
+        <source>on a line before a paragraph: how the paragraph looks</source>
+        <translation>בשורה שלפני פסקה: איך הפסקה נראית</translation>
+    </message>
+    <message>
+        <source>{color=#b3261e}words{/}</source>
+        <translation>{color=#b3261e}מילים{/}</translation>
+    </message>
+    <message>
+        <source>only these words</source>
+        <translation>רק המילים האלה</translation>
+    </message>
+    <message>
+        <source>at the end of a line: a new line in the same paragraph (Shift+Enter)</source>
+        <translation>בסוף שורה: שורה חדשה באותה פסקה (Shift+Enter)</translation>
+    </message>
+    <message>
+        <source>a new page</source>
+        <translation>עמוד חדש</translation>
+    </message>
+    <message>
+        <source>the table of contents</source>
+        <translation>תוכן העניינים</translation>
+    </message>
+    <message>
+        <source>two columns from here; [columns 1] one again</source>
+        <translation>שני טורים מכאן. [columns 1] שוב טור אחד</translation>
+    </message>
+    <message>
+        <source>a coloured box: tip, warn, calc or frame</source>
+        <translation>תיבה צבעונית: tip, warn, calc או frame</translation>
+    </message>
+    <message>
+        <source>a field to fill in; {check ..} a box to tick; {digits ..} boxes for digits</source>
+        <translation>שדה למילוי. {check ..} תיבת סימון. {digits ..} משבצות לספרות</translation>
+    </message>
+    <message>
+        <source>the sign itself, as it is</source>
+        <translation>הסימן עצמו, כמו שהוא</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>Page and font</source>
+        <translation>עמוד וגופן</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>נייר</translation>
+    </message>
+    <message>
+        <source>&amp;Paper:</source>
+        <translation>&amp;נייר:</translation>
+    </message>
+    <message>
+        <source>A4 (ordinary paper)</source>
+        <translation>A4 (דף רגיל)</translation>
+    </message>
+    <message>
+        <source>A5 (half a page)</source>
+        <translation>A5 (חצי דף)</translation>
+    </message>
+    <message>
+        <source>Letter (American)</source>
+        <translation>Letter (אמריקני)</translation>
+    </message>
+    <message>
+        <source>Book, 17 x 24 cm</source>
+        <translation>ספר, 17 על 24 ס"מ</translation>
+    </message>
+    <message>
+        <source>Book, 14 x 21 cm</source>
+        <translation>ספר, 14 על 21 ס"מ</translation>
+    </message>
+    <message>
+        <source> mm</source>
+        <translation> מ"מ</translation>
+    </message>
+    <message>
+        <source>&amp;Top margin:</source>
+        <translation>שוליים &amp;עליונים:</translation>
+    </message>
+    <message>
+        <source>&amp;Bottom margin:</source>
+        <translation>שוליים &amp;תחתונים:</translation>
+    </message>
+    <message>
+        <source>&amp;Right margin:</source>
+        <translation>שוליים מ&amp;ימין:</translation>
+    </message>
+    <message>
+        <source>&amp;Left margin:</source>
+        <translation>שוליים מ&amp;שמאל:</translation>
+    </message>
+    <message>
+        <source>One</source>
+        <translation>אחד</translation>
+    </message>
+    <message>
+        <source>Two</source>
+        <translation>שניים</translation>
+    </message>
+    <message>
+        <source>Three</source>
+        <translation>שלושה</translation>
+    </message>
+    <message>
+        <source>&amp;Frame around the page:</source>
+        <translation>מ&amp;סגרת מסביב לעמוד:</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>ללא</translation>
+    </message>
+    <message>
+        <source>A line</source>
+        <translation>קו</translation>
+    </message>
+    <message>
+        <source>A double line</source>
+        <translation>קו כפול</translation>
+    </message>
+    <message>
+        <source>&amp;Font:</source>
+        <translation>&amp;גופן:</translation>
+    </message>
+    <message>
+        <source>&amp;Size:</source>
+        <translation>גו&amp;דל:</translation>
+    </message>
+    <message>
+        <source>&amp;Line spacing:</source>
+        <translation>&amp;מרווח בין השורות:</translation>
+    </message>
+    <message>
+        <source>Space between &amp;paragraphs:</source>
+        <translation>רווח בין ה&amp;פסקאות:</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> נק'</translation>
+    </message>
+    <message>
+        <source>&amp;Indent of the first line:</source>
+        <translation>&amp;הזחה של השורה הראשונה:</translation>
+    </message>
+    <message>
+        <source>Both edges of the text are straight (&amp;justified)</source>
+        <translation>שני הצדדים של הטקסט ישרים (מיושר ל&amp;שני הצדדים)</translation>
+    </message>
+    <message>
+        <source>Headings</source>
+        <translation>כותרות</translation>
+    </message>
+    <message>
+        <source>&amp;Size of a large heading:</source>
+        <translation>גו&amp;דל של כותרת גדולה:</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>בחירה...</translation>
+    </message>
+    <message>
+        <source>Colour of the headings</source>
+        <translation>צבע הכותרות</translation>
+    </message>
+    <message>
+        <source>&amp;Colour:</source>
+        <translation>&amp;צבע:</translation>
+    </message>
+    <message>
+        <source>In the &amp;middle of the line</source>
+        <translation>ב&amp;אמצע השורה</translation>
+    </message>
+    <message>
+        <source>A line &amp;under a large heading</source>
+        <translation>&amp;קו מתחת לכותרת גדולה</translation>
+    </message>
+    <message>
+        <source>Every large heading begins a new &amp;page</source>
+        <translation>כל כותרת גדולה פותחת ע&amp;מוד חדש</translation>
+    </message>
+    <message>
+        <source>Page numbers and header</source>
+        <translation>מספרי עמודים וכותרת עליונה</translation>
+    </message>
+    <message>
+        <source>Page &amp;number:</source>
+        <translation>מ&amp;ספר העמוד:</translation>
+    </message>
+    <message>
+        <source>At the bottom, in the middle</source>
+        <translation>למטה, באמצע</translation>
+    </message>
+    <message>
+        <source>At the bottom, on the right</source>
+        <translation>למטה, מימין</translation>
+    </message>
+    <message>
+        <source>At the bottom, on the left</source>
+        <translation>למטה, משמאל</translation>
+    </message>
+    <message>
+        <source>&amp;Kind of numbers:</source>
+        <translation>סו&amp;ג המספרים:</translation>
+    </message>
+    <message>
+        <source>Header, on the &amp;right:</source>
+        <translation>כותרת עליונה, מ&amp;ימין:</translation>
+    </message>
+    <message>
+        <source>Header, in the &amp;middle:</source>
+        <translation>כותרת עליונה, ב&amp;אמצע:</translation>
+    </message>
+    <message>
+        <source>Header, on the &amp;left:</source>
+        <translation>כותרת עליונה, משמא&amp;ל:</translation>
+    </message>
+    <message>
+        <source>{title} is the name of the document, and {chapter} the heading of the page.</source>
+        <translation>{title} הוא שם המסמך, ו-{chapter} הכותרת של העמוד.</translation>
+    </message>
+    <message>
+        <source>A line under the &amp;header</source>
+        <translation>&amp;קו מתחת לכותרת העליונה</translation>
+    </message>
+    <message>
+        <source>&amp;Footnotes with letters instead of numbers</source>
+        <translation>&amp;הערות שוליים באותיות במקום מספרים</translation>
+    </message>
+    <message>
+        <source>About the document</source>
+        <translation>על המסמך</translation>
+    </message>
+    <message>
+        <source>&amp;Name:</source>
+        <translation>&amp;שם:</translation>
+    </message>
+    <message>
+        <source>&amp;Author:</source>
+        <translation>&amp;מחבר:</translation>
+    </message>
+    <message>
+        <source>&amp;Subject:</source>
+        <translation>&amp;נושא:</translation>
+    </message>
+    <message>
+        <source>&amp;Language:</source>
+        <translation>ש&amp;פה:</translation>
     </message>
 </context>
 <context>

@@ -31,6 +31,7 @@
 #include "ui/PreferencesDialog.h"
 #include "ui/ShortcutsDialog.h"
 #include "ui/WhatsNew.h"
+#include "ui/WriterWindow.h"
 
 #include <QActionGroup>
 #include <QHash>
@@ -251,6 +252,7 @@ MainWindow::MainWindow() {
     // documents left by a Yeria that closed unexpectedly (once the window is on the screen)
     QTimer::singleShot(400, this, [this] {
         Recovery::instance().offer(this);
+        for (WriterWindow* w : WriterWindow::bringBack(this)) addWriter(w);
         // the first time after installing: how Yeria should look (not in a test without a screen)
         auto& raw = Settings::instance().raw();
         const bool oldUser = raw.value("ui/themeChosen", false).toBool();
@@ -636,6 +638,9 @@ void MainWindow::createMenus() {
     QMenu* create = file->addMenu(Icons::get("file-plus"), tr("&Create"));
     QAction* blank = act("file", tr("Blank document"), QKeySequence::New);
     connect(blank, &QAction::triggered, this, &MainWindow::newBlank);
+    QAction* write = act("pencil", tr("&Write a new document..."), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_N), tr("Headings, tables, pictures, formulas and fields: write, and see the pages"));
+    connect(write, &QAction::triggered, this, &MainWindow::writeNew);
+    create->addAction(write);
     create->addAction(blank);
     QAction* fromImg = act("photo", tr("PDF from images..."));
     connect(fromImg, &QAction::triggered, this, &MainWindow::createFromImages);
@@ -649,6 +654,10 @@ void MainWindow::createMenus() {
     QAction* combine = act("files", tr("Combine files..."));
     connect(combine, &QAction::triggered, this, &MainWindow::combineFiles);
     create->addAction(combine);
+    QAction* goOn = act({}, tr("Go on writing this document..."));
+    goOn->setToolTip(tr("Open the text of a document that was written in Yeria; of another PDF, a copy of its words"));
+    onTab(goOn, [this](DocumentTab*) { continueWriting(); });
+    file->addAction(goOn);
     file->addSeparator();
     file->addAction(m_save);
     QAction* saveAs = act("device-floppy", tr("Save &as..."), QKeySequence::SaveAs);
@@ -1077,7 +1086,7 @@ void MainWindow::createMenus() {
 
     // ---- a name for every command: its keys are kept under it (never change one that was released)
     for (const auto& [a, id] : std::initializer_list<std::pair<QAction*, const char*>>{
-        {open, "file.open"}, {blank, "file.new"}, {fromImg, "file.fromImages"}, {fromScanner, "file.fromScanner"}, {fromClip, "file.fromClipboard"},
+        {open, "file.open"}, {blank, "file.new"}, {write, "file.write"}, {goOn, "file.continueWriting"}, {fromImg, "file.fromImages"}, {fromScanner, "file.fromScanner"}, {fromClip, "file.fromClipboard"},
         {combine, "file.combine"}, {m_save, "file.save"}, {saveAs, "file.saveAs"}, {saveCopy, "file.saveCopy"}, {saveArchive, "file.saveArchive"},
         {reload, "file.reload"}, {exImg, "file.exportImages"}, {exTxt, "file.exportText"}, {exHtml, "file.exportHtml"},
         {exImages, "file.extractImages"}, {print, "file.print"}, {mail, "file.mail"}, {props, "file.properties"}, {closeAct, "file.close"},
@@ -1150,6 +1159,7 @@ void MainWindow::createWelcome() {
     using T = HomePage::Task;
     QVector<T> tasks{
         {"folder-open", view, tr("Open a file"), tr("PDF, Word, Excel, PowerPoint or pictures"), [this] { openDialog(); }},
+        {"pencil", view, tr("Write a document"), tr("A letter, a report, a form or a book, from the first word"), [this] { writeNew(); }},
         {"file-pencil", view, tr("Edit text"), tr("Change words and paragraphs in a PDF"),
          [this] { runOnPdf(tr("Edit text"), [](DocumentTab* t) { t->view()->setTool(PdfView::Tool::EditText); }); }},
         {"signature", view, tr("Fill and sign"), tr("Fill in a form and add a signature"),
@@ -1434,6 +1444,7 @@ void MainWindow::addTab(DocumentTab* tab) {
         QTimer::singleShot(120, this, [this, m] { statusBar()->showMessage(m, 6000); });
     });
     connect(tab, &DocumentTab::openDataRequested, this, &MainWindow::openData);
+    connect(tab, &DocumentTab::writeRequested, this, &MainWindow::continueWriting);
     connect(tab, &DocumentTab::openFileRequested, this, [this](const QString& f) { openFiles({f}); });
     Recovery::instance().watch(tab);
     tab->view()->setFocus();
@@ -1766,6 +1777,44 @@ void MainWindow::newBlank() {
     addTab(new DocumentTab(std::move(doc), this));
 }
 
+// ---- writing a document (its own window, so that both can be seen)
+void MainWindow::addWriter(WriterWindow* w) {
+    if (!w) return;
+    m_writers << w;
+    connect(w, &WriterWindow::showPdf, this, [this](const QString& path) {
+        openFiles({path});
+        if (isMinimized()) showNormal();
+        raise();
+        activateWindow();
+    });
+}
+
+void MainWindow::writeNew() { addWriter(WriterWindow::start(this)); }
+
+void MainWindow::continueWriting() {
+    DocumentTab* t = currentTab();
+    if (!t) return;
+    for (const auto& w : std::as_const(m_writers))  // it is open already
+        if (w && !t->doc()->filePath().isEmpty() && w->path() == t->doc()->filePath()) {
+            w->raise();
+            w->activateWindow();
+            return;
+        }
+    if (WriterWindow* w = WriterWindow::continueDocument(*t->doc(), t->doc()->filePath())) return addWriter(w);
+    if (QMessageBox::question(this, tr("Go on writing"), tr("This PDF was not written in Yeria, so it has no text to go on with.\n\nTake the words out of it, and write a new document from them? The PDF itself does not change, and the new document will look different.\n(To change a few words in this PDF, use Edit text.)"),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes)
+        return;
+    PdfDocument* d = t->doc();
+    QString words = runBusy(this, tr("Reading the document..."), [d] { return convert::pdfToMarkdown(*d); });
+    if (words.trimmed().isEmpty()) {
+        QMessageBox::information(this, tr("Go on writing"), tr("There are no words in this PDF. If it is a scan, use Tools > Recognize text (OCR) first."));
+        return;
+    }
+    compose::Parts p = compose::split(compose::templates(Settings::instance().language()).first().source);
+    p.body = words;
+    addWriter(WriterWindow::fromText(compose::join(p), QFileInfo(t->doc()->displayName()).completeBaseName()));
+}
+
 void MainWindow::createFromImages() {
     QStringList files = QFileDialog::getOpenFileNames(this, tr("Choose images"), Settings::instance().lastDirectory(),
                                                       tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)"));
@@ -2076,6 +2125,8 @@ void MainWindow::mcpSetup() {
 
 // ------------------------------------------------------------------ events
 void MainWindow::closeEvent(QCloseEvent* e) {
+    for (const auto& w : std::as_const(m_writers))
+        if (w && !w->close()) return e->ignore();
     QStringList session;
     for (int i = 0; i < m_tabs->count(); ++i)
         if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty()) session << t->doc()->filePath();
