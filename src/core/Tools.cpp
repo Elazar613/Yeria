@@ -634,7 +634,8 @@ bool addHeaderFooter(PdfDocument& doc, const HeaderFooterOptions& o) {
             const Qt::Alignment al[3] = {Qt::AlignLeft, Qt::AlignHCenter, Qt::AlignRight};
             for (int i = 0; i < 6; ++i) {
                 if (texts[i].isEmpty()) continue;
-                QTextOption opt(Qt::Alignment(al[i % 3]) | Qt::AlignVCenter);
+                // (absolute: in Hebrew Qt would take "right" for the side where a line ends)
+                QTextOption opt(Qt::Alignment(al[i % 3]) | Qt::AlignVCenter | Qt::AlignAbsolute);
                 opt.setUseDesignMetrics(true);
                 opt.setTextDirection(directionOf(texts[i]));
                 p.drawText(i < 3 ? header : footer, texts[i], opt);

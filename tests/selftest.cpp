@@ -186,6 +186,22 @@ int main(int argc, char** argv) {
         for (int i = 0; i < in.size(); ++i) check(turnBrackets(in[i]) == want[i], "brackets: " + in[i] + " -> " + turnBrackets(in[i]));
     }
 
+    {  // a Hebrew header on the right stays on the right, an English one on the left
+        auto hf = PdfDocument::fromData(doc->saveToBytes(), {}, &st);
+        tools::HeaderFooterOptions o;
+        o.headerRight = QStringLiteral("כותרתימין");
+        o.headerLeft = QStringLiteral("LeftHeader");
+        o.footerLeft = QStringLiteral("כותרתשמאל");
+        tools::addHeaderFooter(*hf, o);
+        const double middle = hf->pageSize(0).width() / 2;
+        auto side = [&](const QString& w) {
+            const auto hits = hf->search(w, false, false);
+            return hits.isEmpty() || hits.first().rects.isEmpty() ? 0 : hits.first().rects.first().center().x() > middle ? 1 : -1;
+        };
+        check(side(o.headerRight) == 1 && side(o.headerLeft) == -1 && side(o.footerLeft) == -1,
+              QStringLiteral("headers on their sides: %1 %2 %3").arg(side(o.headerRight)).arg(side(o.headerLeft)).arg(side(o.footerLeft)));
+    }
+
     // ---- proof-reading, also on a turned page and in a protected document
     {
         const QByteArray plain = doc->saveToBytes();

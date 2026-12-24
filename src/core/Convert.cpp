@@ -1746,7 +1746,8 @@ switch ($kind) {
     $was = $app.AutomationSecurity; $app.AutomationSecurity = 3
     try {
       $d = $app.Documents.Open($in, $false, $true, $false, 'yeria-no-password')
-      $d.ExportAsFixedFormat($out, 17)
+      # the headings become bookmarks, and the structure is kept for screen readers
+      $d.ExportAsFixedFormat($out, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1, $true, $true, $false)
     } finally { if ($d) { try { $d.Close(0) } catch {} }; $app.AutomationSecurity = $was; if ($app.Documents.Count -eq 0) { $app.Quit() } }
   }
   'excel' {
