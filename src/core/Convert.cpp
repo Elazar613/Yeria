@@ -47,6 +47,18 @@ QVector<QPair<QString, bool>> directionRuns(const QString& text, bool paraRtl) {
     QVector<QPair<QString, bool>> runs;
     bool cur = paraRtl;
     QString buf;
+    // "V(t) [V]": a bracket that was opened among the English words closes among them
+    auto closes = [](const QString& b) {
+        const qsizetype kind = QStringLiteral(")]}").indexOf(b.back());
+        if (kind < 0) return false;
+        const QChar open = QStringLiteral("([{")[kind];
+        int depth = 0;
+        for (qsizetype i = b.size() - 1; i > 0; --i) {
+            if (b[i] == b.back()) ++depth;
+            else if (b[i] == open && --depth == 0) return true;  // (after a letter; what opens the run was taken by the Hebrew)
+        }
+        return false;
+    };
     for (QChar c : text) {
         const auto d = c.direction();
         const bool strongR = d == QChar::DirR || d == QChar::DirAL;
@@ -56,7 +68,7 @@ QVector<QPair<QString, bool>> directionRuns(const QString& text, bool paraRtl) {
             // paragraph direction (else Word shows them on the wrong side of an English word)
             QString carry;
             if (cur != paraRtl)
-                while (!buf.isEmpty() && !buf.back().isLetterOrNumber()) {
+                while (!buf.isEmpty() && !buf.back().isLetterOrNumber() && !closes(buf)) {
                     carry.prepend(buf.back());
                     buf.chop(1);
                 }

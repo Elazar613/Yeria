@@ -260,6 +260,12 @@ struct Op {
     size_t at = 0, nameAt = 0, end = 0;
 };
 
+// a rectangle that limits what is drawn after it ("x y w h re W n")
+struct Clip {
+    int op = 0;       // the "re"
+    QTransform ctm;
+};
+
 // one object as PDFium counts them
 struct Piece {
     int type = 0;
@@ -273,6 +279,7 @@ struct Piece {
     double lead = 0;               // moved before its first letter (text space)
     int run = 0;                   // shows of the same run follow each other with no positioning between
     int codeBytes = 0;             // bytes of one letter in its font (0: not known)
+    std::vector<Clip> inside;      // the rectangles it is cut to
     double gapBefore = 0;          // moves of number-only TJ between the show before it and this one
 };
 
@@ -305,6 +312,7 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
         QTransform ctm;
         double size = 0, stretch = 1, leading = 0, rise = 0;
         int codeBytes = 0;
+        std::vector<Clip> inside;
     };
     // letters are written with one byte, or with two in the big fonts of Word and others
     auto bytesOf = [&](const std::string& font) {
@@ -356,6 +364,7 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
             p.stretch = s.stretch;
             p.rise = s.rise;
             p.codeBytes = s.codeBytes;
+            p.inside = s.inside;
             return p;
         };
         auto nextLine = [&](double x, double y) {
@@ -452,7 +461,11 @@ Parsed parse(QPDF& pdf, const std::string& content, QPDFObjectHandle resources) 
         else if (n == "re") build(5);
         else if (n == "h") build(0);
         else if (n == "W" || n == "W*") clips = true;
-        else if (n == "n") paint(false);
+        else if (n == "n") {
+            if (clips && plain && path.size() == 1 && r.ops[size_t(path.front())].name == "re" && r.ops[size_t(path.front())].count == 4)
+                s.inside.push_back({path.front(), s.ctm});
+            paint(false);
+        }
         else if (n == "S" || n == "s" || n == "f" || n == "F" || n == "f*" || n == "B" || n == "B*" || n == "b" || n == "b*") paint(true);
         else if (n == "Do") {
             QPDFObjectHandle x = resources.isDictionary() ? resources.getKey("/XObject") : QPDFObjectHandle::newNull();
@@ -534,6 +547,30 @@ std::optional<std::string> rewrite(const std::string& src, const Parsed& p, cons
         if (std::abs(s.size * s.stretch) < 1e-6) return std::nullopt;
         return "[" + number(-x * 1000 / (s.size * s.stretch)) + "] TJ";
     };
+
+    // A formula often stands in a rectangle of its own size, outside which nothing is drawn: when it
+    // moves, the rectangle grows with it.
+    std::map<int, QRectF> grown;
+    for (auto it = c.moved.cbegin(); it != c.moved.cend(); ++it) {
+        if (it.key() >= int(p.pieces.size()) || it.key() >= c.before.size()) continue;
+        const QRectF was = c.before[it.key()].box, is = it.value().mapRect(was);
+        for (const Clip& clip : p.pieces[size_t(it.key())].inside) {
+            const Op& re = p.ops[size_t(clip.op)];
+            bool ok = false;
+            const QTransform inv = clip.ctm.inverted(&ok);
+            if (!ok || std::abs(clip.ctm.m12()) + std::abs(clip.ctm.m21()) > 1e-6) continue;
+            auto arg = [&](int k) { return num(p.tokens[size_t(re.first + k)]); };
+            const QRectF r = QRectF(arg(0), arg(1), arg(2), arg(3)).normalized();
+            // (what was already cut off - a cropped picture - stays cut)
+            if (!clip.ctm.mapRect(r).adjusted(-1, -1, 1, 1).contains(was) || clip.ctm.mapRect(r).contains(is)) continue;
+            const QRectF now = grown.count(clip.op) ? grown[clip.op] : r;
+            grown[clip.op] = now.united(inv.mapRect(is.adjusted(-0.5, -0.5, 0.5, 0.5)));
+        }
+    }
+    for (const auto& [op, r] : grown) {
+        const Op& re = p.ops[size_t(op)];
+        cuts[re.at] = {re.end, number(r.x()) + " " + number(r.y()) + " " + number(r.width()) + " " + number(r.height()) + " re"};
+    }
 
     for (int i = 0; i < int(p.pieces.size()); ++i) {
         const Piece& s = p.pieces[size_t(i)];
@@ -802,6 +839,37 @@ private:
     std::set<int> m_seen;
 };
 
+// The new streams in one, with other names for some of the fonts and the like that they use
+std::string withNames(QPDF& pdf, const std::vector<QPDFObjectHandle>& streams, int from, const std::map<std::string, std::map<std::string, std::string>>& renamed) {
+    std::string all;
+    for (size_t i = size_t(from); i < streams.size(); ++i) {
+        QPDFObjectHandle s = streams[i];
+        auto data = s.getStreamData(qpdf_dl_generalized);
+        all.append(reinterpret_cast<const char*>(data->getBuffer()), data->getSize());
+        all += '\n';
+    }
+    const Parsed p = parse(pdf, all, QPDFObjectHandle::newDictionary());
+    static const std::map<std::string, std::string> kinds{{"Tf", "/Font"}, {"gs", "/ExtGState"}, {"Do", "/XObject"}, {"cs", "/ColorSpace"}, {"CS", "/ColorSpace"},
+                                                          {"scn", "/Pattern"}, {"SCN", "/Pattern"}, {"sh", "/Shading"}, {"BDC", "/Properties"}, {"DP", "/Properties"}};
+    std::string out;
+    size_t at = 0;
+    for (const Op& o : p.ops) {
+        const auto kind = kinds.find(o.name);
+        if (kind == kinds.end() || !renamed.count(kind->second)) continue;
+        const auto& names = renamed.at(kind->second);
+        // (the tag of marked content is a name too, but the first one)
+        for (int k = o.name == "BDC" || o.name == "DP" ? 1 : 0; k < o.count; ++k) {
+            const Token& t = p.tokens[size_t(o.first + k)];
+            if (!t.o.isName() || !names.count(t.o.getName())) continue;
+            out.append(all, at, t.at - at);
+            out += names.at(t.o.getName());
+            at = t.end;
+        }
+    }
+    out.append(all, at, std::string::npos);
+    return out;
+}
+
 std::unique_ptr<QPDF> openPdf(const QByteArray& in, const QByteArray& password) {
     auto pdf = std::make_unique<QPDF>();
     pdf->setSuppressWarnings(true);
@@ -887,6 +955,7 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
             const int own = int(streams.size()) - added;
             const char* why = nullptr;
             QPDFObjectHandle newRes;
+            std::map<std::string, std::map<std::string, std::string>> renamed;  // in the new streams: kind, name -> name
             try {
                 if (own < 0) throw std::runtime_error("the new objects were not found");
                 if (h == How::Exact) {
@@ -936,8 +1005,14 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                         else mine = mine.shallowCopy();
                         for (const auto& [name, x] : v.getDictAsMap()) {
                             if (!mine.hasKey(name)) mine.replaceKey(name, x);
-                            else if (x.isIndirect() ? mine.getKey(name).getObjGen() != x.getObjGen() : mine.getKey(name).unparse() != x.unparse())
-                                throw std::runtime_error("two resources of one name");
+                            else if (x.isIndirect() ? mine.getKey(name).getObjGen() != x.getObjGen() : mine.getKey(name).unparse() != x.unparse()) {
+                                // PDFium gave a new font the name of one that the page still uses
+                                if (!c.images.isEmpty()) throw std::runtime_error("two resources of one name");
+                                std::string other = name;
+                                for (int k = 1; mine.hasKey(other) || v.hasKey(other); ++k) other = name + "y" + std::to_string(k);
+                                mine.replaceKey(other, x);
+                                renamed[kind][name] = other;
+                            }
                         }
                         newRes.replaceKey(kind, mine);
                     }
@@ -957,6 +1032,7 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                 else if (!whole) written[n] = "<< /Length 0 >>\nstream\n\nendstream";
             }
             QPDFObjectHandle list = QPDFObjectHandle::newArray();
+            int extra = 0;
             if (whole) {
                 QPDFObjectHandle st = QPDFObjectHandle::newStream(now.get(), content);
                 list.appendItem(st);
@@ -964,7 +1040,17 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                 if (!id) id = free++;
                 written[id] = "<< /Length " + QByteArray::number(packed.size()) + " /Filter /FlateDecode >>\nstream\n" + packed + "\nendstream";
             }
-            for (int i = own; i < int(streams.size()) && added > 0; ++i) list.appendItem(streams[size_t(i)]);
+            if (renamed.empty()) {
+                for (int i = own; i < int(streams.size()) && added > 0; ++i) list.appendItem(streams[size_t(i)]);
+            } else {
+                const std::string fresh = withNames(*now, streams, own, renamed);
+                if (whole) list.appendItem(QPDFObjectHandle::newStream(now.get(), fresh));
+                else {
+                    extra = free++;
+                    const QByteArray z = qCompress(reinterpret_cast<const uchar*>(fresh.data()), qsizetype(fresh.size()), 6).mid(4);
+                    written[extra] = "<< /Length " + QByteArray::number(z.size()) + " /Filter /FlateDecode >>\nstream\n" + z + "\nendstream";
+                }
+            }
             if (whole) {
                 b.replaceKey("/Contents", list);
                 b.replaceKey("/Resources", newRes);
@@ -974,6 +1060,7 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
                 d.replaceKey("/Resources", newRes);
                 std::string refs = "[ " + std::to_string(id) + " 0 R";
                 for (int i = 0; i < list.getArrayNItems(); ++i) refs += " " + list.getArrayItem(i).unparse();
+                if (extra) refs += " " + std::to_string(extra) + " 0 R";
                 std::string body = d.unparse();  // "<< ... >>"
                 body = body.substr(0, body.rfind(">>")) + "/Contents " + refs + " ] >>";
                 written[b.getObjectID()] = QByteArray::fromStdString(body);

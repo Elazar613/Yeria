@@ -6885,6 +6885,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Выберите удобные для вас клавиши: Правка &gt; Сочетания клавиш.</translation>
     </message>
     <message>
+        <source>Signs are read as they look</source>
+        <translation>Знаки читаются так, как выглядят</translation>
+    </message>
+    <message>
+        <source>Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.</source>
+        <translation>Ом, градусы, стрелки, галочки, греческие буквы и математические знаки остаются верными при копировании, поиске, правке и переводе PDF в Word.</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Темы</translation>
     </message>

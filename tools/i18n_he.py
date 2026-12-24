@@ -1581,6 +1581,8 @@ HE = {
 "Welcome to Yeria": "ברוכים הבאים ליריעה",
 "Theme": "ערכת נושא",
 "How should Yeria look? Choose a theme and a shade; you can change it any time in View > Theme.": "איך יריעה תיראה? בוחרים ערכת נושא וגוון. אפשר לשנות בכל זמן בתצוגה > ערכת נושא.",
+"Signs are read as they look": "סימנים נקראים כמו שהם נראים",
+"Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.": "אוהם, מעלות, חיצים, סימני וי, אותיות יווניות וסימני מתמטיקה נשארים נכונים בהעתקה, בחיפוש, בעריכה ובהמרה לוורד.",
 "Themes": "ערכות נושא",
 "Shade": "גוון",
 "Start": "להתחיל",
@@ -1663,6 +1665,6 @@ HE = {
 "Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.": "שינוי של מילה משאיר את השרטוטים, הטבלאות והנוסחאות שלידה בדיוק כמו שהיו. מה שמקלידים בטפסים נשמר, והחיפוש מוצא גם מילים עם סוגריים, מספרים וגרשיים.",
 "Edit": "עריכה",
 "This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with \"Add text\".": "העמוד הזה בנוי בצורה לא רגילה: השינוי היה מקלקל חלקים אחרים בו, ולכן העמוד נשאר כמו שהיה. אפשר לכסות את המילים במחק ולכתוב מעליהן עם \"הוספת טקסט\".",
-"PDF to Word looks like the original": "PDF ל-Word נראה כמו המקור",
+"PDF to Word looks like the original": "ההמרה לוורד נראית כמו המקור",
 "Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.": "שרטוטים, מעגלים ונוסחאות נשארים שלמים, הרשימות שומרות על המספרים והאותיות שלהן, וגם כותרות עליונות, מספרי עמודים, הדגשות וקווים תחתונים עוברים.",
 }

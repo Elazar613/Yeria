@@ -46,6 +46,8 @@ static QList<Version> releases() {
              {"file-pencil", WhatsNewDialog::tr("Editing touches only what you change"),
               WhatsNewDialog::tr("Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, "
                                  "and Hebrew words with brackets, numbers and quotes are found.")},
+             {"file-search", WhatsNewDialog::tr("Signs are read as they look"),
+              WhatsNewDialog::tr("Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.")},
              {"palette", WhatsNewDialog::tr("Themes"), WhatsNewDialog::tr("Classic, office, notebook, wooden desk and more, each light, dark or soft: View > Theme.")},
              {"download", WhatsNewDialog::tr("Yeria tells you about updates"),
               WhatsNewDialog::tr("When a new version comes out, a button appears at the top of the window. Nothing is installed without you.")},
@@ -71,6 +73,9 @@ static QLabel* text(const QString& words, double size, bool bold, QWidget* paren
     auto* l = new QLabel(words, parent);
     l->setTextFormat(Qt::PlainText);
     l->setWordWrap(true);
+    // (as rich text: in plain right-to-left text Qt leaves the space at the end of a line inside it, and cuts a letter)
+    l->setText(QStringLiteral("<p dir=\"%1\">%2</p>").arg(l->isRightToLeft() ? QStringLiteral("rtl") : QStringLiteral("ltr"), l->text().toHtmlEscaped()));
+    l->setTextFormat(Qt::RichText);
     QFont f = l->font();
     f.setPointSizeF(f.pointSizeF() * size);
     f.setBold(bold);

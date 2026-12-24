@@ -1581,6 +1581,8 @@ RU = {
 "Welcome to Yeria": "Добро пожаловать в Yeria",
 "Theme": "Тема оформления",
 "How should Yeria look? Choose a theme and a shade; you can change it any time in View > Theme.": "Как будет выглядеть Yeria? Выберите тему и оттенок; изменить можно в любое время: Вид > Тема оформления.",
+"Signs are read as they look": "Знаки читаются так, как выглядят",
+"Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.": "Ом, градусы, стрелки, галочки, греческие буквы и математические знаки остаются верными при копировании, поиске, правке и переводе PDF в Word.",
 "Themes": "Темы",
 "Shade": "Оттенок",
 "Start": "Начать",

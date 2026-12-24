@@ -2,6 +2,7 @@
 
 #include "core/PdfDocument.h"
 #include "core/Pdfium.h"
+#include "core/Symbols.h"
 #include "core/TextEdit.h"
 
 #include <QHash>
@@ -251,6 +252,7 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
     out.reserve(n);
     char name[128];
     int word = 0;
+    SymbolReader symbols;
     // text drawn invisibly (hidden under the page, or a scan's recognized text): when the page
     // has text that can be seen, the invisible text is left out (it would mix into the lines)
     auto invisible = [&](int i) {
@@ -283,6 +285,7 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
             ++word;  // a word ends here
             continue;
         }
+        u = symbols.read(tp, at, u);  // "X" that is drawn as an ohm sign
         const QString s = QString::fromUcs4(reinterpret_cast<const char32_t*>(&u), 1);
         if (s.isEmpty() || (s[0].unicode() < 32 && s[0] != '\t')) continue;
         if (s[0].isMark() && !out.isEmpty()) {  // vowel points and accents stay on their letter
@@ -560,12 +563,32 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             QVector<QString> vlogical;
             for (const auto& vw : std::as_const(vwords)) vlogical << textedit::visualToLogical(vw.first, textedit::visualLineIsRtl(vw.first)).simplified();
             QVector<bool> usedWord(vwords.size(), false);
-            for (const QString& w : l.text.split(' ', Qt::SkipEmptyParts)) {
-                int found = -1;
-                for (int n = 0; n < vwords.size() && found < 0; ++n) {
-                    const int idx = l.rtl ? vwords.size() - 1 - n : n;
-                    if (!usedWord[idx] && sameWord(vlogical[idx], w)) found = idx;
+            const QStringList inOrder = l.text.split(' ', Qt::SkipEmptyParts);
+            // where each word is expected on the line. In a Hebrew line the words go from the right, but
+            // English words one after the other go from the left: in "R = 2, R = 8" the first R is the left one
+            QVector<int> expected(inOrder.size());
+            for (int n = 0; n < inOrder.size(); ++n) expected[n] = l.rtl ? int(vwords.size()) - 1 - n : n;
+            if (l.rtl) {
+                auto has = [](const QString& w, bool rtl) {
+                    return std::any_of(w.cbegin(), w.cend(), [rtl](QChar c) {
+                        const auto d = c.direction();
+                        return rtl ? d == QChar::DirR || d == QChar::DirAL : d == QChar::DirL;
+                    });
+                };
+                for (int n = 0; n < inOrder.size(); ++n) {
+                    if (!has(inOrder[n], false) || has(inOrder[n], true)) continue;
+                    int last = n;
+                    for (int m = n + 1; m < inOrder.size() && !has(inOrder[m], true); ++m)
+                        if (has(inOrder[m], false) || (!inOrder[m].isEmpty() && inOrder[m][0].isDigit())) last = m;
+                    std::reverse(expected.begin() + n, expected.begin() + last + 1);
+                    n = last;
                 }
+            }
+            for (int n = 0; n < inOrder.size(); ++n) {
+                const QString& w = inOrder[n];
+                int found = -1;
+                for (int idx = 0; idx < vwords.size(); ++idx)
+                    if (!usedWord[idx] && sameWord(vlogical[idx], w) && (found < 0 || std::abs(idx - expected[n]) < std::abs(found - expected[n]))) found = idx;
                 if (found >= 0) usedWord[found] = true;
                 WordBox box{w, found >= 0 ? geom.toView(vwords[found].second) : l.rect, {}};
                 if (found >= 0 && vlooks[found].size() == w.size()) {
@@ -1701,7 +1724,7 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 if (std::none_of(seen.cbegin(), seen.cend(), [&](const Block& b) { return b.rect.contains(r.center()); })) show(r);
         }
         QVector<Line> lines = buildLines(gs, geom);
-        if (opt.drawings) joinIndexes(lines);
+        joinIndexes(lines);
         // underlined words
         for (const Drawn& d : things) {
             if (!d.rule) continue;
@@ -1874,6 +1897,7 @@ QVector<Line> pageLines(PdfDocument& doc, int pg) {
     if (!tp) return {};
     const PageGeom geom = core->geom(pg);
     QVector<Line> lines = buildLines(glyphs(tp, geom.box, core->page(pg)), geom);
+    joinIndexes(lines);
     orderLines(lines, geom.viewSize().width());
     return lines;
 }

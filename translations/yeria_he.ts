@@ -6845,6 +6845,14 @@ Open them now? After checking them, save them as usual.</source>
         <translation>אפשר לבחור את המקשים שנוחים לכם: עריכה &gt; קיצורי מקשים.</translation>
     </message>
     <message>
+        <source>Signs are read as they look</source>
+        <translation>סימנים נקראים כמו שהם נראים</translation>
+    </message>
+    <message>
+        <source>Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.</source>
+        <translation>אוהם, מעלות, חיצים, סימני וי, אותיות יווניות וסימני מתמטיקה נשארים נכונים בהעתקה, בחיפוש, בעריכה ובהמרה לוורד.</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>ערכות נושא</translation>
     </message>
@@ -6908,7 +6916,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>PDF to Word looks like the original</source>
-        <translation>PDF ל-Word נראה כמו המקור</translation>
+        <translation>ההמרה לוורד נראית כמו המקור</translation>
     </message>
     <message>
         <source>Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.</source>

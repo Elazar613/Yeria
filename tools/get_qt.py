@@ -1,6 +1,7 @@
 """Downloads the parts of Qt that Yeria needs from Qt's own repository into third_party/Qt.
 
-Usage: python tools/get_qt.py 6.12.1        (needs: pip install py7zr)
+Usage: python tools/get_qt.py 6.12.1 [only these parts]        (needs: pip install py7zr)
+Updating the translations (lupdate) also needs the part qtdeclarative.
 
 aqtinstall does not know how the newer versions are laid out there (a folder for each compiler).
 Every archive is checked against the SHA-256 that download.qt.io itself gives.
@@ -25,7 +26,7 @@ def get(url):
         return r.read()
 
 
-def main(version):
+def main(version, more=()):
     short = "qt6_" + version.replace(".", "")
     base = f"{HOST}/{short}/{short}_{ARCH}"
     xml = get(base + "/Updates.xml")
@@ -37,7 +38,7 @@ def main(version):
         if not name.endswith("win64_" + ARCH) or "addons" in name or "debug" in name:
             continue
         for a in filter(None, (x.strip() for x in archives.split(","))):
-            if not a.startswith(PARTS):
+            if not a.startswith(tuple(more) or PARTS):
                 continue
             url = f"{base}/{name}/{ver}{a}"
             want = get(url + ".sha256").split()[0].decode()
@@ -66,4 +67,4 @@ def main(version):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

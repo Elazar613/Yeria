@@ -5,6 +5,7 @@
 #include "core/Layout.h"
 
 #include "core/Pdfium.h"
+#include "core/Symbols.h"
 
 #include <QCoreApplication>
 #include <functional>
@@ -561,6 +562,12 @@ QString PdfDocument::textRange(int page, int start, int count) const {
     QVector<unsigned short> buf(count + 1, 0);
     int got = FPDFText_GetText(tp, start, count, buf.data());
     if (got <= 0) return {};
+    // signs that the file keeps as other letters ("X" drawn as an ohm sign)
+    if (got == count + 1) {
+        SymbolReader symbols;
+        for (int i = 0; i < count; ++i)
+            if (buf[i] > ' ' && FPDFText_GetUnicode(tp, start + i) == buf[i]) buf[i] = ushort(symbols.read(tp, start + i, buf[i]));
+    }
     return fromUtf16Buffer(buf);
 }
 
@@ -618,9 +625,13 @@ static QString alike(const QString& s, bool matchCase) {
         else if (u == 0x05F4 || u == 0x201C || u == 0x201D || u == 0x201E || u == 0x2033) c = '"';
         else if ((u >= 0x2010 && u <= 0x2015) || u == 0x05BE || u == 0x00AD || u == 0x2212) c = '-';
         else if ((u >= 0x200B && u <= 0x200F) || (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069) || u == 0xFEFF) continue;
+        else if (u == 0x2206) c = QChar(0x0394);  // Greek letters that are also signs
+        else if (u == 0x2211) c = QChar(0x03A3);
+        else if (u == 0x220F) c = QChar(0x03A0);
+        else if (u == 0x2219 || u == 0x22C5) c = QChar(0x00B7);
         if (c.isSpace()) {
             if (!o.isEmpty() && !o.endsWith(' ')) o += ' ';
-        } else o += matchCase ? c : c.toCaseFolded();
+        } else o += matchCase || c.script() == QChar::Script_Greek ? c : c.toCaseFolded();  // (an ohm sign is not an omega)
     }
     return o;
 }
@@ -652,8 +663,9 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
     // letters and of digits say quickly which pages may have it
     QString wanted = alike(query, matchCase);
     QStringList parts;
-    if (std::any_of(wanted.cbegin(), wanted.cend(), [](QChar c) { return !c.isLetter(); })) {
-        static const QRegularExpression run(QStringLiteral("\\p{L}+|\\p{N}"));
+    auto isSign = [](QChar c) { return c.script() == QChar::Script_Greek || (c.unicode() >= 0xA1 && !c.isLetterOrNumber() && !c.isSpace()) || (c.unicode() >= 0x2100 && c.unicode() < 0x2E00); };
+    if (std::any_of(wanted.cbegin(), wanted.cend(), [&](QChar c) { return !c.isLetter() || isSign(c); })) {
+        static const QRegularExpression run(QStringLiteral("\\p{L}+|\\p{N}|[\\x{A1}-\\x{BF}\\x{D7}\\x{F7}\\x{2100}-\\x{2DFF}]"));
         for (auto it = run.globalMatch(wanted); it.hasNext();) parts << it.next().captured();
         wanted.remove(' ');
         if (wanted.isEmpty()) parts.clear();
@@ -700,7 +712,7 @@ QVector<SearchHit> PdfDocument::search(const QString& query, bool matchCase, boo
                     const bool startsWord = at == 0 || wordAt[int(at) - 1] != from || !line[at - 1].isLetterOrNumber() || !wanted[0].isLetterOrNumber();
                     const bool endsWord = end + 1 == line.size() || wordAt[int(end) + 1] != to || !line[end + 1].isLetterOrNumber() || !wanted.back().isLetterOrNumber();
                     if ((wholeWord || from != to) && !(startsWord && endsWord)) continue;
-                    if ((from != to) && !query.contains(' ') && std::all_of(query.cbegin(), query.cend(), [](QChar c) { return c.isLetter(); })) continue;
+                    if ((from != to) && !query.contains(' ') && std::all_of(query.cbegin(), query.cend(), [&](QChar c) { return c.isLetter() && !isSign(c); })) continue;
                     SearchHit h;
                     h.page = p;
                     h.charIndex = -1;

@@ -29,6 +29,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QRawFont>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -379,6 +380,72 @@ int main(int argc, char** argv) {
             check(!d->search(QString::fromUtf16(q), false, false).isEmpty(), "found: " + QString::fromUtf16(q));
     }
 
+    // ---- signs that a font keeps under ordinary letters: read by the font's table or by their shape,
+    // found, brought to Word, and not lost when a word beside them is edited
+    {
+        // Times New Roman, whole, as a "formula font": its ohm, tau, plus-minus, infinity, arrow and "A" say they are X x ! 3 " A
+        QFile times("C:/Windows/Fonts/times.ttf");
+        const QByteArray ttf = times.open(QIODevice::ReadOnly) ? times.readAll() : QByteArray();
+        const QRawFont raw(ttf, 100);
+        if (raw.isValid()) {
+            const QString signs = QStringLiteral("\u03A9\u03C4\u00B1\u221E\u2192A"), letters = QStringLiteral("Xx!3\"A");
+            QByteArray hex, map;
+            for (int i = 0; i < signs.size(); ++i) {
+                const QByteArray g = QByteArray::number(raw.glyphIndexesForString(signs.mid(i, 1)).value(0), 16).rightJustified(4, '0');
+                hex += "<" + g + "> Tj 14 0 Td ";
+                map += "<" + g + "> <" + QByteArray::number(letters[i].unicode(), 16).rightJustified(4, '0') + "> ";
+            }
+            const QByteArray cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange 6 beginbfchar " +
+                                    map + "endbfchar endcmap end end";
+            const QByteArray content = "BT /F1 12 Tf 72 700 Td (The value of) Tj 72 0 Td /F2 12 Tf " + hex + "ET BT /F1 12 Tf 236 700 Td (is given) Tj ET\n"
+                                       "BT /F3 12 Tf 72 660 Td (W t \\245) Tj ET BT /F1 12 Tf 72 620 Td (X marks the 3 places) Tj ET\n";
+            auto stream = [](const QByteArray& d, const QByteArray& more = {}) { return "<</Length " + QByteArray::number(d.size()) + more + ">>\nstream\n" + d + "\nendstream"; };
+            QList<QByteArray> objs{"<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                   "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R/F3 11 0 R>>>>>>", stream(content),
+                                   "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+                                   "<</Type/Font/Subtype/Type0/BaseFont/AAAAAA+TestMath/Encoding/Identity-H/DescendantFonts[7 0 R]/ToUnicode 10 0 R>>",
+                                   "<</Type/Font/Subtype/CIDFontType2/BaseFont/AAAAAA+TestMath/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/CIDToGIDMap/Identity/DW 700/FontDescriptor 8 0 R>>",
+                                   "<</Type/FontDescriptor/FontName/AAAAAA+TestMath/Flags 4/FontBBox[-500 -300 1500 1000]/ItalicAngle 0/Ascent 900/Descent -200/CapHeight 700/StemV 80/FontFile2 9 0 R>>",
+                                   stream(ttf, "/Length1 " + QByteArray::number(ttf.size())), stream(cmap),
+                                   "<</Type/Font/Subtype/Type1/BaseFont/Symbol>>"};
+            QByteArray pdf = "%PDF-1.7\n";
+            for (int i = 0; i < objs.size(); ++i) pdf += QByteArray::number(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+            pdf += "trailer <</Root 1 0 R/Size 12>>\n%%EOF\n";
+            auto d = PdfDocument::fromData(pdf, {}, &st);
+            QString t = d ? d->readableText(0) : QString();
+            t.remove(' ');
+            check(t.contains(signs), "signs are read by their shape: " + t.simplified());
+            check(t.contains(QStringLiteral("Xmarksthe3places")), "ordinary letters are left alone");
+            check(d && !d->search(QStringLiteral("\u03A9"), true, false).isEmpty() && !d->search(QStringLiteral("\u221E"), false, false).isEmpty(), "signs are found");
+            const QString docx = out.filePath("signs.docx");
+            check(d && convert::pdfToDocx(*d, docx, &err), "signs to Word " + err);
+            const QString body = QString::fromUtf8(QZipReader(docx).fileData("word/document.xml"));
+            check(body.contains(QStringLiteral("\u03A9")) && body.contains(QStringLiteral("\u2192")), "the signs are in the Word file");
+            // a word more in the line: the signs stay signs, and what follows moves along
+            if (d) {
+                textedit::ReplaceOptions ro;
+                auto para = textedit::paragraphAt(*d, 0, QPointF(90, 792 - 703));
+                check(para.valid() && para.text.contains(QStringLiteral("\u03A9")), "signs are seen while editing: " + para.text);
+                QString text = para.text;
+                text.replace(QStringLiteral("The value"), QStringLiteral("The new value"));
+                textedit::replaceParagraph(*d, para, text);
+                QString after;
+                for (const layout::Line& l : layout::pageLines(*d, 0)) after += l.text;
+                after.remove(' ');
+                check(after.contains(QStringLiteral("Thenewvalueof") + signs + QStringLiteral("isgiven")), "a word added beside signs: " + after.simplified());
+            }
+        }
+    }
+    // the same word twice in a Hebrew line keeps its own place: in "R = 2 , R = 8" the first R is the left one
+    {
+        auto d = tools::textToPdf(QStringLiteral("יש שם big cats and big dogs ביחד"), QFont("Arial", 12), QSizeF(595, 842), 56);
+        QVector<double> at;
+        for (const layout::Line& l : layout::pageLines(*d, 0))
+            for (const layout::WordBox& w : l.words)
+                if (w.text == QLatin1String("big")) at << w.rect.left();
+        check(at.size() == 2 && at[0] < at[1], QStringLiteral("repeated letters in a Hebrew line are in their places (%1: %2, %3) ").arg(at.size()).arg(at.value(0)).arg(at.value(1)) + d->readableText(0));
+    }
+
     // ---- to Word: a drawing and a fraction are pictures, lists keep their own letters and numbers
     {
         const QByteArray content =
@@ -672,7 +739,7 @@ int main(int argc, char** argv) {
         check(!hits.isEmpty(), "find a Hebrew line to edit");
         if (!hits.isEmpty()) {
             const QRectF hr = hits.first().rects.first();
-            TextLine line = lineAt(*ed, hits.first().page, hr.center());
+            TextLine line = lineAt(*ed, hits.first().page, hr.center(), true);  // (the whole line, as when a paragraph is edited)
             check(line.valid() && line.text.contains(QStringLiteral("ישראל")), "pick the line under the mouse: " + line.text.left(40));
             check(line.rtl, "the picked Hebrew line reads right to left");
             // 1. only letters the embedded font already has: the original font is kept
@@ -681,13 +748,13 @@ int main(int argc, char** argv) {
             check(replaceLine(*ed, line, t1) == EditResult::SameFont, "edit with the document's own font");
             check(ed->pageText(line.page).contains(QStringLiteral("לארשי")), "edited text is in the page");
             // 2. letters the subset does not have: the line is redrawn with an installed font
-            TextLine line2 = lineAt(*ed, hits.first().page, hr.center());
+            TextLine line2 = lineAt(*ed, hits.first().page, hr.center(), true);
             check(line2.valid(), "pick the edited line again");
             if (line2.valid()) {
                 QString t2 = line2.text + QStringLiteral(" ZQX ץ");
                 check(replaceLine(*ed, line2, t2) == EditResult::NewFont, "edit that needs another font");
                 check(ed->pageText(line2.page).contains(QStringLiteral("ZQX")), "redrawn text is extractable");
-                TextLine line3 = lineAt(*ed, hits.first().page, hr.center());
+                TextLine line3 = lineAt(*ed, hits.first().page, hr.center(), true);  // (only the new words are in the new font)
                 check(line3.valid() && line3.text.contains(QStringLiteral("ZQX")), "a line in the new font can be edited again: " + line3.text.left(50));
                 check(line3.text == t2, "the edited line reads back exactly as typed: [" + line3.text + "]");
                 if (line3.valid()) check(replaceLine(*ed, line3, line3.text + QStringLiteral(" OK")) != EditResult::Failed, "edit it again");

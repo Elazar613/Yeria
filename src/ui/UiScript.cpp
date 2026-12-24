@@ -93,7 +93,7 @@ private:
             return f ? f : QApplication::activeModalWidget();
         }
         if (view()->m_textEditor)
-            if (auto* e = view()->m_textEditor->findChild<QTextEdit*>()) return e;
+            if (auto* e = view()->viewport()->findChild<QTextEdit*>()) return e;
         QWidget* f = QApplication::focusWidget();
         return f ? f : view()->viewport();
     }
