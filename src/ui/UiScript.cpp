@@ -18,6 +18,10 @@
 #include <QTextEdit>
 #include <QTimer>
 #include <QListWidget>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QWindow>
+#include <qpa/qwindowsysteminterface.h>
 #include <QScrollBar>
 #include <QKeySequence>
 #include "ui/ParagraphEditor.h"
@@ -131,7 +135,7 @@ private:
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));
@@ -192,7 +196,7 @@ private:
                 if (t == arg) {
                     QTimer::singleShot(0, b, &QAbstractButton::click);
                     // the window is the active one again, as when a person closes a message
-                    QTimer::singleShot(200, m_w, [this] { QApplication::setActiveWindow(m_w); });
+                    QTimer::singleShot(200, m_w, [this] { QApplication::setActiveWindow(QApplication::activeModalWidget() ? QApplication::activeModalWidget() : m_w); });
                     return 600;
                 }
             }
@@ -209,6 +213,12 @@ private:
                         l->setCurrentRow(i);
                         return 400;
                     }
+            for (QTreeWidget* l : modal ? modal->findChildren<QTreeWidget*>() : QList<QTreeWidget*>())
+                for (QTreeWidgetItemIterator it(l); *it; ++it)
+                    if ((*it)->text(0) == arg) {
+                        l->setCurrentItem(*it);
+                        return 400;
+                    }
             say(QStringLiteral("  not in a list: ") + arg);
             return 0;
         }
@@ -216,6 +226,36 @@ private:
             if (QWidget* modal = QApplication::activeModalWidget()) modal->grab().save(arg);
             else say(QStringLiteral("  no window is open"));
             return 0;
+        }
+        if (cmd == QLatin1String("focus")) {  // a box of the window, by its accessible name
+            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : static_cast<QWidget*>(m_w);
+            for (QWidget* w : top->findChildren<QWidget*>())
+                if (w->accessibleName() == arg) {
+                    top->activateWindow();
+                    w->setFocus();
+                    return 200;
+                }
+            say(QStringLiteral("  no such box: ") + arg);
+            return 0;
+        }
+        // keys as the keyboard sends them, through the whole program: "keys Ctrl+G"; "hebkeys Ctrl+G" is
+        // the same place on the keyboard while its language is Hebrew
+        if (cmd == QLatin1String("keys") || cmd == QLatin1String("hebkeys")) {
+            const QKeySequence seq = QKeySequence::fromString(arg);
+            QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : static_cast<QWidget*>(m_w);
+            QWindow* win = top->windowHandle();
+            if (seq.isEmpty() || !win) return 0;
+            const Qt::KeyboardModifiers mods = seq[0].keyboardModifiers();
+            const int key = seq[0].key();
+            static const QString heb = QString::fromUtf8("שנבגקכעיןחלךצמםפ/רדאוה'סטז");  // A .. Z
+            const quint32 vk = key < 0x80 ? quint32(key) : 0;
+            const int sent = cmd == QLatin1String("hebkeys") && key >= 'A' && key <= 'Z' ? heb[key - 'A'].unicode() : key;
+            QTimer::singleShot(0, this, [win, mods, sent, vk] {
+                using W = QWindowSystemInterface;  // (as the platform does)
+                W::handleExtendedKeyEvent(win, QEvent::KeyPress, sent, mods, 1, vk, 0);
+                W::handleExtendedKeyEvent(win, QEvent::KeyRelease, sent, mods, 1, vk, 0);
+            });
+            return 500;
         }
         if (cmd == QLatin1String("title")) {
             say(QStringLiteral("  title: ") + m_w->windowTitle());

@@ -22,6 +22,7 @@ class QListWidget;
 namespace yeria {
 
 class DocumentTab;
+class Updater;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -50,6 +51,9 @@ private slots:
     void createPdfFromOffice();
     void convertFilesToMarkdown();
     void toggleWordAddin();
+    void offerWordAddin();
+    void checkForUpdates();
+    void editShortcuts();
     void importFromAddin(const QString& spec);
     void newBlank();
     void createFromImages();
@@ -72,6 +76,8 @@ private:
     void createMenus();
     void createToolBar();
     void createWelcome();
+    void refreshAddWordButton();
+    void refreshUpdateButton();
     void runOnPdf(const QString& title, const std::function<void(DocumentTab*)>& fn);
     void addTab(DocumentTab* tab);
     void openData(const QByteArray& data, const QString& title);
@@ -104,6 +110,8 @@ private:
     QAction* m_mySignatureAct = nullptr;
     QAction* m_stampAct = nullptr;
     QAction* m_readAloud = nullptr;
+    QAction *m_addWordAct = nullptr, *m_updateAct = nullptr;
+    Updater* m_updater = nullptr;
 };
 
 }  // namespace yeria

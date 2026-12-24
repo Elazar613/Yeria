@@ -2446,16 +2446,8 @@ Continue?</source>
         <translation>ב-Windows אין קול בעברית: אפשר להוסיף בהגדרות Windows &gt; זמן ושפה &gt; דיבור &gt; הוספת קולות.</translation>
     </message>
     <message>
-        <source>Reading the selected text aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>מקריא את הטקסט שנבחר - לעצירה: Ctrl+Shift+Space</translation>
-    </message>
-    <message>
         <source>Page %1 has no text to read (if it is a scan, use Tools &gt; Recognize text)</source>
         <translation>בעמוד %1 אין טקסט להקראה (אם זו סריקה, משתמשים בכלים &gt; זיהוי טקסט)</translation>
-    </message>
-    <message>
-        <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>מקריא את עמוד %1 מתוך %2 - לעצירה: Ctrl+Shift+Space</translation>
     </message>
     <message>
         <source>Find and replace</source>
@@ -2573,10 +2565,6 @@ Continue?</source>
     <message>
         <source>Pause / go on</source>
         <translation>השהיה / המשך</translation>
-    </message>
-    <message>
-        <source>Stop reading (Ctrl+Shift+Space)</source>
-        <translation>עצירת ההקראה (Ctrl+Shift+רווח)</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -2717,6 +2705,18 @@ Continue?</source>
     <message>
         <source>Undo the change</source>
         <translation>לבטל את השינוי</translation>
+    </message>
+    <message>
+        <source>Reading the selected text aloud</source>
+        <translation>מקריא את הטקסט שנבחר</translation>
+    </message>
+    <message>
+        <source>Reading page %1 of %2 aloud</source>
+        <translation>מקריא את עמוד %1 מתוך %2</translation>
+    </message>
+    <message>
+        <source>Stop reading</source>
+        <translation>עצירת ההקראה</translation>
     </message>
 </context>
 <context>
@@ -4020,14 +4020,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <translation>כך שאפשר לחפש ולהעתיק מדף סרוק</translation>
     </message>
     <message>
-        <source>Zoom out (Ctrl+minus)</source>
-        <translation>הקטנה (Ctrl ומינוס)</translation>
-    </message>
-    <message>
-        <source>Zoom in (Ctrl+plus)</source>
-        <translation>הגדלה (Ctrl ופלוס)</translation>
-    </message>
-    <message>
         <source>Zoom</source>
         <translation>זום</translation>
     </message>
@@ -4246,10 +4238,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <translation>החתימה שלי...</translation>
     </message>
     <message>
-        <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
-        <translation>החתימה שלי: הצבת החתימה שלכם בכתב יד על הדף (Ctrl+Shift+G)</translation>
-    </message>
-    <message>
         <source>Prepare form automatically...</source>
         <translation>הכנת טופס אוטומטית...</translation>
     </message>
@@ -4300,10 +4288,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Read aloud</source>
         <translation>הקראה</translation>
-    </message>
-    <message>
-        <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)</source>
-        <translation>הקראה: הטקסט שנבחר, או המסמך מהעמוד הזה והלאה, בקול של Windows (Ctrl+Shift+Space מתחיל ועוצר)</translation>
     </message>
     <message>
         <source>Reading speed</source>
@@ -4533,6 +4517,82 @@ Is Ollama installed and running? Or choose Claude.</source>
     <message>
         <source>All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
         <translation>כל הקבצים הנתמכים (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;קובצי PDF (*.pdf);;קובצי וורד, אקסל ופאוורפוינט (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;תמונות (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>My signature: place your handwritten signature on the page</source>
+        <translation>החתימה שלי: הצבת החתימה שלכם בכתב יד על הדף</translation>
+    </message>
+    <message>
+        <source>Add to Word</source>
+        <translation>הוספה לוורד</translation>
+    </message>
+    <message>
+        <source>Add a "Yeria" tab to Word: open the document as a PDF, sign it, or save it</source>
+        <translation>הוספת לשונית "יריעה" לוורד: פתיחת המסמך כ-PDF, חתימה או שמירה</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>עדכון</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>עדכון לגרסה %1</translation>
+    </message>
+    <message>
+        <source>A new version of Yeria is out: what is new in it, and the download</source>
+        <translation>יצאה גרסה חדשה של יריעה: מה חדש בה, והורדה</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>בדיקת עדכונים</translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation>יש לכם את הגרסה האחרונה (%1).</translation>
+    </message>
+    <message>
+        <source>No version was published for download yet. You have version %1.</source>
+        <translation>עדיין לא פורסמה גרסה להורדה. אצלכם מותקנת גרסה %1.</translation>
+    </message>
+    <message>
+        <source>Could not ask whether there is a new version. Check the internet connection and try again.</source>
+        <translation>לא הצלחנו לבדוק אם יש גרסה חדשה. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</translation>
+    </message>
+    <message>
+        <source>&amp;Keyboard shortcuts...</source>
+        <translation>&amp;קיצורי מקשים...</translation>
+    </message>
+    <message>
+        <source>Choose the keys of every command</source>
+        <translation>בחירת המקשים של כל פעולה</translation>
+    </message>
+    <message>
+        <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows</source>
+        <translation>הקראה: הטקסט שנבחר, או המסמך מהעמוד הזה והלאה, בקול של Windows</translation>
+    </message>
+    <message>
+        <source>What's &amp;new...</source>
+        <translation>מה &amp;חדש...</translation>
+    </message>
+    <message>
+        <source>Check for &amp;updates...</source>
+        <translation>&amp;בדיקת עדכונים...</translation>
+    </message>
+    <message>
+        <source>Add Yeria to Word?</source>
+        <translation>להוסיף את יריעה לוורד?</translation>
+    </message>
+    <message>
+        <source>Word gets a "Yeria" tab with large buttons: open the document as a PDF, sign it, or save it. It can be removed at any time in Tools &gt; Remove the Word add-in.</source>
+        <translation>בוורד תופיע לשונית "יריעה" עם כפתורים גדולים: פתיחת המסמך כ-PDF, חתימה או שמירה. אפשר להסיר אותה בכל זמן בכלים &gt; הסרת התוסף מוורד.</translation>
+    </message>
+    <message>
+        <source>No, and hide this button</source>
+        <translation>לא, ולהסתיר את הכפתור</translation>
+    </message>
+    <message>
+        <source>The button is hidden. The add-in is still in the Tools menu.</source>
+        <translation>הכפתור הוסתר. התוסף עדיין נמצא בתפריט כלים.</translation>
     </message>
 </context>
 <context>
@@ -5383,6 +5443,18 @@ Open it in your browser?</source>
         <source>Choose a theme...</source>
         <translation>בחירת ערכת נושא...</translation>
     </message>
+    <message>
+        <source>Tell me when there is a new version of Yeria</source>
+        <translation>להודיע לי כשיש גרסה חדשה של יריעה</translation>
+    </message>
+    <message>
+        <source>Once a day Yeria asks GitHub for the number of the latest version. Nothing about your documents is sent.</source>
+        <translation>פעם ביום יריעה שואלת את GitHub מה מספר הגרסה האחרונה. שום דבר על המסמכים שלכם לא נשלח.</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts...</source>
+        <translation>קיצורי מקשים...</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PropertiesDialog</name>
@@ -5726,6 +5798,117 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Sanitize</source>
         <translation>ניקוי</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ShortcutsDialog</name>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>קיצורי מקשים</translation>
+    </message>
+    <message>
+        <source>Choose a command in the list, click the box below it and press the keys you want.</source>
+        <translation>בוחרים פעולה ברשימה, לוחצים על התיבה שמתחתיה ומקישים את המקשים הרצויים.</translation>
+    </message>
+    <message>
+        <source>Search for a command...</source>
+        <translation>חיפוש פעולה...</translation>
+    </message>
+    <message>
+        <source>Search for a command</source>
+        <translation>חיפוש פעולה</translation>
+    </message>
+    <message>
+        <source>Commands and their keys</source>
+        <translation>הפעולות והמקשים שלהן</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>פעולה</translation>
+    </message>
+    <message>
+        <source>Keys</source>
+        <translation>מקשים</translation>
+    </message>
+    <message>
+        <source>Click here and press the keys</source>
+        <translation>לוחצים כאן ומקישים את המקשים</translation>
+    </message>
+    <message>
+        <source>New keys: press them here</source>
+        <translation>מקשים חדשים: להקיש כאן</translation>
+    </message>
+    <message>
+        <source>No keys</source>
+        <translation>בלי מקשים</translation>
+    </message>
+    <message>
+        <source>The usual keys</source>
+        <translation>המקשים הרגילים</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>אישור</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>All the usual keys again</source>
+        <translation>להחזיר את כל המקשים הרגילים</translation>
+    </message>
+    <message>
+        <source>Press Ctrl together with a letter or a digit, or one of the keys F1 to F12.</source>
+        <translation>צריך להקיש Ctrl יחד עם אות או ספרה, או אחד מהמקשים F1 עד F12.</translation>
+    </message>
+    <message>
+        <source>The keys for "%1":</source>
+        <translation>המקשים של "%1":</translation>
+    </message>
+    <message>
+        <source>Choose a command in the list</source>
+        <translation>בוחרים פעולה ברשימה</translation>
+    </message>
+    <message>
+        <source>There is no such command.</source>
+        <translation>אין פעולה כזאת.</translation>
+    </message>
+    <message>
+        <source>%1 does something else everywhere in Windows (copy, paste, close). Please choose other keys.</source>
+        <translation>המקשים %1 עושים משהו אחר בכל Windows (העתקה, הדבקה, סגירה). כדאי לבחור מקשים אחרים.</translation>
+    </message>
+    <message>
+        <source>%1 already does "%2".</source>
+        <translation>המקשים %1 כבר משמשים ל"%2".</translation>
+    </message>
+    <message>
+        <source>Use these keys for "%1" instead?</source>
+        <translation>להשתמש במקשים האלה ל"%1" במקום זה?</translation>
+    </message>
+    <message>
+        <source>Yes, change it</source>
+        <translation>כן, להחליף</translation>
+    </message>
+    <message>
+        <source>No, leave it</source>
+        <translation>לא, להשאיר</translation>
+    </message>
+    <message>
+        <source>%1 now does "%2"; "%3" has no keys.</source>
+        <translation>המקשים %1 משמשים עכשיו ל"%2", ול"%3" אין מקשים.</translation>
+    </message>
+    <message>
+        <source>"%1" has no keys now.</source>
+        <translation>ל"%1" אין עכשיו מקשים.</translation>
+    </message>
+    <message>
+        <source>%1 now does "%2".</source>
+        <translation>המקשים %1 משמשים עכשיו ל"%2".</translation>
+    </message>
+    <message>
+        <source>All the commands have their usual keys again.</source>
+        <translation>לכל הפעולות חזרו המקשים הרגילים.</translation>
     </message>
 </context>
 <context>
@@ -6601,6 +6784,99 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Preview:</source>
         <translation>תצוגה מקדימה:</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WhatsNewDialog</name>
+    <message>
+        <source>What's new in Yeria</source>
+        <translation>מה חדש ביריעה</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>גרסה %1</translation>
+    </message>
+    <message>
+        <source>Got it</source>
+        <translation>הבנתי</translation>
+    </message>
+    <message>
+        <source>Yeria inside Word</source>
+        <translation>יריעה בתוך וורד</translation>
+    </message>
+    <message>
+        <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>
+        <translation>לשונית "יריעה" בוורד: פתיחת המסמך כ-PDF, חתימה או שמירה. כדי להוסיף אותה: הכפתור "הוספה לוורד" למעלה בחלון, או כלים &gt; התקנת התוסף לוורד.</translation>
+    </message>
+    <message>
+        <source>Word and Excel files open right away</source>
+        <translation>קובצי וורד ואקסל נפתחים ישר</translation>
+    </message>
+    <message>
+        <source>"Open" now shows Word, Excel and PowerPoint files and pictures too, not only PDF files.</source>
+        <translation>החלון "פתיחה" מציג עכשיו גם קובצי וורד, אקסל ופאוורפוינט ותמונות, ולא רק קובצי PDF.</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts of your own</source>
+        <translation>קיצורי מקשים משלכם</translation>
+    </message>
+    <message>
+        <source>Choose the keys that are comfortable for you: Edit &gt; Keyboard shortcuts.</source>
+        <translation>אפשר לבחור את המקשים שנוחים לכם: עריכה &gt; קיצורי מקשים.</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>ערכות נושא</translation>
+    </message>
+    <message>
+        <source>Classic, office, notebook, wooden desk and more, each light, dark or soft: View &gt; Theme.</source>
+        <translation>קלאסית, משרדית, מחברת, שולחן עץ ועוד, וכל אחת בהיר, כהה או עדין: תצוגה &gt; ערכת נושא.</translation>
+    </message>
+    <message>
+        <source>Yeria tells you about updates</source>
+        <translation>יריעה מודיעה על עדכונים</translation>
+    </message>
+    <message>
+        <source>When a new version comes out, a button appears at the top of the window. Nothing is installed without you.</source>
+        <translation>כשיוצאת גרסה חדשה מופיע כפתור למעלה בחלון. שום דבר לא מותקן בלי שביקשתם.</translation>
+    </message>
+    <message>
+        <source>A new version of Yeria</source>
+        <translation>גרסה חדשה של יריעה</translation>
+    </message>
+    <message>
+        <source>Yeria %1 is out</source>
+        <translation>יצאה יריעה %1</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your settings and documents stay as they are.</source>
+        <translation>אצלכם מותקנת גרסה %1. ההגדרות והמסמכים שלכם יישארו כמו שהם.</translation>
+    </message>
+    <message>
+        <source>What is new in it</source>
+        <translation>מה חדש בה</translation>
+    </message>
+    <message>
+        <source>The download opens in your browser. When it ends, close Yeria and open the file that was downloaded.</source>
+        <translation>ההורדה נפתחת בדפדפן. כשהיא מסתיימת, סוגרים את יריעה ופותחים את הקובץ שירד.</translation>
+    </message>
+    <message>
+        <source>Skip this version</source>
+        <translation>לדלג על הגרסה הזאת</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>אחר כך</translation>
+    </message>
+    <message>
+        <source>Download the update</source>
+        <translation>להורדת העדכון</translation>
+    </message>
+    <message>
+        <source>The browser did not open. The address of the download:
+%1</source>
+        <translation>הדפדפן לא נפתח. כתובת ההורדה:
+%1</translation>
     </message>
 </context>
 <context>

@@ -8,6 +8,8 @@
 //   type <text>            press <key>  (Enter, Escape, End, Home, Backspace, Delete, Left, Right, Tab)
 //   action <menu item>     shot <png file>        saveas <pdf file>   log <words>     quit
 //   answer <button>  (of the window asking)        title  (logs the window's title)   clickat <x> <y> (page points)
+//   keys Ctrl+G   hebkeys Ctrl+G  (the same place on a Hebrew keyboard)      focus <name of a box>
+//   pick <item of a list>    shotwin <png file>  (the window open over the program)    resize <w> <h>
 #pragma once
 
 #include <QString>

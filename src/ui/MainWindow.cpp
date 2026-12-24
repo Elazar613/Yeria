@@ -3,6 +3,8 @@
 #include "ui/ReportDialog.h"
 #include "ui/MainWindow.h"
 #include "app/ShellIntegration.h"
+#include "app/Shortcuts.h"
+#include "app/Updater.h"
 #include "app/ShownPath.h"
 #include "app/Speech.h"
 
@@ -26,6 +28,8 @@
 #include "ui/DocumentTab.h"
 #include "ui/HomePage.h"
 #include "ui/PreferencesDialog.h"
+#include "ui/ShortcutsDialog.h"
+#include "ui/WhatsNew.h"
 
 #include <QActionGroup>
 #include <QHash>
@@ -106,14 +110,7 @@ protected:
         const int key = k->key();
         if (key >= Qt::Key_Escape && key != Qt::Key_unknown) return false;  // keys that are the same in every language
         const quint32 vk = k->nativeVirtualKey();
-        int latin = 0;
-        if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) latin = int(vk);
-        else if (vk == 0xDB) latin = Qt::Key_BracketLeft;
-        else if (vk == 0xDD) latin = Qt::Key_BracketRight;
-        else if (vk == 0xBC) latin = Qt::Key_Comma;
-        else if (vk == 0xBE) latin = Qt::Key_Period;
-        else if (vk == 0xBB) latin = Qt::Key_Plus;
-        else if (vk == 0xBD) latin = Qt::Key_Minus;
+        const int latin = Shortcuts::latinKey(k);
         if (!latin) return false;
         m_busy = true;
         // the widget with the focus first (a text field's own Ctrl+Z, the paragraph editor's Ctrl+B)
@@ -189,6 +186,7 @@ MainWindow::MainWindow() {
         fprintf(stderr, "shortcut check: %d ambiguous\n", dup);
         fflush(stderr);
     }
+    Shortcuts::instance().load();  // the person's own keys
 
     m_pageLabel = new QLabel(this);
     m_zoomLabel = new QLabel(this);
@@ -200,8 +198,16 @@ MainWindow::MainWindow() {
     m_zoomInBtn->setText(QStringLiteral("+"));
     m_zoomOutBtn->setAccessibleName(tr("Zoom out"));
     m_zoomInBtn->setAccessibleName(tr("Zoom in"));
-    m_zoomOutBtn->setToolTip(tr("Zoom out (Ctrl+minus)"));
-    m_zoomInBtn->setToolTip(tr("Zoom in (Ctrl+plus)"));
+    auto zoomTips = [this] {
+        const auto tip = [](const QString& what, const char* id) {
+            const QString keys = Shortcuts::instance().shownFor(QLatin1String(id));
+            return keys.isEmpty() ? what : QStringLiteral("%1 (%2)").arg(what, keys);
+        };
+        m_zoomOutBtn->setToolTip(tip(tr("Zoom out"), "view.zoomOut"));
+        m_zoomInBtn->setToolTip(tip(tr("Zoom in"), "view.zoomIn"));
+    };
+    zoomTips();
+    Shortcuts::instance().onChanged = zoomTips;
     for (QToolButton* b : {m_zoomOutBtn, m_zoomInBtn}) {
         QFont f = b->font();
         f.setBold(true);
@@ -245,13 +251,22 @@ MainWindow::MainWindow() {
         Recovery::instance().offer(this);
         // the first time after installing: how Yeria should look (not in a test without a screen)
         auto& raw = Settings::instance().raw();
-        if (!raw.value("ui/themeChosen", false).toBool() && !qEnvironmentVariableIsSet("YERIA_UISCRIPT")) {
+        const bool oldUser = raw.value("ui/themeChosen", false).toBool();
+        const bool quiet = qEnvironmentVariableIsSet("YERIA_UISCRIPT") && !qEnvironmentVariableIsSet("YERIA_TEST_FIRSTRUN");
+        if (!oldUser && !quiet) {
             raw.setValue("ui/themeChosen", true);
             ThemeDialog d(this, true);
             if (d.exec() == QDialog::Accepted) Settings::instance().setTheme(d.chosen());
         }
+        if (!quiet) WhatsNewDialog::showOnce(this, oldUser);  // after installing, and after every update
         askToBeDefault();
     });
+    // a newer version: a button appears at the top (nothing opens by itself)
+    m_updater = new Updater(this);
+    connect(m_updater, &Updater::finished, this, [this] { refreshUpdateButton(); });
+    refreshUpdateButton();
+    if (!qEnvironmentVariableIsSet("YERIA_UISCRIPT") || qEnvironmentVariableIsSet("YERIA_UPDATE_URL"))
+        QTimer::singleShot(4000, m_updater, &Updater::checkIfDue);
 }
 
 DocumentTab* MainWindow::currentTab() const { return qobject_cast<DocumentTab*>(m_tabs->currentWidget()); }
@@ -261,13 +276,15 @@ QAction* MainWindow::act(const QString& icon, const QString& text, const QKeySeq
     if (!key.isEmpty()) a->setShortcut(key);
     if (!tip.isEmpty()) a->setStatusTip(tip);
     a->setToolTip(key.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, key.toString(QKeySequence::NativeText)));
+    a->setProperty("autoTip", a->toolTip());  // (see Shortcuts: the keys in it may change)
     return a;
 }
 
 // Toolbar twins of menu commands: show the shortcut in the tooltip but do not own it.
 // Two actions with the same shortcut make Qt treat it as ambiguous and fire neither.
-static QAction* hintOnly(QAction* a) {
+static QAction* hintOnly(QAction* a, const char* command) {
     a->setShortcut(QKeySequence());
+    Shortcuts::instance().addTwin(QLatin1String(command), a);
     return a;
 }
 
@@ -320,7 +337,7 @@ void MainWindow::createActions() {
     m_toolActions[int(PdfView::Tool::Select)]->setChecked(true);
     // the everyday signature: drawn once, kept, placed with a click (no digital ID needed)
     m_mySignatureAct = act("signature", tr("My signature..."), QKeySequence(Qt::SHIFT | Qt::CTRL | Qt::Key_G));
-    m_mySignatureAct->setToolTip(tr("My signature: place your handwritten signature on the page (Ctrl+Shift+G)"));
+    m_mySignatureAct->setToolTip(tr("My signature: place your handwritten signature on the page"));
     onTab(m_mySignatureAct, [](DocumentTab* t) { t->placeMySignature(); });
     m_stampAct = act("stamp", tr("Stamp..."));
     m_stampAct->setToolTip(tr("Stamp: Received, Approved, True copy... with the date"));
@@ -335,13 +352,13 @@ void MainWindow::createToolBar() {
     tb->setIconSize(QSize(26, 26));  // (bigger than the usual 20: easy to see and to hit)
     tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
-    QAction* open = hintOnly(act("folder-open", tr("Open..."), QKeySequence::Open));
+    QAction* open = hintOnly(act("folder-open", tr("Open..."), QKeySequence::Open), "file.open");
     connect(open, &QAction::triggered, this, &MainWindow::openDialog);
     tb->addAction(open);
     m_save = act("device-floppy", tr("Save"), QKeySequence::Save);
     onTab(m_save, [](DocumentTab* t) { t->save(); });
     tb->addAction(m_save);
-    QAction* print = hintOnly(act("printer", tr("Print..."), QKeySequence::Print));
+    QAction* print = hintOnly(act("printer", tr("Print..."), QKeySequence::Print), "file.print");
     onTab(print, [](DocumentTab* t) { t->print(); });
     tb->addAction(print);
     tb->addSeparator();
@@ -356,9 +373,9 @@ void MainWindow::createToolBar() {
     tb->addAction(m_toolActions[int(PdfView::Tool::Select)]);
     tb->addSeparator();
 
-    QAction* zoomOut = hintOnly(act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut));
+    QAction* zoomOut = hintOnly(act("zoom-out", tr("Zoom out"), QKeySequence::ZoomOut), "view.zoomOut");
     onTab(zoomOut, [](DocumentTab* t) { t->view()->zoomOut(); });
-    QAction* zoomIn = hintOnly(act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn));
+    QAction* zoomIn = hintOnly(act("zoom-in", tr("Zoom in"), QKeySequence::ZoomIn), "view.zoomIn");
     onTab(zoomIn, [](DocumentTab* t) { t->view()->zoomIn(); });
     tb->addAction(zoomOut);
     m_zoomCombo = new QComboBox(this);
@@ -394,8 +411,10 @@ void MainWindow::createToolBar() {
     tb->addSeparator();
 
     QAction* prev = act("chevron-up", tr("Previous page"), QKeySequence(Qt::CTRL | Qt::Key_PageUp));
+    prev->setObjectName(QStringLiteral("view.previousPage"));
     onTab(prev, [](DocumentTab* t) { t->view()->prevPage(); });
     QAction* next = act("chevron-down", tr("Next page"), QKeySequence(Qt::CTRL | Qt::Key_PageDown));
+    next->setObjectName(QStringLiteral("view.nextPage"));
     onTab(next, [](DocumentTab* t) { t->view()->nextPage(); });
     tb->addAction(prev);
     m_pageSpin = new QSpinBox(this);
@@ -470,9 +489,84 @@ void MainWindow::createToolBar() {
     tb->addAction(m_stampAct);
     tb->addAction(m_toolActions[int(PdfView::Tool::Whiteout)]);
     tb->addAction(m_toolActions[int(PdfView::Tool::Redact)]);
-    QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find));
+    QAction* find = hintOnly(act("search", tr("Find"), QKeySequence::Find), "edit.find");
     onTab(find, [](DocumentTab* t) { t->showSearch(); });
     tb->addAction(find);
+
+    // ---- with words, so they are noticed: Yeria can be added to Word; there is a newer version
+    m_addWordAct = act("file-word", tr("Add to Word"));
+    m_addWordAct->setObjectName(QStringLiteral("toolbar.addToWord"));
+    m_addWordAct->setToolTip(tr("Add a \"Yeria\" tab to Word: open the document as a PDF, sign it, or save it"));
+    connect(m_addWordAct, &QAction::triggered, this, &MainWindow::offerWordAddin);
+    m_updateAct = act("download", tr("Update"));
+    m_updateAct->setObjectName(QStringLiteral("toolbar.update"));
+    connect(m_updateAct, &QAction::triggered, this, [this] {
+        const Updater::Release r = Updater::known();
+        if (r.isValid()) showUpdate(this, r);
+        refreshUpdateButton();
+    });
+    // (after Open, Save and Print: at the end of a full bar they would hide behind its arrow)
+    QAction* before = tb->actions().value(tb->actions().indexOf(print) + 1);
+    tb->insertAction(before, m_addWordAct);
+    tb->insertAction(before, m_updateAct);
+    for (QAction* a : {m_updateAct, m_addWordAct})
+        if (auto* b = qobject_cast<QToolButton*>(tb->widgetForAction(a))) {
+            b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            if (a != m_updateAct) continue;
+            // the one coloured button of the bar; white on this green is easy to read in every theme
+            a->setIcon(Icons::colored(QStringLiteral("download"), Qt::white));
+            b->setStyleSheet(QStringLiteral("QToolButton { background: #1d7a46; color: white; font-weight: bold; border: none; border-radius: 5px; padding: 4px 8px; }"
+                                            "QToolButton:hover { background: #23925a; } QToolButton:focus { border: 2px solid white; }"));
+        }
+    m_updateAct->setVisible(false);
+    refreshAddWordButton();
+}
+
+// Shown while Word is on this computer without Yeria's tab in it, and the person did not hide it.
+void MainWindow::refreshAddWordButton() {
+    const bool test = qEnvironmentVariableIsSet("YERIA_TEST_NO_ADDIN");  // (a test on a computer that has it)
+    m_addWordAct->setVisible(!Settings::instance().raw().value("ui/hideAddToWord", false).toBool() &&
+                             (test || (wordaddin::wordBitness() != 0 && !wordaddin::isInstalled())));
+}
+
+void MainWindow::refreshUpdateButton() {
+    const Updater::Release r = Updater::known();
+    m_updateAct->setVisible(r.isValid());
+    m_updateAct->setText(tr("Update to %1").arg(r.version));
+    m_updateAct->setToolTip(tr("A new version of Yeria is out: what is new in it, and the download"));
+}
+
+void MainWindow::checkForUpdates() {
+    connect(m_updater, &Updater::finished, this, [this](Updater::Outcome o) {
+        QApplication::restoreOverrideCursor();
+        const QString title = tr("Check for updates");
+        switch (o) {
+        case Updater::Outcome::Newer: {
+            Settings::instance().raw().remove("update/skipped");  // (asked for: also one that was skipped)
+            refreshUpdateButton();
+            const Updater::Release r = Updater::known();
+            if (r.isValid()) showUpdate(this, r);
+            refreshUpdateButton();
+            break;
+        }
+        case Updater::Outcome::UpToDate:
+            QMessageBox::information(this, title, tr("You have the latest version (%1).").arg(QStringLiteral(YERIA_VERSION)));
+            break;
+        case Updater::Outcome::NonePublished:
+            QMessageBox::information(this, title, tr("No version was published for download yet. You have version %1.").arg(QStringLiteral(YERIA_VERSION)));
+            break;
+        case Updater::Outcome::Failed:
+            QMessageBox::warning(this, title, tr("Could not ask whether there is a new version. Check the internet connection and try again."));
+            break;
+        }
+    }, Qt::SingleShotConnection);
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    m_updater->check();
+}
+
+void MainWindow::editShortcuts() {
+    ShortcutsDialog d(this);
+    d.exec();
 }
 
 void MainWindow::createMenus() {
@@ -593,6 +687,10 @@ void MainWindow::createMenus() {
     edit->addSeparator();
     QAction* prefs = act("settings", tr("&Preferences..."), QKeySequence(Qt::CTRL | Qt::Key_Comma));
     connect(prefs, &QAction::triggered, this, &MainWindow::preferences);
+    QAction* keysAct = act("keyboard", tr("&Keyboard shortcuts..."));
+    keysAct->setToolTip(tr("Choose the keys of every command"));
+    connect(keysAct, &QAction::triggered, this, &MainWindow::editShortcuts);
+    edit->addAction(keysAct);
     edit->addAction(prefs);
 
     // ---- View
@@ -650,7 +748,7 @@ void MainWindow::createMenus() {
     view->addAction(m_reading);
     m_readAloud = act("volume", tr("Read aloud"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Space));
     m_readAloud->setCheckable(true);
-    m_readAloud->setToolTip(tr("Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)"));
+    m_readAloud->setToolTip(tr("Read aloud: the selected text, or the document from this page on, in the voice of Windows"));
     onTab(m_readAloud, [](DocumentTab* t) { t->toggleReadAloud(); });
     view->addAction(m_readAloud);
     QMenu* speed = view->addMenu(tr("Reading speed"));
@@ -871,6 +969,12 @@ void MainWindow::createMenus() {
         ReportDialog d(t ? t->doc() : nullptr, this);
         d.exec();
     });
+    QAction* news = act("sparkles", tr("What's &new..."));
+    connect(news, &QAction::triggered, this, [this] { WhatsNewDialog({}, true, this).exec(); });
+    QAction* updates = act("download", tr("Check for &updates..."));
+    connect(updates, &QAction::triggered, this, &MainWindow::checkForUpdates);
+    help->addActions({news, updates});
+    help->addSeparator();
     help->addAction(report);
     help->addSeparator();
     QAction* about = act("info-circle", tr("About Yeria"));
@@ -879,6 +983,60 @@ void MainWindow::createMenus() {
     QAction* aboutQt = act({}, tr("About Qt"));
     connect(aboutQt, &QAction::triggered, qApp, &QApplication::aboutQt);
     help->addAction(aboutQt);
+
+    // ---- a name for every command: its keys are kept under it (never change one that was released)
+    for (const auto& [a, id] : std::initializer_list<std::pair<QAction*, const char*>>{
+        {open, "file.open"}, {blank, "file.new"}, {fromImg, "file.fromImages"}, {fromScanner, "file.fromScanner"}, {fromClip, "file.fromClipboard"},
+        {combine, "file.combine"}, {m_save, "file.save"}, {saveAs, "file.saveAs"}, {saveCopy, "file.saveCopy"}, {saveArchive, "file.saveArchive"},
+        {reload, "file.reload"}, {exImg, "file.exportImages"}, {exTxt, "file.exportText"}, {exHtml, "file.exportHtml"},
+        {exImages, "file.extractImages"}, {print, "file.print"}, {mail, "file.mail"}, {props, "file.properties"}, {closeAct, "file.close"},
+        {quit, "file.exit"}, {m_undo, "edit.undo"}, {m_redo, "edit.redo"}, {selAll, "edit.selectAll"}, {del, "edit.delete"}, {find, "edit.find"},
+        {findNext, "edit.findNext"}, {findPrev, "edit.findPrevious"}, {replace, "edit.replace"}, {findFolder, "edit.findInFolder"},
+        {bookmark, "edit.bookmark"}, {painter, "edit.formatPainter"}, {keysAct, "edit.shortcuts"}, {prefs, "edit.preferences"}, {zin, "view.zoomIn"},
+        {zout, "view.zoomOut"}, {actual, "view.actualSize"}, {fitW, "view.fitWidth"}, {fitP, "view.fitPage"}, {m_continuous, "view.continuous"},
+        {m_facing, "view.facing"}, {m_sidebar, "view.sidebar"}, {full, "view.fullScreen"}, {m_reading, "view.reading"},
+        {m_readAloud, "view.readAloud"}, {themeAct, "view.theme"}, {rr, "pages.rotateRight"}, {rl, "pages.rotateLeft"}, {rot, "pages.rotate"},
+        {ib, "pages.insertBlank"}, {iff, "pages.insertFile"}, {ex, "pages.extract"}, {dl, "pages.delete"}, {sp, "pages.split"},
+        {rev, "pages.reverse"}, {nup, "pages.perSheet"}, {booklet, "pages.booklet"}, {hf, "pages.headerFooter"}, {bates, "pages.bates"},
+        {wm, "pages.watermark"}, {fl, "pages.flatten"}, {list, "comment.list"}, {m_mySignatureAct, "comment.mySignature"},
+        {m_stampAct, "comment.stamp"}, {prepare, "forms.prepare"}, {toWord, "convert.toWord"}, {toExcel, "convert.toExcel"},
+        {toMd, "convert.toMarkdown"}, {fromOffice, "convert.fromOffice"}, {filesMd, "convert.filesToMarkdown"}, {enc, "protect.password"},
+        {dec, "protect.removeSecurity"}, {findRedact, "protect.findAndRedact"}, {applyRedact, "protect.applyRedactions"}, {san, "protect.sanitize"},
+        {signVis, "protect.sign"}, {signInv, "protect.signInvisibly"}, {verify, "protect.verify"}, {ids, "protect.idsFolder"},
+        {accessAct, "tools.accessibility"}, {compareAct, "tools.compare"}, {ocr, "tools.ocr"}, {comp, "tools.compress"}, {batch, "tools.batch"},
+        {translateAct, "tools.translate"}, {ai, "tools.ai"}, {addin, "tools.wordAddin"}, {mcp, "tools.connectAi"}, {news, "help.whatsNew"},
+        {updates, "help.updates"}, {report, "help.report"}, {about, "help.about"},
+    })
+        a->setObjectName(QLatin1String(id));
+    static const QHash<int, const char*> toolIds{
+        {int(PdfView::Tool::Hand), "tool.hand"},           {int(PdfView::Tool::Select), "tool.select"},
+        {int(PdfView::Tool::Highlight), "tool.highlight"}, {int(PdfView::Tool::Underline), "tool.underline"},
+        {int(PdfView::Tool::Strikeout), "tool.strikeout"}, {int(PdfView::Tool::Note), "tool.note"},
+        {int(PdfView::Tool::TextBox), "tool.textBox"},     {int(PdfView::Tool::Ink), "tool.ink"},
+        {int(PdfView::Tool::Rect), "tool.rectangle"},      {int(PdfView::Tool::Ellipse), "tool.ellipse"},
+        {int(PdfView::Tool::Line), "tool.line"},           {int(PdfView::Tool::Arrow), "tool.arrow"},
+        {int(PdfView::Tool::Image), "tool.image"},         {int(PdfView::Tool::Signature), "tool.signature"},
+        {int(PdfView::Tool::Redact), "tool.redact"},       {int(PdfView::Tool::Whiteout), "tool.whiteout"},
+        {int(PdfView::Tool::EditObjects), "tool.editObjects"}, {int(PdfView::Tool::EditText), "tool.editText"},
+        {int(PdfView::Tool::Crop), "tool.crop"},           {int(PdfView::Tool::Snapshot), "tool.snapshot"},
+        {int(PdfView::Tool::FormField), "tool.formField"}};
+    for (auto it = m_toolActions.cbegin(); it != m_toolActions.cend(); ++it) it.value()->setObjectName(QLatin1String(toolIds.value(it.key(), "")));
+
+    Shortcuts& keys = Shortcuts::instance();
+    const std::function<void(const QString&, QMenu*)> walk = [&](const QString& group, QMenu* m) {
+        for (QAction* a : m->actions()) {
+            if (a->menu()) walk(group, a->menu());
+            else keys.add(group, a);
+        }
+    };
+    for (QAction* top : menuBar()->actions())
+        if (top->menu()) {
+            walk(top->text(), top->menu());
+            if (top->menu() == view)  // (only on the toolbar)
+                for (const char* id : {"view.previousPage", "view.nextPage"}) keys.add(top->text(), findChild<QAction*>(QLatin1String(id)));
+            if (top->menu() == edit)
+                for (auto t : {PdfView::Tool::Hand, PdfView::Tool::Select}) keys.add(top->text(), m_toolActions[int(t)]);
+        }
 }
 
 // Opens a PDF the user picks, then runs `fn` on it (a task tile on the start screen).
@@ -1462,12 +1620,33 @@ void MainWindow::importFromAddin(const QString& spec) {
     if (sign) tab->view()->setTool(PdfView::Tool::Signature);
 }
 
+// The button at the top: what it is, before anything is changed in Word.
+void MainWindow::offerWordAddin() {
+    QMessageBox box(QMessageBox::Question, tr("Word add-in"), tr("Add Yeria to Word?"), QMessageBox::NoButton, this);
+    box.setInformativeText(tr("Word gets a \"Yeria\" tab with large buttons: open the document as a PDF, sign it, or save it. "
+                              "It can be removed at any time in Tools > Remove the Word add-in."));
+    QPushButton* yes = box.addButton(tr("Add to Word"), QMessageBox::AcceptRole);
+    QPushButton* hide = box.addButton(tr("No, and hide this button"), QMessageBox::DestructiveRole);
+    box.addButton(tr("Not now"), QMessageBox::RejectRole);
+    box.setDefaultButton(yes);
+    box.exec();
+    if (box.clickedButton() == hide) {
+        Settings::instance().raw().setValue("ui/hideAddToWord", true);
+        refreshAddWordButton();
+        statusBar()->showMessage(tr("The button is hidden. The add-in is still in the Tools menu."), 8000);
+    } else if (box.clickedButton() == yes) {
+        if (!wordaddin::isInstalled()) toggleWordAddin();
+        refreshAddWordButton();
+    }
+}
+
 void MainWindow::toggleWordAddin() {
     QString err;
     if (wordaddin::isInstalled()) {
         if (QMessageBox::question(this, tr("Word add-in"), tr("Remove the Yeria add-in from Word?")) != QMessageBox::Yes) return;
         if (!wordaddin::uninstall(&err)) QMessageBox::warning(this, tr("Word add-in"), err);
         else QMessageBox::information(this, tr("Word add-in"), tr("The add-in was removed. It disappears from Word the next time Word starts."));
+        refreshAddWordButton();
         return;
     }
     if (!wordaddin::install(&err)) {
@@ -1478,6 +1657,7 @@ void MainWindow::toggleWordAddin() {
                      "sign it, or save it as Markdown.");
     if (wordaddin::wordRunning()) msg += QStringLiteral("\n\n") + tr("Close Word and open it again to see the new tab.");
     QMessageBox::information(this, tr("Word add-in"), msg);
+    refreshAddWordButton();
 }
 
 void MainWindow::newBlank() {

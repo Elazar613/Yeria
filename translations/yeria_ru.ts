@@ -2473,16 +2473,8 @@ Continue?</source>
         <translation>В Windows нет голоса на иврите: добавьте его в Параметры Windows &gt; Время и язык &gt; Речь &gt; Добавить голоса.</translation>
     </message>
     <message>
-        <source>Reading the selected text aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>Чтение выделенного текста (Ctrl+Shift+Пробел — остановить)</translation>
-    </message>
-    <message>
         <source>Page %1 has no text to read (if it is a scan, use Tools &gt; Recognize text)</source>
         <translation>На странице %1 нет текста (если это скан, используйте Сервис &gt; Распознавание текста)</translation>
-    </message>
-    <message>
-        <source>Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)</source>
-        <translation>Чтение страницы %1 из %2 (Ctrl+Shift+Пробел — остановить)</translation>
     </message>
     <message>
         <source>Find and replace</source>
@@ -2603,10 +2595,6 @@ Continue?</source>
     <message>
         <source>Pause / go on</source>
         <translation>Пауза / продолжить</translation>
-    </message>
-    <message>
-        <source>Stop reading (Ctrl+Shift+Space)</source>
-        <translation>Остановить чтение (Ctrl+Shift+Пробел)</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -2747,6 +2735,18 @@ Continue?</source>
     <message>
         <source>Undo the change</source>
         <translation>Отменить изменение</translation>
+    </message>
+    <message>
+        <source>Reading the selected text aloud</source>
+        <translation>Чтение выделенного текста</translation>
+    </message>
+    <message>
+        <source>Reading page %1 of %2 aloud</source>
+        <translation>Чтение страницы %1 из %2</translation>
+    </message>
+    <message>
+        <source>Stop reading</source>
+        <translation>Остановить чтение</translation>
     </message>
 </context>
 <context>
@@ -4055,14 +4055,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <translation>Чтобы в скане можно было искать</translation>
     </message>
     <message>
-        <source>Zoom out (Ctrl+minus)</source>
-        <translation>Уменьшить (Ctrl+минус)</translation>
-    </message>
-    <message>
-        <source>Zoom in (Ctrl+plus)</source>
-        <translation>Увеличить (Ctrl+плюс)</translation>
-    </message>
-    <message>
         <source>Zoom</source>
         <translation>Масштаб</translation>
     </message>
@@ -4283,10 +4275,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
         <translation>Моя подпись...</translation>
     </message>
     <message>
-        <source>My signature: place your handwritten signature on the page (Ctrl+Shift+G)</source>
-        <translation>Моя подпись: поставить рукописную подпись на странице (Ctrl+Shift+G)</translation>
-    </message>
-    <message>
         <source>Prepare form automatically...</source>
         <translation>Автоматически подготовить форму...</translation>
     </message>
@@ -4337,10 +4325,6 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Read aloud</source>
         <translation>Чтение вслух</translation>
-    </message>
-    <message>
-        <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows (Ctrl+Shift+Space starts and stops)</source>
-        <translation>Чтение вслух: выделенный текст или документ с этой страницы голосом Windows (Ctrl+Shift+Пробел — старт и стоп)</translation>
     </message>
     <message>
         <source>Reading speed</source>
@@ -4570,6 +4554,82 @@ Is Ollama installed and running? Or choose Claude.</source>
     <message>
         <source>All supported files (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;PDF files (*.pdf);;Word, Excel and PowerPoint files (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All files (*)</source>
         <translation>Все поддерживаемые файлы (*.pdf *.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp *.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Файлы PDF (*.pdf);;Файлы Word, Excel и PowerPoint (*.doc *.docx *.rtf *.odt *.xls *.xlsx *.ods *.csv *.ppt *.pptx *.odp);;Изображения (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>My signature: place your handwritten signature on the page</source>
+        <translation>Моя подпись: поставить рукописную подпись на странице</translation>
+    </message>
+    <message>
+        <source>Add to Word</source>
+        <translation>Добавить в Word</translation>
+    </message>
+    <message>
+        <source>Add a "Yeria" tab to Word: open the document as a PDF, sign it, or save it</source>
+        <translation>Добавить в Word вкладку «Yeria»: открыть документ как PDF, подписать или сохранить</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>Обновить до %1</translation>
+    </message>
+    <message>
+        <source>A new version of Yeria is out: what is new in it, and the download</source>
+        <translation>Вышла новая версия Yeria: что нового и загрузка</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Проверка обновлений</translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation>У вас последняя версия (%1).</translation>
+    </message>
+    <message>
+        <source>No version was published for download yet. You have version %1.</source>
+        <translation>Версия для загрузки ещё не опубликована. У вас версия %1.</translation>
+    </message>
+    <message>
+        <source>Could not ask whether there is a new version. Check the internet connection and try again.</source>
+        <translation>Не удалось узнать, есть ли новая версия. Проверьте подключение к интернету и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>&amp;Keyboard shortcuts...</source>
+        <translation>&amp;Сочетания клавиш...</translation>
+    </message>
+    <message>
+        <source>Choose the keys of every command</source>
+        <translation>Выбор клавиш для каждой команды</translation>
+    </message>
+    <message>
+        <source>Read aloud: the selected text, or the document from this page on, in the voice of Windows</source>
+        <translation>Чтение вслух: выделенный текст или документ с этой страницы голосом Windows</translation>
+    </message>
+    <message>
+        <source>What's &amp;new...</source>
+        <translation>Что &amp;нового...</translation>
+    </message>
+    <message>
+        <source>Check for &amp;updates...</source>
+        <translation>Проверить &amp;обновления...</translation>
+    </message>
+    <message>
+        <source>Add Yeria to Word?</source>
+        <translation>Добавить Yeria в Word?</translation>
+    </message>
+    <message>
+        <source>Word gets a "Yeria" tab with large buttons: open the document as a PDF, sign it, or save it. It can be removed at any time in Tools &gt; Remove the Word add-in.</source>
+        <translation>В Word появится вкладка «Yeria» с крупными кнопками: открыть документ как PDF, подписать или сохранить. Её можно убрать в любое время: Инструменты &gt; Удалить надстройку из Word.</translation>
+    </message>
+    <message>
+        <source>No, and hide this button</source>
+        <translation>Нет, и скрыть эту кнопку</translation>
+    </message>
+    <message>
+        <source>The button is hidden. The add-in is still in the Tools menu.</source>
+        <translation>Кнопка скрыта. Надстройка по-прежнему есть в меню «Инструменты».</translation>
     </message>
 </context>
 <context>
@@ -5421,6 +5481,18 @@ Open it in your browser?</source>
         <source>Choose a theme...</source>
         <translation>Выбрать тему...</translation>
     </message>
+    <message>
+        <source>Tell me when there is a new version of Yeria</source>
+        <translation>Сообщать о новой версии Yeria</translation>
+    </message>
+    <message>
+        <source>Once a day Yeria asks GitHub for the number of the latest version. Nothing about your documents is sent.</source>
+        <translation>Раз в день Yeria спрашивает у GitHub номер последней версии. О ваших документах ничего не передаётся.</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts...</source>
+        <translation>Сочетания клавиш...</translation>
+    </message>
 </context>
 <context>
     <name>yeria::PropertiesDialog</name>
@@ -5765,6 +5837,117 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Sanitize</source>
         <translation>Очистка</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::ShortcutsDialog</name>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>Сочетания клавиш</translation>
+    </message>
+    <message>
+        <source>Choose a command in the list, click the box below it and press the keys you want.</source>
+        <translation>Выберите команду в списке, щёлкните поле под ним и нажмите нужные клавиши.</translation>
+    </message>
+    <message>
+        <source>Search for a command...</source>
+        <translation>Поиск команды...</translation>
+    </message>
+    <message>
+        <source>Search for a command</source>
+        <translation>Поиск команды</translation>
+    </message>
+    <message>
+        <source>Commands and their keys</source>
+        <translation>Команды и их клавиши</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Команда</translation>
+    </message>
+    <message>
+        <source>Keys</source>
+        <translation>Клавиши</translation>
+    </message>
+    <message>
+        <source>Click here and press the keys</source>
+        <translation>Щёлкните здесь и нажмите клавиши</translation>
+    </message>
+    <message>
+        <source>New keys: press them here</source>
+        <translation>Новые клавиши: нажмите их здесь</translation>
+    </message>
+    <message>
+        <source>No keys</source>
+        <translation>Без клавиш</translation>
+    </message>
+    <message>
+        <source>The usual keys</source>
+        <translation>Обычные клавиши</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>All the usual keys again</source>
+        <translation>Вернуть все обычные клавиши</translation>
+    </message>
+    <message>
+        <source>Press Ctrl together with a letter or a digit, or one of the keys F1 to F12.</source>
+        <translation>Нажмите Ctrl вместе с буквой или цифрой либо одну из клавиш F1–F12.</translation>
+    </message>
+    <message>
+        <source>The keys for "%1":</source>
+        <translation>Клавиши для «%1»:</translation>
+    </message>
+    <message>
+        <source>Choose a command in the list</source>
+        <translation>Выберите команду в списке</translation>
+    </message>
+    <message>
+        <source>There is no such command.</source>
+        <translation>Такой команды нет.</translation>
+    </message>
+    <message>
+        <source>%1 does something else everywhere in Windows (copy, paste, close). Please choose other keys.</source>
+        <translation>%1 делает другое во всей Windows (копировать, вставить, закрыть). Выберите другие клавиши.</translation>
+    </message>
+    <message>
+        <source>%1 already does "%2".</source>
+        <translation>%1 уже выполняет «%2».</translation>
+    </message>
+    <message>
+        <source>Use these keys for "%1" instead?</source>
+        <translation>Использовать эти клавиши для «%1»?</translation>
+    </message>
+    <message>
+        <source>Yes, change it</source>
+        <translation>Да, заменить</translation>
+    </message>
+    <message>
+        <source>No, leave it</source>
+        <translation>Нет, оставить</translation>
+    </message>
+    <message>
+        <source>%1 now does "%2"; "%3" has no keys.</source>
+        <translation>%1 теперь выполняет «%2»; у «%3» нет клавиш.</translation>
+    </message>
+    <message>
+        <source>"%1" has no keys now.</source>
+        <translation>У «%1» теперь нет клавиш.</translation>
+    </message>
+    <message>
+        <source>%1 now does "%2".</source>
+        <translation>%1 теперь выполняет «%2».</translation>
+    </message>
+    <message>
+        <source>All the commands have their usual keys again.</source>
+        <translation>У всех команд снова обычные клавиши.</translation>
     </message>
 </context>
 <context>
@@ -6641,6 +6824,99 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Preview:</source>
         <translation>Предпросмотр:</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WhatsNewDialog</name>
+    <message>
+        <source>What's new in Yeria</source>
+        <translation>Что нового в Yeria</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <source>Got it</source>
+        <translation>Понятно</translation>
+    </message>
+    <message>
+        <source>Yeria inside Word</source>
+        <translation>Yeria внутри Word</translation>
+    </message>
+    <message>
+        <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>
+        <translation>Вкладка «Yeria» в Word: открыть документ как PDF, подписать или сохранить. Чтобы добавить её: кнопка «Добавить в Word» вверху окна или Инструменты &gt; Установить надстройку для Word.</translation>
+    </message>
+    <message>
+        <source>Word and Excel files open right away</source>
+        <translation>Файлы Word и Excel открываются сразу</translation>
+    </message>
+    <message>
+        <source>"Open" now shows Word, Excel and PowerPoint files and pictures too, not only PDF files.</source>
+        <translation>Окно «Открыть» теперь показывает и файлы Word, Excel, PowerPoint и картинки, а не только PDF.</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts of your own</source>
+        <translation>Свои сочетания клавиш</translation>
+    </message>
+    <message>
+        <source>Choose the keys that are comfortable for you: Edit &gt; Keyboard shortcuts.</source>
+        <translation>Выберите удобные для вас клавиши: Правка &gt; Сочетания клавиш.</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Темы</translation>
+    </message>
+    <message>
+        <source>Classic, office, notebook, wooden desk and more, each light, dark or soft: View &gt; Theme.</source>
+        <translation>Классическая, офисная, тетрадь, деревянный стол и другие, каждая светлая, тёмная или мягкая: Вид &gt; Тема оформления.</translation>
+    </message>
+    <message>
+        <source>Yeria tells you about updates</source>
+        <translation>Yeria сообщает об обновлениях</translation>
+    </message>
+    <message>
+        <source>When a new version comes out, a button appears at the top of the window. Nothing is installed without you.</source>
+        <translation>Когда выходит новая версия, вверху окна появляется кнопка. Без вас ничего не устанавливается.</translation>
+    </message>
+    <message>
+        <source>A new version of Yeria</source>
+        <translation>Новая версия Yeria</translation>
+    </message>
+    <message>
+        <source>Yeria %1 is out</source>
+        <translation>Вышла Yeria %1</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your settings and documents stay as they are.</source>
+        <translation>У вас версия %1. Ваши настройки и документы останутся как есть.</translation>
+    </message>
+    <message>
+        <source>What is new in it</source>
+        <translation>Что в ней нового</translation>
+    </message>
+    <message>
+        <source>The download opens in your browser. When it ends, close Yeria and open the file that was downloaded.</source>
+        <translation>Загрузка откроется в браузере. Когда она закончится, закройте Yeria и откройте загруженный файл.</translation>
+    </message>
+    <message>
+        <source>Skip this version</source>
+        <translation>Пропустить эту версию</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Позже</translation>
+    </message>
+    <message>
+        <source>Download the update</source>
+        <translation>Скачать обновление</translation>
+    </message>
+    <message>
+        <source>The browser did not open. The address of the download:
+%1</source>
+        <translation>Браузер не открылся. Адрес загрузки:
+%1</translation>
     </message>
 </context>
 <context>

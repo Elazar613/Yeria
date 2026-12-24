@@ -5,6 +5,7 @@
 
 #include "app/Icons.h"
 #include "app/Settings.h"
+#include "app/Shortcuts.h"
 #include "core/FormDetect.h"
 #include "core/Layout.h"
 #include "core/Exporter.h"
@@ -1534,7 +1535,7 @@ void DocumentTab::toggleReadAloud() {
             emit statusMessage(tr("Windows has no Hebrew voice: add one in Windows Settings > Time & language > Speech > Add voices."));
         sp.speak(sel);
         m_readTimer->start();
-        emit statusMessage(tr("Reading the selected text aloud (Ctrl+Shift+Space to stop)"));
+        emit statusMessage(tr("Reading the selected text aloud"));
         emit stateChanged();
         return;
     }
@@ -1557,7 +1558,7 @@ void DocumentTab::readPage(int page) {
     if (textLanguage(text) == QLatin1String("he") && Speech::instance().voiceName(QStringLiteral("he")).isEmpty())
         emit statusMessage(tr("Windows has no Hebrew voice: add one in Windows Settings > Time & language > Speech > Add voices."));
     else
-        emit statusMessage(tr("Reading page %1 of %2 aloud (Ctrl+Shift+Space to stop)").arg(page + 1).arg(m_doc->pageCount()));
+        emit statusMessage(tr("Reading page %1 of %2 aloud").arg(page + 1).arg(m_doc->pageCount()));
     Speech::instance().speak(text);
     m_readTimer->start();
 }
@@ -1584,7 +1585,8 @@ void DocumentTab::showReadBar(bool on) {
         pause->setCheckable(true);
         auto* stop = new QToolButton(m_readBar);
         stop->setText(tr("Stop"));
-        stop->setToolTip(tr("Stop reading (Ctrl+Shift+Space)"));
+        const QString keys = Shortcuts::instance().shownFor(QStringLiteral("view.readAloud"));
+        stop->setToolTip(keys.isEmpty() ? tr("Stop reading") : QStringLiteral("%1 (%2)").arg(tr("Stop reading"), keys));
         auto* mute = new QToolButton(m_readBar);
         mute->setText(tr("Mute"));
         mute->setCheckable(true);

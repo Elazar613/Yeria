@@ -30,7 +30,7 @@ private:
     QPushButton* m_default = nullptr;
     QComboBox *m_lang, *m_zoom;
     QLineEdit *m_author, *m_ollamaUrl, *m_ollamaModel;
-    QCheckBox *m_forms, *m_links, *m_session;
+    QCheckBox *m_forms, *m_links, *m_session, *m_updates;
     QSpinBox* m_cache;
     bool m_languageChanged = false;
 };

@@ -2,6 +2,8 @@
 
 #include "app/Settings.h"
 #include "app/ShellIntegration.h"
+#include "app/Updater.h"
+#include "ui/ShortcutsDialog.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -57,6 +59,13 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     m_session = new QCheckBox(tr("Reopen documents from the last session"), gen);
     m_session->setChecked(s.restoreSession());
     gf->addRow(m_session);
+    m_updates = new QCheckBox(tr("Tell me when there is a new version of Yeria"), gen);
+    m_updates->setToolTip(tr("Once a day Yeria asks GitHub for the number of the latest version. Nothing about your documents is sent."));
+    m_updates->setChecked(Updater::automatic());
+    gf->addRow(m_updates);
+    auto* keysBtn = new QPushButton(tr("Keyboard shortcuts..."), gen);
+    connect(keysBtn, &QPushButton::clicked, this, [this] { ShortcutsDialog(this).exec(); });
+    gf->addRow(keysBtn);
     m_default = new QPushButton(gen);
     gf->addRow(m_default);
     connect(m_default, &QPushButton::clicked, this, [this] {
@@ -138,6 +147,7 @@ void PreferencesDialog::accept() {
     s.setLanguage(lang);
     s.setAuthor(m_author->text());
     s.setRestoreSession(m_session->isChecked());
+    Updater::setAutomatic(m_updates->isChecked());
     s.setDefaultZoom(m_zoom->currentData().toString());
     s.setHighlightForms(m_forms->isChecked());
     s.setCacheMegabytes(m_cache->value());

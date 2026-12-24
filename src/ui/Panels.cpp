@@ -1,6 +1,7 @@
 #include "ui/Panels.h"
 
 #include "app/Icons.h"
+#include "app/Shortcuts.h"
 #include "core/RenderWorker.h"
 #include "core/Tools.h"
 
@@ -444,7 +445,7 @@ void OutlinePanel::contextMenuEvent(QContextMenuEvent* e) {
     QTreeWidgetItem* it = itemAt(viewport()->mapFromGlobal(e->globalPos()));
     if (it) setCurrentItem(it);
     QMenu m(this);
-    m.addAction(Icons::get("bookmark-plus"), tr("Add bookmark here (current page)"), QKeySequence(Qt::CTRL | Qt::Key_B), this, &OutlinePanel::addBookmark);
+    m.addAction(Icons::get("bookmark-plus"), tr("Add bookmark here (current page)"), Shortcuts::instance().keys().value(QStringLiteral("edit.bookmark")), this, &OutlinePanel::addBookmark);
     if (it) {
         m.addAction(Icons::get("pencil"), tr("Rename"), QKeySequence(Qt::Key_F2), this, [this, it] {
             m_renameFrom = it->text(0);
