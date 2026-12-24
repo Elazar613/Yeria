@@ -92,6 +92,16 @@
     </message>
 </context>
 <context>
+    <name>yeria::DetailsDialog</name>
+    <message numerus="yes">
+        <source>%n field(s) will be filled in: %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::DocumentTab</name>
     <message numerus="yes">
         <source>Delete %n page(s)?</source>
@@ -168,6 +178,13 @@ Save the document to keep the result.</source>
     </message>
     <message numerus="yes">
         <source>%n page(s) are bigger than the size asked for even alone, so their files are bigger too. &quot;Make the file smaller&quot; (Tools) can shrink the pictures in them.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) were filled in. Look them over; Ctrl+Z takes them back.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>

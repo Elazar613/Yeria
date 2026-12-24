@@ -115,6 +115,7 @@ public slots:
     void placeMySignature();
     void placeStamp();
     void checkBeforeSending();
+    void fillMyDetails();  // name, ID number, address: kept once, put into the form
     void sendByMail();  // a new e-mail with this document attached
     void toggleReadAloud();  // reads the selection, or the document from this page on
     bool isReadingAloud() const { return m_readPage >= -1 && m_readTimer; }        // "Received", "Approved" ... with the date

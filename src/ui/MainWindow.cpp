@@ -954,6 +954,10 @@ void MainWindow::createMenus() {
     QAction* prepare = act("wand", tr("Prepare form automatically..."));
     prepare->setToolTip(tr("Finds the places to fill in (lines, boxes, check boxes) and makes them fields you can type in"));
     onTab(prepare, [](DocumentTab* t) { t->prepareForm(); });
+    QAction* mine = act("id-badge", tr("Fill in my &details..."));
+    mine->setToolTip(tr("Name, ID number, address and phone: written once, and put into every form"));
+    onTab(mine, [](DocumentTab* t) { t->fillMyDetails(); });
+    forms->addAction(mine);
     forms->addAction(prepare);
     forms->addAction(m_toolActions[int(PdfView::Tool::FormField)]);
     forms->addSeparator();
@@ -1104,7 +1108,7 @@ void MainWindow::createMenus() {
         {ib, "pages.insertBlank"}, {iff, "pages.insertFile"}, {ex, "pages.extract"}, {dl, "pages.delete"}, {sp, "pages.split"},
         {rev, "pages.reverse"}, {nup, "pages.perSheet"}, {booklet, "pages.booklet"}, {hf, "pages.headerFooter"}, {bates, "pages.bates"},
         {wm, "pages.watermark"}, {fl, "pages.flatten"}, {list, "comment.list"}, {m_mySignatureAct, "comment.mySignature"},
-        {m_stampAct, "comment.stamp"}, {m_proofAct, "comment.proofread"}, {prepare, "forms.prepare"}, {toWord, "convert.toWord"}, {toExcel, "convert.toExcel"},
+        {m_stampAct, "comment.stamp"}, {m_proofAct, "comment.proofread"}, {prepare, "forms.prepare"}, {mine, "forms.myDetails"}, {toWord, "convert.toWord"}, {toExcel, "convert.toExcel"},
         {toMd, "convert.toMarkdown"}, {fromOffice, "convert.fromOffice"}, {filesMd, "convert.filesToMarkdown"}, {enc, "protect.password"},
         {dec, "protect.removeSecurity"}, {findRedact, "protect.findAndRedact"}, {applyRedact, "protect.applyRedactions"}, {san, "protect.sanitize"},
         {signVis, "protect.sign"}, {signInv, "protect.signInvisibly"}, {verify, "protect.verify"}, {ids, "protect.idsFolder"},

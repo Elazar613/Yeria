@@ -1,5 +1,6 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
+#include "core/Details.h"
 #include "core/ComposeMarks.h"
 #include "core/PreSend.h"
 #include "core/Drawing.h"
@@ -2107,6 +2108,31 @@ rect 40 24 260 24 fill=black
                   QStringLiteral("before sending: words under a box, the text inside, the writer (%1): %2").arg(found.size()).arg(found.value(0).text));
             RedactionResult rr;
             check(l && !found.isEmpty() && applyRedactions(*l, found[0].marks, RedactMode::RemoveObjects, Qt::black, &rr) && presend::leaks(*l).isEmpty() && l->search(QStringLiteral("123456782"), false, false).isEmpty(), "and they are really gone afterwards");
+        }
+        // the details of a person, in the fields that ask for them
+        {
+            using details::Item;
+            Item it = Item::Today;
+            const QList<QPair<QString, Item>> labels{{QStringLiteral("שם פרטי"), Item::FirstName}, {QStringLiteral("שם משפחה:"), Item::LastName}, {QStringLiteral("מס' ת\"ז"), Item::Id}, {QStringLiteral("מספר זהות (9 ספרות)"), Item::Id}, {QStringLiteral("טלפון נייד"), Item::Mobile},
+                                                     {QStringLiteral("טל'"), Item::Phone}, {QStringLiteral("דוא\"ל"), Item::Email}, {QStringLiteral("כתובת מגורים"), Item::Address}, {QStringLiteral("Last name"), Item::LastName}, {QStringLiteral("שם מלא"), Item::FullName}, {QStringLiteral("תאריך לידה"), Item::BirthDate}, {QStringLiteral("תאריך"), Item::Today}};
+            QStringList wrong;
+            for (const auto& [l, want] : labels)
+                if (!details::itemOf(l, &it) || it != want) wrong << l;
+            for (const QString& l : {QStringLiteral("שם פרטי של בן הזוג"), QStringLiteral("שם הילד"), QStringLiteral("תאריך תחילת עבודה"), QStringLiteral("שם עורך הדין"), QStringLiteral("הערות")})
+                if (details::itemOf(l, &it)) wrong << l;
+            check(wrong.isEmpty(), "labels of a form are understood: " + wrong.join(QStringLiteral(", ")));
+            details::Person me{QStringLiteral("אני"), {{Item::FirstName, QStringLiteral("ישראל")}, {Item::LastName, QStringLiteral("ישראלי")}, {Item::Id, QStringLiteral("12345678-2")}, {Item::Mobile, QStringLiteral("050-1234567")}}};
+            const auto kept = details::unlock(details::lock({me}));
+            check(kept.size() == 1 && kept[0].values.value(Item::Id) == me.values.value(Item::Id) && !QByteArray::fromBase64(details::lock({me})).contains("12345678"), "the details are kept, and are not readable in the settings");
+            const auto form = compose::write(QStringLiteral("---\nlang: he\n---\n{field name=\"שם פרטי\"}\n\n{digits name=\"מספר זהות\" n=9}\n\n{field name=\"טלפון נייד\"}\n\n{field name=\"שם משפחה\"}\n\n{field name=\"שם פרטי 2\" tip=\"שם פרטי\"}\n"));
+            auto f = PdfDocument::fromData(form.pdf, {}, &st);
+            int again = 0;
+            const auto plan = f ? details::plan(*f, me, &again) : QVector<details::Fill>();
+            const int n = f ? details::fill(*f, plan, QStringLiteral("x")) : 0;
+            QStringList values;
+            if (f) for (const auto& x : f->formFields()) values << x.value;
+            check(n == 4 && again == 1 && values.contains(QStringLiteral("123456782")) && values.contains(QStringLiteral("ישראלי")) && values.count(QStringLiteral("ישראל")) == 1, QStringLiteral("a form is filled in (%1, %2 left): %3").arg(n).arg(again).arg(values.join(QStringLiteral(" | "))));
+            check(f && f->canUndo(), "as one step that can be undone");
         }
         // corrections marked on the PDF find their place in the text
         {

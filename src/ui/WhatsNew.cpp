@@ -42,6 +42,9 @@ static QList<Version> releases() {
                                  "sending shows them, and mends them with one click.")},
              {"message", WhatsNewDialog::tr("Corrections go back into the text"),
               WhatsNewDialog::tr("Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose \"Go on writing it\", and accept them one by one.")},
+             {"id-badge", WhatsNewDialog::tr("Forms that know you"),
+              WhatsNewDialog::tr("Write your name, ID number, address and phone once, and Yeria puts them into the right fields of every form. For several people too: "
+                                 "Forms > Fill in my details.")},
              {"file-word", WhatsNewDialog::tr("Yeria inside Word"),
               WhatsNewDialog::tr("A \"Yeria\" tab in Word: open the document as a PDF, sign it, or save it. To add it: the \"Add to Word\" button at the top "
                     "of the window, or Tools > Install the Word add-in.")},

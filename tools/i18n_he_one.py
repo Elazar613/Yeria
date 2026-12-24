@@ -64,4 +64,6 @@ HE_ONE = {
     "%n correction(s) were carried out. Ctrl+Z takes them back one by one.": "תיקון אחד בוצע. Ctrl+Z מחזיר אותו.",
     "%n thing(s) must be looked at before sending": "דבר אחד שחייבים לבדוק לפני השליחה",
     "%n thing(s) worth knowing before sending": "דבר אחד שכדאי לדעת לפני השליחה",
+    "%n field(s) will be filled in: %1": "שדה אחד יתמלא: %1",
+    "%n field(s) were filled in. Look them over; Ctrl+Z takes them back.": "שדה אחד מולא. Ctrl+Z מבטל.",
 }

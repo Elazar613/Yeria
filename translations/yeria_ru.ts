@@ -103,6 +103,77 @@
     </message>
 </context>
 <context>
+    <name>Details</name>
+    <message>
+        <source>First name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Last name</source>
+        <translation>Фамилия</translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation>Полное имя</translation>
+    </message>
+    <message>
+        <source>Father's name</source>
+        <translation>Отчество</translation>
+    </message>
+    <message>
+        <source>ID number</source>
+        <translation>Номер удостоверения</translation>
+    </message>
+    <message>
+        <source>Date of birth</source>
+        <translation>Дата рождения</translation>
+    </message>
+    <message>
+        <source>Mobile phone</source>
+        <translation>Мобильный телефон</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Электронная почта</translation>
+    </message>
+    <message>
+        <source>Street and number</source>
+        <translation>Улица и номер дома</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Индекс</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Occupation</source>
+        <translation>Профессия</translation>
+    </message>
+    <message>
+        <source>Company</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>Company number</source>
+        <translation>Номер организации</translation>
+    </message>
+    <message>
+        <source>Today's date</source>
+        <translation>Сегодняшняя дата</translation>
+    </message>
+</context>
+<context>
     <name>Drawing</name>
     <message>
         <source>plot needs 8 numbers: x y width height, and the ends of both axes</source>
@@ -2019,6 +2090,73 @@ To write one: select words and choose what to do with them (Comment menu, or the
     </message>
 </context>
 <context>
+    <name>yeria::DetailsDialog</name>
+    <message>
+        <source>Fill in my details</source>
+        <translation>Заполнить мои данные</translation>
+    </message>
+    <message>
+        <source>Me</source>
+        <translation>Я</translation>
+    </message>
+    <message>
+        <source>Written once, and put into every form. The details are kept on this computer only, locked by Windows for your user.</source>
+        <translation>Записываете один раз, и данные попадают в любую форму. Они хранятся только на этом компьютере и закрыты средствами Windows для вашего пользователя.</translation>
+    </message>
+    <message>
+        <source>&amp;Whose details:</source>
+        <translation>&amp;Чьи данные:</translation>
+    </message>
+    <message>
+        <source>&amp;Another person...</source>
+        <translation>&amp;Ещё человек...</translation>
+    </message>
+    <message>
+        <source>&amp;Remove</source>
+        <translation>&amp;Удалить</translation>
+    </message>
+    <message>
+        <source>&amp;Fill in the form</source>
+        <translation>&amp;Заполнить форму</translation>
+    </message>
+    <message>
+        <source>Only &amp;keep</source>
+        <translation>Только &amp;сохранить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Another person</source>
+        <translation>Ещё человек</translation>
+    </message>
+    <message>
+        <source>What to call this person in the list?</source>
+        <translation>Как назвать этого человека в списке?</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Remove the details of %1 from this computer?</source>
+        <translation>Удалить данные «%1» с этого компьютера?</translation>
+    </message>
+    <message>
+        <source>Nothing in this form asks for the details that are written here.</source>
+        <translation>В этой форме нет пустых полей для записанных здесь данных.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) will be filled in: %1</source>
+        <translation>
+            <numerusform>Будет заполнено полей: %n (%1)</numerusform>
+            <numerusform>Будет заполнено полей: %n (%1)</numerusform>
+            <numerusform>Будет заполнено полей: %n (%1)</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::DocumentTab</name>
     <message>
         <source>The file could not be opened.</source>
@@ -2381,6 +2519,14 @@ Make it anyway?</source>
         <translation>Этот документ написан в Yeria, его текст можно открыть и изменить</translation>
     </message>
     <message>
+        <source>Fill in my details...</source>
+        <translation>Заполнить мои данные...</translation>
+    </message>
+    <message>
+        <source>Name, ID number, address and phone: written once, and put into every form</source>
+        <translation>Имя, номер удостоверения, адрес и телефон: записать один раз и вставлять в любую форму</translation>
+    </message>
+    <message>
         <source>This document was written in Yeria, and its text can be opened and changed.</source>
         <translation>Этот документ написан в Yeria, его текст можно открыть и изменить.</translation>
     </message>
@@ -2673,6 +2819,34 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source> (signed)</source>
         <translation> (подписан)</translation>
+    </message>
+    <message>
+        <source>fill in the form</source>
+        <translation>заполнять форму</translation>
+    </message>
+    <message>
+        <source>Fill in my details</source>
+        <translation>Заполнить мои данные</translation>
+    </message>
+    <message>
+        <source>This document has no fields to type in. Look for the places to fill in, and make them fields?</source>
+        <translation>В этом документе нет полей для ввода. Найти места для заполнения и сделать их полями?</translation>
+    </message>
+    <message>
+        <source>Nothing was filled in: no empty field asks for these details.</source>
+        <translation>Ничего не заполнено: нет пустых полей для этих данных.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) were filled in. Look them over; Ctrl+Z takes them back.</source>
+        <translation>
+            <numerusform>Заполнено полей: %n. Проверьте их; Ctrl+Z отменяет.</numerusform>
+            <numerusform>Заполнено полей: %n. Проверьте их; Ctrl+Z отменяет.</numerusform>
+            <numerusform>Заполнено полей: %n. Проверьте их; Ctrl+Z отменяет.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Fields that ask for the same again (perhaps of another person) were left empty.</source>
+        <translation>Поля, где то же спрашивают ещё раз (возможно, о другом человеке), оставлены пустыми.</translation>
     </message>
     <message>
         <source>Check before sending</source>
@@ -4467,6 +4641,14 @@ Continue?</source>
     <message>
         <source>Comments list</source>
         <translation>Список комментариев</translation>
+    </message>
+    <message>
+        <source>Fill in my &amp;details...</source>
+        <translation>Заполнить мои &amp;данные...</translation>
+    </message>
+    <message>
+        <source>Name, ID number, address and phone: written once, and put into every form</source>
+        <translation>Имя, номер удостоверения, адрес и телефон: записать один раз и вставлять в любую форму</translation>
     </message>
     <message>
         <source>P&amp;rotect</source>
@@ -7812,6 +7994,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose "Go on writing it", and accept them one by one.</source>
         <translation>Кто-то отметил правки в PDF, который вы написали в Yeria? Откройте его, выберите "Продолжить писать" и принимайте их по одной.</translation>
+    </message>
+    <message>
+        <source>Forms that know you</source>
+        <translation>Формы, которые вас знают</translation>
+    </message>
+    <message>
+        <source>Write your name, ID number, address and phone once, and Yeria puts them into the right fields of every form. For several people too: Forms &gt; Fill in my details.</source>
+        <translation>Запишите один раз имя, номер удостоверения, адрес и телефон, и Yeria вставит их в нужные поля любой формы. Можно и для нескольких человек: Формы &gt; Заполнить мои данные.</translation>
     </message>
     <message>
         <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>

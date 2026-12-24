@@ -102,6 +102,77 @@
     </message>
 </context>
 <context>
+    <name>Details</name>
+    <message>
+        <source>First name</source>
+        <translation>שם פרטי</translation>
+    </message>
+    <message>
+        <source>Last name</source>
+        <translation>שם משפחה</translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation>שם מלא</translation>
+    </message>
+    <message>
+        <source>Father's name</source>
+        <translation>שם האב</translation>
+    </message>
+    <message>
+        <source>ID number</source>
+        <translation>מספר זהות</translation>
+    </message>
+    <message>
+        <source>Date of birth</source>
+        <translation>תאריך לידה</translation>
+    </message>
+    <message>
+        <source>Mobile phone</source>
+        <translation>טלפון נייד</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>טלפון</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>דואר אלקטרוני</translation>
+    </message>
+    <message>
+        <source>Street and number</source>
+        <translation>רחוב ומספר</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>עיר</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>מיקוד</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>כתובת</translation>
+    </message>
+    <message>
+        <source>Occupation</source>
+        <translation>עיסוק</translation>
+    </message>
+    <message>
+        <source>Company</source>
+        <translation>חברה</translation>
+    </message>
+    <message>
+        <source>Company number</source>
+        <translation>מספר חברה</translation>
+    </message>
+    <message>
+        <source>Today's date</source>
+        <translation>התאריך של היום</translation>
+    </message>
+</context>
+<context>
     <name>Drawing</name>
     <message>
         <source>plot needs 8 numbers: x y width height, and the ends of both axes</source>
@@ -2007,6 +2078,72 @@ To write one: select words and choose what to do with them (Comment menu, or the
     </message>
 </context>
 <context>
+    <name>yeria::DetailsDialog</name>
+    <message>
+        <source>Fill in my details</source>
+        <translation>מילוי הפרטים שלי</translation>
+    </message>
+    <message>
+        <source>Me</source>
+        <translation>אני</translation>
+    </message>
+    <message>
+        <source>Written once, and put into every form. The details are kept on this computer only, locked by Windows for your user.</source>
+        <translation>כותבים פעם אחת, והפרטים נכנסים לכל טופס. הם נשמרים רק במחשב הזה, ונעולים על ידי ווינדוס למשתמש שלכם.</translation>
+    </message>
+    <message>
+        <source>&amp;Whose details:</source>
+        <translation>&amp;של מי הפרטים:</translation>
+    </message>
+    <message>
+        <source>&amp;Another person...</source>
+        <translation>&amp;אדם נוסף...</translation>
+    </message>
+    <message>
+        <source>&amp;Remove</source>
+        <translation>&amp;הסרה</translation>
+    </message>
+    <message>
+        <source>&amp;Fill in the form</source>
+        <translation>&amp;למלא את הטופס</translation>
+    </message>
+    <message>
+        <source>Only &amp;keep</source>
+        <translation>רק ל&amp;שמור</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Another person</source>
+        <translation>אדם נוסף</translation>
+    </message>
+    <message>
+        <source>What to call this person in the list?</source>
+        <translation>איך לקרוא לאדם הזה ברשימה?</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>הסרה</translation>
+    </message>
+    <message>
+        <source>Remove the details of %1 from this computer?</source>
+        <translation>להסיר את הפרטים של %1 מהמחשב הזה?</translation>
+    </message>
+    <message>
+        <source>Nothing in this form asks for the details that are written here.</source>
+        <translation>אין בטופס הזה שדה ריק שמבקש את הפרטים שכתובים כאן.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) will be filled in: %1</source>
+        <translation>
+            <numerusform>שדה אחד יתמלא: %1</numerusform>
+            <numerusform>%n שדות יתמלאו: %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::DocumentTab</name>
     <message>
         <source>The file could not be opened.</source>
@@ -2365,6 +2502,14 @@ Make it anyway?</source>
         <translation>המסמך נכתב ביריעה, ואפשר לפתוח את הטקסט שלו ולשנות אותו</translation>
     </message>
     <message>
+        <source>Fill in my details...</source>
+        <translation>מילוי הפרטים שלי...</translation>
+    </message>
+    <message>
+        <source>Name, ID number, address and phone: written once, and put into every form</source>
+        <translation>שם, מספר זהות, כתובת וטלפון: כותבים פעם אחת, והם נכנסים לכל טופס</translation>
+    </message>
+    <message>
         <source>This document was written in Yeria, and its text can be opened and changed.</source>
         <translation>המסמך נכתב ביריעה, ואפשר לפתוח את הטקסט שלו ולשנות אותו.</translation>
     </message>
@@ -2649,6 +2794,33 @@ For example: names, ID numbers, phone numbers:</source>
     <message>
         <source> (signed)</source>
         <translation> (חתום)</translation>
+    </message>
+    <message>
+        <source>fill in the form</source>
+        <translation>למלא את הטופס</translation>
+    </message>
+    <message>
+        <source>Fill in my details</source>
+        <translation>מילוי הפרטים שלי</translation>
+    </message>
+    <message>
+        <source>This document has no fields to type in. Look for the places to fill in, and make them fields?</source>
+        <translation>אין במסמך הזה שדות להקלדה. לחפש את המקומות למילוי, ולהפוך אותם לשדות?</translation>
+    </message>
+    <message>
+        <source>Nothing was filled in: no empty field asks for these details.</source>
+        <translation>לא מולא דבר: אין שדה ריק שמבקש את הפרטים האלה.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n field(s) were filled in. Look them over; Ctrl+Z takes them back.</source>
+        <translation>
+            <numerusform>שדה אחד מולא. Ctrl+Z מבטל.</numerusform>
+            <numerusform>%n שדות מולאו. כדאי לעבור עליהם. Ctrl+Z מבטל.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Fields that ask for the same again (perhaps of another person) were left empty.</source>
+        <translation>שדות שמבקשים את אותו פרט שוב (אולי של אדם אחר) נשארו ריקים.</translation>
     </message>
     <message>
         <source>Check before sending</source>
@@ -4432,6 +4604,14 @@ Continue?</source>
     <message>
         <source>Comments list</source>
         <translation>רשימת ההערות</translation>
+    </message>
+    <message>
+        <source>Fill in my &amp;details...</source>
+        <translation>מילוי ה&amp;פרטים שלי...</translation>
+    </message>
+    <message>
+        <source>Name, ID number, address and phone: written once, and put into every form</source>
+        <translation>שם, מספר זהות, כתובת וטלפון: כותבים פעם אחת, והם נכנסים לכל טופס</translation>
     </message>
     <message>
         <source>P&amp;rotect</source>
@@ -7770,6 +7950,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Somebody marked corrections on a PDF that you wrote in Yeria? Open it, choose "Go on writing it", and accept them one by one.</source>
         <translation>מישהו סימן תיקונים על PDF שכתבתם ביריעה? פותחים אותו, בוחרים "להמשיך לכתוב אותו", ומקבלים אותם אחד אחד.</translation>
+    </message>
+    <message>
+        <source>Forms that know you</source>
+        <translation>טפסים שמכירים אתכם</translation>
+    </message>
+    <message>
+        <source>Write your name, ID number, address and phone once, and Yeria puts them into the right fields of every form. For several people too: Forms &gt; Fill in my details.</source>
+        <translation>כותבים פעם אחת שם, מספר זהות, כתובת וטלפון, ויריעה מכניסה אותם לשדות הנכונים בכל טופס. גם לכמה אנשים: טפסים &gt; מילוי הפרטים שלי.</translation>
     </message>
     <message>
         <source>A "Yeria" tab in Word: open the document as a PDF, sign it, or save it. To add it: the "Add to Word" button at the top of the window, or Tools &gt; Install the Word add-in.</source>

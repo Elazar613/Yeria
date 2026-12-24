@@ -66,7 +66,7 @@ add_library(yeria_core STATIC
     src/core/ComposeReview.cpp
     src/core/ComposeMarks.cpp
     src/core/PreSend.cpp
-    src/core/PreSend.cpp
+    src/core/Details.cpp
     src/core/Stamper.cpp
     src/core/TextEdit.cpp
     src/core/Layout.cpp
@@ -124,7 +124,7 @@ qt_add_executable(yeria WIN32
     src/ui/WhatsNew.cpp
     src/ui/WriterWindow.cpp
     src/ui/SendCheckDialog.cpp
-    src/ui/SendCheckDialog.cpp
+    src/ui/DetailsDialog.cpp
     src/ui/HomePage.cpp
     src/ui/ReaderView.cpp
     src/ui/TextBoxEditor.cpp

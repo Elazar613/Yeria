@@ -1,4 +1,5 @@
 #include "ui/SendCheckDialog.h"
+#include "ui/DetailsDialog.h"
 #include "ui/DocumentTab.h"
 #include "app/SendMail.h"
 #include "app/Speech.h"
@@ -77,6 +78,7 @@ namespace yeria {
 // PDF permission bits (PDF 32000-1, table 22)
 static constexpr unsigned long kPermPrint = 1u << 2;
 static constexpr unsigned long kPermModify = 1u << 3;
+static constexpr unsigned long kPermFill = (1u << 8) | (1u << 5) | (1u << 3);  // any of them
 static constexpr unsigned long kPermCopy = 1u << 4;
 static constexpr unsigned long kPermAnnotate = 1u << 5;
 static constexpr unsigned long kPermAssemble = 1u << 10;
@@ -869,7 +871,11 @@ void DocumentTab::updateInfoBar() {
     }
     if (m_doc->hasForm()) {
         show(tr("This document contains form fields you can fill in."), QColor(225, 235, 255));
-        m_infoAction2->setVisible(written);
+        disconnect(m_infoAction2, nullptr, nullptr, nullptr);
+        m_infoAction2->setText(tr("Fill in my details..."));
+        m_infoAction2->setToolTip(tr("Name, ID number, address and phone: written once, and put into every form"));
+        m_infoAction2->show();
+        connect(m_infoAction2, &QPushButton::clicked, this, &DocumentTab::fillMyDetails);
         m_infoAction1->setText(m_doc->isEncrypted() && !(m_doc->permissions() & (1 << 8)) ? QString() : tr("Highlight fields"));
         m_infoAction1->setCheckable(true);
         m_infoAction1->setChecked(Settings::instance().highlightForms());
@@ -1911,6 +1917,27 @@ void DocumentTab::stopReading(const QString& why) {
     Speech::instance().stop();
     if (!why.isEmpty()) emit statusMessage(why);
     emit stateChanged();
+}
+
+void DocumentTab::fillMyDetails() {
+    if (!checkPermission(kPermFill, tr("fill in the form"))) return;
+    if (m_doc->formFields().isEmpty()) {
+        if (QMessageBox::question(this, tr("Fill in my details"), tr("This document has no fields to type in. Look for the places to fill in, and make them fields?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) return;
+        prepareForm();
+        if (m_doc->formFields().isEmpty()) return;
+    }
+    DetailsDialog d(m_doc.get(), this);
+    if (d.exec() != QDialog::Accepted) return;
+    int again = 0;
+    const auto what = details::plan(*m_doc, d.person(), &again);
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const int n = details::fill(*m_doc, what, tr("Fill in my details"));
+    QApplication::restoreOverrideCursor();
+    m_view->refresh();
+    if (n == 0) return void(QMessageBox::information(this, tr("Fill in my details"), tr("Nothing was filled in: no empty field asks for these details.")));
+    m_view->goToPage(what.first().page);
+    emit stateChanged();
+    emit statusMessage(tr("%n field(s) were filled in. Look them over; Ctrl+Z takes them back.", nullptr, n) + (again > 0 ? QStringLiteral(" ") + tr("Fields that ask for the same again (perhaps of another person) were left empty.") : QString()));
 }
 
 // What a careful person would look at before sending: words under a black box, comments, empty fields, names
