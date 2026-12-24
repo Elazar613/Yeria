@@ -8,7 +8,7 @@ for %%v in (18 2022 2019) do for %%e in (Enterprise Professional Community Build
 if "%VSDIR%"=="" (echo Visual Studio with C++ tools not found & exit /b 1)
 call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "PATH=%VSDIR%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VSDIR%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
-if "%QTDIR%"=="" set "QTDIR=%~dp0third_party\Qt\6.8.3\msvc2022_64"
+if "%QTDIR%"=="" set "QTDIR=%~dp0third_party\Qt\6.12.1\msvc2022_64"
 cmake -S "%~dp0." -B "%~dp0build\%CFG%" -G Ninja -DCMAKE_BUILD_TYPE=%CFG% -DCMAKE_PREFIX_PATH="%QTDIR%" || exit /b 1
 cmake --build "%~dp0build\%CFG%" || exit /b 1
 rem 32-bit Word add-in (for 32-bit Office): a single file, built with the x86 compiler when present

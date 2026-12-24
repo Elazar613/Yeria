@@ -14,6 +14,11 @@ set(PDFIUM_DIR "${YERIA_THIRD_PARTY}/pdfium" CACHE PATH "PDFium binary distribut
 set(QPDF_DIR "${YERIA_THIRD_PARTY}/qpdf" CACHE PATH "qpdf binary distribution")
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Svg PrintSupport Concurrent Network LinguistTools)
+# the parts of Qt we use from inside it (zip files, display scale) are components of their own since 6.10
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+    find_package(Qt6 REQUIRED COMPONENTS CorePrivate GuiPrivate)
+endif()
 qt_standard_project_setup(I18N_SOURCE_LANGUAGE en I18N_TRANSLATED_LANGUAGES he ru)
 
 # ---------------------------------------------------------------- PDFium

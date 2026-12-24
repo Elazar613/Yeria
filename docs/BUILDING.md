@@ -2,13 +2,13 @@
 
 ## Requirements
 - Visual Studio 2022 or newer with the **Desktop development with C++** workload (includes CMake and Ninja).
-- Python 3 (only to download Qt with `aqtinstall`).
+- Python 3 (only to download Qt).
 
 ## 1. Third-party binaries (into `third_party/`)
 ```powershell
 mkdir third_party; cd third_party
-python -m pip install aqtinstall
-python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O Qt
+python -m pip install py7zr
+python ..\tools\get_qt.py 6.12.1
 
 # PDFium (https://github.com/bblanchon/pdfium-binaries)
 curl -L -o pdfium.tgz https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz

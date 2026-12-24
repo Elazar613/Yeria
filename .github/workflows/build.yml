@@ -13,12 +13,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: 6.8.3
-          arch: win64_msvc2022_64
-          dir: ${{ github.workspace }}/third_party
-          cache: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force third_party | Out-Null
+          python -m pip install py7zr
+          python tools/get_qt.py 6.12.1
 
       - name: Download PDFium and qpdf
         shell: pwsh
@@ -55,7 +54,6 @@ jobs:
       - name: Build
         shell: cmd
         run: |
-          set QTDIR=%QT_ROOT_DIR%
           call build.bat Release deploy
 
       - name: Self test
