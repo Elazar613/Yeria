@@ -50,6 +50,7 @@ struct PageChange {
     bool dropSpelledText = false;     // remove ActualText, Alt and E written inside the content
     bool mustApply = false;           // never refused (redaction)
     bool reordered = false;
+    int added = 0;                    // new objects
     int newStreams = 0;               // streams PDFium added after the page's own
     QVector<QRectF> touched;          // where a difference is expected (PDF coordinates)
     QImage picture;                   // how the page looked

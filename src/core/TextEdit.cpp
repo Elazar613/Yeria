@@ -581,6 +581,48 @@ bool simpleScript(const QString& s) {
     return true;
 }
 
+// A new path that looks like another one
+FPDF_PAGEOBJECT copyOfPath(FPDF_PAGEOBJECT o) {
+    FPDF_PAGEOBJECT n = nullptr;
+    const int count = FPDFPath_CountSegments(o);
+    float x[3], y[3];
+    int bezier = 0;
+    for (int i = 0; i < count; ++i) {
+        FPDF_PATHSEGMENT s = FPDFPath_GetPathSegment(o, i);
+        float px = 0, py = 0;
+        if (!FPDFPathSegment_GetPoint(s, &px, &py)) continue;
+        const int type = FPDFPathSegment_GetType(s);
+        if (!n) {
+            n = FPDFPageObj_CreateNewPath(px, py);
+            if (!n) return nullptr;
+        } else if (type == FPDF_SEGMENT_MOVETO) FPDFPath_MoveTo(n, px, py);
+        else if (type == FPDF_SEGMENT_LINETO) FPDFPath_LineTo(n, px, py);
+        else if (type == FPDF_SEGMENT_BEZIERTO) {
+            x[bezier] = px;
+            y[bezier] = py;
+            if (++bezier == 3) {
+                FPDFPath_BezierTo(n, x[0], y[0], x[1], y[1], x[2], y[2]);
+                bezier = 0;
+            }
+        }
+        if (FPDFPathSegment_GetClose(s)) FPDFPath_Close(n);
+    }
+    if (!n) return nullptr;
+    unsigned r = 0, g = 0, b = 0, a = 255;
+    if (FPDFPageObj_GetFillColor(o, &r, &g, &b, &a)) FPDFPageObj_SetFillColor(n, r, g, b, a);
+    if (FPDFPageObj_GetStrokeColor(o, &r, &g, &b, &a)) FPDFPageObj_SetStrokeColor(n, r, g, b, a);
+    float width = 1;
+    if (FPDFPageObj_GetStrokeWidth(o, &width)) FPDFPageObj_SetStrokeWidth(n, width);
+    FPDFPageObj_SetLineCap(n, FPDFPageObj_GetLineCap(o));
+    FPDFPageObj_SetLineJoin(n, FPDFPageObj_GetLineJoin(o));
+    int fill = FPDF_FILLMODE_NONE;
+    FPDF_BOOL stroke = 0;
+    if (FPDFPath_GetDrawMode(o, &fill, &stroke)) FPDFPath_SetDrawMode(n, fill, stroke);
+    FS_MATRIX m{1, 0, 0, 1, 0, 0};
+    if (FPDFPageObj_GetMatrix(o, &m)) FPDFPageObj_SetMatrix(n, &m);
+    return n;
+}
+
 // The brackets as they are drawn. PDFium reports a bracket among Hebrew letters as its mirror image, so
 // they are read alone: every other letter is taken off the page first. By place (twentieths of a point).
 QHash<QPair<int, int>, QChar> drawnBrackets(FPDF_DOCUMENT d) {
@@ -709,12 +751,15 @@ bool placeTypeset(PdfDocument& doc, int page, const StampItem& item, const QVect
             if (rtlLetters * 2 > int(g.size())) std::reverse(pieces.begin(), pieces.end());
             for (const auto& pc : pieces) flush(pc.first, pc.second);
         }
-        // drawn lines (an underline): moved over as they are (they use no fonts)
+        // drawn lines (an underline): made anew. (An object moved over remembers the content it came
+        // from, and PDFium would write it among the old content of the page, not with the new objects.)
         for (int i = FPDFPage_CountObjects(sp) - 1; i >= 0; --i) {
             FPDF_PAGEOBJECT o = FPDFPage_GetObject(sp, i);
-            if (FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_PATH || !FPDFPage_RemoveObject(sp, o)) continue;
-            FPDFPageObj_Transform(o, m[0], m[1], m[2], m[3], m[4], m[5]);
-            FPDFPage_InsertObject(target, o);
+            if (FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_PATH) continue;
+            if (FPDF_PAGEOBJECT line = copyOfPath(o)) {
+                FPDFPageObj_Transform(line, m[0], m[1], m[2], m[3], m[4], m[5]);
+                FPDFPage_InsertObject(target, line);
+            }
         }
         FPDF_ClosePage(sp);
         FPDFPage_Delete(core->doc, scratch);

@@ -140,6 +140,7 @@ bool PageEdit::commit() {
         const bool ok = FPDFPage_GenerateContent(m_page);
         if (auto it = m_doc.m_pageChanges.find(m_index); it != m_doc.m_pageChanges.end()) {
             if (added > 0) ++it->newStreams;
+            it->added += added;
             it->touched += c.touched;
         }
         core->closePage(m_index);
@@ -152,6 +153,7 @@ bool PageEdit::commit() {
     c.dropSpelledText = m_dropSpelled;
     c.mustApply = m_must;
     c.newStreams = added > 0 ? 1 : 0;
+    c.added = added;
     const bool ok = FPDFPage_GenerateContent(m_page);
     m_doc.m_pageChanges.insert(m_index, c);
     core->closePage(m_index);
@@ -888,6 +890,15 @@ QByteArray merge(const QByteArray& before, const QByteArray& after, const QByteA
             try {
                 if (own < 0) throw std::runtime_error("the new objects were not found");
                 if (h == How::Exact) {
+                    // every new object must be in the new streams: one that PDFium wrote among the old
+                    // content would be lost with it
+                    std::string fresh;
+                    for (size_t i = size_t(own); i < streams.size(); ++i) {
+                        auto data = streams[i].getStreamData(qpdf_dl_generalized);
+                        fresh.append(reinterpret_cast<const char*>(data->getBuffer()), data->getSize());
+                        fresh += '\n';
+                    }
+                    if (int(parse(*now, fresh, resourcesOf(b)).pieces.size()) != c.added) throw std::runtime_error("some new objects are among the old ones");
                     const Parsed p = parse(*was, src, oldRes);
                     std::map<int, std::string> names;
                     if (!c.images.isEmpty()) {  // what PDFium called the new pictures
