@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <numeric>
 
@@ -29,6 +30,7 @@ struct Glyph {
     double baseline = 0;
     double size = 0;
     bool bold = false, italic = false;
+    QString family;
     bool space = false;
     int turn = 0;  // text running upwards (1) or downwards (-1), as in a sideways label
     int word = 0;  // words as PDFium's text layer separates them (it knows the glyph advances)
@@ -160,6 +162,22 @@ void joinSpacedLetters(QVector<Glyph>& g) {
         }
         i = j;
     }
+}
+
+// "BCDEEE+DavidCLM-Bold", "Arial,Bold", "TimesNewRomanPSMT" -> "DavidCLM", "Arial", "Times New Roman"
+QString familyOf(QString name) {
+    static QHash<QString, QString> known;
+    const auto it = known.constFind(name);
+    if (it != known.cend()) return it.value();
+    QString n = name;
+    if (n.size() > 7 && n[6] == '+') n = n.mid(7);
+    n = n.section(',', 0, 0).section('-', 0, 0);
+    if (n.startsWith(QLatin1String("TimesNewRoman")) || n == QLatin1String("Times")) n = QStringLiteral("Times New Roman");
+    else if (n.startsWith(QLatin1String("Arial")) || n == QLatin1String("Helvetica")) n = QStringLiteral("Arial");
+    for (const char* tail : {"PSMT", "MT", "Bold", "Regular"})
+        if (n.size() > 6 && n.endsWith(QLatin1String(tail))) n.chop(int(strlen(tail)));
+    known.insert(name, n);
+    return n;
 }
 
 // `box`: the page's crop box (PDF space); letters outside it are not on the page (some files keep
@@ -314,6 +332,7 @@ QVector<Glyph> glyphs(FPDF_TEXTPAGE tp, const QRectF& box = QRectF(), FPDF_PAGE 
         g.italic = (flags & (1 << 6)) || fontName.contains(QLatin1String("Italic"), Qt::CaseInsensitive) ||
                    fontName.contains(QLatin1String("Oblique"), Qt::CaseInsensitive);
         if (g.size <= 0) g.size = std::max(1.0, across);
+        g.family = familyOf(fontName);
         out.push_back(g);
     }
     if (qEnvironmentVariableIsSet("YERIA_DEBUG_GLYPHS"))
@@ -365,7 +384,7 @@ QVector<Line> sidewaysLines(QVector<Glyph> gs, const PageGeom& geom) {
         l.baseline = l.rect.top() + sizeSum / col.size();
         l.size = sizeSum / col.size();
         l.bold = bold * 2 > col.size();
-        for (const QString& w : l.text.split(' ', Qt::SkipEmptyParts)) l.words.push_back({w, l.rect});
+        for (const QString& w : l.text.split(' ', Qt::SkipEmptyParts)) l.words.push_back({w, l.rect, {}});
         lines.push_back(l);
     }
     return lines;
@@ -382,6 +401,25 @@ bool sameWord(const QString& a, const QString& b) {
 // Glyphs on one baseline, left to right, split where a wide gap separates columns.
 QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
     QVector<Line> lines;
+    // a line that begins (at the right) with a Latin word, on a Hebrew page: "V [V] - מתח" is still Hebrew
+    int hebrewHere = 0, latinHere = 0;
+    for (const Glyph& g : std::as_const(gs)) {
+        if (g.s.isEmpty()) continue;
+        const auto d = g.s[0].direction();
+        if (d == QChar::DirR || d == QChar::DirAL) ++hebrewHere;
+        else if (d == QChar::DirL) ++latinHere;
+    }
+    auto lineIsRtl = [&](const QString& visual) {
+        if (textedit::visualLineIsRtl(visual)) return true;
+        if (hebrewHere * 2 < latinHere) return false;
+        int he = 0, la = 0;
+        for (QChar c : visual) {
+            const auto d = c.direction();
+            if (d == QChar::DirR || d == QChar::DirAL) ++he;
+            else if (d == QChar::DirL && c.isLetter()) ++la;
+        }
+        return he >= 2 && he >= la;
+    };
     {
         QVector<Glyph> sideways;
         for (int k = gs.size() - 1; k >= 0; --k)
@@ -435,11 +473,23 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                         if (gaps[t - 1] < std::max(median * 1.6, median + row[letters[t]].size * 0.15)) row[letters[t]].spaced = true;
                 }
             }
+            // brackets as they are drawn (see textedit::turnDrawnBrackets), letter by letter
+            if (std::any_of(row.cbegin() + k, row.cbegin() + e, [](const Glyph& g) { return !g.s.isEmpty() && (g.s[0].direction() == QChar::DirR || g.s[0].direction() == QChar::DirAL); }))
+                for (int m = k; m < e; ++m) {
+                    if (row[m].s.size() != 1 || !QStringLiteral("()[]{}").contains(row[m].s[0])) continue;
+                    auto beside = [&](int a, int b) { return a >= k && b < e && !row[a].space && !row[b].space && row[b].left - row[a].right < 0.22 * row[m].size && row[a].word == row[b].word; };
+                    QString three = QString(beside(m - 1, m) ? 'x' : ' ') + row[m].s + (beside(m, m + 1) ? 'x' : ' ');
+                    textedit::turnDrawnBrackets(three);
+                    row[m].s = three.mid(1, 1);
+                }
             QString visual;
             double prevRight = -1e9, sizeSum = 0, boldW = 0, italicW = 0, count = 0;
             QRectF pdf;
             QHash<int, int> sizes;
             QVector<QPair<QString, QRectF>> vwords;  // visual words with their boxes (PDF space)
+            QVector<QByteArray> vlooks;              // and how each letter of them looks
+            double lineSize = 0;
+            for (int m = k; m < e; ++m) lineSize = std::max(lineSize, row[m].size);
             bool wordOpen = false;
             for (int m = k; m < e; ++m) {
                 const Glyph& g = row[m];
@@ -467,6 +517,9 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                 visual += g.s;
                 {
                     const QRectF gr(QPointF(g.left, g.bottom), QPointF(g.right, g.top));
+                    const char look = char((g.bold ? Bold : Plain) | (g.size < lineSize * 0.8 && g.baseline < y0 - lineSize * 0.02 && !g.s[0].isPunct() ? Lowered : Plain));
+                    if (!wordOpen || newWord) vlooks.push_back(QByteArray(int(g.s.size()), look));
+                    else vlooks.last() += QByteArray(int(g.s.size()), look);
                     if (!wordOpen || newWord) vwords.push_back({g.s, gr});
                     else {
                         vwords.last().first += g.s;
@@ -486,7 +539,7 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
             k = e;
             if (count == 0) continue;
             Line l;
-            l.rtl = textedit::visualLineIsRtl(visual);
+            l.rtl = lineIsRtl(visual);
             l.text = textedit::visualToLogical(visual, l.rtl).simplified();
             if (l.rtl) l.text = textedit::turnBrackets(l.text);
             if (l.text.isEmpty()) continue;
@@ -514,7 +567,12 @@ QVector<Line> buildLines(QVector<Glyph> gs, const PageGeom& geom) {
                     if (!usedWord[idx] && sameWord(vlogical[idx], w)) found = idx;
                 }
                 if (found >= 0) usedWord[found] = true;
-                l.words.push_back({w, found >= 0 ? geom.toView(vwords[found].second) : l.rect});
+                WordBox box{w, found >= 0 ? geom.toView(vwords[found].second) : l.rect, {}};
+                if (found >= 0 && vlooks[found].size() == w.size()) {
+                    box.look = vlooks[found];
+                    if (vwords[found].first != w) std::reverse(box.look.begin(), box.look.end());  // (a Hebrew word: drawn from its end)
+                } else box.look = QByteArray(int(w.size()), char(l.bold ? Bold : Plain));
+                l.words.push_back(box);
             }
             lines.push_back(l);
         }
@@ -640,32 +698,96 @@ void orderLines(QVector<Line>& lines, double pageWidth) {
     orderRegion(lines, 0, pageWidth, mostlyRtl(lines), 0);
 }
 
-QVector<Block> buildBlocks(const QVector<Line>& lines) {
+QVector<Block> buildBlocks(const QVector<Line>& lines, double pageWidth) {
     QVector<Block> blocks;
+    // the column the text runs in: where most long lines begin and end
+    double colLeft = 0, colRight = pageWidth;
+    {
+        QVector<double> ls, rs;
+        for (const Line& l : lines)
+            if (l.rect.width() > pageWidth * 0.35) {
+                ls << l.rect.left();
+                rs << l.rect.right();
+            }
+        if (ls.size() >= 2) {
+            std::sort(ls.begin(), ls.end());
+            std::sort(rs.begin(), rs.end());
+            colLeft = ls[ls.size() / 10];
+            colRight = rs[rs.size() - 1 - rs.size() / 10];
+        }
+    }
+    const double middle = pageWidth / 2;
+    auto isCentered = [&](const Line& l) {
+        const double left = l.rect.left() - colLeft, right = colRight - l.rect.right();
+        return std::abs(l.rect.center().x() - middle) < pageWidth * 0.02 && left > l.size * 2 && right > l.size * 2 && std::abs(left - right) < pageWidth * 0.06;
+    };
+    // lines of different widths with one middle
+    QVector<bool> middleOf(lines.size(), false);
+    for (int i = 0; i + 1 < lines.size(); ++i) {
+        const Line &a = lines[i], &b = lines[i + 1];
+        const double dy = b.baseline - a.baseline;
+        if (dy > a.size * 0.5 && dy < a.size * 3 && std::abs(a.rect.center().x() - b.rect.center().x()) < 2.5 && std::abs(a.rect.width() - b.rect.width()) > a.size &&
+            std::abs(a.rect.right() - b.rect.right()) > 4)
+            middleOf[i] = middleOf[i + 1] = true;
+    }
+    auto lookOf = [](const Line& l) {
+        QByteArray k;
+        for (const WordBox& w : l.words) {
+            if (!k.isEmpty()) k += k.back() & (w.look.isEmpty() ? char(0) : w.look[0]) & char(Bold | Underlined);  // the space between them
+            k += w.look.size() == w.text.size() ? w.look : QByteArray(int(w.text.size()), char(l.bold ? Bold : Plain));
+        }
+        return k.size() == l.text.size() ? k : QByteArray(int(l.text.size()), char(l.bold ? Bold : Plain));
+    };
+    // "(6 נק') א. ...": a question of an exam
+    static const QRegularExpression question(QStringLiteral("^\\(\\s*\\d+\\s*(%|נק|נקודות)"));
+    Line lastLine;
+    // the line ended before the edge, though the next word had room: the writer began a new line
+    auto endedEarly = [&](const Line& prev, const Line& next) {
+        if (next.words.isEmpty()) return false;
+        const double room = prev.rtl ? prev.rect.left() - colLeft : colRight - prev.rect.right();
+        // (inside a narrow column of its own, by the wider of the two lines)
+        const double own = prev.rtl ? prev.rect.left() - next.rect.left() : next.rect.right() - prev.rect.right();
+        return std::min(room, std::max(own, 0.0)) > next.words.first().rect.width() + next.size * 0.8 || (room > next.words.first().rect.width() + next.size * 3 && own < -next.size);
+    };
     double spacing = 0;       // baseline to baseline in the current block
     double lastBaseline = 0;  // of the current block's last line
-    for (const Line& l : lines) {
+    for (int li = 0; li < lines.size(); ++li) {
+        const Line& l = lines[li];
         QString text = l.text;
+        QByteArray look = lookOf(l);
         Block::Kind kind = Block::Kind::Paragraph;
         bool ordered = false;
-        if (auto m = bulletRe().match(text); m.hasMatch()) {
+        QString marker;
+        const bool centered = isCentered(l) || middleOf[li];
+        static const QRegularExpression pageNumber(QStringLiteral("^[-\\x{2013}]\\s*\\d+\\s*[-\\x{2013}]$"));
+        if (auto m = bulletRe().match(text); m.hasMatch() && !pageNumber.match(text).hasMatch()) {
             kind = Block::Kind::ListItem;
+            marker = m.captured().trimmed();
             text = text.mid(m.capturedLength());
+            look = look.mid(int(m.capturedLength()));
         } else if (auto m2 = numberRe().match(text); m2.hasMatch()) {
             kind = Block::Kind::ListItem;
             ordered = true;
+            marker = m2.captured().trimmed();
             text = text.mid(m2.capturedLength());
+            look = look.mid(int(m2.capturedLength()));
         }
         if (!blocks.isEmpty() && kind == Block::Kind::Paragraph) {
             Block& b = blocks.last();
             const double gap = l.baseline - lastBaseline;
-            const bool sameStyle = std::abs(l.size - b.size) <= 0.12 * b.size && l.bold == b.bold && l.rtl == b.rtl;
+            // (a bold beginning, "Duration: four hours", does not part a paragraph)
+            const bool sameStyle = std::abs(l.size - b.size) <= 0.12 * b.size && (l.bold == b.bold || look.contains(char(Plain)) != look.contains(char(Bold)) ? l.bold == b.bold || b.look.contains(char(Plain)) : true) && l.rtl == b.rtl;
             const bool close = gap > 0.5 * b.size && gap <= 1.8 * b.size && (spacing == 0 || std::abs(gap - spacing) <= 0.35 * spacing);
             const bool overlaps = l.rect.right() > b.rect.left() && l.rect.left() < b.rect.right();
-            if (b.kind != Block::Kind::Image && sameStyle && close && overlaps) {
+            if (b.kind != Block::Kind::Image && sameStyle && close && overlaps && !(centered && b.centered) && !endedEarly(lastLine, l) && !question.match(text).hasMatch()) {
+                lastLine = l;
                 if (spacing == 0) spacing = gap;
                 lastBaseline = l.baseline;
                 b.text += ' ' + text;
+                b.look += (b.look.isEmpty() || look.isEmpty() ? char(0) : char(b.look.back() & look[0] & (Bold | Underlined)));
+                b.look += look;
+                ++b.lines;
+                b.leading = b.leading == 0 ? gap : (b.leading * (b.lines - 2) + gap) / (b.lines - 1);
                 b.rect = b.rect.united(l.rect);
                 continue;
             }
@@ -673,7 +795,11 @@ QVector<Block> buildBlocks(const QVector<Line>& lines) {
         Block b;
         b.kind = kind;
         b.ordered = ordered;
+        b.marker = marker;
+        b.centered = centered && kind == Block::Kind::Paragraph;
+        lastLine = l;
         b.text = text;
+        b.look = look;
         b.rect = l.rect;
         b.size = l.size;
         b.bold = l.bold;
@@ -875,7 +1001,7 @@ void pageRuleLines(PdfDocument& doc, int pageIndex, QVector<QLineF>* horizontal,
 namespace {
 
 // Tables drawn with lines. The glyphs inside them are taken out of `gs`.
-QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>& gs) {
+QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>& gs, const QVector<QRectF>& notTables = {}) {
     QVector<Rule> hs, vs;
     const int n = FPDFPage_CountObjects(page);
     for (int i = 0; i < n; ++i) collectRules(FPDFPage_GetObject(page, i), QTransform(), geom, hs, vs, 0);
@@ -941,6 +1067,7 @@ QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>&
         t.rows = rows;
         t.cols = cols;
         t.rect = QRectF(QPointF(xs.first(), ys.first()), QPointF(xs.last(), ys.last()));
+        if (std::any_of(notTables.cbegin(), notTables.cend(), [&](const QRectF& r) { return r.adjusted(-2, -2, 2, 2).contains(t.rect.center()); })) continue;
         for (int c = 0; c < cols; ++c) t.colWidths << xs[c + 1] - xs[c];
         QVector<int> owner(rows * cols, -1);
         QVector<QRectF> cellRects;
@@ -964,6 +1091,7 @@ QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>&
                 cell.col = c;
                 cell.rowSpan = rs;
                 cell.colSpan = cs;
+                cell.rect = QRectF(QPointF(xs[c], ys[r]), QPointF(xs[c + cs], ys[r + rs]));
                 t.cells.push_back(cell);
                 cellRects.push_back(QRectF(QPointF(xs[c], ys[r]), QPointF(xs[c + cs], ys[r + rs])));
             }
@@ -1004,6 +1132,16 @@ QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>&
             t.cells[k].bold = c.bold;
             t.cells[k].rtl = c.rtl;
             if (!c.text.isEmpty()) ++filled;
+            if (!inCell[k].isEmpty()) {
+                double l = 1e9, r = -1e9;
+                for (const Glyph& g : std::as_const(inCell[k])) {
+                    const QRectF b = geom.toView(QRectF(QPointF(g.left, g.bottom), QPointF(g.right, g.top)));
+                    l = std::min(l, b.left());
+                    r = std::max(r, b.right());
+                }
+                const double before = l - cellRects[k].left(), after = cellRects[k].right() - r;
+                t.cells[k].centered = before > 7 && std::abs(before - after) < std::max(4.0, 0.2 * (before + after));
+            }
         }
         // boxes around a single piece of text, empty drawings and blank forms are not tables
         if (filled < 2 || (t.cells.size() >= 6 && filled * 3 < t.cells.size())) continue;
@@ -1026,6 +1164,325 @@ QVector<Block> ruledTables(FPDF_PAGE page, const PageGeom& geom, QVector<Glyph>&
         gs = rest;
     }
     return tables;
+}
+
+// ===================================================================== drawings and formulas
+bool isRtlGlyph(const Glyph& g) {
+    const auto d = g.s.isEmpty() ? QChar::DirON : g.s[0].direction();
+    return d == QChar::DirR || d == QChar::DirAL;
+}
+
+// One drawn thing of the page: a path or a picture
+struct Drawn {
+    QRectF r;       // view coordinates
+    int bent = 0;   // slanted lines and curves: what tables and frames do not have
+    bool image = false;
+    bool rule = false;  // a horizontal line
+};
+
+QVector<Drawn> drawnThings(FPDF_PAGE page, const PageGeom& geom) {
+    QVector<Drawn> out;
+    const QSizeF ps = geom.viewSize();
+    std::function<void(FPDF_PAGEOBJECT, const QTransform&, int)> walk = [&](FPDF_PAGEOBJECT o, const QTransform& outer, int depth) {
+        if (out.size() > 20000) return;
+        QTransform t = outer;
+        FS_MATRIX m{};
+        if (FPDFPageObj_GetMatrix(o, &m)) t = QTransform(m.a, m.b, m.c, m.d, m.e, m.f) * outer;
+        const int type = FPDFPageObj_GetType(o);
+        if (type == FPDF_PAGEOBJ_FORM && depth < 8) {
+            for (int j = 0, k = FPDFFormObj_CountObjects(o); j < k; ++j) walk(FPDFFormObj_GetObject(o, j), t, depth + 1);
+            return;
+        }
+        Drawn d;
+        if (type == FPDF_PAGEOBJ_IMAGE) {
+            d.image = true;
+            d.r = geom.toView(t.mapRect(QRectF(0, 0, 1, 1)).normalized());
+        } else if (type == FPDF_PAGEOBJ_PATH) {
+            int fill = 0;
+            FPDF_BOOL stroke = false;
+            if (!FPDFPath_GetDrawMode(o, &fill, &stroke)) return;
+            unsigned r = 0, g = 0, b = 0, a = 255;
+            bool visible = false;
+            if (stroke && FPDFPageObj_GetStrokeColor(o, &r, &g, &b, &a)) visible = visiblePaint(r, g, b, a);
+            if (!visible && fill && FPDFPageObj_GetFillColor(o, &r, &g, &b, &a)) visible = visiblePaint(r, g, b, a);
+            if (!visible) return;
+            double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            QPointF last;
+            const int n = FPDFPath_CountSegments(o);
+            for (int i = 0; i < n; ++i) {
+                FPDF_PATHSEGMENT seg = FPDFPath_GetPathSegment(o, i);
+                float x = 0, y = 0;
+                if (!seg || !FPDFPathSegment_GetPoint(seg, &x, &y)) continue;
+                const QPointF v = geom.toView(t.map(QPointF(x, y)));
+                const int kind = FPDFPathSegment_GetType(seg);
+                if (kind == FPDF_SEGMENT_BEZIERTO) ++d.bent;
+                else if (kind == FPDF_SEGMENT_LINETO && std::abs(v.x() - last.x()) > 1 && std::abs(v.y() - last.y()) > 1) ++d.bent;
+                last = v;
+                x0 = std::min(x0, v.x());
+                y0 = std::min(y0, v.y());
+                x1 = std::max(x1, v.x());
+                y1 = std::max(y1, v.y());
+            }
+            if (x1 < x0) return;
+            d.r = QRectF(QPointF(x0, y0), QPointF(x1, y1));
+            d.rule = d.r.height() < 2 && d.r.width() >= 4;
+        } else return;
+        // a background, or a line across the page
+        if (d.r.width() * d.r.height() > 0.6 * ps.width() * ps.height()) return;
+        if (!QRectF(QPointF(0, 0), ps).adjusted(-5, -5, 5, 5).intersects(d.r.adjusted(-0.5, -0.5, 0.5, 0.5))) return;
+        out << d;
+    };
+    for (int i = 0, n = FPDFPage_CountObjects(page); i < n; ++i) walk(FPDFPage_GetObject(page, i), QTransform(), 0);
+    return out;
+}
+
+QRectF boxOf(const Glyph& g, const PageGeom& geom) {
+    // (without the empty room above and below the letter)
+    const double h = g.top - g.bottom;
+    return geom.toView(QRectF(QPointF(g.left, g.bottom + h * 0.12), QPointF(g.right, g.top - h * 0.12)));
+}
+
+bool closeTo(const QRectF& a, const QRectF& b, double gap) { return a.adjusted(-gap, -gap, gap, gap).intersects(b.adjusted(-0.1, -0.1, 0.1, 0.1)); }
+
+// Circuits, graphs, block diagrams: groups of drawn things with slanted lines or curves (or a picture
+// with words written over it), together with the short labels in and beside them.
+QVector<QRectF> findDrawings(const QVector<Drawn>& things, const QVector<Line>& lines, const QVector<Block>& tables, const QSizeF& ps) {
+    QVector<Drawn> parts;
+    for (const Drawn& d : things) {
+        const bool inTable = std::any_of(tables.cbegin(), tables.cend(), [&](const Block& t) { return t.rect.adjusted(-3, -3, 3, 3).contains(d.r); });
+        if (inTable) continue;
+        // the underline of a word, the line of a fraction (but not a line that belongs to a drawing: it touches
+        // other lines of it)
+        const bool joined = d.rule && std::any_of(things.cbegin(), things.cend(), [&](const Drawn& o) { return !o.image && !o.rule && o.r.height() > 3 && closeTo(o.r, d.r, 1); });
+        if (d.rule && !joined && d.r.width() > 0.7 * ps.width()) continue;  // a line across the page
+        if (d.rule && !joined && std::any_of(lines.cbegin(), lines.cend(), [&](const Line& l) {
+                return d.r.center().y() > l.baseline - l.size * 0.1 && d.r.center().y() < l.baseline + l.size * 0.45 && d.r.left() > l.rect.left() - l.size &&
+                       d.r.right() < l.rect.right() + l.size && l.rect.width() < d.r.width() * 6;
+            }))
+            continue;
+        parts << d;
+    }
+    struct Group {
+        QRectF r;
+        int bent = 0, count = 0, labels = 0;
+        bool image = false;
+    };
+    QVector<Group> groups;
+    for (const Drawn& d : parts) groups << Group{d.r, d.bent, 1, 0, d.image};
+    auto join = [&](double gap) {
+        for (bool again = true; again;) {
+            again = false;
+            for (int i = 0; i < groups.size(); ++i)
+                for (int k = groups.size() - 1; k > i; --k)
+                    if (closeTo(groups[i].r, groups[k].r, gap)) {
+                        groups[i].r = groups[i].r.united(groups[k].r);
+                        groups[i].bent += groups[k].bent;
+                        groups[i].count += groups[k].count;
+                        groups[i].labels += groups[k].labels;
+                        groups[i].image = groups[i].image || groups[k].image;
+                        groups.remove(k);
+                        again = true;
+                    }
+        }
+    };
+    if (groups.size() > 6000) return {};
+    if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT"))
+        for (const Drawn& d : things) fprintf(stderr, "thing %.1f,%.1f %.1fx%.1f bent %d\n", d.r.x(), d.r.y(), d.r.width(), d.r.height(), d.bent);
+    join(9);
+    // specks and lone frames
+    groups.erase(std::remove_if(groups.begin(), groups.end(), [](const Group& g) { return (g.bent < 2 && !g.image) || (g.r.width() < 26 && g.r.height() < 26) || g.r.width() < 14 || g.r.height() < 14; }), groups.end());  // (a letter in a circle)
+    // letters in circles inside a sentence
+    groups.erase(std::remove_if(groups.begin(), groups.end(), [&](const Group& g) {
+                     return g.r.height() < 30 && std::any_of(lines.cbegin(), lines.cend(), [&](const Line& l) {
+                                return l.rtl && std::min(l.rect.bottom(), g.r.bottom()) - std::max(l.rect.top(), g.r.top()) > 0.5 * l.rect.height() &&
+                                       l.rect.left() < g.r.right() + l.size * 2 && l.rect.right() > g.r.left() - l.size * 2;
+                            });
+                 }), groups.end());
+    QVector<bool> used(lines.size(), false);
+    for (int round = 0; round < 4; ++round) {
+        bool grew = false;
+        for (Group& g : groups)
+            for (int i = 0; i < lines.size(); ++i) {
+                const Line& l = lines[i];
+                if (used[i]) continue;
+                const bool inside = g.r.adjusted(-2, -2, 2, 2).contains(l.rect.center());
+                const bool small = l.words.size() <= 4 && l.rect.width() < 120;
+                if (!small || (!inside && (l.rtl || (g.image && (l.words.size() > 1 || !closeTo(g.r, l.rect, 4))) || !closeTo(g.r, l.rect.adjusted(0, l.rect.height() * 0.2, 0, -l.rect.height() * 0.2), 10) || numberRe().match(l.text + ' ').hasMatch()))) continue;
+                g.r = g.r.united(l.rect);
+                ++g.labels;
+                used[i] = grew = true;
+            }
+        join(3);
+        if (!grew) break;
+    }
+    if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT")) {
+        for (const Group& g : groups) fprintf(stderr, "drawing %.0f,%.0f %.0fx%.0f bent %d parts %d labels %d\n", g.r.x(), g.r.y(), g.r.width(), g.r.height(), g.bent, g.count, g.labels);
+        for (int i = 0; i < lines.size(); ++i) fprintf(stderr, "  label? %d [%s] %.0f,%.0f %.0fx%.0f\n", int(used[i]), lines[i].text.toUtf8().constData(), lines[i].rect.x(), lines[i].rect.y(), lines[i].rect.width(), lines[i].rect.height());
+    }
+    QVector<QRectF> out;
+    for (const Group& g : groups) {
+        if (g.r.width() < 30 || g.r.height() < 20) continue;
+        if (g.image && g.count == 1 && g.labels == 0) continue;  // a picture by itself: kept as it is
+        // text that runs through it: a decorated page or a form, not a drawing
+        int running = 0;
+        for (const Line& l : lines)
+            if (g.r.contains(l.rect.center()) && l.words.size() >= 5) running += int(l.text.size());
+        if (running > 90) continue;
+        if (g.r.width() * g.r.height() > 0.75 * ps.width() * ps.height() && g.labels < 4) continue;
+        QRectF r = g.r.adjusted(-2, -2, 2, 2);
+        // a sentence just above or below is not cut through
+        for (int i = 0; i < lines.size(); ++i) {
+            const QRectF& l = lines[i].rect;
+            if (used[i] || (!lines[i].rtl && lines[i].words.size() < 4) || !r.intersects(l)) continue;
+            if (l.center().y() < g.r.top() + g.r.height() * 0.2) r.setTop(std::max(r.top(), l.bottom() - l.height() * 0.1));
+            else if (l.center().y() > g.r.bottom() - g.r.height() * 0.2) r.setBottom(std::min(r.bottom(), l.top() + l.height() * 0.1));
+        }
+        if (r.height() < 14) continue;
+        out << r.intersected(QRectF(QPointF(0, 0), ps));
+    }
+    return out;
+}
+
+// Formulas that a line of text cannot keep: a fraction, a line over letters (NOT), powers and indexes that
+// stand on lines of their own. `gs`: the letters to look at.
+QVector<QRectF> findFormulas(const QVector<Drawn>& things, const QVector<Glyph>& gs, const PageGeom& geom, const QRectF& area) {
+    QVector<QRectF> box;
+    for (const Glyph& g : gs) box << boxOf(g, geom);
+    QVector<QRectF> seeds;
+    for (const Drawn& d : things) {
+        if (!d.rule || d.r.width() > 260 || !area.contains(d.r.center())) continue;
+        QRectF above, below;
+        bool hebrew = false;
+        double size = 0;
+        for (int i = 0; i < gs.size(); ++i) {
+            const QRectF& b = box[i];
+            if (gs[i].space || b.right() < d.r.left() || b.left() > d.r.right()) continue;
+            const double up = d.r.top() - b.bottom(), down = b.top() - d.r.bottom();
+            if (up > -gs[i].size * 0.35 && up < gs[i].size * 0.7) above = above.united(b);
+            else if (down > -gs[i].size * 0.35 && down < gs[i].size * 0.7) below = below.united(b);
+            else continue;
+            hebrew = hebrew || isRtlGlyph(gs[i]);
+            size = std::max(size, gs[i].size);
+        }
+        if (hebrew || size <= 0) continue;
+        // the underline of a Latin word in a Hebrew sentence
+        for (int i = 0; i < gs.size() && !hebrew; ++i) {
+            if (!isRtlGlyph(gs[i])) continue;
+            const QRectF& b = box[i];
+            const bool sameRow = (!above.isEmpty() && std::min(b.bottom(), above.bottom()) - std::max(b.top(), above.top()) > 0.5 * b.height()) ||
+                                 (above.isEmpty() && std::min(b.bottom(), below.bottom()) - std::max(b.top(), below.top()) > 0.5 * b.height());
+            hebrew = sameRow && std::max(b.left() - d.r.right(), d.r.left() - b.right()) < size * 1.2;
+        }
+        if (hebrew) continue;
+        auto fits = [&](const QRectF& r) { return r.left() > d.r.left() - size * 0.4 && r.right() < d.r.right() + size * 0.4; };
+        const bool fraction = !above.isEmpty() && !below.isEmpty() && fits(above) && fits(below);
+        const bool over = above.isEmpty() && !below.isEmpty() && fits(below) && below.top() - d.r.bottom() < size * 0.25;
+        if (fraction || over) seeds << d.r.united(above).united(below);
+    }
+    // letters with a line over them written as a sign of its own (A̅: "not A")
+    for (int i = 0; i < gs.size(); ++i) {
+        const bool lined = gs[i].s.size() > 1 && std::any_of(gs[i].s.cbegin() + 1, gs[i].s.cend(), [](QChar c) { return c.unicode() == 0x0304 || c.unicode() == 0x0305 || c.unicode() == 0x033F; });
+        if (!lined || isRtlGlyph(gs[i])) continue;
+        bool sentence = false;
+        for (int h = std::max(0, i - 14); h < std::min(int(gs.size()), i + 15) && !sentence; ++h)
+            sentence = isRtlGlyph(gs[h]) && std::abs(gs[h].baseline - gs[i].baseline) < gs[i].size * 0.3;
+        if (!sentence) seeds << box[i].adjusted(0, -gs[i].size * 0.25, 0, 0);
+    }
+    // small letters raised or lowered beside big ones
+    for (int i = 0; i < gs.size(); ++i) {
+        if (gs[i].space || isRtlGlyph(gs[i]) || gs[i].turn) continue;
+        for (int k = std::max(0, i - 3); k < std::min(int(gs.size()), i + 4); ++k) {
+            if (k == i || gs[k].space || isRtlGlyph(gs[k]) || gs[i].size > gs[k].size * 0.82) continue;
+            const double shift = gs[i].baseline - gs[k].baseline;
+            const bool math = !gs[k].s.isEmpty() && gs[k].s[0].isHighSurrogate();
+            const bool power = shift > gs[k].size * 0.2 && shift < gs[k].size * 0.8, index = math && shift < -gs[k].size * 0.04 && shift > -gs[k].size * 0.6;
+            if (!power && !index) continue;
+            bool sentence = false;
+            for (int h = std::max(0, k - 14); h < std::min(int(gs.size()), k + 15) && !sentence; ++h)
+                sentence = isRtlGlyph(gs[h]) && std::abs(gs[h].baseline - gs[k].baseline) < gs[k].size * 0.3;
+            if (sentence) continue;
+            const QRectF &a = box[i], &b = box[k];
+            if (std::max(a.left(), b.left()) - std::min(a.right(), b.right()) > gs[k].size * 0.4) continue;
+            seeds << a.united(b);
+            break;
+        }
+    }
+    // what the formula goes on with, on both sides, up to Hebrew words or a wide gap
+    for (bool again = true; again;) {
+        again = false;
+        for (QRectF& s : seeds)
+            for (int i = 0; i < gs.size(); ++i) {
+                if (gs[i].space || isRtlGlyph(gs[i]) || s.contains(box[i])) continue;
+                const QRectF& b = box[i];
+                const double side = std::max(b.left() - s.right(), s.left() - b.right());
+                const double shared = std::min(s.bottom(), b.bottom()) - std::max(s.top(), b.top());
+                if (side < gs[i].size * 0.75 && shared > 0.35 * b.height()) {
+                    s = s.united(b);
+                    again = true;
+                }
+            }
+        for (int i = 0; i < seeds.size(); ++i)
+            for (int k = seeds.size() - 1; k > i; --k)
+                if (closeTo(seeds[i], seeds[k], 1)) {
+                    seeds[i] = seeds[i].united(seeds[k]);
+                    seeds.remove(k);
+                    again = true;
+                }
+    }
+    // the drawn parts of it (roots, lines)
+    for (QRectF& s : seeds)
+        for (const Drawn& d : things)
+            if (!d.image && d.r.width() < 260 && d.r.height() < 80 && closeTo(s, d.r, 1.5)) s = s.united(d.r);
+    // a formula inside a Hebrew sentence stays text: as a picture it would leave the sentence
+    QVector<QRectF> out;
+    for (const QRectF& s : seeds) {
+        bool inSentence = false;
+        if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT")) fprintf(stderr, "formula %.0f,%.0f %.0fx%.0f\n", s.x(), s.y(), s.width(), s.height());
+        for (int i = 0; i < gs.size() && !inSentence; ++i) {
+            if (!isRtlGlyph(gs[i])) continue;
+            const double shared = std::min(s.bottom(), box[i].bottom()) - std::max(s.top(), box[i].top());
+            const double side = std::max(box[i].left() - s.right(), s.left() - box[i].right());
+            inSentence = shared > 0.4 * box[i].height() && side < gs[i].size * 4 && s.height() < gs[i].size * 2.3;
+        }
+        if (!inSentence && s.height() > 4) out << s.adjusted(-2, -2, 2, 2);
+    }
+    return out;
+}
+
+// An index or a power that stands so low or high that it became a line of its own goes back to its word
+void joinIndexes(QVector<Line>& lines) {
+    for (int i = int(lines.size()) - 1; i >= 0; --i) {
+        const Line s = lines[i];
+        if (s.rtl || s.words.size() != 1 || s.text.size() > 3) continue;
+        for (int k = 0; k < lines.size(); ++k) {
+            Line& l = lines[k];
+            if (k == i || s.size > l.size * 0.88) continue;
+            const double shared = std::min(s.rect.bottom(), l.rect.bottom()) - std::max(s.rect.top(), l.rect.top());
+            if (shared < 0.25 * s.rect.height() || s.rect.center().x() < l.rect.left() - l.size || s.rect.center().x() > l.rect.right() + l.size) continue;
+            WordBox* best = nullptr;
+            for (WordBox& w : l.words)
+                if (!w.text.isEmpty() && w.text.back().isLetterOrNumber() && std::abs(s.rect.left() - w.rect.right()) < l.size * 0.3 && w.text.back().direction() == QChar::DirL) best = &w;
+            if (!best) continue;
+            best->text += s.text;
+            best->look += QByteArray(int(s.text.size()), char(s.baseline > l.baseline ? Lowered : Raised));
+            best->rect = best->rect.united(QRectF(s.rect.left(), l.rect.top(), s.rect.width(), l.rect.height()));
+            QStringList words;
+            for (const WordBox& w : std::as_const(l.words)) words << w.text;
+            l.text = words.join(' ');
+            lines.remove(i);
+            break;
+        }
+    }
+}
+
+QImage pictureOf(PdfCore& core, int page, const QRectF& r) {
+    const double scale = 220.0 / 72;
+    const QRect clip = QRectF(r.topLeft() * scale, r.size() * scale).toAlignedRect();
+    return core.render(page, scale, false, false, false, clip);
+}
+
+void dropGlyphs(QVector<Glyph>& gs, const QRectF& r, const PageGeom& geom) {
+    gs.erase(std::remove_if(gs.begin(), gs.end(), [&](const Glyph& g) { return r.contains(boxOf(g, geom).center()); }), gs.end());
 }
 
 // Tables without lines: at least three rows in a row whose pieces (split at wide gaps) line up
@@ -1171,13 +1628,97 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
         const PageGeom geom = core->geom(pg);
         page.size = geom.viewSize();
         QVector<Glyph> gs = glyphs(tp, geom.box, core->page(pg));
+        for (const Glyph& g : std::as_const(gs))
+            if (!g.space) ++page.fonts[g.family];
+        const QVector<Glyph> all = opt.drawings ? gs : QVector<Glyph>();
+        const QVector<Drawn> things = opt.drawings ? drawnThings(p, geom) : QVector<Drawn>();
         QVector<Block> tables;
         if (opt.tables) tables = ruledTables(p, geom, gs);
+        // a circuit is full of boxes too - but it has dots, arrows and coils on their lines
+        QVector<QRectF> notTables;
+        for (const Block& t : std::as_const(tables)) {
+            int bent = 0;
+            for (const Drawn& d : things)
+                if (d.bent && t.rect.adjusted(-4, -4, 4, 4).contains(d.r) && std::none_of(t.cells.cbegin(), t.cells.cend(), [&](const TableCell& c) { return c.rect.adjusted(1, 1, -1, -1).contains(d.r); })) ++bent;
+            if (bent >= 4) notTables << t.rect;
+        }
+        // a formula in a frame: the line of its fraction looks like a line of a table
+        QVector<QRectF> framed;
+        for (const Block& t : std::as_const(tables)) {
+            if (!opt.drawings || t.cells.size() > 5 || t.rect.width() > page.size.width() * 0.5 || t.rect.height() > 90) continue;
+            QVector<Glyph> own;
+            for (const Glyph& g : all)
+                if (t.rect.contains(boxOf(g, geom).center())) own << g;
+            if (own.isEmpty() || std::any_of(own.cbegin(), own.cend(), isRtlGlyph)) continue;
+            QVector<Drawn> inside;
+            for (const Drawn& d : things)
+                if (t.rect.adjusted(1.5, 1.5, -1.5, -1.5).contains(d.r)) inside << d;
+            if (findFormulas(inside, own, geom, t.rect).isEmpty()) continue;
+            framed << t.rect.adjusted(-1.5, -1.5, 1.5, 1.5);
+            notTables << t.rect;
+        }
+        if (!notTables.isEmpty()) {
+            gs = all;
+            tables = ruledTables(p, geom, gs, notTables);
+        }
+        QVector<Block> seen;  // drawings and formulas, as pictures
+        if (opt.drawings) {
+            auto show = [&](const QRectF& r) {
+                Block b;
+                b.kind = Block::Kind::Image;
+                b.rect = r;
+                b.image = pictureOf(*core, pg, r);
+                if (!b.image.isNull()) {
+                    seen << b;
+                    dropGlyphs(gs, r, geom);
+                }
+            };
+            for (const QRectF& r : std::as_const(framed)) show(r);
+            // formulas and small drawings in the cells of a table (its letters were already taken for it)
+            for (Block& t : tables)
+                for (TableCell& c : t.cells) {
+                    if (c.rect.isEmpty()) continue;
+                    const QRectF inner = c.rect.adjusted(1.5, 1.5, -1.5, -1.5);
+                    QVector<Glyph> own;
+                    for (const Glyph& g : std::as_const(all))
+                        if (inner.contains(boxOf(g, geom).center())) own << g;
+                    if (std::any_of(own.cbegin(), own.cend(), isRtlGlyph)) continue;
+                    QVector<Drawn> inside;
+                    for (const Drawn& d : things)
+                        if (inner.contains(d.r)) inside << d;
+                    const bool math = std::any_of(own.cbegin(), own.cend(), [](const Glyph& g) { return !g.s.isEmpty() && g.s[0].isHighSurrogate(); });
+                    int bent = 0;
+                    for (const Drawn& d : std::as_const(inside)) bent += d.bent;
+                    if (bent < 3 && (own.isEmpty() || (!math && findFormulas(inside, own, geom, inner).isEmpty()))) continue;
+                    QRectF r;
+                    for (const Glyph& g : std::as_const(own)) r = r.united(boxOf(g, geom));
+                    for (const Drawn& d : std::as_const(inside)) r = r.united(d.r);
+                    c.image = pictureOf(*core, pg, r.adjusted(-1.5, -1.5, 1.5, 1.5).intersected(inner));
+                    c.rect = r;
+                }
+            for (const QRectF& r : findDrawings(things, buildLines(gs, geom), tables, page.size)) show(r);
+            for (const QRectF& r : findFormulas(things, gs, geom, QRectF(QPointF(0, 0), page.size)))
+                if (std::none_of(seen.cbegin(), seen.cend(), [&](const Block& b) { return b.rect.contains(r.center()); })) show(r);
+        }
         QVector<Line> lines = buildLines(gs, geom);
+        if (opt.drawings) joinIndexes(lines);
+        // underlined words
+        for (const Drawn& d : things) {
+            if (!d.rule) continue;
+            for (Line& l : lines) {
+                if (d.r.center().y() < l.baseline - l.size * 0.05 || d.r.center().y() > l.baseline + l.size * 0.4) continue;
+                for (WordBox& w : l.words)
+                    if (w.rect.center().x() > d.r.left() && w.rect.center().x() < d.r.right())
+                        for (char& c : w.look) c = char(c | Underlined);
+            }
+        }
         if (opt.tables) tables += textTables(lines);
+        page.gutter = findGutter(lines, 0, page.size.width());
         orderLines(lines, page.size.width());
-        page.blocks = buildBlocks(lines);
+        page.blocks = buildBlocks(lines, page.size.width());
+        const int textBlocks = int(page.blocks.size());
         page.blocks += tables;
+        page.blocks += seen;
         if (qEnvironmentVariableIsSet("YERIA_DEBUG_LAYOUT"))
             for (const Block& t : std::as_const(tables))
                 fprintf(stderr, "table page=%d ruled=%d %dx%d cells=%d at %.0f,%.0f %.0fx%.0f\n", pg, int(t.ruled), t.rows, t.cols, int(t.cells.size()),
@@ -1216,6 +1757,7 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 const QRectF vr = pic.rect.intersected(QRectF(QPointF(0, 0), page.size));
                 if (vr.isEmpty()) continue;
                 if (vr.width() < opt.minImageSize || vr.height() < opt.minImageSize) continue;
+                if (std::any_of(seen.cbegin(), seen.cend(), [&](const Block& b) { return b.rect.contains(vr.center()); })) continue;  // part of a drawing
                 // a scanned page with a recognized (invisible) text layer: the text is the content, the
                 // scan is not; a designed page (an invitation) with visible text over a picture keeps it
                 const bool scanWithText = hasText && invisibleText > visibleText;
@@ -1238,7 +1780,54 @@ QVector<Page> analyze(PdfDocument& doc, const QList<int>& pagesIn, const Options
                 page.blocks.push_back(blk);
             }
         }
-        std::stable_sort(page.blocks.begin(), page.blocks.end(), [](const Block& a, const Block& b) { return a.rect.top() < b.rect.top() - 2; });
+        if (page.gutter < 0) {
+            std::stable_sort(page.blocks.begin(), page.blocks.end(), [](const Block& a, const Block& b) { return a.rect.top() < b.rect.top() - 2; });
+        } else {
+            // two columns: the text is in reading order; tables and pictures go where they stand in their column
+            QVector<Block> text = page.blocks.mid(0, textBlocks), others = page.blocks.mid(textBlocks);
+            std::stable_sort(others.begin(), others.end(), [](const Block& a, const Block& b) { return a.rect.top() < b.rect.top(); });
+            for (const Block& o : std::as_const(others)) {
+                int at = -1, last = -1;
+                for (int i = 0; i < text.size(); ++i) {
+                    if (text[i].rect.right() < o.rect.left() + 3 || text[i].rect.left() > o.rect.right() - 3) continue;
+                    last = i;
+                    if (at < 0 && text[i].rect.top() >= o.rect.top() - 2) at = i;
+                }
+                text.insert(o.background ? 0 : at >= 0 ? at : last + 1, o);
+            }
+            page.blocks = text;
+        }
+        // text over text (hidden layers of an old form): no words can be made of it, so the page is shown
+        if (opt.drawings && all.size() > 200) {
+            QHash<QPair<int, int>, QVector<int>> cells;
+            int over = 0;
+            for (int i = 0; i < all.size(); ++i) {
+                const QRectF b = boxOf(all[i], geom);
+                const QPair<int, int> c{int(b.center().x() / 12), int(b.center().y() / 12)};
+                bool hit = false;
+                for (int dx = -1; dx <= 1 && !hit; ++dx)
+                    for (int dy = -1; dy <= 1 && !hit; ++dy)
+                        for (int k : cells.value({c.first + dx, c.second + dy})) {
+                            const QRectF x = b & boxOf(all[k], geom);
+                            if (!x.isEmpty() && x.width() * x.height() > 0.35 * b.width() * b.height() && std::abs(all[k].baseline - all[i].baseline) > 0.8) {
+                                hit = true;
+                                break;
+                            }
+                        }
+                over += hit;
+                cells[c] << i;
+            }
+            if (over > all.size() * 0.15) {
+                Block b;
+                b.kind = Block::Kind::Image;
+                b.rect = QRectF(QPointF(0, 0), page.size);
+                b.image = pictureOf(*core, pg, b.rect);
+                if (!b.image.isNull()) {
+                    page.blocks = {b};
+                    page.gutter = -1;
+                }
+            }
+        }
         out.push_back(page);
     }
     // headings: clearly larger than running text, or a short bold line

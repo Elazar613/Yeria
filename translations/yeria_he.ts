@@ -6906,6 +6906,14 @@ Open them now? After checking them, save them as usual.</source>
         <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
         <translation>שינוי של מילה משאיר את השרטוטים, הטבלאות והנוסחאות שלידה בדיוק כמו שהיו. מה שמקלידים בטפסים נשמר, והחיפוש מוצא גם מילים עם סוגריים, מספרים וגרשיים.</translation>
     </message>
+    <message>
+        <source>PDF to Word looks like the original</source>
+        <translation>PDF ל-Word נראה כמו המקור</translation>
+    </message>
+    <message>
+        <source>Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.</source>
+        <translation>שרטוטים, מעגלים ונוסחאות נשארים שלמים, הרשימות שומרות על המספרים והאותיות שלהן, וגם כותרות עליונות, מספרי עמודים, הדגשות וקווים תחתונים עוברים.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::access</name>

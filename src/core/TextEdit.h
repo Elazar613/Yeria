@@ -138,6 +138,9 @@ bool visualLineIsRtl(const QString& visual);
 // PDFium reports some brackets of a Hebrew line as their mirror images: turns a pair that is plainly the
 // wrong way round, ")4 נק'(".
 QString turnBrackets(const QString& logical);
+// The same in a line as it is drawn, where it is plain: whatever the language, "(" has its words at its
+// right and ")" at its left.
+void turnDrawnBrackets(QString& visual);
 
 }  // namespace textedit
 }  // namespace yeria

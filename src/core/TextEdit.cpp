@@ -87,8 +87,33 @@ QString reorder(const QString& s, bool rtlBase) {
 
     // runs of equal class (a combining mark joins the run of its base letter)
     QVector<Run> runs;
-    for (const QString& g : graphemes(s)) {
-        Cls c = classOf(g[0]);
+    const QStringList letters = graphemes(s);
+    // brackets round Latin words after a Latin word go with them: "מתח Vc [V]" (the Unicode rule of pairs)
+    QSet<int> latinPair;
+    if (rtlBase) {
+        static const QString open = QStringLiteral("([{<"), close = QStringLiteral(")]}>");
+        Cls before = R;
+        for (int i = 0; i < letters.size(); ++i) {
+            const QChar c = letters[i][0];
+            const qsizetype kind = open.indexOf(c);
+            if (kind >= 0 && before == L) {
+                bool latin = false, clean = true;
+                for (int k = i + 1; k < letters.size() && clean; ++k) {
+                    const QChar x = letters[k][0];
+                    if (x == close[kind]) {
+                        if (latin) latinPair << i << k;
+                        break;
+                    }
+                    clean = classOf(x) != R && !open.contains(x);
+                    latin = latin || (classOf(x) == L && x.isLetter());
+                }
+            }
+            if (c.isLetter() || c.isSurrogate()) before = classOf(c);
+        }
+    }
+    for (int n = 0; n < letters.size(); ++n) {
+        const QString& g = letters[n];
+        Cls c = latinPair.contains(n) ? L : classOf(g[0]);
         if (!runs.isEmpty() && runs.last().cls == c) runs.last().text += g;
         else runs.push_back({c, g});
     }
@@ -151,6 +176,17 @@ QString reorder(const QString& s, bool rtlBase) {
         for (const Run& r : merged) out += r.cls == R ? reversedRtl(r.text) : r.text;
     }
     return out;
+}
+
+void turnDrawnBrackets(QString& v) {
+    static const QString open = QStringLiteral("([{"), close = QStringLiteral(")]}");
+    auto filled = [&](int i) { return i >= 0 && i < v.size() && !v[i].isSpace(); };
+    for (int i = 0; i < v.size(); ++i) {
+        const bool left = filled(i - 1), right = filled(i + 1);
+        if (left == right) continue;
+        if (const qsizetype k = open.indexOf(v[i]); k >= 0 && left) v[i] = close[k];
+        else if (const qsizetype k2 = close.indexOf(v[i]); k2 >= 0 && right) v[i] = open[k2];
+    }
 }
 
 QString turnBrackets(const QString& logical) {
@@ -370,6 +406,7 @@ TextLine lineAt(PdfDocument& doc, int page, QPointF viewPos, bool anyFont) {
     }
     line.page = page;
     line.rtl = visualLineIsRtl(visual);
+    if (line.rtl) turnDrawnBrackets(visual);
     line.text = reorder(visual, line.rtl).trimmed();
     if (line.rtl) line.text = turnBrackets(line.text);
     line.viewRect = g.toView(pdfRect);

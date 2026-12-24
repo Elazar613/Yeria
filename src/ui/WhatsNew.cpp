@@ -37,6 +37,9 @@ static QList<Version> releases() {
              {"file-word", WhatsNewDialog::tr("Yeria inside Word"),
               WhatsNewDialog::tr("A \"Yeria\" tab in Word: open the document as a PDF, sign it, or save it. To add it: the \"Add to Word\" button at the top "
                     "of the window, or Tools > Install the Word add-in.")},
+             {"file-text", WhatsNewDialog::tr("PDF to Word looks like the original"),
+              WhatsNewDialog::tr("Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, "
+                                 "page numbers, bold and underlined words come along.")},
              {"folder-open", WhatsNewDialog::tr("Word and Excel files open right away"),
               WhatsNewDialog::tr("\"Open\" now shows Word, Excel and PowerPoint files and pictures too, not only PDF files.")},
              {"keyboard", WhatsNewDialog::tr("Keyboard shortcuts of your own"), WhatsNewDialog::tr("Choose the keys that are comfortable for you: Edit > Keyboard shortcuts.")},

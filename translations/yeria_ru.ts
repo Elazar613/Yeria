@@ -6946,6 +6946,14 @@ Open them now? After checking them, save them as usual.</source>
         <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
         <translation>При изменении слова чертежи, таблицы и формулы рядом остаются точно такими же. Введённое в формы сохраняется, а поиск находит слова со скобками, цифрами и кавычками.</translation>
     </message>
+    <message>
+        <source>PDF to Word looks like the original</source>
+        <translation>PDF в Word выглядит как оригинал</translation>
+    </message>
+    <message>
+        <source>Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.</source>
+        <translation>Чертежи, схемы и формулы остаются целыми, списки сохраняют свои номера и буквы, переносятся колонтитулы, номера страниц, жирный и подчёркнутый текст.</translation>
+    </message>
 </context>
 <context>
     <name>yeria::access</name>

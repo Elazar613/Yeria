@@ -1663,4 +1663,6 @@ HE = {
 "Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.": "שינוי של מילה משאיר את השרטוטים, הטבלאות והנוסחאות שלידה בדיוק כמו שהיו. מה שמקלידים בטפסים נשמר, והחיפוש מוצא גם מילים עם סוגריים, מספרים וגרשיים.",
 "Edit": "עריכה",
 "This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with \"Add text\".": "העמוד הזה בנוי בצורה לא רגילה: השינוי היה מקלקל חלקים אחרים בו, ולכן העמוד נשאר כמו שהיה. אפשר לכסות את המילים במחק ולכתוב מעליהן עם \"הוספת טקסט\".",
+"PDF to Word looks like the original": "PDF ל-Word נראה כמו המקור",
+"Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.": "שרטוטים, מעגלים ונוסחאות נשארים שלמים, הרשימות שומרות על המספרים והאותיות שלהן, וגם כותרות עליונות, מספרי עמודים, הדגשות וקווים תחתונים עוברים.",
 }

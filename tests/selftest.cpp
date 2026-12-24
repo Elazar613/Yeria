@@ -357,7 +357,9 @@ int main(int argc, char** argv) {
              {u"הנחה של 50% (עד 1,000 ₪)", u"(₪ 1,000 דע) 50% לש החנה"},
              {u"הנגדים R1 ו-R2 (ראו איור 3)", u"(3 רויא ואר) R2-ו R1 םידגנה"},
              {u"סעיף (א) וסעיף (2)", u"(2) ףיעסו (א) ףיעס"},
-             {u"טלפון 03-1234567.", u".03-1234567 ןופלט"}}) {
+             {u"טלפון 03-1234567.", u".03-1234567 ןופלט"},
+             {u"מתח הקבל – Vc [V]", u"Vc [V] – לבקה חתמ"},
+             {u"נגד (ראו R2) ומתח", u"חתמו (R2 ואר) דגנ"}}) {
         const QString l = QString::fromUtf16(logical), v = QString::fromUtf16(visual);
         const QString lv = textedit::logicalToVisual(l, true), vl = textedit::visualToLogical(v, true);
         check(lv == v, "drawn: " + l + (lv == v ? QString() : " -> " + lv));
@@ -375,6 +377,29 @@ int main(int argc, char** argv) {
         check(t.contains(QStringLiteral("מספר 1:")) && t.contains(QStringLiteral("(4 נק׳)")) && t.contains(QStringLiteral("A=0")), "Hebrew is read as it is seen: " + t.simplified());
         for (const char16_t* q : {u"שאלה מספר 1", u"(4 נק')", u"A=0"})
             check(!d->search(QString::fromUtf16(q), false, false).isEmpty(), "found: " + QString::fromUtf16(q));
+    }
+
+    // ---- to Word: a drawing and a fraction are pictures, lists keep their own letters and numbers
+    {
+        const QByteArray content =
+            "BT /F1 12 Tf 72 740 Td (b. The second item of the list) Tj 0 -20 Td (c. The third item of the list) Tj 0 -30 Td (7. A list that begins at seven) Tj ET\n"
+            "1 w 100 600 m 140 600 l 150 610 l 160 590 l 170 610 l 180 590 l 190 600 l 240 600 l 240 540 l 100 540 l 100 600 l S\n"
+            "BT /F1 10 Tf 155 615 Td (10 k) Tj ET\n"
+            "BT /F1 12 Tf 300 460 Td (V =) Tj 32 9 Td (R1) Tj 0 -18 Td (R2) Tj ET 328 463 m 350 463 l S\n"
+            "BT /F1 12 Tf 72 400 Td (A line of ordinary text that ends the page.) Tj ET\n";
+        const QByteArray pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+                               "3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>> endobj\n4 0 obj <</Length " +
+                               QByteArray::number(content.size()) + ">>\nstream\n" + content +
+                               "\nendstream endobj\n5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>> endobj\ntrailer <</Root 1 0 R/Size 6>>\n%%EOF\n";
+        auto d = PdfDocument::fromData(pdf, {}, &st);
+        const QString docx = out.filePath("drawing.docx");
+        check(d && convert::pdfToDocx(*d, docx, &err), "drawing, fraction and lists to Word " + err);
+        QZipReader zip(docx);
+        const QString body = QString::fromUtf8(zip.fileData("word/document.xml")), lists = QString::fromUtf8(zip.fileData("word/numbering.xml"));
+        int pictures = 0;
+        for (const auto& f : zip.fileInfoList()) pictures += f.filePath.startsWith("word/media/");
+        check(pictures == 2 && !body.contains("10 k") && !body.contains(">R1<") && body.contains("ordinary text"), QStringLiteral("the drawing and the fraction are pictures (%1)").arg(pictures));
+        check(lists.contains("lowerLetter") && lists.contains("<w:start w:val=\"2\"/>") && lists.contains("<w:start w:val=\"7\"/>"), "lists begin where they began (b, 7)");
     }
 
     // ---- editing one word leaves the rest of the page as it is drawn: letter spacing, colours, other fonts

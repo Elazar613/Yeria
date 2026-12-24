@@ -1663,4 +1663,6 @@ RU = {
 "Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.": "При изменении слова чертежи, таблицы и формулы рядом остаются точно такими же. Введённое в формы сохраняется, а поиск находит слова со скобками, цифрами и кавычками.",
 "Edit": "Правка",
 "This page is built in an unusual way: the change would have spoiled other parts of it, so the page was left as it was. You can cover the words with the eraser and write over them with \"Add text\".": "Эта страница устроена необычно: изменение испортило бы другие её части, поэтому страница осталась как была. Можно закрыть слова ластиком и написать поверх с помощью «Добавить текст».",
+"PDF to Word looks like the original": "PDF в Word выглядит как оригинал",
+"Drawings, circuits and formulas stay whole, lists keep their own numbers and letters, and headers, page numbers, bold and underlined words come along.": "Чертежи, схемы и формулы остаются целыми, списки сохраняют свои номера и буквы, переносятся колонтитулы, номера страниц, жирный и подчёркнутый текст.",
 }

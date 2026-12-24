@@ -3,6 +3,8 @@
 // all text is returned in logical (reading) order.
 #pragma once
 
+#include <QByteArray>
+#include <QHash>
 #include <QImage>
 #include <functional>
 #include <QLineF>
@@ -16,9 +18,13 @@ class PdfDocument;
 
 namespace layout {
 
+// How single letters look (a set of these for each letter)
+enum Look : char { Plain = 0, Bold = 1, Underlined = 2, Lowered = 4, Raised = 8 };
+
 struct WordBox {
     QString text;  // logical order
     QRectF rect;   // view coordinates
+    QByteArray look;  // of each letter of `text`; empty: not known
 };
 
 struct Line {
@@ -38,6 +44,9 @@ struct TableCell {
     QString text;  // paragraphs separated by a line break
     bool bold = false;
     bool rtl = false;
+    bool centered = false;
+    QRectF rect;   // where it is on the page (a table drawn with lines)
+    QImage image;  // a formula that text cannot keep (fractions ...), instead of the text
 };
 
 struct Block {
@@ -45,6 +54,11 @@ struct Block {
     Kind kind = Kind::Paragraph;
     int level = 0;         // heading 1..3
     bool ordered = false;  // numbered list item
+    QString marker;        // of a list item, as written: "3." "ב." "•"
+    bool centered = false;
+    QByteArray look;       // of each letter of `text` (Look); empty: all like the block
+    int lines = 1;
+    double leading = 0;    // from line to line (0: a single line)
     QString text;          // logical order; lines joined with spaces (list marker removed)
     QRectF rect;
     double size = 0;
@@ -62,6 +76,8 @@ struct Block {
 
 struct Page {
     QSizeF size;  // points
+    QHash<QString, int> fonts;  // the font families of its text, and how many letters each has
+    double gutter = -1;  // the middle of the empty strip between two columns of text
     QVector<Block> blocks;
 };
 
@@ -69,6 +85,9 @@ struct Options {
     bool images = true;          // include pictures (rendered at about 150 dpi)
     double minImageSize = 24;    // points; smaller pictures are ornaments
     bool tables = true;
+    // drawings (circuits, graphs) with their labels, and formulas with fractions, powers or lines over
+    // letters, as pictures of the page: their loose words mean nothing
+    bool drawings = false;
 };
 
 // Analyzes the given pages (all when empty).
