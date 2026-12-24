@@ -1721,6 +1721,34 @@ Remove the security (with the owner password) to make changes.</source>
         <translation>לערוך את המסמך</translation>
     </message>
     <message>
+        <source>Hide the side panel</source>
+        <translation>הסתרת סרגל הצד</translation>
+    </message>
+    <message>
+        <source>Show the side panel</source>
+        <translation>הצגת סרגל הצד</translation>
+    </message>
+    <message>
+        <source>One page under another</source>
+        <translation>עמוד מתחת לעמוד</translation>
+    </message>
+    <message>
+        <source>Two pages side by side</source>
+        <translation>שני עמודים זה לצד זה</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first page alone (cover)</source>
+        <translation>שני עמודים זה לצד זה, העמוד הראשון לבד (כריכה)</translation>
+    </message>
+    <message>
+        <source>A Hebrew book: bound on the right</source>
+        <translation>ספר עברי: כריכה בצד ימין</translation>
+    </message>
+    <message>
+        <source>A foreign book: bound on the left</source>
+        <translation>ספר לועזי: כריכה בצד שמאל</translation>
+    </message>
+    <message>
         <source>Signed document</source>
         <translation>מסמך חתום</translation>
     </message>
@@ -3564,6 +3592,42 @@ Continue?</source>
     <message>
         <source>Two pages (book)</source>
         <translation>שני דפים (ספר)</translation>
+    </message>
+    <message>
+        <source>Book: binding and cover</source>
+        <translation>ספר: צד הכריכה ועמוד השער</translation>
+    </message>
+    <message>
+        <source>Hebrew book (bound on the right)</source>
+        <translation>ספר עברי (כריכה בצד ימין)</translation>
+    </message>
+    <message>
+        <source>Foreign book (bound on the left)</source>
+        <translation>ספר לועזי (כריכה בצד שמאל)</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first of them on the right</source>
+        <translation>שני עמודים זה לצד זה, הראשון מביניהם בצד ימין</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first of them on the left</source>
+        <translation>שני עמודים זה לצד זה, הראשון מביניהם בצד שמאל</translation>
+    </message>
+    <message>
+        <source>First page alone (cover)</source>
+        <translation>עמוד ראשון לבד (כריכה)</translation>
+    </message>
+    <message>
+        <source>The first page is the cover: the pages after it stand in the pairs of the printed book</source>
+        <translation>העמוד הראשון הוא הכריכה: העמודים שאחריו מסודרים בזוגות כמו בספר המודפס</translation>
+    </message>
+    <message>
+        <source>Switch page view</source>
+        <translation>מעבר בין תצוגות העמודים</translation>
+    </message>
+    <message>
+        <source>Switch page view: one page, two pages, two pages with a cover</source>
+        <translation>מעבר בין תצוגות: עמוד אחד, שני עמודים, שני עמודים עם כריכה</translation>
     </message>
     <message>
         <source>Sidebar</source>
@@ -6851,6 +6915,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.</source>
         <translation>אוהם, מעלות, חיצים, סימני וי, אותיות יווניות וסימני מתמטיקה נשארים נכונים בהעתקה, בחיפוש, בעריכה ובהמרה לוורד.</translation>
+    </message>
+    <message>
+        <source>Books open like books</source>
+        <translation>ספרים נפתחים כמו ספרים</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, bound on the right for Hebrew and on the left for foreign books, with the cover alone: View &gt; Book, or the F8 key. A button on the side panel hides it.</source>
+        <translation>שני עמודים זה לצד זה, כריכה מימין לספר עברי ומשמאל לספר לועזי, והכריכה לבד: תצוגה &gt; ספר, או המקש F8. כפתור בסרגל הצד מסתיר אותו.</translation>
     </message>
     <message>
         <source>Themes</source>

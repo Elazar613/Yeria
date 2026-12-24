@@ -50,7 +50,12 @@ public:
     void rememberViewedPage();  // an archive copy (PDF/A-2b), like Acrobat's "Save as Other > Archivable PDF"
     void reloadFromDisk();
 
-    void setSidebarVisible(bool on);
+    void setSidebarVisible(bool on);  // (the person's choice: the next documents open the same way)
+    // one page under another, or two pages as in an open book
+    enum class PageView { Continuous, Book, BookWithCover };
+    PageView pageView() const;
+    void setPageView(PageView v);
+    void setBookRtl(bool rtl);
     bool sidebarVisible() const;
     void showSidebarPage(int index);
 
@@ -148,6 +153,11 @@ private:
     class ReaderView* m_reader = nullptr;
     QSplitter* m_splitter;
     QTabWidget* m_sidebar;
+    QToolButton *m_hidePanel, *m_showPanel;
+    bool m_bookKnown = false;  // the side of the binding was read or chosen
+    void openAsBook();         // as this document was shown last time, or as it asks to be
+    void rememberBook();
+    void panelButtons();
     ThumbnailPanel* m_thumbs;
     OutlinePanel* m_outline;
     AnnotationPanel* m_annots;

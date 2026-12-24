@@ -582,6 +582,30 @@ static QString joinLines(const QVector<layout::Line>& lines) {
     return out;
 }
 
+PdfDocument::Book PdfDocument::book(bool usual) const {
+    YERIA_PDFIUM_LOCK;
+    Book b;
+    b.rtl = usual;
+    const QString layout = qpdftools::pageLayout(m_core->data, m_password);
+    b.twoPages = layout.startsWith(QLatin1String("Two"));
+    b.cover = b.twoPages && layout.endsWith(QLatin1String("Right"));
+    char way[16] = {};
+    if (FPDF_VIEWERREF_GetName(m_core->doc, "Direction", way, sizeof way) > 0 && qstrcmp(way, "R2L") == 0) {
+        b.rtl = true;
+        return b;
+    }
+    // (programs write "L2R" into Hebrew documents too: the words decide)
+    int rtl = 0, ltr = 0;
+    for (int p = 0; p < std::min(8, pageCount()) && rtl + ltr < 600; ++p)
+        for (QChar c : pageText(p)) {
+            const auto d = c.direction();
+            if (d == QChar::DirR || d == QChar::DirAL) ++rtl;
+            else if (d == QChar::DirL) ++ltr;
+        }
+    if (rtl + ltr >= 40) b.rtl = rtl * 2 > ltr;  // (a Hebrew book has English words in it)
+    return b;
+}
+
 QString PdfDocument::readableText(int page) const {
     const QString raw = pageText(page);
     if (!hasRtl(raw)) return raw;

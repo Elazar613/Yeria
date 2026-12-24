@@ -103,7 +103,7 @@ private:
     QHash<int, QAction*> m_toolActions;
     QList<QAction*> m_docActions;  // enabled only with a document
 
-    QAction *m_undo, *m_redo, *m_save, *m_sidebar, *m_facing, *m_continuous;
+    QAction *m_undo, *m_redo, *m_save, *m_sidebar, *m_facing, *m_continuous, *m_bookRtl, *m_bookLtr, *m_cover;
     QAction* m_reading = nullptr;
     QSlider* m_zoomSlider = nullptr;
     QToolButton *m_zoomOutBtn = nullptr, *m_zoomInBtn = nullptr;

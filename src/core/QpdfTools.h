@@ -107,6 +107,8 @@ QVector<FieldInfo> listFields(const QByteArray& in, const QByteArray& password);
 QByteArray uniqueFontNames(const QByteArray& in);
 
 // Document information dictionary (Title, Author ...)
+// How the document asks to be opened ("TwoPageRight": two pages, the first one alone); empty: it does not say
+QString pageLayout(const QByteArray& in, const QByteArray& password);
 QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password, QString* error = nullptr);
 
 // Structural check; returns human-readable findings.

@@ -172,6 +172,12 @@ public:
     // The text as a person reads it: in a Hebrew or Arabic line PDFium puts brackets, colons and numbers
     // on the wrong side. For copying, exporting and AI. `readableRange`: the words of a selection.
     QString readableText(int page) const;
+    // As a book: is it bound on the right (Hebrew), and does the file ask to be shown as two pages, with
+    // the first one alone (a cover)? `rtl` when nothing in the document tells: `usual`.
+    struct Book {
+        bool rtl = false, twoPages = false, cover = false;
+    };
+    Book book(bool usual) const;
     QString readableRange(int page, int start, int count) const;
     int charCount(int page) const;
     int charIndexAt(int page, QPointF viewPos, double tolerance = 4.0) const;

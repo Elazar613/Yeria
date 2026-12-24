@@ -53,6 +53,11 @@ public:
     int pageColors() const { return m_pageColors; }
     LayoutMode layoutMode() const { return m_layout; }
     void setLayoutMode(LayoutMode m);
+    // Two pages as in an open book: bound on the right (Hebrew: odd pages on the left) or on the left;
+    // the first page may stand alone (a cover)
+    bool bookRtl() const { return m_bookRtl; }
+    bool coverAlone() const { return m_cover; }
+    void setBook(bool rtl, bool coverAlone);
 
     Tool tool() const { return m_tool; }
     void setTool(Tool t);
@@ -181,6 +186,9 @@ private:
     double m_zoom = 1.0;
     ZoomMode m_zoomMode = ZoomMode::FitWidth;
     LayoutMode m_layout = LayoutMode::Continuous;
+    bool m_bookRtl = false, m_cover = false;
+    int firstOfRow(int page) const;  // the first page of the two that `page` is shown with
+    bool onRightSide(int page) const { return ((page + (m_cover ? 1 : 0)) % 2 == 0) == m_bookRtl; }
     int m_currentPage = 0;
     QHash<int, CacheEntry> m_cache;
     QHash<int, DetailEntry> m_detail;

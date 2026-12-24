@@ -519,6 +519,15 @@ QByteArray uniqueFontNames(const QByteArray& in) {
     }
 }
 
+QString pageLayout(const QByteArray& in, const QByteArray& password) {
+    try {
+        QPDFObjectHandle l = openPdf(in, password)->getRoot().getKey("/PageLayout");
+        if (l.isName()) return QString::fromStdString(l.getName().substr(1));
+    } catch (const std::exception&) {
+    }
+    return {};
+}
+
 QMap<QString, QString> readInfo(const QByteArray& in, const QByteArray& password, QString* error) {
     QMap<QString, QString> out;
     try {

@@ -725,16 +725,43 @@ void MainWindow::createMenus() {
     view->addActions({zin, zout, actual, fitW, fitP});
     view->addSeparator();
     auto* layoutGroup = new QActionGroup(this);
-    m_continuous = act({}, tr("Continuous"));
+    m_continuous = act({}, tr("Continuous"), QKeySequence(Qt::CTRL | Qt::Key_3));
     m_continuous->setCheckable(true);
     m_continuous->setChecked(true);
-    m_facing = act("columns", tr("Two pages (book)"));
+    m_facing = act("columns", tr("Two pages (book)"), QKeySequence(Qt::CTRL | Qt::Key_4));
     m_facing->setCheckable(true);
     layoutGroup->addAction(m_continuous);
     layoutGroup->addAction(m_facing);
-    onTab(m_continuous, [](DocumentTab* t) { t->view()->setLayoutMode(PdfView::LayoutMode::Continuous); });
-    onTab(m_facing, [](DocumentTab* t) { t->view()->setLayoutMode(PdfView::LayoutMode::Facing); });
+    using PageView = DocumentTab::PageView;
+    onTab(m_continuous, [](DocumentTab* t) { t->setPageView(PageView::Continuous); });
+    onTab(m_facing, [](DocumentTab* t) { t->setPageView(t->view()->coverAlone() ? PageView::BookWithCover : PageView::Book); });
     view->addActions({m_continuous, m_facing});
+    QMenu* book = view->addMenu(Icons::get("book"), tr("Book: binding and cover"));
+    auto* bindingGroup = new QActionGroup(this);
+    m_bookRtl = act({}, tr("Hebrew book (bound on the right)"));
+    m_bookLtr = act({}, tr("Foreign book (bound on the left)"));
+    for (QAction* a : {m_bookRtl, m_bookLtr}) {
+        a->setCheckable(true);
+        bindingGroup->addAction(a);
+    }
+    m_bookRtl->setToolTip(tr("Two pages side by side, the first of them on the right"));
+    m_bookLtr->setToolTip(tr("Two pages side by side, the first of them on the left"));
+    onTab(m_bookRtl, [](DocumentTab* t) { t->setBookRtl(true); });
+    onTab(m_bookLtr, [](DocumentTab* t) { t->setBookRtl(false); });
+    m_cover = act({}, tr("First page alone (cover)"));
+    m_cover->setCheckable(true);
+    m_cover->setToolTip(tr("The first page is the cover: the pages after it stand in the pairs of the printed book"));
+    onTab(m_cover, [this](DocumentTab* t) { t->setPageView(m_cover->isChecked() ? PageView::BookWithCover : PageView::Book); });
+    book->addActions({m_bookRtl, m_bookLtr});
+    book->addSeparator();
+    book->addAction(m_cover);
+    QAction* switchView = act({}, tr("Switch page view"), QKeySequence(Qt::Key_F8));
+    switchView->setToolTip(tr("Switch page view: one page, two pages, two pages with a cover"));
+    onTab(switchView, [](DocumentTab* t) {
+        const PageView v = t->pageView();
+        t->setPageView(v == PageView::Continuous ? PageView::Book : v == PageView::Book ? PageView::BookWithCover : PageView::Continuous);
+    });
+    view->addAction(switchView);
     view->addSeparator();
     m_sidebar = act("layout-sidebar", tr("Sidebar"), QKeySequence(Qt::Key_F4));
     m_sidebar->setCheckable(true);
@@ -998,7 +1025,8 @@ void MainWindow::createMenus() {
         {findNext, "edit.findNext"}, {findPrev, "edit.findPrevious"}, {replace, "edit.replace"}, {findFolder, "edit.findInFolder"},
         {bookmark, "edit.bookmark"}, {painter, "edit.formatPainter"}, {keysAct, "edit.shortcuts"}, {prefs, "edit.preferences"}, {zin, "view.zoomIn"},
         {zout, "view.zoomOut"}, {actual, "view.actualSize"}, {fitW, "view.fitWidth"}, {fitP, "view.fitPage"}, {m_continuous, "view.continuous"},
-        {m_facing, "view.facing"}, {m_sidebar, "view.sidebar"}, {full, "view.fullScreen"}, {m_reading, "view.reading"},
+        {m_facing, "view.facing"}, {m_bookRtl, "view.bookRight"}, {m_bookLtr, "view.bookLeft"}, {m_cover, "view.bookCover"},
+        {switchView, "view.switchLayout"}, {m_sidebar, "view.sidebar"}, {full, "view.fullScreen"}, {m_reading, "view.reading"},
         {m_readAloud, "view.readAloud"}, {themeAct, "view.theme"}, {rr, "pages.rotateRight"}, {rl, "pages.rotateLeft"}, {rot, "pages.rotate"},
         {ib, "pages.insertBlank"}, {iff, "pages.insertFile"}, {ex, "pages.extract"}, {dl, "pages.delete"}, {sp, "pages.split"},
         {rev, "pages.reverse"}, {nup, "pages.perSheet"}, {booklet, "pages.booklet"}, {hf, "pages.headerFooter"}, {bates, "pages.bates"},
@@ -1308,6 +1336,8 @@ void MainWindow::updateActions() {
     m_sidebar->setChecked(t->sidebarVisible());
     m_facing->setChecked(t->view()->layoutMode() == PdfView::LayoutMode::Facing);
     m_continuous->setChecked(t->view()->layoutMode() != PdfView::LayoutMode::Facing);
+    (t->view()->bookRtl() ? m_bookRtl : m_bookLtr)->setChecked(true);
+    m_cover->setChecked(t->view()->coverAlone());
 }
 
 void MainWindow::onTabChanged() {

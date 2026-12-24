@@ -105,7 +105,7 @@ void PdfView::fitZoom() {
     QSizeF ref = m_pageSizes.value(std::clamp(m_currentPage, 0, int(m_pageSizes.size()) - 1));
     double maxW = 0;
     for (const auto& s : std::as_const(m_pageSizes)) maxW = std::max(maxW, s.width());
-    double w = (m_layout == LayoutMode::Facing ? 2 * maxW + kGap / dpiK : maxW);
+    double w = (m_layout == LayoutMode::Facing ? 2 * maxW : maxW);
     int sbw = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     double availW = std::max(50, viewport()->width() - 2 * kMargin - (verticalScrollBar()->isVisible() ? 0 : sbw));
     double availH = std::max(50, viewport()->height() - 2 * kMargin);
@@ -145,22 +145,21 @@ void PdfView::relayout(bool keepPosition) {
     double y = kMargin, maxW = 0;
     m_pageRects.resize(n);
     if (m_layout == LayoutMode::Facing) {
-        for (int i = 0; i < n; i += 2) {
-            QSizeF a = m_pageSizes[i] * k;
-            QSizeF b = i + 1 < n ? m_pageSizes[i + 1] * k : QSizeF(0, 0);
-            double rowH = std::max(a.height(), b.height());
-            bool rtl = isRightToLeft();
-            double total = a.width() + (b.width() > 0 ? kGap + b.width() : 0);
-            maxW = std::max(maxW, total);
-            // x positions are relative; centered later
-            if (!rtl) {
-                m_pageRects[i] = QRectF(0, y, a.width(), a.height());
-                if (i + 1 < n) m_pageRects[i + 1] = QRectF(a.width() + kGap, y, b.width(), b.height());
-            } else {
-                if (i + 1 < n) m_pageRects[i + 1] = QRectF(0, y, b.width(), b.height());
-                m_pageRects[i] = QRectF(b.width() > 0 ? b.width() + kGap : 0, y, a.width(), a.height());
+        // the two pages touch at the spine, which is in the middle, so that a picture across both is whole
+        // (a page alone stays on its own side: the cover of a Hebrew book is a left page)
+        for (const QSizeF& z : std::as_const(m_pageSizes)) maxW = std::max(maxW, 2 * z.width() * k);
+        const double spine = kMargin + std::ceil(maxW / 2);
+        maxW = 2 * std::ceil(maxW / 2);
+        for (int i = 0; i < n;) {
+            double rowH = 0;
+            int e = i;
+            for (; e < n && firstOfRow(e) == i; ++e) {
+                const QSizeF z = m_pageSizes[e] * k;
+                m_pageRects[e] = QRectF(onRightSide(e) ? spine : spine - z.width(), y, z.width(), z.height());
+                rowH = std::max(rowH, z.height());
             }
             y += rowH + kGap;
+            i = e;
         }
     } else {
         for (int i = 0; i < n; ++i) {
@@ -172,18 +171,7 @@ void PdfView::relayout(bool keepPosition) {
     }
     // center every row inside the content width
     const double contentW = maxW + 2 * kMargin;
-    if (m_layout == LayoutMode::Facing) {
-        for (int i = 0; i < n; i += 2) {
-            double rowL = m_pageRects[i].left(), rowR = m_pageRects[i].right();
-            if (i + 1 < n) {
-                rowL = std::min(rowL, m_pageRects[i + 1].left());
-                rowR = std::max(rowR, m_pageRects[i + 1].right());
-            }
-            double dx = (contentW - (rowR - rowL)) / 2 - rowL;
-            m_pageRects[i].translate(dx, 0);
-            if (i + 1 < n) m_pageRects[i + 1].translate(dx, 0);
-        }
-    } else {
+    if (m_layout != LayoutMode::Facing) {
         for (auto& r : m_pageRects) r.moveLeft((contentW - r.width()) / 2);
     }
     m_contentSize = QSize(int(std::ceil(contentW)), int(std::ceil(y - kGap + kMargin)));
@@ -255,12 +243,11 @@ QList<int> PdfView::visiblePages() const {
     // binary search first row intersecting
     auto it = std::lower_bound(m_pageRects.begin(), m_pageRects.end(), top,
                                [](const QRectF& r, double v) { return r.bottom() < v; });
-    int i = std::max(0, int(it - m_pageRects.begin()) - 1);
+    int i = std::max(0, int(it - m_pageRects.begin()) - 2);  // (pages side by side may be of different heights)
     for (; i < m_pageRects.size(); ++i) {
         const QRectF& r = m_pageRects[i];
         if (r.top() > bottom) {
-            if (m_layout != LayoutMode::Facing || (i % 2 == 0)) break;
-            continue;
+            break;
         }
         if (r.bottom() >= top) out << i;
     }
@@ -287,8 +274,18 @@ double PdfView::viewTopPt() const {
     return std::max(0.0, (verticalScrollBar()->value() - m_pageRects[m_currentPage].top()) / pxPerPt());
 }
 
-void PdfView::nextPage() { goToPage(m_currentPage + (m_layout == LayoutMode::Facing ? 2 : 1)); }
-void PdfView::prevPage() { goToPage(m_currentPage - (m_layout == LayoutMode::Facing ? 2 : 1)); }
+int PdfView::firstOfRow(int page) const {
+    if (m_layout != LayoutMode::Facing) return page;
+    if (m_cover) return page <= 0 ? 0 : (page - 1) / 2 * 2 + 1;
+    return page / 2 * 2;
+}
+
+void PdfView::nextPage() {
+    int p = m_currentPage + 1;
+    while (p < m_pageRects.size() && firstOfRow(p) == firstOfRow(m_currentPage)) ++p;
+    if (p < m_pageRects.size()) goToPage(p);
+}
+void PdfView::prevPage() { goToPage(firstOfRow(std::max(0, firstOfRow(m_currentPage) - 1))); }
 
 void PdfView::setZoom(double z, QPoint anchor) {
     z = std::clamp(z, 0.05, 8.0);
@@ -330,6 +327,15 @@ void PdfView::zoomOut() {
 
 void PdfView::setLayoutMode(LayoutMode m) {
     m_layout = m;
+    relayout(true);
+    viewport()->update();
+}
+
+void PdfView::setBook(bool rtl, bool coverAlone) {
+    if (rtl == m_bookRtl && coverAlone == m_cover) return;
+    m_bookRtl = rtl;
+    m_cover = coverAlone;
+    if (m_layout != LayoutMode::Facing) return;
     relayout(true);
     viewport()->update();
 }
@@ -859,11 +865,11 @@ void PdfView::paintEvent(QPaintEvent* e) {
     if (!m_doc) return;
     const double scale = renderScale();
     bool needRender = false;
+    // the shadows first: in an open book they do not fall on the page beside
+    for (int i : visiblePages()) p.fillRect(pageRectViewport(i).translated(2, 3), QColor(0, 0, 0, 50));
     for (int i : visiblePages()) {
         QRectF r = pageRectViewport(i);
         if (!r.intersects(e->rect())) continue;
-        // shadow + white page
-        p.fillRect(r.translated(2, 3), QColor(0, 0, 0, 50));
         p.fillRect(r, Qt::white);
         auto it = m_cache.constFind(i);
         const bool tiled = isTiled(i, scale);
@@ -889,7 +895,16 @@ void PdfView::paintEvent(QPaintEvent* e) {
         }
         p.setPen(QPen(QColor(0, 0, 0, 60), 1));
         p.setBrush(Qt::NoBrush);
-        p.drawRect(r.adjusted(-0.5, -0.5, 0.5, 0.5));
+        const QRectF edge = r.adjusted(-0.5, -0.5, 0.5, 0.5);
+        if (m_layout != LayoutMode::Facing) p.drawRect(edge);
+        else {  // no line at the spine: a picture across both pages is whole
+            const bool right = onRightSide(i);
+            p.drawLine(edge.topLeft(), edge.topRight());
+            p.drawLine(edge.bottomLeft(), edge.bottomRight());
+            const bool alone = firstOfRow(i) == i && (i + 1 >= m_pageRects.size() || firstOfRow(i + 1) != i);
+            if (right || alone) p.drawLine(edge.topRight(), edge.bottomRight());
+            if (!right || alone) p.drawLine(edge.topLeft(), edge.bottomLeft());
+        }
 
         // search hits
         for (int h = 0; h < m_hits.size(); ++h) {

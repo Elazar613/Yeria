@@ -436,6 +436,18 @@ int main(int argc, char** argv) {
             }
         }
     }
+    // an open book: the side of the binding from the words or from the file, two pages and a cover as it asks
+    {
+        const auto he = tools::textToPdf(QStringLiteral("ספר עברי עם כמה מילים בעברית and some English words בתוך הטקסט"), QFont("Arial", 12), QSizeF(595, 842), 56);
+        const auto en = tools::textToPdf(QStringLiteral("An English book with enough words in it to know which way it is read"), QFont("Arial", 12), QSizeF(595, 842), 56);
+        check(he->book(false).rtl && !en->book(true).rtl, "a Hebrew book is bound on the right, an English one on the left");
+        const QByteArray pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R/PageLayout/TwoPageRight/ViewerPreferences<</Direction/R2L>>>> endobj\n"
+                               "2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>> endobj\ntrailer <</Root 1 0 R/Size 4>>\n%%EOF\n";
+        const auto d = PdfDocument::fromData(pdf, {}, &st);
+        const PdfDocument::Book b = d ? d->book(false) : PdfDocument::Book();
+        check(b.rtl && b.twoPages && b.cover, "a file that asks for two pages with a cover");
+    }
+
     // the same word twice in a Hebrew line keeps its own place: in "R = 2 , R = 8" the first R is the left one
     {
         auto d = tools::textToPdf(QStringLiteral("יש שם big cats and big dogs ביחד"), QFont("Arial", 12), QSizeF(595, 842), 56);

@@ -60,6 +60,7 @@
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
+#include <tuple>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -237,7 +238,7 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
     // Icon-only tabs: keep them compact so all six fit, and never let the
     // sidebar shrink below the width of the tab row (tabs would be clipped).
     m_sidebar->tabBar()->setStyleSheet(QStringLiteral(
-        "QTabBar::tab { min-width: 24px; padding: 5px 4px; margin: 0px; border: none;"
+        "QTabBar::tab { min-width: 24px; padding: 5px 2px; margin: 0px; border: none;"
         " border-bottom: 2px solid transparent; background: transparent; }"
         "QTabBar::tab:hover { background: palette(midlight); }"
         "QTabBar::tab:selected { border-bottom: 2px solid palette(highlight); }"));
@@ -249,7 +250,35 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
             if (m_sidebar->isVisible()) Settings::instance().raw().setValue("ui/sidebarWidth", m_splitter->sizes().value(0));
         });
     }
-    lay->addWidget(m_splitter, 1);
+    // a button at the end of the panel's tabs hides it; a narrow strip at the edge of the window brings it back
+    m_hidePanel = new QToolButton(m_sidebar);
+    m_hidePanel->setAutoRaise(true);
+    m_hidePanel->setIconSize(QSize(18, 18));
+    m_hidePanel->setFixedWidth(26);
+    m_sidebar->setCornerWidget(m_hidePanel, Qt::TopRightCorner);
+    connect(m_hidePanel, &QToolButton::clicked, this, [this] {
+        setSidebarVisible(false);
+        m_view->setFocus();
+        emit stateChanged();
+    });
+    m_showPanel = new QToolButton(this);
+    m_showPanel->setIconSize(QSize(18, 18));
+    m_showPanel->setFixedWidth(24);
+    m_showPanel->setStyleSheet(QStringLiteral("QToolButton { border: 1px solid palette(mid); background: palette(button); }"
+                                              "QToolButton:hover, QToolButton:focus { background: palette(highlight); }"));
+    m_showPanel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    connect(m_showPanel, &QToolButton::clicked, this, [this] {
+        setSidebarVisible(true);
+        emit stateChanged();
+    });
+    m_sidebar->setMinimumWidth(m_sidebar->minimumWidth() + m_hidePanel->sizeHint().width());
+    auto* row = new QHBoxLayout;
+    row->setSpacing(0);
+    row->addWidget(m_showPanel);
+    row->addWidget(m_splitter, 1);
+    lay->addLayout(row, 1);
+    m_sidebar->setVisible(Settings::instance().raw().value(QStringLiteral("ui/sidebar"), true).toBool());
+    panelButtons();
 
     m_view->setDocument(m_doc.get());
     m_thumbs->setDocument(m_doc.get());
@@ -371,6 +400,7 @@ DocumentTab::DocumentTab(std::unique_ptr<PdfDocument> doc, QWidget* parent) : QW
         m_attachments->rebuild();
     });
     updateInfoBar();
+    openAsBook();
     // back to the page where the document was left last time, like Acrobat
     const int lastPage = lastViewedPage(m_doc->filePath());
     if (lastPage > 0 && lastPage < m_doc->pageCount())
@@ -439,10 +469,88 @@ void DocumentTab::setPageColors(int mode) {
 
 QString DocumentTab::title() const { return m_doc->displayName() + (m_doc->isModified() ? QStringLiteral(" *") : QString()); }
 
-void DocumentTab::setSidebarVisible(bool on) { m_sidebar->setVisible(on); }
-bool DocumentTab::sidebarVisible() const { return m_sidebar->isVisible(); }
+void DocumentTab::setSidebarVisible(bool on) {
+    m_sidebar->setVisible(on);
+    Settings::instance().raw().setValue(QStringLiteral("ui/sidebar"), on);
+    panelButtons();
+}
+bool DocumentTab::sidebarVisible() const { return !m_sidebar->isHidden(); }
+
+void DocumentTab::panelButtons() {
+    m_showPanel->setVisible(m_sidebar->isHidden());
+    const QString keys = Shortcuts::instance().shownFor(QStringLiteral("view.sidebar"));
+    const bool rtl = isRightToLeft();  // the panel is on the right
+    for (const auto& [b, icon, name] : {std::tuple<QToolButton*, const char*, QString>{m_hidePanel, rtl ? "chevron-right" : "chevron-left", tr("Hide the side panel")},
+                                        {m_showPanel, rtl ? "chevron-left" : "chevron-right", tr("Show the side panel")}}) {
+        b->setIcon(Icons::get(QLatin1String(icon)));
+        b->setAccessibleName(name);
+        b->setToolTip(keys.isEmpty() ? name : QStringLiteral("%1 (%2)").arg(name, keys));
+    }
+}
+
+// ------------------------------------------------------------------ two pages, as an open book
+DocumentTab::PageView DocumentTab::pageView() const {
+    if (m_view->layoutMode() != PdfView::LayoutMode::Facing) return PageView::Continuous;
+    return m_view->coverAlone() ? PageView::BookWithCover : PageView::Book;
+}
+
+void DocumentTab::setPageView(PageView v) {
+    if (v == PageView::Continuous) m_view->setLayoutMode(PdfView::LayoutMode::Continuous);
+    else {
+        if (!m_bookKnown) m_view->setBook(m_doc->book(isRightToLeft()).rtl, false);
+        m_bookKnown = true;
+        m_view->setBook(m_view->bookRtl(), v == PageView::BookWithCover);
+        m_view->setLayoutMode(PdfView::LayoutMode::Facing);
+    }
+    rememberBook();
+    emit statusMessage(v == PageView::Continuous ? tr("One page under another")
+                       : v == PageView::Book     ? tr("Two pages side by side")
+                                                 : tr("Two pages side by side, the first page alone (cover)"));
+    emit stateChanged();
+}
+
+void DocumentTab::setBookRtl(bool rtl) {
+    m_bookKnown = true;
+    m_view->setBook(rtl, m_view->coverAlone());
+    m_view->setLayoutMode(PdfView::LayoutMode::Facing);
+    rememberBook();
+    emit statusMessage(rtl ? tr("A Hebrew book: bound on the right") : tr("A foreign book: bound on the left"));
+    emit stateChanged();
+}
+
+// "facing,rtl,cover" of the last 200 documents where it was chosen
+void DocumentTab::rememberBook() {
+    if (m_doc->filePath().isEmpty()) return;
+    QSettings& s = Settings::instance().raw();
+    QStringList order = s.value(QStringLiteral("view/booksOrder")).toStringList();
+    QVariantMap m = s.value(QStringLiteral("view/books")).toMap();
+    const QString key = QFileInfo(m_doc->filePath()).absoluteFilePath().toLower();
+    order.removeAll(key);
+    order.append(key);
+    m[key] = QStringLiteral("%1%2%3").arg(int(m_view->layoutMode() == PdfView::LayoutMode::Facing)).arg(int(m_view->bookRtl())).arg(int(m_view->coverAlone()));
+    while (order.size() > 200) m.remove(order.takeFirst());
+    s.setValue(QStringLiteral("view/books"), m);
+    s.setValue(QStringLiteral("view/booksOrder"), order);
+}
+
+void DocumentTab::openAsBook() {
+    QString was;
+    if (!m_doc->filePath().isEmpty())
+        was = Settings::instance().raw().value(QStringLiteral("view/books")).toMap().value(QFileInfo(m_doc->filePath()).absoluteFilePath().toLower()).toString();
+    if (was.size() == 3) {
+        m_bookKnown = was[0] == '1';
+        m_view->setBook(was[1] == '1', was[2] == '1');
+        if (was[0] == '1') m_view->setLayoutMode(PdfView::LayoutMode::Facing);
+        return;
+    }
+    const PdfDocument::Book b = m_doc->book(isRightToLeft());
+    m_bookKnown = true;
+    m_view->setBook(b.rtl, b.cover);
+    if (b.twoPages && m_doc->pageCount() > 1) m_view->setLayoutMode(PdfView::LayoutMode::Facing);
+}
 void DocumentTab::showSidebarPage(int index) {
     m_sidebar->show();
+    panelButtons();
     m_sidebar->setCurrentIndex(index);
 }
 

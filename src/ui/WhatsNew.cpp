@@ -48,6 +48,9 @@ static QList<Version> releases() {
                                  "and Hebrew words with brackets, numbers and quotes are found.")},
              {"file-search", WhatsNewDialog::tr("Signs are read as they look"),
               WhatsNewDialog::tr("Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.")},
+             {"book", WhatsNewDialog::tr("Books open like books"),
+              WhatsNewDialog::tr("Two pages side by side, bound on the right for Hebrew and on the left for foreign books, with the cover alone: "
+                                 "View > Book, or the F8 key. A button on the side panel hides it.")},
              {"palette", WhatsNewDialog::tr("Themes"), WhatsNewDialog::tr("Classic, office, notebook, wooden desk and more, each light, dark or soft: View > Theme.")},
              {"download", WhatsNewDialog::tr("Yeria tells you about updates"),
               WhatsNewDialog::tr("When a new version comes out, a button appears at the top of the window. Nothing is installed without you.")},

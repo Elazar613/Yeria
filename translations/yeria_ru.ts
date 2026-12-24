@@ -1737,6 +1737,34 @@ Remove the security (with the owner password) to make changes.</source>
         <translation>редактировать документ</translation>
     </message>
     <message>
+        <source>Hide the side panel</source>
+        <translation>Скрыть боковую панель</translation>
+    </message>
+    <message>
+        <source>Show the side panel</source>
+        <translation>Показать боковую панель</translation>
+    </message>
+    <message>
+        <source>One page under another</source>
+        <translation>Страницы одна под другой</translation>
+    </message>
+    <message>
+        <source>Two pages side by side</source>
+        <translation>Две страницы рядом</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first page alone (cover)</source>
+        <translation>Две страницы рядом, первая отдельно (обложка)</translation>
+    </message>
+    <message>
+        <source>A Hebrew book: bound on the right</source>
+        <translation>Книга на иврите: переплёт справа</translation>
+    </message>
+    <message>
+        <source>A foreign book: bound on the left</source>
+        <translation>Обычная книга: переплёт слева</translation>
+    </message>
+    <message>
         <source>Signed document</source>
         <translation>Подписанный документ</translation>
     </message>
@@ -3599,6 +3627,42 @@ Continue?</source>
     <message>
         <source>Two pages (book)</source>
         <translation>Две страницы (книга)</translation>
+    </message>
+    <message>
+        <source>Book: binding and cover</source>
+        <translation>Книга: переплёт и обложка</translation>
+    </message>
+    <message>
+        <source>Hebrew book (bound on the right)</source>
+        <translation>Книга на иврите (переплёт справа)</translation>
+    </message>
+    <message>
+        <source>Foreign book (bound on the left)</source>
+        <translation>Обычная книга (переплёт слева)</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first of them on the right</source>
+        <translation>Две страницы рядом, первая из них справа</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, the first of them on the left</source>
+        <translation>Две страницы рядом, первая из них слева</translation>
+    </message>
+    <message>
+        <source>First page alone (cover)</source>
+        <translation>Первая страница отдельно (обложка)</translation>
+    </message>
+    <message>
+        <source>The first page is the cover: the pages after it stand in the pairs of the printed book</source>
+        <translation>Первая страница — обложка: следующие стоят парами, как в печатной книге</translation>
+    </message>
+    <message>
+        <source>Switch page view</source>
+        <translation>Переключить вид страниц</translation>
+    </message>
+    <message>
+        <source>Switch page view: one page, two pages, two pages with a cover</source>
+        <translation>Переключить вид: одна страница, две страницы, две страницы с обложкой</translation>
     </message>
     <message>
         <source>Sidebar</source>
@@ -6891,6 +6955,14 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Ohm, degrees, arrows, check marks, Greek letters and mathematical signs stay right when you copy, search, edit or turn a PDF into Word.</source>
         <translation>Ом, градусы, стрелки, галочки, греческие буквы и математические знаки остаются верными при копировании, поиске, правке и переводе PDF в Word.</translation>
+    </message>
+    <message>
+        <source>Books open like books</source>
+        <translation>Книги открываются как книги</translation>
+    </message>
+    <message>
+        <source>Two pages side by side, bound on the right for Hebrew and on the left for foreign books, with the cover alone: View &gt; Book, or the F8 key. A button on the side panel hides it.</source>
+        <translation>Две страницы рядом, переплёт справа для иврита и слева для других книг, обложка отдельно: Вид &gt; Книга или клавиша F8. Кнопка на боковой панели скрывает её.</translation>
     </message>
     <message>
         <source>Themes</source>
