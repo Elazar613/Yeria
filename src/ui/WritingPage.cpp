@@ -336,9 +336,12 @@ WritingPage::WritingPage(QWidget* parent) : QTextEdit(parent) {
 WritingPage::~WritingPage() = default;
 
 // the look of the program is not the look of the paper: only the desk under it goes with the theme
-void WritingPage::dressDesk() {
+QString WritingPage::deskColour() {
     const QColor window = QApplication::palette().color(QPalette::Window);
-    const QString desk = window.lightness() < 100 ? window.darker(135).name() : window.darker(114).name();
+    return window.lightness() < 100 ? window.darker(135).name() : window.darker(114).name();
+}
+void WritingPage::dressDesk() {
+    const QString desk = deskColour();
     if (desk == property("desk").toString()) return;
     setProperty("desk", desk);
     setStyleSheet(QStringLiteral("QTextEdit#writingPage { color: #000000; background: %1; border: none; border-radius: 0px; selection-background-color: #b5d3f7; selection-color: #000000; }").arg(desk));
@@ -462,6 +465,7 @@ void WritingPage::setPageStarts(const QVector<QPair<int, int>>& at) {
 
 void WritingPage::paintEvent(QPaintEvent* e) {
     const QPointF off = offset();
+    if (deskColour() != property("desk").toString()) QTimer::singleShot(0, this, &WritingPage::dressDesk);  // (another theme was chosen; no event says so to a widget with a style of its own)
     {
         QPainter p(viewport());
         p.fillRect(e->rect(), Qt::white);
@@ -1332,8 +1336,9 @@ void WritingPage::freshCell(QTextCursor& c, QTextTable* t, int row, int column, 
 }
 
 void WritingPage::insertTable(int columns, int rows, bool heads, const QString& caption) {
-    QString s;
-    if (!caption.trimmed().isEmpty()) s = '{' + cp::optsText({{QStringLiteral("caption"), caption.trimmed().replace('{', '(').replace('}', ')')}}) + QStringLiteral("}\n");
+    Opts look = designOpts(heads ? GreyHead : Plain);
+    if (!caption.trimmed().isEmpty()) look.insert(QStringLiteral("caption"), caption.trimmed().replace('{', '(').replace('}', ')'));
+    QString s = '{' + cp::optsText(look) + QStringLiteral("}\n");
     for (int r = 0; r < rows; ++r) {
         s += '|' + QStringLiteral("  |").repeated(columns) + '\n';
         if (r == 0 && heads) s += '|' + QStringLiteral("---|").repeated(columns) + '\n';
@@ -1354,15 +1359,27 @@ void WritingPage::insertTable(int columns, int rows, bool heads, const QString& 
     ensureCursorVisible();
 }
 
-void WritingPage::previewTable(int columns, int rows) {
+void WritingPage::tryOut(const std::function<void()>& change) {
     if (m_preview) {
+        m_preview = false;
         document()->undo();
         document()->clearUndoRedoStacks(QTextDocument::RedoStack);
-        m_preview = false;
+        QTextCursor c(document());
+        const int end = document()->characterCount() - 1;
+        c.setPosition(std::min(m_before.first, end));
+        c.setPosition(std::min(m_before.second, end), QTextCursor::KeepAnchor);
+        setTextCursor(c);
     }
-    if (columns <= 0 || rows <= 0) return;
-    insertTable(columns, rows, true, {});
-    m_preview = true;
+    if (!change) return;
+    m_before = {textCursor().anchor(), textCursor().position()};
+    const int steps = document()->availableUndoSteps();
+    change();
+    m_preview = document()->availableUndoSteps() > steps;  // (what changed nothing has nothing to take back)
+}
+
+void WritingPage::previewTable(int columns, int rows) {
+    if (columns <= 0 || rows <= 0) return tryOut({});
+    tryOut([this, columns, rows] { insertTable(columns, rows, false, {}); });
 }
 
 QVector<double> WritingPage::shares(const QTextTable* t) const {
@@ -1506,25 +1523,60 @@ void WritingPage::divideCell() {
     cp::dress(t, m_sheet);
     c.endEditBlock();
 }
-void WritingPage::setHeadRow(bool on) {
-    QTextTable* t = table();
-    if (!t || (t->format().headerRowCount() > 0) == on) return;
-    QTextCursor c = textCursor();
-    c.beginEditBlock();
+// the first row becomes a heading or is one no more; its words look so, and what was changed in them stays
+void WritingPage::headRow(QTextCursor& c, QTextTable* t, bool on, const std::function<void()>& also) {
     QVector<QPair<int, cp::Face>> was;
     for (int i = 0; i < t->columns(); ++i)
-        for (auto it = t->cellAt(0, i).begin(); !it.atEnd(); ++it) was << qMakePair(it.currentBlock().position(), cp::expected(it.currentBlock(), m_sheet));
+        for (auto it = t->cellAt(0, i).begin(); !it.atEnd(); ++it)
+            if (t->cellAt(0, i).column() == i) was << qMakePair(it.currentBlock().position(), cp::expected(it.currentBlock(), m_sheet));
     QTextTableFormat f = t->format();
-    f.setHeaderRowCount(on ? 1 : 0);
+    f.setHeaderRowCount(on ? std::max(1, f.headerRowCount()) : 0);
     t->setFormat(f);
+    if (also) also();
     for (const auto& [at, face] : std::as_const(was)) {
         const QTextBlock b = document()->findBlock(at);
         restyle(c, b, face, cp::expected(b, m_sheet));
     }
     cp::dress(t, m_sheet);
+}
+
+void WritingPage::setHeadRow(bool on) {
+    QTextTable* t = table();
+    if (!t || (t->format().headerRowCount() > 0) == on) return;
+    QTextCursor c = textCursor();
+    c.beginEditBlock();
+    headRow(c, t, on, {});
     c.endEditBlock();
     emit looked();
 }
+
+Opts WritingPage::designOpts(int design) {
+    // (what a heading row would look like is said in the plain ones too, for when it is turned on later)
+    Opts o{{QStringLiteral("line"), QStringLiteral("#000000")}, {QStringLiteral("thick"), QStringLiteral("0.5")}, {QStringLiteral("zebra"), QStringLiteral("no")},
+           {QStringLiteral("head-fill"), QStringLiteral("#ececec")}, {QStringLiteral("head-color"), QStringLiteral("#000000")}};
+    if (design == Coloured) return {};
+    if (design == BoldHead) o.insert(QStringLiteral("head-fill"), QStringLiteral("#ffffff"));
+    if (design == RowLines) o.insert(QStringLiteral("border"), QStringLiteral("rows")), o.insert(QStringLiteral("head-fill"), QStringLiteral("#ffffff"));
+    if (design == NoLines) o.insert(QStringLiteral("border"), QStringLiteral("none")), o.insert(QStringLiteral("head-fill"), QStringLiteral("#ffffff"));
+    return o;
+}
+
+void WritingPage::setDesign(int design) {
+    QTextTable* t = table();
+    if (!t) return;
+    QTextCursor c = textCursor();
+    c.beginEditBlock();
+    headRow(c, t, design == BoldHead || design == GreyHead || design == Coloured || design == RowLines, [&] {
+        Opts o = parseOpts(t->format().stringProperty(cp::kTable));
+        for (const char* k : {"line", "thick", "zebra", "head-fill", "head-color", "border"}) o.remove(QLatin1String(k));
+        const Opts look = designOpts(design);
+        for (auto it = look.begin(); it != look.end(); ++it) o.insert(it.key(), it.value());
+        setTableOpts(t, o);
+    });
+    c.endEditBlock();
+    emit looked();
+}
+
 void WritingPage::setBorders(const QString& kind) {
     QTextTable* t = table();
     if (!t) return;
@@ -1777,6 +1829,7 @@ void WritingPage::contextMenuEvent(QContextMenuEvent* e) {
     add(&m, "clipboard-text", tr("Paste only the words"), [this] {
         textCursor().insertText(QApplication::clipboard()->text().replace(QLatin1String("\r\n"), QLatin1String("\n")), cp::letters(cp::faceOf(currentCharFormat(), m_sheet), m_sheet));
     })->setEnabled(!QApplication::clipboard()->text().isEmpty());
+    if (thing < 0 && onWordsMenu) onWordsMenu(&m);
     m.exec(e->globalPos());
 }
 
@@ -1917,6 +1970,18 @@ QString WritingPage::fromElsewhere(const QString& html) const {
             q.setCharFormat(x.f);
         }
     }
+    std::function<void(QTextFrame*)> plainTables = [&](QTextFrame* f) {
+        for (QTextFrame* x : f->childFrames()) {
+            if (auto* t = qobject_cast<QTextTable*>(x)) {
+                QTextTableFormat tf = t->format();
+                tf.setHeaderRowCount(0);
+                tf.setProperty(cp::kTable, cp::optsText(designOpts(Plain)));
+                t->setFormat(tf);
+            }
+            plainTables(x);
+        }
+    };
+    plainTables(d.rootFrame());
     QString body = cp::read(&d, s).body.trimmed();
     static const QRegularExpression many(QStringLiteral("\\[lines \\d+\\]\\n*"));
     return body.remove(many);

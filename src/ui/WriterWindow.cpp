@@ -103,7 +103,7 @@ protected:
                 const bool in = c < m_c && r < m_r;
                 p.setPen(in ? on.darker(120) : palette().color(QPalette::Mid));
                 QColor fill = on;
-                fill.setAlphaF(r == 0 ? 0.75f : 0.35f);
+                fill.setAlphaF(0.45f);
                 p.setBrush(in ? QBrush(fill) : QBrush(palette().color(QPalette::Base)));
                 p.drawRect(cell(c, r));
             }
@@ -130,12 +130,85 @@ protected:
     }
 };
 
+// ---- a menu of pictures: how each choice looks is seen in it, and on the page while the mouse is over it
+class Gallery : public QWidget {
+public:
+    struct Card {
+        QString name;
+        std::function<void(QPainter&, const QRectF&)> draw;
+    };
+    std::function<void(int)> onHover, onChoose;  // (-1: none)
+    int current = -1;                            // the one that it is now
+
+    Gallery(QWidget* parent, const QString& name, QVector<Card> cards, int columns, QSize card) : QWidget(parent), m_cards(std::move(cards)), m_columns(columns), m_card(card) {
+        setMouseTracking(true);
+        setFocusPolicy(Qt::StrongFocus);
+        setAccessibleName(name);
+    }
+    QSize sizeHint() const override {
+        const int rows = (int(m_cards.size()) + m_columns - 1) / m_columns;
+        return {m_columns * (m_card.width() + 8) + 8, rows * (m_card.height() + 8) + 8};
+    }
+    void clear() { m_at = -1, update(); }
+
+protected:
+    QVector<Card> m_cards;
+    int m_columns, m_at = -1;
+    QSize m_card;
+
+    QRect place(int i) const {
+        const int c = i % m_columns, r = i / m_columns, w = (width() - 8) / m_columns;
+        return QRect(isRightToLeft() ? width() - (c + 1) * w : 8 + c * w, 8 + r * (m_card.height() + 8), w - 8, m_card.height());
+    }
+    int at(const QPoint& p) const {
+        for (int i = 0; i < m_cards.size(); ++i)
+            if (place(i).adjusted(-3, -3, 3, 3).contains(p)) return i;
+        return -1;
+    }
+    void set(int i) {
+        if (i == m_at) return;
+        m_at = i;
+        if (i >= 0) setAccessibleDescription(m_cards[i].name);
+        update();
+        if (onHover) onHover(i);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        for (int i = 0; i < m_cards.size(); ++i) {
+            const QRectF r = place(i);
+            p.fillRect(r, Qt::white);
+            p.save();
+            p.setClipRect(r);
+            m_cards[i].draw(p, r);
+            p.restore();
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(i == m_at ? palette().color(QPalette::Highlight) : i == current ? palette().color(QPalette::Text) : palette().color(QPalette::Mid), i == m_at ? 3 : i == current ? 2 : 1));
+            p.drawRect(r);
+        }
+    }
+    void mouseMoveEvent(QMouseEvent* e) override { set(at(e->position().toPoint())); }
+    void leaveEvent(QEvent*) override { set(-1); }
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        if (const int i = at(e->position().toPoint()); i >= 0 && onChoose) onChoose(i);
+    }
+    void keyPressEvent(QKeyEvent* e) override {
+        const int ahead = isRightToLeft() ? Qt::Key_Left : Qt::Key_Right, back = isRightToLeft() ? Qt::Key_Right : Qt::Key_Left, last = int(m_cards.size()) - 1;
+        if (e->key() == ahead) set(std::min(m_at + 1, last));
+        else if (e->key() == back) set(std::max(m_at - 1, 0));
+        else if (e->key() == Qt::Key_Down) set(m_at < 0 ? 0 : std::min(m_at + m_columns, last));
+        else if (e->key() == Qt::Key_Up) set(std::max(m_at - m_columns, 0));
+        else if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter || e->key() == Qt::Key_Space) && m_at >= 0) onChoose(m_at);
+        else QWidget::keyPressEvent(e);
+    }
+};
+
 // ---- the table as it will be, beside the numbers
 class TablePicture : public QWidget {
 public:
     TablePicture(QWidget* parent, const cp::Sheet& s) : QWidget(parent), m_s(s) { setMinimumSize(260, 230); }
     int columns = 3, rows = 4;
-    bool head = true;
+    bool head = false;
     QString name;
 
 protected:
@@ -155,8 +228,8 @@ protected:
         for (int i = 0; i < rows; ++i)
             for (int j = 0; j < columns; ++j) {
                 const QRectF c(r.left() + j * w, r.top() + i * h, w, h);
-                p.fillRect(c, head && i == 0 ? m_s.accent : head && i % 2 ? QColor("#f5f8fc") : QColor(Qt::white));
-                if (h > 1.5) p.setPen(QColor("#b8c4d3")), p.drawRect(c);
+                p.fillRect(c, head && i == 0 ? QColor("#ececec") : QColor(Qt::white));
+                if (h > 1.5) p.setPen(QColor("#333333")), p.drawRect(c);
             }
     }
 };
@@ -402,6 +475,7 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
     m_edit->widthOf = [this](const QString& name) { return std::clamp(int(QImageReader(m_dir + '/' + name).size().width() / 150.0 * 25.4), 10, std::max(20, int(m_edit->sheet().inner() / 72 * 25.4 * 0.75))); };
     m_edit->onImageFile = [this](const QString& file) { return takePicture(file); };
     m_edit->onThingMenu = [this](QMenu* m, int at) { thingMenu(m, at); };
+    m_edit->onWordsMenu = [this](QMenu* m) { wordsMenu(m); };
     m_edit->load(m_parts, m_dir);
     m_stack->addWidget(m_edit);
     m_view = new PdfView(m_stack);
@@ -807,7 +881,7 @@ void WriterWindow::createBar() {
             m->close();
             for (QWidget* p = m->parentWidget(); p; p = p->parentWidget())
                 if (auto* up = qobject_cast<QMenu*>(p)) up->close();
-            m_edit->insertTable(c, r, true, {});
+            m_edit->insertTable(c, r, false, {});
             m_edit->setFocus();
         };
         connect(m, &QMenu::aboutToHide, this, [this, grid] {
@@ -882,19 +956,55 @@ void WriterWindow::createBar() {
     connect(m_edit, &QTextEdit::redoAvailable, r, &QAction::setEnabled);
     look->addSeparator();
 
-    m_style = new QComboBox(look);
-    m_style->setAccessibleName(tr("Kind of paragraph"));
-    m_style->setToolTip(tr("Ordinary text or a heading"));
-    for (const QString& s : {tr("Ordinary text"), tr("Large heading"), tr("Medium heading"), tr("Small heading")}) m_style->addItem(s);
-    for (int i = 0; i < 4; ++i) {
-        QFont f = font();
-        f.setBold(i > 0);
-        f.setPointSizeF(f.pointSizeF() * (i == 1 ? 1.35 : i == 2 ? 1.18 : 1.0));
-        m_style->setItemData(i, f, Qt::FontRole);
-        add(nullptr, {}, m_style->itemText(i), {}, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key(Qt::Key_0 + i)), [this, i] { m_edit->setHeading(i); });
-    }
-    connect(m_style, &QComboBox::activated, this, [this](int i) { m_edit->setHeading(i); });
-    look->addWidget(m_style);
+    // headings: a button of their own, and each is seen as it will be
+    const QStringList kinds{tr("Large heading"), tr("Medium heading"), tr("Small heading"), tr("Ordinary text")};
+    auto gallery = [this](QToolBar* to, const QString& icon, const QString& text, const QString& tip, Gallery* g, std::function<void(int)> run, std::function<int()> now) {
+        auto* m = new QMenu(text, this);
+        auto* w = new QWidgetAction(m);
+        w->setDefaultWidget(g);
+        m->addAction(w);
+        g->onHover = [this, run](int i) { m_edit->tryOut(i < 0 ? std::function<void()>() : [run, i] { run(i); }); };
+        g->onChoose = [this, m, run](int i) {
+            m_edit->tryOut({});
+            m->close();
+            run(i);
+            m_edit->setFocus();
+        };
+        connect(m, &QMenu::aboutToShow, g, [g, now] {
+            g->current = now();
+            QTimer::singleShot(0, g, [g] { g->setFocus(); });
+        });
+        connect(m, &QMenu::aboutToHide, this, [this, g] {
+            m_edit->tryOut({});
+            g->clear();
+            QTimer::singleShot(0, this, &WriterWindow::showState);  // (a click on the button itself also presses it in)
+        });
+        auto* b = new QToolButton(to);
+        b->setIcon(Icons::get(icon));
+        b->setText(text);
+        b->setToolTip(tip);
+        b->setAccessibleName(text);
+        b->setPopupMode(QToolButton::InstantPopup);
+        b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        b->setMenu(m);
+        to->addWidget(b);
+        return b;
+    };
+    QVector<Gallery::Card> heads;
+    for (int i = 0; i < 4; ++i)
+        heads << Gallery::Card{kinds[i], [this, i, words = kinds[i]](QPainter& p, const QRectF& r) {
+                                  const cp::Sheet& s = m_edit->sheet();
+                                  QFont f(i < 3 ? s.headFamily : s.family);
+                                  f.setPointSizeF(std::min(24.0, i < 3 ? s.headSize[i] : s.size));
+                                  f.setBold(i < 3);
+                                  p.setFont(f);
+                                  p.setPen(i < 3 ? s.accent : QColor(Qt::black));
+                                  p.drawText(r.adjusted(14, 0, -14, 0), (s.rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute | Qt::AlignVCenter, words);
+                              }};
+    m_heads = gallery(look, QStringLiteral("typography"), tr("Headings"), tr("Large, medium and small headings (Ctrl+Alt+1, 2, 3)"), new Gallery(this, tr("Kind of paragraph"), heads, 1, QSize(260, 54)),
+                      [this](int i) { m_edit->setHeading(i == 3 ? 0 : i + 1); }, [this] { const int h = m_edit->state().heading; return h == 0 ? 3 : std::min(h, 3) - 1; });
+    m_heads->setCheckable(true);
+    for (int i = 0; i < 4; ++i) add(nullptr, {}, kinds[i], {}, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key(i == 3 ? Qt::Key_0 : Qt::Key_1 + i)), [this, i] { m_edit->setHeading(i == 3 ? 0 : i + 1); });
 
     m_family = new QComboBox(look);
     m_family->setAccessibleName(tr("Font"));
@@ -982,6 +1092,38 @@ void WriterWindow::createBar() {
         if (m_edit->textCursor().hasComplexSelection()) m_edit->joinCells();
         else statusBar()->showMessage(tr("First select the cells: drag the mouse from one to the other."), 6000);
     });
+    // how the table looks
+    const QStringList looks{tr("Plain"), tr("Bold heading"), tr("Grey heading"), tr("Coloured"), tr("Lines between rows"), tr("Without lines")};
+    QVector<Gallery::Card> designs;
+    for (int i = 0; i < looks.size(); ++i)
+        designs << Gallery::Card{looks[i], [this, i, words = looks[i]](QPainter& p, const QRectF& r) {
+                                    const auto o = WritingPage::designOpts(i);
+                                    const bool head = i != WritingPage::Plain && i != WritingPage::NoLines, coloured = i == WritingPage::Coloured;
+                                    const QString border = o.value(QStringLiteral("border"));
+                                    const double h = fontMetrics().height() + 4;
+                                    const QRectF t = r.adjusted(12, 10, -12, -h - 4);
+                                    const double w = t.width() / 3, y = t.height() / 4;
+                                    for (int a = 0; a < 4; ++a)
+                                        for (int b = 0; b < 3; ++b) {
+                                            const QRectF c(t.left() + b * w, t.top() + a * y, w, y);
+                                            if (coloured) p.fillRect(c, a == 0 ? m_edit->sheet().accent : a % 2 ? QColor("#f1f5fb") : QColor(Qt::white));
+                                            else if (i == WritingPage::GreyHead && a == 0) p.fillRect(c, QColor("#dddddd"));
+                                            p.setPen(QPen(border == QLatin1String("none") ? QColor("#d5dae0") : coloured ? QColor("#b8c4d3") : QColor("#222222"), 1, border == QLatin1String("none") ? Qt::DotLine : Qt::SolidLine));
+                                            p.setBrush(Qt::NoBrush);
+                                            if (border == QLatin1String("rows")) {
+                                                p.drawLine(c.bottomLeft(), c.bottomRight());
+                                                if (a == 0) p.drawLine(c.topLeft(), c.topRight());
+                                            } else p.drawRect(c);
+                                            // (words, as grey strokes)
+                                            const bool strong = head && a == 0;
+                                            p.fillRect(QRectF(c.left() + w * 0.2, c.center().y() - (strong ? 1.5 : 0.75), w * 0.6, strong ? 3 : 1.5), coloured && strong ? QColor(Qt::white) : strong ? QColor("#222222") : QColor("#9aa4ae"));
+                                        }
+                                    p.setFont(font());
+                                    p.setPen(Qt::black);
+                                    p.drawText(QRectF(r.left(), r.bottom() - h - 1, r.width(), h), Qt::AlignCenter, words);
+                                }};
+    gallery(m_tableBar, QStringLiteral("table-export"), tr("Design"), tr("How the table looks: plain, with a heading, coloured"), new Gallery(this, tr("Design of the table"), designs, 3, QSize(150, 104)),
+            [this](int i) { m_edit->setDesign(i); }, [] { return -1; });
     m_headRow = add(m_tableBar, "typography", tr("Heading row"), tr("The first row is a heading"), {}, [this] { m_edit->setHeadRow(m_headRow->isChecked()); });
     m_headRow->setCheckable(true);
     auto* lines = new QMenu(this);
@@ -1003,7 +1145,7 @@ void WriterWindow::showState() {
     if (!m_tableBar || m_showing) return;
     m_showing = true;
     const auto s = m_edit->state();
-    m_style->setCurrentIndex(std::min(s.heading, 3));
+    m_heads->setChecked(s.heading > 0);
     if (int i = m_family->findText(s.family, Qt::MatchFixedString); i >= 0) m_family->setCurrentIndex(i);
     else m_family->setCurrentIndex(-1), m_family->setPlaceholderText(s.family);
     if (!m_size->lineEdit()->hasFocus()) m_size->setEditText(QString::number(std::round(s.size * 10) / 10));
@@ -1042,7 +1184,6 @@ void WriterWindow::insertTable() {
     rows->setValue(4);
     auto* caption = new QLineEdit(&d);
     auto* head = new QCheckBox(tr("The first row is a heading"), &d);
-    head->setChecked(true);
     form->addRow(tr("&Columns:"), cols);
     form->addRow(tr("&Rows:"), rows);
     form->addRow(tr("&Name of the table (not needed):"), caption);
@@ -1464,6 +1605,86 @@ void WriterWindow::editThing(int at) {
         d.resize(640, 640);
         if (d.exec() == QDialog::Accepted) m_edit->setCode(at, code.section('\n', 0, 0) + '\n' + e->toPlainText().remove(QStringLiteral("```")));
     }
+}
+
+// the look of the words, where the mouse is: font and size, and under them bold, italic, underline and colours
+void WriterWindow::wordsMenu(QMenu* m) {
+    auto* w = new QWidget(m);
+    auto* rows = new QVBoxLayout(w);
+    rows->setContentsMargins(8, 6, 8, 6);
+    rows->setSpacing(4);
+    auto* first = new QHBoxLayout;
+    auto* second = new QHBoxLayout;
+    rows->addLayout(first);
+    rows->addLayout(second);
+    const auto now = m_edit->state();
+    auto* family = new QComboBox(w);
+    family->setAccessibleName(tr("Font"));
+    family->setToolTip(tr("Font of the selected words"));
+    family->setObjectName(QStringLiteral("menuFont"));
+    family->setModel(m_family->model());
+    family->setMinimumContentsLength(12);
+    family->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    family->setCurrentIndex(family->findText(now.family, Qt::MatchFixedString));
+    if (family->currentIndex() < 0) family->setPlaceholderText(now.family);
+    first->addWidget(family, 1);
+    auto* size = new QComboBox(w);
+    size->setEditable(true);
+    size->setInsertPolicy(QComboBox::NoInsert);
+    size->setObjectName(QStringLiteral("menuSize"));
+    size->setAccessibleName(tr("Size"));
+    size->setToolTip(tr("Size of the selected words"));
+    for (int i = 0; i < m_size->count(); ++i) size->addItem(m_size->itemText(i));
+    size->setMinimumContentsLength(4);
+    size->setEditText(QString::number(std::round(now.size * 10) / 10));
+    first->addWidget(size);
+    connect(family, &QComboBox::activated, this, [this, m, family] {
+        m->close();
+        m_edit->setFamily(family->currentText());
+    });
+    auto sized = [this, m, size] {
+        const double v = size->currentText().toDouble();
+        m->close();
+        if (v > 0) m_edit->setSize(v);
+    };
+    connect(size, &QComboBox::activated, this, sized);
+    connect(size->lineEdit(), &QLineEdit::returnPressed, this, sized);
+    // (these stay open, for more than one)
+    auto button = [&](const QString& icon, const QString& text, bool on, std::function<void(bool)> run) {
+        auto* b = new QToolButton(w);
+        b->setIcon(Icons::get(icon));
+        b->setIconSize({20, 20});
+        b->setAutoRaise(true);
+        b->setCheckable(true);
+        b->setChecked(on);
+        b->setToolTip(text);
+        b->setObjectName(QStringLiteral("menu-") + icon);
+        b->setAccessibleName(text);
+        connect(b, &QToolButton::toggled, this, [run = std::move(run)](bool x) { run(x); });
+        second->addWidget(b);
+    };
+    button("bold", tr("Bold"), now.bold, [this](bool on) { m_edit->setBold(on); });
+    button("italic", tr("Italic"), now.italic, [this](bool on) { m_edit->setItalic(on); });
+    button("underline", tr("Underline"), now.underline, [this](bool on) { m_edit->setUnderlined(on); });
+    second->addSpacing(6);
+    for (const auto& [c, name] : {std::pair<QColor, QString>{QColor("#000000"), tr("Black")}, {QColor("#b3261e"), tr("Red")}, {QColor("#1f4e9e"), tr("Blue")}, {QColor("#1d7a46"), tr("Green")}, {QColor("#c2560a"), tr("Orange")}}) {
+        auto* b = new QToolButton(w);
+        b->setIcon(Icons::colorSwatch(c));
+        b->setAutoRaise(true);
+        b->setToolTip(name);
+        b->setAccessibleName(name);
+        connect(b, &QToolButton::clicked, this, [this, m, c = c] {
+            m->close();
+            m_edit->setInk(c);
+        });
+        second->addWidget(b);
+    }
+    second->addStretch(1);
+    auto* a = new QWidgetAction(m);
+    a->setDefaultWidget(w);
+    QAction* top = m->actions().value(0);
+    m->insertAction(top, a);
+    m->insertSeparator(top);
 }
 
 void WriterWindow::thingMenu(QMenu* m, int at) {

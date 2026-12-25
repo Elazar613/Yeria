@@ -71,7 +71,9 @@ public:
     void setLink(const QString& address, const QString& words);
     QString nameOfClause(int blockPosition, const QStringList& firstWords);  // gives it one, if it has none
     void removeLines(QTextCursor c);
-    void previewTable(int columns, int rows);  // while the mouse goes over the grid; 0: taken away again
+    // done for a look, while the mouse is over it in a menu, and taken back by the next one or by an empty one
+    void tryOut(const std::function<void()>& change);
+    void previewTable(int columns, int rows);  // 0: taken away again
     void insertTable(int columns, int rows, bool heads, const QString& caption);
     // ---- the table that the cursor is in
     QTextTable* table() const;
@@ -85,6 +87,9 @@ public:
     void setHeadRow(bool on);
     void setBorders(const QString& kind);  // all rows outer none
     void setCellColour(const QColor& c);   // (invalid: none)
+    enum Design { Plain, BoldHead, GreyHead, Coloured, RowLines, NoLines, kDesigns };  // most tables are plain
+    void setDesign(int design);
+    static compose::tree::Opts designOpts(int design);
 
     QVector<QTextBlock> chosen() const;  // the paragraphs that are selected
 
@@ -92,6 +97,7 @@ public:
     std::function<QString(const QString&)> onImageFile;
     std::function<int(const QString&)> widthOf;          // of a picture on the page, mm
     std::function<void(QMenu*, int)> onThingMenu;        // more for the menu of a picture, a note ...
+    std::function<void(QMenu*)> onWordsMenu;             // font, size and colour, at the top of the menu of words
 
 signals:
     void thingActivated(int position);
@@ -118,6 +124,7 @@ private:
     friend class Things;
     double k() const;       // pixels for a point
     void dressDesk();
+    static QString deskColour();
     void place();           // the paper in the middle of the window
     void recount();         // numbers of items, notes, clauses
     double roomAt(int position) const;  // the width of the lines there, pixels
@@ -143,6 +150,7 @@ private:
     void afterPart(QTextCursor& c);
     void freshCell(QTextCursor& c, QTextTable* t, int row, int column, int likeRow, int likeColumn);
     void setTableOpts(QTextTable* t, const compose::tree::Opts& o);
+    void headRow(QTextCursor& c, QTextTable* t, bool on, const std::function<void()>& also);
     QVector<double> shares(const QTextTable* t) const;
     void putMarkup(const QString& body);
     QString markupOf(const QTextCursor& selection) const;
@@ -163,6 +171,7 @@ private:
     Things* m_things = nullptr;
     double m_zoom = 1;
     bool m_placing = false, m_oneParagraph = false, m_fit = false, m_preview = false, m_busy = false;
+    QPair<int, int> m_before;  // the cursor, before something was tried
     QVector<QPair<int, int>> m_starts;
     int m_words = 0;
     int m_counted = -1;  // the revision that the numbers are of

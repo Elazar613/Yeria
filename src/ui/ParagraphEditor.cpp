@@ -626,8 +626,11 @@ void ParagraphEditor::applyParagraph() {
     m_edit->document()->setDefaultTextOption(opt);
     // a light grey behind white text, so it can be seen while typing
     const bool pale = m_format.color.lightness() > 220;
-    m_edit->setStyleSheet(QStringLiteral("QTextEdit { border: 1px solid palette(highlight); background: %1; }")
-                              .arg(pale ? QStringLiteral("#808080") : QStringLiteral("white")));
+    m_edit->setStyleSheet(QStringLiteral("QTextEdit { border: 1px solid palette(highlight); background: %1; color: %2; selection-background-color: %3; selection-color: %4; }")
+                              // (the cursor takes this colour: in a dark theme it was white on white)
+                              .arg(pale ? QStringLiteral("#808080") : QStringLiteral("white"), pale ? QStringLiteral("white") : QStringLiteral("black"), pale ? QStringLiteral("#305a8a") : QStringLiteral("#b5d3f7"),
+                                   pale ? QStringLiteral("white") : QStringLiteral("black")));
+    m_edit->setCursorWidth(2);  // (easier to find)
     m_color->setIcon(Icons::colorSwatch(m_format.color));
     m_right->setChecked(h == Qt::AlignRight);
     m_center->setChecked(h == Qt::AlignHCenter);

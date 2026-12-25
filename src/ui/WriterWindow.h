@@ -93,6 +93,7 @@ private:
     QString askNote(const QString& now, bool* ok);
     QString askFormula(const QString& now, bool* ok);
     void thingMenu(QMenu* m, int position);
+    void wordsMenu(QMenu* m);
     void pageSettings();
     void find();
     void review();
@@ -127,7 +128,8 @@ private:
     QListWidget* m_marksList = nullptr;
     QPushButton *m_take = nullptr, *m_leave = nullptr, *m_takeAll = nullptr;
     QLabel* m_count = nullptr;
-    QComboBox *m_style = nullptr, *m_family = nullptr, *m_size = nullptr;
+    QComboBox *m_family = nullptr, *m_size = nullptr;
+    QToolButton* m_heads = nullptr;
     QAction *m_bold = nullptr, *m_italic = nullptr, *m_under = nullptr, *m_bullets = nullptr, *m_numbers = nullptr, *m_letters = nullptr, *m_headRow = nullptr;
     QHash<char, QAction*> m_sides;
     QToolBar* m_tableBar = nullptr;

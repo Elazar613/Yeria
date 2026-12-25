@@ -66,7 +66,7 @@ static QList<Version> releases() {
               WhatsNewDialog::tr("Replace, insert and delete words, and write comments that a typesetter sees in Acrobat too: the Proof-reading button, or F7. "
                                  "The comments can be sorted, filtered and ticked off.")},
              {"arrows-maximize", WhatsNewDialog::tr("A whole page at a time"),
-              WhatsNewDialog::tr("Fit page (now Ctrl+0, as in Acrobat) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.")},
+              WhatsNewDialog::tr("Fit page (now Ctrl+0) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.")},
              {"palette", WhatsNewDialog::tr("Themes"), WhatsNewDialog::tr("Classic, office, notebook, wooden desk and more, each light, dark or soft: View > Theme.")},
              {"download", WhatsNewDialog::tr("Yeria tells you about updates"),
               WhatsNewDialog::tr("When a new version comes out, a button appears at the top of the window. Nothing is installed without you.")},

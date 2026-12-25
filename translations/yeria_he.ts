@@ -8054,8 +8054,8 @@ Open them now? After checking them, save them as usual.</source>
         <translation>עמוד שלם בכל פעם</translation>
     </message>
     <message>
-        <source>Fit page (now Ctrl+0, as in Acrobat) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
-        <translation>"התאמה לדף" (עכשיו Ctrl+0, כמו באקרובט) ממלאת את החלון מקצה לקצה, וגלגלת העכבר מעבירה עמוד שלם. Ctrl+1 הוא הגודל האמיתי.</translation>
+        <source>Fit page (now Ctrl+0) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
+        <translation>"התאמה לדף" (עכשיו Ctrl+0) ממלאת את החלון מקצה לקצה, וגלגלת העכבר מעבירה עמוד שלם. Ctrl+1 הוא הגודל האמיתי.</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -8117,7 +8117,7 @@ Open them now? After checking them, save them as usual.</source>
     </message>
     <message>
         <source>A letter, a report, a form or a book, from the first word, written on the page itself as in a word processor. With tables, footnotes, formulas and signs. Each document is a tab, beside the home page and the open PDF files.</source>
-        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה, וכותבים ישר על הדף כמו בוורד. עם טבלאות, הערות שוליים, נוסחאות וסימנים. כל מסמך הוא לשונית, ליד דף הבית וקובצי ה-PDF הפתוחים.</translation>
+        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה, וכותבים ישר על הדף, כמו במעבד תמלילים. עם טבלאות, הערות שוליים, נוסחאות וסימנים. כל מסמך הוא לשונית, ליד דף הבית וקובצי ה-PDF הפתוחים.</translation>
     </message>
     <message>
         <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
@@ -8434,6 +8434,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Ordinary text</source>
         <translation>טקסט רגיל</translation>
+    </message>
+    <message>
+        <source>Large, medium and small headings (Ctrl+Alt+1, 2, 3)</source>
+        <translation>כותרות גדולות, בינוניות וקטנות (Ctrl+Alt+1, 2, 3)</translation>
     </message>
     <message>
         <source>Bold</source>
@@ -9202,10 +9206,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>סוג הפסקה</translation>
     </message>
     <message>
-        <source>Ordinary text or a heading</source>
-        <translation>טקסט רגיל או כותרת</translation>
-    </message>
-    <message>
         <source>Black</source>
         <translation>שחור</translation>
     </message>
@@ -9264,6 +9264,42 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>First select the cells: drag the mouse from one to the other.</source>
         <translation>קודם בוחרים את התאים: גוררים את העכבר מתא לתא.</translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation>פשוטה</translation>
+    </message>
+    <message>
+        <source>Bold heading</source>
+        <translation>כותרת מודגשת</translation>
+    </message>
+    <message>
+        <source>Grey heading</source>
+        <translation>כותרת אפורה</translation>
+    </message>
+    <message>
+        <source>Coloured</source>
+        <translation>צבעונית</translation>
+    </message>
+    <message>
+        <source>Lines between rows</source>
+        <translation>קווים בין השורות</translation>
+    </message>
+    <message>
+        <source>Without lines</source>
+        <translation>בלי קווים</translation>
+    </message>
+    <message>
+        <source>Design</source>
+        <translation>עיצוב</translation>
+    </message>
+    <message>
+        <source>How the table looks: plain, with a heading, coloured</source>
+        <translation>איך הטבלה נראית: פשוטה, עם כותרת, צבעונית</translation>
+    </message>
+    <message>
+        <source>Design of the table</source>
+        <translation>עיצוב הטבלה</translation>
     </message>
     <message>
         <source>Heading row</source>

@@ -15,6 +15,7 @@
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QAbstractTextDocumentLayout>
+#include <QGraphicsEffect>
 #include <QPlainTextEdit>
 #include <QTextBlock>
 #include <QMessageBox>
@@ -1106,6 +1107,7 @@ void PdfView::beginTextBox(int page, const QRectF& box, bool newBox, int replace
     m_selAnnot = m_selAnnotPage = -1;
     auto* ed = new TextBoxEditor(viewport(), page, replaceIndex, box, newBox, text, style, m_doc->pageSize(page), this, growLeft);
     m_boxEditor = ed;
+    colourEditors();
     connect(ed, &TextBoxEditor::changed, this, [this] { viewport()->update(); });
     connect(ed, &TextBoxEditor::finished, this, [this] { QTimer::singleShot(0, this, &PdfView::finishTextBox); });
     viewport()->update();
@@ -1708,11 +1710,40 @@ void PdfView::mousePressEvent(QMouseEvent* e) {
 }
 
 // ------------------------------------------------------------------ in-place text editing
+// Dark or sepia pages: the box that is typed in is painted with the same colours. Without it, it is a white hole in a dark page,
+// and black words typed into a box without a ground of its own are not seen at all.
+class PageColoursEffect : public QGraphicsEffect {
+public:
+    PageColoursEffect(int mode, QObject* parent) : QGraphicsEffect(parent), m_mode(mode) {}
+
+protected:
+    void draw(QPainter* p) override {
+        QPoint at;
+        QImage img = sourcePixmap(Qt::DeviceCoordinates, &at, QGraphicsEffect::NoPad).toImage().convertToFormat(QImage::Format_ARGB32);
+        const qreal dpr = img.devicePixelRatio();
+        applyPageColors(img, m_mode);
+        img.setDevicePixelRatio(dpr);
+        const QTransform was = p->worldTransform();
+        p->setWorldTransform(QTransform());
+        p->drawImage(at, img);
+        p->setWorldTransform(was);
+    }
+
+private:
+    int m_mode;
+};
+
+void PdfView::colourEditors() {
+    for (QWidget* w : {m_textEditor ? static_cast<QWidget*>(m_textEditor->editor()) : nullptr, m_boxEditor ? static_cast<QWidget*>(m_boxEditor->editor()) : nullptr})
+        if (w) w->setGraphicsEffect(m_pageColors == kColorsNormal ? nullptr : new PageColoursEffect(m_pageColors, w));
+}
+
 void PdfView::beginTextEdit(const textedit::Paragraph& para) {
     m_editPara = para;
     auto* ed = new ParagraphEditor(
         viewport(), para, [this, page = para.page()](const QRectF& r) { return toViewport(page, r); }, [this] { return pxPerPt(); }, this);
     m_textEditor = ed;
+    colourEditors();
     connect(ed, &ParagraphEditor::finished, this, [this](bool commit) { endTextEdit(commit); });
     connect(ed, &ParagraphEditor::painterRequested, this, [this] {
         const int page = m_editPara.page();
@@ -2337,6 +2368,7 @@ void PdfView::smoothScrollBy(int dy) {
 void PdfView::setPageColors(int mode) {
     if (mode == m_pageColors) return;
     m_pageColors = mode;
+    colourEditors();
     m_cache.clear();
     m_detail.clear();
     m_renderTimer.start();

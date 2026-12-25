@@ -8099,8 +8099,8 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Целая страница за раз</translation>
     </message>
     <message>
-        <source>Fit page (now Ctrl+0, as in Acrobat) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
-        <translation>«Страница целиком» (теперь Ctrl+0, как в Acrobat) заполняет окно от края до края, а колесо мыши листает целыми страницами. Ctrl+1 - фактический размер.</translation>
+        <source>Fit page (now Ctrl+0) fills the window from edge to edge, and the mouse wheel turns whole pages. Ctrl+1 is the actual size.</source>
+        <translation>«По размеру страницы» (теперь Ctrl+0) заполняет окно от края до края, а колесо мыши листает целые страницы. Ctrl+1 — настоящий размер.</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -8482,6 +8482,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Ordinary text</source>
         <translation>Обычный текст</translation>
+    </message>
+    <message>
+        <source>Large, medium and small headings (Ctrl+Alt+1, 2, 3)</source>
+        <translation>Большие, средние и малые заголовки (Ctrl+Alt+1, 2, 3)</translation>
     </message>
     <message>
         <source>Bold</source>
@@ -9252,10 +9256,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Вид абзаца</translation>
     </message>
     <message>
-        <source>Ordinary text or a heading</source>
-        <translation>Обычный текст или заголовок</translation>
-    </message>
-    <message>
         <source>Black</source>
         <translation>Чёрный</translation>
     </message>
@@ -9314,6 +9314,42 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>First select the cells: drag the mouse from one to the other.</source>
         <translation>Сначала выделите ячейки: протяните мышь от одной к другой.</translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation>Простая</translation>
+    </message>
+    <message>
+        <source>Bold heading</source>
+        <translation>Жирный заголовок</translation>
+    </message>
+    <message>
+        <source>Grey heading</source>
+        <translation>Серый заголовок</translation>
+    </message>
+    <message>
+        <source>Coloured</source>
+        <translation>Цветная</translation>
+    </message>
+    <message>
+        <source>Lines between rows</source>
+        <translation>Линии между строками</translation>
+    </message>
+    <message>
+        <source>Without lines</source>
+        <translation>Без линий</translation>
+    </message>
+    <message>
+        <source>Design</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <source>How the table looks: plain, with a heading, coloured</source>
+        <translation>Как выглядит таблица: простая, с заголовком, цветная</translation>
+    </message>
+    <message>
+        <source>Design of the table</source>
+        <translation>Вид таблицы</translation>
     </message>
     <message>
         <source>Heading row</source>

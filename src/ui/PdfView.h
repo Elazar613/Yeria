@@ -304,6 +304,7 @@ private:
     void smoothScrollBy(int dy);
     QVariantAnimation* m_scrollAnim = nullptr;
     int m_scrollTarget = 0;
+    void colourEditors();  // what is typed on the page looks as the page does
     int m_pageColors = 0;
 
     void beginTextEdit(const textedit::Paragraph& para);

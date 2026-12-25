@@ -87,3 +87,5 @@ Source code: https://github.com/Elazar613/Yeria
 Yeria is built with Qt (LGPL-3.0), PDFium (BSD-3-Clause, Apache-2.0), qpdf (Apache-2.0), Tesseract and its language files (Apache-2.0), Leptonica (BSD-2-Clause), Tabler Icons (MIT) and others: [all of them, with their notices](licenses/THIRD-PARTY-NOTICES.txt). Most of the code was written with an AI assistant (Claude).
 
 Privacy: Yeria collects nothing and sends your documents nowhere. Once a day it asks GitHub whether there is a new version (Preferences). The AI tools, the connection to AI programs and the trusted timestamp use other programs or the internet only when you turn them on.
+
+Microsoft, Windows, Word, Excel and PowerPoint are trademarks of Microsoft; Adobe and Acrobat are trademarks of Adobe. They are named here only to say what Yeria works with. Yeria is not made, approved or sponsored by these companies.

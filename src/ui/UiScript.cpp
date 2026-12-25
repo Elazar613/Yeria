@@ -4,6 +4,7 @@
 #include "ui/DocumentTab.h"
 #include "ui/MainWindow.h"
 #include "ui/PdfView.h"
+#include "ui/Themes.h"
 #include "ui/WriterWindow.h"
 #include "ui/WritingPage.h"
 
@@ -102,6 +103,7 @@ private:
         QApplication::sendEvent(vp, &e);
     }
     QWidget* keyTarget() const {
+        if (QWidget* p = QApplication::activePopupWidget()) return p->focusWidget() ? p->focusWidget() : p;  // (a list that is open)
         if (m_writer && !QApplication::activeModalWidget()) return m_writer->focusWidget() ? m_writer->focusWidget() : m_writer->page();
         // the text being edited (after a window closes, nothing may have the focus)
         if (!view()) {  // a window over the home page (e.g. choosing a file)
@@ -219,6 +221,10 @@ private:
             static_cast<Page*>(static_cast<QTextEdit*>(m_writer->page()))->insertFromMimeData(&m);
             return 200;
         }
+        if (cmd == QLatin1String("theme")) {  // "theme classic:light", while everything is open
+            applyTheme(arg);
+            return 600;
+        }
         if (cmd == QLatin1String("tab")) {  // the tab with these words on it
             auto* tabs = qobject_cast<QTabWidget*>(m_w->centralWidget());
             for (int i = 0; tabs && i < tabs->count(); ++i)
@@ -304,7 +310,7 @@ private:
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit", "push", "tab", "popup", "choose", "mouse"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit", "push", "tab", "theme", "popup", "choose", "mouse"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));

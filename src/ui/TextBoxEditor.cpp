@@ -268,6 +268,8 @@ TextBoxEditor::~TextBoxEditor() {
 
 QString TextBoxEditor::text() const { return m_edit ? m_edit->toPlainText() : QString(); }
 
+QPlainTextEdit* TextBoxEditor::editor() const { return m_edit; }
+
 void TextBoxEditor::applyStyle() {
     if (!m_edit) return;
     QFont f = m_style.font;

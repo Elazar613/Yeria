@@ -154,7 +154,7 @@ footer-center: {page}
 
 ## טבלה
 
-{caption="דוגמה לטבלה" widths="3 2 2"}
+{caption="דוגמה לטבלה" widths="3 2 2" line=#000000 thick=0.5 zebra=no head-fill=#ececec head-color=#000000}
 | הנושא | השנה | הסכום |
 |---|:-:|:-:|
 | הכנסות | 2026 | 1,200 |
@@ -489,7 +489,7 @@ Begin here. A **bold** word, an *italic* word, and a note at the foot of the pag
 
 ## A table
 
-{caption="An example" widths="3 2 2"}
+{caption="An example" widths="3 2 2" line=#000000 thick=0.5 zebra=no head-fill=#ececec head-color=#000000}
 | Subject | Year | Amount |
 |---|:-:|:-:|
 | Income | 2026 | 1,200 |

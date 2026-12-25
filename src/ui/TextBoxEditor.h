@@ -40,6 +40,7 @@ public:
     QRectF boxRect() const;                             // points, where the box is now
     // Places the editor and its bar; `toViewport` maps a page rectangle (points) to the viewport.
     void place(const std::function<QRectF(const QRectF&)>& toViewport, double pxPerPt);
+    QPlainTextEdit* editor() const;
     void focus();
 
 signals:
