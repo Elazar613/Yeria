@@ -365,6 +365,9 @@ void WritingPage::load(const compose::Parts& parts, const QString& pictures) {
     recount();
     place();
     moveCursor(QTextCursor::Start);
+    QTimer::singleShot(80, this, [this] {
+        if (textCursor().position() == 0) verticalScrollBar()->setValue(0);
+    });
 }
 
 void WritingPage::setZoom(double z) {
@@ -377,12 +380,14 @@ void WritingPage::setZoom(double z) {
     next.setDotsPerMeterX(dots);
     next.setDotsPerMeterY(dots);
     const QTextCursor c = textCursor();
-    const double was = m_device.isNull() ? 0 : cursorRect(c).top();
+    const double was = m_device.isNull() || verticalScrollBar()->value() == 0 ? 0 : cursorRect(c).top();
+    const bool top = verticalScrollBar()->value() == 0;
     m_device = next;
     document()->documentLayout()->setPaintDevice(&m_device);
     place();
     document()->markContentsDirty(0, document()->characterCount());
     if (was > 0 && was < viewport()->height()) verticalScrollBar()->setValue(verticalScrollBar()->value() + cursorRect(c).top() - int(was));
+    if (top) verticalScrollBar()->setValue(0);
     emit zoomChanged(m_zoom);
 }
 
@@ -408,6 +413,8 @@ void WritingPage::place() {
 void WritingPage::resizeEvent(QResizeEvent* e) {
     QTextEdit::resizeEvent(e);
     place();
+    // (when the window is first laid out it is very small, and the first line was scrolled to the top)
+    if (textCursor().position() == 0) verticalScrollBar()->setValue(0);
 }
 
 void WritingPage::recount() {
