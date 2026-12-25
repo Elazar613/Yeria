@@ -6,6 +6,8 @@
 
 #include <QColor>
 #include <QMap>
+#include <QMarginsF>
+#include <QSizeF>
 #include <QString>
 #include <QVector>
 
@@ -18,6 +20,12 @@ using Opts = QMap<QString, QString>;
 Opts parseOpts(const QString& s);   // key=value key="two words" flag
 bool yes(const QString& v, bool other = false);
 double points(const QString& length, double other = 0);  // "40mm", "4cm", "12pt", "40" (millimetres)
+
+struct Paper {  // points
+    QSizeF size;
+    QMarginsF margins;
+};
+Paper paper(const Opts& settings);
 
 struct Look {
     bool bold = false, italic = false, underline = false;

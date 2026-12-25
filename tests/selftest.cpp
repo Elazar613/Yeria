@@ -1,6 +1,8 @@
 // Yeria self test: exercises the core library end to end on real PDFs.
 // Usage: yeria-selftest <input.pdf> <output-folder>
 #include "core/Details.h"
+#include "core/ComposeDoc.h"
+#include <QTextDocument>
 #include "core/ComposeMarks.h"
 #include "core/PreSend.h"
 #include "core/Drawing.h"
@@ -2182,6 +2184,107 @@ rect 40 24 260 24 fill=black
                 printf("       quick look: %d pages in %lld ms\n", x.pages, t.elapsed());
             }
         }
+        // ---- the same document on the page that a person writes on, and back
+        auto round = [&](const QString& name, const QString& src, const QString& dir) {
+            compose::Options q;
+            q.baseDir = dir;
+            const auto p0 = compose::split(src);
+            const auto sheet = compose::page::Sheet::of(p0);
+            QTextDocument doc;
+            compose::page::write(&doc, p0);
+            auto p1 = p0;
+            const auto back = compose::page::read(&doc, sheet);
+            p1.body = back.body;
+            check(back.at.size() == back.body.size(), QStringLiteral("every letter knows its place: %1").arg(name));
+            compose::page::write(&doc, p1);
+            const QString again = compose::page::read(&doc, sheet).body;
+            int differs = 0;
+            while (differs < again.size() && differs < p1.body.size() && again[differs] == p1.body[differs]) ++differs;
+            check(again == p1.body, QStringLiteral("written on the page, read and written again, it is the same: %1 %2").arg(name, again == p1.body ? QString() : (p1.body.mid(std::max(0, differs - 60), 160) + QStringLiteral(" <<>> ") + again.mid(std::max(0, differs - 60), 160)).replace(QChar(10), '|')));
+            const auto a = compose::write(src, q), b = compose::write(compose::join(p1), q);
+            auto da = PdfDocument::fromData(a.pdf, {}, &st), db = PdfDocument::fromData(b.pdf, {}, &st);
+            QStringList problems;
+            for (const auto& x : b.problems) problems << QStringLiteral("%1: %2").arg(x.line).arg(x.text);
+            check(a.problems.size() == b.problems.size(), QStringLiteral("nothing in it is misunderstood: %1 %2").arg(name, problems.join(QStringLiteral("; "))));
+            bool same = da && db && da->pageCount() == db->pageCount();
+            QString where = same ? QString() : QStringLiteral("%1 and %2 pages").arg(a.pages).arg(b.pages);
+            for (int i = 0; da && db && i < std::min(da->pageCount(), db->pageCount()); ++i) {
+                const QString ta = da->readableText(i), tb = db->readableText(i);
+                if (ta == tb) continue;
+                same = false;
+                int k = 0;
+                while (k < ta.size() && k < tb.size() && ta[k] == tb[k]) ++k;
+                where += QStringLiteral(" page %1: [%2] [%3]").arg(i + 1).arg(ta.mid(std::max(0, k - 30), 80), tb.mid(std::max(0, k - 30), 80)).replace('\n', '|');
+                break;
+            }
+            check(same, QStringLiteral("the pages are the same: %1 %2").arg(name, where));
+            if (const QString to = qEnvironmentVariable("YERIA_ROUND_TO"); !to.isEmpty()) {
+                QFile f(QDir(to).filePath(QFileInfo(name).fileName() + QStringLiteral(".round.txt")));
+                if (f.open(QIODevice::WriteOnly)) f.write(compose::join(p1).toUtf8()); QFile g(f.fileName() + QStringLiteral("2")); if (g.open(QIODevice::WriteOnly)) p1.body = again, g.write(compose::join(p1).toUtf8());
+            }
+        };
+        for (const char* lang : {"he", "en"})
+            for (const auto& t : compose::templates(QString::fromLatin1(lang))) round(QString::fromLatin1(lang) + '-' + t.id, t.source, {});
+        round(QStringLiteral("test"), source, wdir.path());
+        round(QStringLiteral("signs"), QString::fromUtf8(R"TXT(---
+lang: he
+---
+{/}1. לא רשימה
+
+{/}# לא כותרת, \*כוכבית\* ו-\$5\$ ו-\{סוגר\} ו-\[סוגר\](x) \_\_קו\_\_
+
+שורה\
+{/}- עוד שורה\
+{/}\
+סוף
+
+1. אחת
+   והמשך
+  א. בפנים
+  ב. עוד
+2. שתיים
+
+ביניים
+
+3. שלוש
+
+5) חמש
+
+- נקודה
+
+{align=center size=20 b}
+אמצע {b=no}לא מודגש{/}
+
+# כותרת \{א\} {}
+
+[lines 3]
+
+| {:fill=#eeeeee cols=2} א \| ב | ג |
+|---|---|:-:|
+| {:rows=2} שורה<br>שנייה | {b}2{/} | 3 |
+| {align} | {/}--- |
+
+::: tip שימו לב
+בפנים
+
+| א | ב |
+
+- נקודה
+:::
+
+::: center
+באמצע
+
+גם
+:::
+
+הערה^[עם **הדגשה** ו-$x$].
+)TXT"), {});
+        for (const QString& file : qEnvironmentVariable("YERIA_ROUND").split(';', Qt::SkipEmptyParts)) {
+            QFile f(file);
+            if (f.open(QIODevice::ReadOnly)) round(file, QString::fromUtf8(f.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n")), QFileInfo(file).absolutePath());
+        }
+
         double v = 0;
         check(drawing::evaluate(QStringLiteral("2*sin(pi/2)+3^2"), 0, &v) && std::abs(v - 11) < 1e-9 && !drawing::evaluate(QStringLiteral("2+*3"), 0, &v), "expressions of graphs");
         check(compose::hebrewNumber(15) == QStringLiteral("טו") && compose::hebrewNumber(344) == QStringLiteral("שמד"), "numbers in Hebrew letters");

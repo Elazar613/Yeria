@@ -147,7 +147,7 @@ public:
                 flush();
                 b.kind = Block::Heading;
                 b.level = int(m.captured(1).size());
-                b.spans = inlineOf(m.captured(2));
+                b.spans = inlineOf(m.captured(2).replace(QLatin1String("<br>"), QLatin1String("\\\n")));
                 b.opts = std::exchange(next, {});
                 const Opts own = parseOpts(m.captured(3));
                 for (auto it = own.begin(); it != own.end(); ++it) b.opts.insert(it.key(), it.value());
@@ -338,7 +338,7 @@ public:
                     if (o.contains(QStringLiteral("font"))) look.font = o[QStringLiteral("font")];
                     if (o.contains(QStringLiteral("b"))) look.bold = yes(o[QStringLiteral("b")]), look.light = !look.bold;
                     if (o.contains(QStringLiteral("u"))) look.underline = yes(o[QStringLiteral("u")]);
-                    if (o.contains(QStringLiteral("i"))) look.italic = true;
+                    if (o.contains(QStringLiteral("i"))) look.italic = yes(o[QStringLiteral("i")]);
                 }
                 i = int(e);
             } else cur += c;
@@ -349,7 +349,7 @@ public:
 
 private:
     static bool isObject(const QString& l) {
-        static const QRegularExpression re(QStringLiteral("^\\{(field|check|digits|line|cell|gap)\\b"));
+        static const QRegularExpression re(QStringLiteral("^\\{(field|check|digits|line|cell|gap)\\b(?!=)"));
         return re.match(l).hasMatch();
     }
     void problem(const QString& t) { bad(m_i + 1, t); }
@@ -648,18 +648,9 @@ private:
         return other;
     }
     void page() {
-        const QString p = m_set.value(QStringLiteral("page"), QStringLiteral("A4")).toUpper();
-        static const QRegularExpression free(QStringLiteral("^([\\d.]+)\\s*X\\s*([\\d.]+)$"));
-        static const QHash<QString, QPageSize::PageSizeId> known{{"A3", QPageSize::A3}, {"A4", QPageSize::A4}, {"A5", QPageSize::A5}, {"A6", QPageSize::A6}, {"B5", QPageSize::B5}, {"LETTER", QPageSize::Letter}};
-        if (const auto m = free.match(p); m.hasMatch()) m_paper = QSizeF(std::clamp(m.captured(1).toDouble(), 40.0, 1200.0), std::clamp(m.captured(2).toDouble(), 40.0, 1200.0)) / 25.4 * 72;
-        else m_paper = QPageSize(known.value(p, QPageSize::A4)).size(QPageSize::Point);
-        QVector<double> g;
-        for (const QString& s : m_set.value(QStringLiteral("margins")).split(QRegularExpression(QStringLiteral("[ ,]+")), Qt::SkipEmptyParts)) g << s.toDouble();
-        if (g.size() == 1) g = {g[0], g[0], g[0], g[0]};
-        if (g.size() != 4) g = {22, 20, 22, 20};
-        const QSizeF s = m_paper * U;
-        m_area = QRectF(QPointF(mm(g[3]), mm(g[0])), QPointF(s.width() - mm(g[1]), s.height() - mm(g[2])));
-        if (m_area.width() < mm(20) || m_area.height() < mm(20)) m_area = QRectF(QPointF(mm(10), mm(10)), QPointF(s.width() - mm(10), s.height() - mm(10)));
+        const tree::Paper p = tree::paper(m_set);
+        m_paper = p.size;
+        m_area = QRectF(QPointF(), m_paper * U).marginsRemoved(p.margins * U);
     }
 
     QFont fontOf(const Style& st, const Look& k = {}) const {
@@ -1990,6 +1981,21 @@ tree::Spans tree::readInline(const QString& text) {
     return Reader(QString(), none).inlineOf(text);
 }
 double tree::points(const QString& s, double other) { return length(s, other * U) / U; }
+tree::Paper tree::paper(const Opts& set) {
+    Paper out;
+    const QString p = set.value(QStringLiteral("page"), QStringLiteral("A4")).toUpper();
+    static const QRegularExpression free(QStringLiteral("^([\\d.]+)\\s*X\\s*([\\d.]+)$"));
+    static const QHash<QString, QPageSize::PageSizeId> known{{"A3", QPageSize::A3}, {"A4", QPageSize::A4}, {"A5", QPageSize::A5}, {"A6", QPageSize::A6}, {"B5", QPageSize::B5}, {"LETTER", QPageSize::Letter}};
+    if (const auto m = free.match(p); m.hasMatch()) out.size = QSizeF(std::clamp(m.captured(1).toDouble(), 40.0, 1200.0), std::clamp(m.captured(2).toDouble(), 40.0, 1200.0)) / 25.4 * 72;
+    else out.size = QPageSize(known.value(p, QPageSize::A4)).size(QPageSize::Point);
+    QVector<double> g;  // top right bottom left
+    for (const QString& s : set.value(QStringLiteral("margins")).split(QRegularExpression(QStringLiteral("[ ,]+")), Qt::SkipEmptyParts)) g << s.toDouble();
+    if (g.size() == 1) g = {g[0], g[0], g[0], g[0]};
+    if (g.size() != 4) g = {22, 20, 22, 20};
+    if (out.size.width() / 72 * 25.4 - g[1] - g[3] < 20 || out.size.height() / 72 * 25.4 - g[0] - g[2] < 20) g = {10, 10, 10, 10};
+    out.margins = QMarginsF(g[3], g[0], g[1], g[2]) * (72 / 25.4);
+    return out;
+}
 
 QString hebrewNumber(int n) {
     static const char* hundreds[] = {"", "ק", "ר", "ש", "ת", "תק", "תר", "תש", "תת", "תתק"};
