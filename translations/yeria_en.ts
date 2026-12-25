@@ -12,6 +12,16 @@
     </message>
 </context>
 <context>
+    <name>WritingPage</name>
+    <message numerus="yes">
+        <source>%n columns from here</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>yeria::AccessibilityDialog</name>
     <message numerus="yes">
         <source>%n item(s) to check by eye.</source>

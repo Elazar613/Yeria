@@ -124,6 +124,7 @@ qt_add_executable(yeria WIN32
     src/ui/ShortcutsDialog.cpp
     src/ui/WhatsNew.cpp
     src/ui/WriterWindow.cpp
+    src/ui/WritingPage.cpp
     src/ui/SendCheckDialog.cpp
     src/ui/DetailsDialog.cpp
     src/ui/HomePage.cpp

@@ -3,6 +3,7 @@
 #include "core/Drawing.h"
 
 #include <QFontDatabase>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QScreen>
@@ -234,7 +235,8 @@ char sideOf(const QTextBlockFormat& f, bool rtl) {
 }
 
 static void lineHeight(QTextBlockFormat& f, double size, double leading) { f.setLineHeight(size * leading * unit(), QTextBlockFormat::MinimumHeight); }
-static void inner(QTextBlockFormat& f, bool rtl, double points) { rtl ? f.setRightMargin(points * unit()) : f.setLeftMargin(points * unit()); }
+// (Qt makes the margins at the sides of a paragraph no larger when the page is; an indent it does. It is counted in tenths of a point)
+static void inner(QTextBlockFormat& f, double points) { f.setIndent(int(std::lround(points * 10))); }
 
 QTextBlockFormat paragraph(const Sheet& s) {
     QTextBlockFormat f;
@@ -271,16 +273,29 @@ QTextBlockFormat item(const Sheet& s, const QString& marker, int level, bool hea
         in = widths[deep] * s.size;
         for (int k = headed ? 1 : 0; k < deep; ++k) in += widths[k] * s.size;
     }
-    inner(f, s.rtl, in);
+    inner(f, in);
     return f;
 }
 QTextBlockFormat caption(const Sheet& s, bool above) {
     QTextBlockFormat f = paragraph(s);
     f.setProperty(kKind, QStringLiteral("caption"));
     f.setAlignment(side(above ? 's' : 'c', s.rtl));
-    f.setTextIndent(s.size * 0.88 * 3.2 * unit());  // for "טבלה 1:"
+    // room for "טבלה 12: ", that is painted there
+    QFont bold(s.family);
+    bold.setPointSizeF(100);
+    bold.setBold(true);
+    const QFontMetricsF m(bold);
+    f.setTextIndent(m.horizontalAdvance(s.rtl ? QString::fromUtf8(above ? "טבלה 12: " : "איור 12: ") : above ? QStringLiteral("Table 12: ") : QStringLiteral("Figure 12: ")) / 100 * s.size * 0.88);
     f.setTopMargin(s.size * (above ? 0.6 : 0.25) * unit());
     f.setBottomMargin(s.size * (above ? 0.3 : 1.0) * unit());
+    return f;
+}
+
+QTextBlockFormat cellParagraph(const Sheet& s, double size, char align) {
+    QTextBlockFormat f;
+    f.setLayoutDirection(s.rtl ? Qt::RightToLeft : Qt::LeftToRight);
+    f.setAlignment(side(align, s.rtl));
+    lineHeight(f, size, 1.28);
     return f;
 }
 
@@ -337,6 +352,7 @@ void prepare(QTextDocument* doc, const Sheet& s) {
     f.setHintingPreference(QFont::PreferNoHinting);
     doc->setDefaultFont(f);
     doc->setDocumentMargin(0);
+    doc->setIndentWidth(unit() / 10);
     QTextOption o = doc->defaultTextOption();
     o.setTextDirection(s.rtl ? Qt::RightToLeft : Qt::LeftToRight);
     o.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
@@ -367,7 +383,7 @@ void dressBox(QTextFrame* box, const Sheet& s) {
     box->setFrameFormat(f);
 }
 
-int logicalColumn(const QTextTable* t, const Sheet& s, int column, int span) { return s.rtl ? t->columns() - column - span : column; }
+int logicalColumn(const QTextTable* t, const Sheet& s, int column, int span) { return s.turned() ? t->columns() - column - span : column; }
 
 void dress(QTextTable* t, const Sheet& s) {
     QTextTableFormat f = t->format();
@@ -390,10 +406,10 @@ void dress(QTextTable* t, const Sheet& s) {
     double sum = 0;
     for (int c = 0; c < nc; ++c) sum += share[c];
     QVector<QTextLength> widths(nc);
-    for (int c = 0; c < nc; ++c) widths[s.rtl ? nc - 1 - c : c] = QTextLength(QTextLength::PercentageLength, 100 * share[c] / sum);
+    for (int c = 0; c < nc; ++c) widths[s.turned() ? nc - 1 - c : c] = QTextLength(QTextLength::PercentageLength, 100 * share[c] / sum);
     f.setColumnWidthConstraints(widths);
     f.setBorder(0);
-    t->setFormat(f);
+    if (f != t->format()) t->setFormat(f);
 
     const QString border = value(o, "border", QStringLiteral("all"));
     const QColor line(border == QLatin1String("none") ? QStringLiteral("#d5dae0") : value(o, "line", QStringLiteral("#b8c4d3")));
@@ -700,15 +716,15 @@ private:
         QTextTable* t = m_c.insertTable(nr, nc, tf);
         const Base in = ofTable(base, own, m_s.rtl);
         for (const Put& p : std::as_const(puts))
-            if (p.cell->cols > 1 || p.rows > 1) t->mergeCells(p.row, m_s.rtl ? nc - p.col - p.cell->cols : p.col, p.rows, p.cell->cols);
+            if (p.cell->cols > 1 || p.rows > 1) t->mergeCells(p.row, m_s.turned() ? nc - p.col - p.cell->cols : p.col, p.rows, p.cell->cols);
         for (const Put& p : std::as_const(puts)) {
-            QTextTableCell cell = t->cellAt(p.row, m_s.rtl ? nc - p.col - p.cell->cols : p.col);
+            QTextTableCell cell = t->cellAt(p.row, m_s.turned() ? nc - p.col - p.cell->cols : p.col);
             Opts co = p.cell->opts;
             for (const char* k : {"cols", "rows", "align"}) co.remove(QLatin1String(k));
             Base at = ofCell(in, p.cell->opts, own, p.row < b.headRows, m_s.rtl);
             const QChar column = p.col < b.columnAligns.size() ? b.columnAligns[p.col] : QChar(' ');
             if (!has(p.cell->opts, "align") && column != ' ' && column != 's') at.align = column == 'e' ? 'e' : 'c';
-            QTextBlockFormat bf = cellBlock(m_s, at.face.size, at.align);
+            QTextBlockFormat bf = cellParagraph(m_s, at.face.size, at.align);
             direct(bf, p.cell->spans);
             QTextCursor w = cell.firstCursorPosition();
             w.setBlockFormat(bf);
@@ -723,8 +739,8 @@ private:
         for (int r = 0; r < nr; ++r)
             for (int c = 0; c < nc; ++c)
                 if (c >= taken[r].size() || !taken[r][c]) {
-                    QTextTableCell cell = t->cellAt(r, m_s.rtl ? nc - 1 - c : c);
-                    cell.firstCursorPosition().setBlockFormat(cellBlock(m_s, in.face.size, 's'));
+                    QTextTableCell cell = t->cellAt(r, m_s.turned() ? nc - 1 - c : c);
+                    cell.firstCursorPosition().setBlockFormat(cellParagraph(m_s, in.face.size, 's'));
                     QTextCharFormat cf = cell.format();
                     cf.merge(letters(in.face, m_s));
                     cell.setFormat(cf);
@@ -732,15 +748,6 @@ private:
         dress(t, m_s);
         m_c.setPosition(t->lastPosition() + 1);
         after(base);
-    }
-
-public:
-    static QTextBlockFormat cellBlock(const Sheet& s, double size, char align) {
-        QTextBlockFormat bf;
-        bf.setLayoutDirection(s.rtl ? Qt::RightToLeft : Qt::LeftToRight);
-        bf.setAlignment(side(align, s.rtl));
-        lineHeight(bf, size, 1.28);
-        return bf;
     }
 
 private:
@@ -1176,7 +1183,7 @@ private:
         QVector<char> columns(nc, 0);
         for (int r = 0; r < nr; ++r)
             for (int c = 0; c < nc; ++c) {  // (c: as it is read)
-                const QTextTableCell cell = t->cellAt(r, m_s.rtl ? nc - 1 - c : c);
+                const QTextTableCell cell = t->cellAt(r, m_s.turned() ? nc - 1 - c : c);
                 const int first = logicalColumn(t, m_s, cell.column(), cell.columnSpan());
                 if (cell.row() != r || first != c) continue;
                 const char a = sideOf(cell.firstCursorPosition().block().blockFormat(), m_s.rtl);
@@ -1247,6 +1254,15 @@ Text read(const QTextDocument* doc, const Sheet& s) {
     w.frame(doc->rootFrame());
     w.out.put('\n', std::max(0, doc->characterCount() - 1));
     return {w.out.s, w.out.at};
+}
+
+QString inlineText(const QTextDocument* doc, const Sheet& s) {
+    Writer w(s);
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        if (!w.out.s.isEmpty()) w.out.put(' ', b.position());
+        w.words(runsOf(b, s), Face{s.family, s.size}, Writer::In::Cell);
+    }
+    return w.out.s.replace(QLatin1String("<br>"), QLatin1String(" ")).trimmed();
 }
 
 int Text::offsetOfLine(int line) const {

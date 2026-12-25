@@ -3,19 +3,19 @@
 #include "app/Icons.h"
 #include "app/Settings.h"
 #include "app/ShownPath.h"
-#include "app/SpellCheck.h"
 #include "core/ComposeMarks.h"
 #include "core/Drawing.h"
 #include "core/PdfDocument.h"
 #include "ui/Busy.h"
 #include "ui/FontChoice.h"
 #include "ui/PdfView.h"
+#include "ui/WritingPage.h"
 
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
-#include <QClipboard>
 #include <QCloseEvent>
 #include <QColorDialog>
 #include <QComboBox>
@@ -36,360 +36,174 @@
 #include <QLockFile>
 #include <QMenu>
 #include <QMessageBox>
-#include <QMimeData>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QSpinBox>
-#include <QSplitter>
+#include <QStackedWidget>
 #include <QStatusBar>
-#include <QSyntaxHighlighter>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTextBlock>
-#include <QTextBrowser>
+#include <QTextTable>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 
 #include <functional>
 
 namespace yeria {
 
+namespace cp = compose::page;
+
 namespace {
 
-const QRegularExpression& markerRe() {  // of an item in a list
-    static const QRegularExpression re(QStringLiteral("^(\\s*)([-•]|\\d{1,3}[.)]|[\\x{05D0}-\\x{05EA}]{1,3}[.)])\\s+"));
-    return re;
-}
-const QRegularExpression& headingRe() {
-    static const QRegularExpression re(QStringLiteral("^#{1,4}\\s+"));
-    return re;
-}
-bool isOptions(const QString& line) {  // {align=center} on a line of its own
-    static const QRegularExpression re(QStringLiteral("^\\s*\\{(?!field|check|digits|line\\b|cell|gap|/)[A-Za-z][^{}]*\\}\\s*$"));
-    return re.match(line).hasMatch();
-}
-// lines whose end is an end: a new line after them is one line, not a new paragraph
-bool isSignLine(const QString& line) {
-    const QString t = line.trimmed();
-    return t.isEmpty() || t.startsWith('|') || t.startsWith(QLatin1String(":::")) || t.startsWith(QLatin1String("```")) || t.startsWith(QLatin1String("---")) || isOptions(t);
-}
-bool isRule(const QString& line) {  // |---|---|
-    static const QRegularExpression re(QStringLiteral("^\\s*\\|(\\s*:?-+:?\\s*\\|)+\\s*$"));
-    return re.match(line).hasMatch();
-}
-bool inDrawing(const QTextBlock& b) { return b.previous().isValid() && b.previous().userState() == 1; }
+// ---- how many columns and rows: the mouse goes over the squares, and the table is seen on the page meanwhile
+class TableGrid : public QWidget {
+public:
+    std::function<void(int, int)> onHover, onChoose;
 
-QString nextMarker(const QString& m) {
-    static const QRegularExpression digits(QStringLiteral("^(\\d+)(.)$"));
-    if (const auto d = digits.match(m); d.hasMatch()) return QString::number(d.captured(1).toInt() + 1) + d.captured(2);
-    if (m == QLatin1String("-") || m == QString::fromUtf8("•")) return m;
-    for (int n = 1; n < 400; ++n)
-        if (compose::hebrewNumber(n) + m.back() == m) return compose::hebrewNumber(n + 1) + m.back();
-    return m;
-}
-
-// After an item was added, taken out or moved inside: the numbers of the list that it is in, from the beginning
-void renumber(QTextDocument* d, QTextBlock b) {
-    auto isItem = [](const QTextBlock& x) { return x.isValid() && markerRe().match(x.text()).hasMatch(); };
-    if (!isItem(b)) return;
-    while (isItem(b.previous())) b = b.previous();
-    QHash<int, QString> last;  // the marker of each level
-    for (; isItem(b); b = b.next()) {
-        const auto m = markerRe().match(b.text());
-        const int level = int(m.capturedLength(1));
-        const QString mark = m.captured(2);
-        for (auto it = last.begin(); it != last.end();) it = it.key() > level ? last.erase(it) : ++it;
-        QString want = mark;
-        const bool counts = mark[0].isLetterOrNumber();
-        if (counts && last.contains(level) && last[level][0].isDigit() == mark[0].isDigit() && last[level][0].isLetterOrNumber()) want = nextMarker(last[level]);
-        else if (counts && level > 0 && !last.contains(level)) want = mark[0].isDigit() ? QStringLiteral("1") + mark.back() : QString(QChar(0x05D0)) + mark.back();
-        last.insert(level, want);
-        if (want == mark) continue;
-        QTextCursor c(d);
-        c.setPosition(b.position() + int(m.capturedStart(2)));
-        c.setPosition(b.position() + int(m.capturedEnd(2)), QTextCursor::KeepAnchor);
-        c.insertText(want);
+    explicit TableGrid(QWidget* parent) : QWidget(parent) {
+        setMouseTracking(true);
+        setFocusPolicy(Qt::StrongFocus);
+        setAccessibleName(QCoreApplication::translate("yeria::WriterWindow", "Size of the table"));
+        m_cell = std::max(22, fontMetrics().height() + 6);
     }
+    QSize sizeHint() const override { return {kColumns * m_cell + 16, kRows * m_cell + 16 + fontMetrics().height() + 10}; }
+    void clear() { m_c = m_r = 0, update(); }
+
+protected:
+    static constexpr int kColumns = 8, kRows = 8;
+    int m_cell, m_c = 0, m_r = 0;
+
+    QRect cell(int c, int r) const {
+        const int x = isRightToLeft() ? width() - 8 - (c + 1) * m_cell : 8 + c * m_cell;
+        return QRect(x, 12 + fontMetrics().height() + r * m_cell, m_cell - 3, m_cell - 3);
+    }
+    void set(int c, int r) {
+        if (c == m_c && r == m_r) return;
+        m_c = c, m_r = r;
+        update();
+        if (onHover) onHover(c, r);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setPen(palette().color(QPalette::Text));
+        p.drawText(QRect(8, 6, width() - 16, fontMetrics().height() + 2), Qt::AlignCenter,
+                   m_c ? QCoreApplication::translate("yeria::WriterWindow", "%1 columns, %2 rows").arg(m_c).arg(m_r) : QCoreApplication::translate("yeria::WriterWindow", "Choose how many columns and rows"));
+        const QColor on = palette().color(QPalette::Highlight);
+        for (int r = 0; r < kRows; ++r)
+            for (int c = 0; c < kColumns; ++c) {
+                const bool in = c < m_c && r < m_r;
+                p.setPen(in ? on.darker(120) : palette().color(QPalette::Mid));
+                QColor fill = on;
+                fill.setAlphaF(r == 0 ? 0.75f : 0.35f);
+                p.setBrush(in ? QBrush(fill) : QBrush(palette().color(QPalette::Base)));
+                p.drawRect(cell(c, r));
+            }
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        const QPoint q = e->position().toPoint();
+        const int x = isRightToLeft() ? width() - 8 - q.x() : q.x() - 8, y = q.y() - 12 - fontMetrics().height();
+        if (y < -4) return set(0, 0);
+        set(std::clamp(x / m_cell + 1, 1, kColumns), std::clamp(y / m_cell + 1, 1, kRows));
+    }
+    void leaveEvent(QEvent*) override { set(0, 0); }
+    void mouseReleaseEvent(QMouseEvent*) override {
+        if (m_c && onChoose) onChoose(m_c, m_r);
+    }
+    void keyPressEvent(QKeyEvent* e) override {
+        const int ahead = isRightToLeft() ? Qt::Key_Left : Qt::Key_Right, back = isRightToLeft() ? Qt::Key_Right : Qt::Key_Left;
+        if (e->key() == ahead) set(std::min(m_c + 1, kColumns), std::max(1, m_r));
+        else if (e->key() == back) set(std::max(m_c - 1, 1), std::max(1, m_r));
+        else if (e->key() == Qt::Key_Down) set(std::max(1, m_c), std::min(m_r + 1, kRows));
+        else if (e->key() == Qt::Key_Up) set(std::max(1, m_c), std::max(m_r - 1, 1));
+        else if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter || e->key() == Qt::Key_Space) && m_c) onChoose(m_c, m_r);
+        else QWidget::keyPressEvent(e);
+    }
+};
+
+// ---- the table as it will be, beside the numbers
+class TablePicture : public QWidget {
+public:
+    TablePicture(QWidget* parent, const cp::Sheet& s) : QWidget(parent), m_s(s) { setMinimumSize(260, 230); }
+    int columns = 3, rows = 4;
+    bool head = true;
+    QString name;
+
+protected:
+    cp::Sheet m_s;
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), Qt::white);
+        p.setPen(QColor("#9aa4ae"));
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+        QRectF r = QRectF(rect()).adjusted(16, 16, -16, -16);
+        if (!name.isEmpty()) {
+            p.setPen(QColor("#5b6875"));
+            p.drawText(QRectF(r.left(), r.top(), r.width(), 18), (m_s.rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute, fontMetrics().elidedText(name, Qt::ElideRight, int(r.width())));
+            r.setTop(r.top() + 22);
+        }
+        const double h = std::min(24.0, r.height() / rows), w = r.width() / columns;
+        for (int i = 0; i < rows; ++i)
+            for (int j = 0; j < columns; ++j) {
+                const QRectF c(r.left() + j * w, r.top() + i * h, w, h);
+                p.fillRect(c, head && i == 0 ? m_s.accent : head && i % 2 ? QColor("#f5f8fc") : QColor(Qt::white));
+                if (h > 1.5) p.setPen(QColor("#b8c4d3")), p.drawRect(c);
+            }
+    }
+};
+
+// ---- signs that are not on the keyboard
+struct SignGroup {
+    const char* name;
+    const char* signs;
+};
+const SignGroup kSigns[] = {
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Common"), "₪ € $ £ ° % ‰ № § © ® ™ • · … – — ־ ׳ ״ „ “ ” ‘ ’ « » † ‡ ¶ ✓ ✗ ★ ☆ → ← ± × ÷ ½ ¼ ¾ ² ³"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Mathematics"), "+ − ± ∓ × ÷ · ∗ = ≠ ≈ ≅ ≡ ∼ ∝ < > ≤ ≥ ≪ ≫ √ ∛ ∞ ∑ ∏ ∫ ∮ ∂ ∇ ∆ ∈ ∉ ⊂ ⊃ ⊆ ⊇ ∪ ∩ ∅ ∀ ∃ ¬ ∧ ∨ ⊕ ⊗ ∴ ∵ ∠ ∡ ⊥ ∥ △ ° ′ ″ ½ ⅓ ⅔ ¼ ¾ ⅕ ⅙ ⅛ ⅜ ⅝ ⅞ ⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ ⁻ ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Greek letters"), "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω ϑ ϕ ϵ"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Units and science"), "Ω kΩ MΩ µ µA µF µm °C °F K Å ℓ ℃ ℉ m² m³ cm² cm³ km² ‰ ⌀ ⚡ ℏ ∿ ⏚ ⎓ ℮ ♂ ♀ ☢ ☣ ⚗ ⚛"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Arrows"), "← → ↑ ↓ ↔ ↕ ↖ ↗ ↘ ↙ ⇐ ⇒ ⇑ ⇓ ⇔ ↩ ↪ ↶ ↷ ↺ ↻ ➔ ➜ ➤ ⟵ ⟶ ⟷ ⇄ ⇆ ⤴ ⤵ ▲ ▼ ◀ ▶"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Marks and shapes"), "✓ ✔ ✗ ✘ ☐ ☑ ☒ ■ □ ▪ ▫ ● ○ ◉ ◎ ◆ ◇ ◦ ▲ △ ▼ ▽ ★ ☆ ✦ ✱ ❖ ❤ ♥ ♦ ♣ ♠ ☎ ✉ ✂ ✎ ✍ ⌛ ⏰ ☀ ☁ ☂ ☺ ☹ ⚠ ℹ ♻ ⚖ ☞ ☜"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Money"), "₪ $ € £ ¥ ¢ ₽ ₴ ₺ ₹ ₿ ƒ ₩ ₫ ₱"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Hebrew and Jewish"), "־ ׳ ״ ׀ ׃ ׆ ײ ױ װ ﬡ ﬢ ﬣ ﬤ ﬥ ﬦ ﬧ ﬨ ﭏ ✡ 🕎 ﷲ ☪ ✝ ☮ ☯"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Letters of other languages"), "à á â ã ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø œ ù ú û ü ý ÿ ß š ž č ć đ ğ ı ł ń ř ş ț À Á Â Ä Å Æ Ç È É Ê Ë Í Î Ñ Ó Ô Ö Ø Œ Ú Û Ü Š Ž ¿ ¡ ª º"},
+    {QT_TRANSLATE_NOOP("yeria::WriterWindow", "Circled numbers"), "① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ⑬ ⑭ ⑮ ⑯ ⑰ ⑱ ⑲ ⑳ ❶ ❷ ❸ ❹ ❺ ❻ ❼ ❽ ❾ ❿ Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ Ⅹ"},
+};
+// what a sign is called, for the search
+QString signName(const QString& s) {
+    static const QHash<QString, const char*> names{
+        {"₪", QT_TRANSLATE_NOOP("yeria::WriterWindow", "shekel")}, {"€", QT_TRANSLATE_NOOP("yeria::WriterWindow", "euro")}, {"$", QT_TRANSLATE_NOOP("yeria::WriterWindow", "dollar")}, {"£", QT_TRANSLATE_NOOP("yeria::WriterWindow", "pound")},
+        {"°", QT_TRANSLATE_NOOP("yeria::WriterWindow", "degree")}, {"‰", QT_TRANSLATE_NOOP("yeria::WriterWindow", "per thousand")}, {"№", QT_TRANSLATE_NOOP("yeria::WriterWindow", "number")}, {"§", QT_TRANSLATE_NOOP("yeria::WriterWindow", "section")},
+        {"©", QT_TRANSLATE_NOOP("yeria::WriterWindow", "copyright")}, {"®", QT_TRANSLATE_NOOP("yeria::WriterWindow", "registered")}, {"™", QT_TRANSLATE_NOOP("yeria::WriterWindow", "trade mark")}, {"•", QT_TRANSLATE_NOOP("yeria::WriterWindow", "dot")},
+        {"…", QT_TRANSLATE_NOOP("yeria::WriterWindow", "three dots")}, {"–", QT_TRANSLATE_NOOP("yeria::WriterWindow", "dash")}, {"—", QT_TRANSLATE_NOOP("yeria::WriterWindow", "long dash")}, {"־", QT_TRANSLATE_NOOP("yeria::WriterWindow", "Hebrew hyphen")},
+        {"׳", QT_TRANSLATE_NOOP("yeria::WriterWindow", "geresh")}, {"״", QT_TRANSLATE_NOOP("yeria::WriterWindow", "gershayim")}, {"✓", QT_TRANSLATE_NOOP("yeria::WriterWindow", "check mark")}, {"✔", QT_TRANSLATE_NOOP("yeria::WriterWindow", "check mark")},
+        {"✗", QT_TRANSLATE_NOOP("yeria::WriterWindow", "cross")}, {"✘", QT_TRANSLATE_NOOP("yeria::WriterWindow", "cross")}, {"★", QT_TRANSLATE_NOOP("yeria::WriterWindow", "star")}, {"☆", QT_TRANSLATE_NOOP("yeria::WriterWindow", "star")},
+        {"→", QT_TRANSLATE_NOOP("yeria::WriterWindow", "arrow right")}, {"←", QT_TRANSLATE_NOOP("yeria::WriterWindow", "arrow left")}, {"↑", QT_TRANSLATE_NOOP("yeria::WriterWindow", "arrow up")}, {"↓", QT_TRANSLATE_NOOP("yeria::WriterWindow", "arrow down")},
+        {"±", QT_TRANSLATE_NOOP("yeria::WriterWindow", "plus or minus")}, {"×", QT_TRANSLATE_NOOP("yeria::WriterWindow", "times")}, {"÷", QT_TRANSLATE_NOOP("yeria::WriterWindow", "divided by")}, {"≈", QT_TRANSLATE_NOOP("yeria::WriterWindow", "about equal")},
+        {"≠", QT_TRANSLATE_NOOP("yeria::WriterWindow", "not equal")}, {"≤", QT_TRANSLATE_NOOP("yeria::WriterWindow", "less or equal")}, {"≥", QT_TRANSLATE_NOOP("yeria::WriterWindow", "greater or equal")}, {"√", QT_TRANSLATE_NOOP("yeria::WriterWindow", "root")},
+        {"∞", QT_TRANSLATE_NOOP("yeria::WriterWindow", "infinity")}, {"∑", QT_TRANSLATE_NOOP("yeria::WriterWindow", "sum")}, {"∫", QT_TRANSLATE_NOOP("yeria::WriterWindow", "integral")}, {"½", QT_TRANSLATE_NOOP("yeria::WriterWindow", "half")},
+        {"¼", QT_TRANSLATE_NOOP("yeria::WriterWindow", "quarter")}, {"¾", QT_TRANSLATE_NOOP("yeria::WriterWindow", "three quarters")}, {"²", QT_TRANSLATE_NOOP("yeria::WriterWindow", "squared")}, {"³", QT_TRANSLATE_NOOP("yeria::WriterWindow", "cubed")},
+        {"Ω", QT_TRANSLATE_NOOP("yeria::WriterWindow", "ohm omega")}, {"µ", QT_TRANSLATE_NOOP("yeria::WriterWindow", "micro")}, {"π", QT_TRANSLATE_NOOP("yeria::WriterWindow", "pi")}, {"Δ", QT_TRANSLATE_NOOP("yeria::WriterWindow", "delta")},
+        {"α", QT_TRANSLATE_NOOP("yeria::WriterWindow", "alpha")}, {"β", QT_TRANSLATE_NOOP("yeria::WriterWindow", "beta")}, {"⚠", QT_TRANSLATE_NOOP("yeria::WriterWindow", "warning")}, {"☎", QT_TRANSLATE_NOOP("yeria::WriterWindow", "telephone")},
+        {"✉", QT_TRANSLATE_NOOP("yeria::WriterWindow", "letter envelope")}, {"❤", QT_TRANSLATE_NOOP("yeria::WriterWindow", "heart")}, {"✡", QT_TRANSLATE_NOOP("yeria::WriterWindow", "star of David")}, {"🕎", QT_TRANSLATE_NOOP("yeria::WriterWindow", "menorah")},
+        {"☐", QT_TRANSLATE_NOOP("yeria::WriterWindow", "empty box")}, {"☑", QT_TRANSLATE_NOOP("yeria::WriterWindow", "checked box")}, {"✂", QT_TRANSLATE_NOOP("yeria::WriterWindow", "scissors")}, {"♥", QT_TRANSLATE_NOOP("yeria::WriterWindow", "heart")},
+        {"∥", QT_TRANSLATE_NOOP("yeria::WriterWindow", "parallel")}, {"⊥", QT_TRANSLATE_NOOP("yeria::WriterWindow", "perpendicular")}, {"∠", QT_TRANSLATE_NOOP("yeria::WriterWindow", "angle")}, {"λ", QT_TRANSLATE_NOOP("yeria::WriterWindow", "lambda")},
+        {"⌀", QT_TRANSLATE_NOOP("yeria::WriterWindow", "diameter")}, {"⚡", QT_TRANSLATE_NOOP("yeria::WriterWindow", "electricity lightning")}, {"¥", QT_TRANSLATE_NOOP("yeria::WriterWindow", "yen")}, {"₽", QT_TRANSLATE_NOOP("yeria::WriterWindow", "ruble")}};
+    const char* n = names.value(s, nullptr);
+    return n ? QCoreApplication::translate("yeria::WriterWindow", n) : QString();
 }
+
+QString quoted(QString s) { return s.trimmed().replace('"', QString::fromUtf8("״")).replace('\n', ' '); }
 
 }  // namespace
-
-// ===================================================================== the colours of the signs
-class WriterColours : public QSyntaxHighlighter {
-public:
-    explicit WriterColours(QTextDocument* d) : QSyntaxHighlighter(d) {}
-    QSet<int> wrong;  // lines (blocks, from 0) with something that was not understood
-
-protected:
-    void highlightBlock(const QString& text) override {
-        const QPalette pal = QApplication::palette();
-        const bool dark = pal.color(QPalette::Base).lightness() < 128;
-        QColor ink = pal.color(QPalette::Text), dim = ink;
-        dim.setAlphaF(0.5f);
-        const QColor accent = dark ? QColor("#8ab4ff") : QColor("#1f4e9e"), code = dark ? QColor("#9fd8b0") : QColor("#1d7a46");
-        const double base = document()->defaultFont().pointSizeF();
-        QTextCharFormat sign;
-        sign.setForeground(dim);
-        const bool inside = previousBlockState() == 1;
-        const QString t = text.trimmed();
-        setCurrentBlockState(0);
-        if (inside || t.startsWith(QLatin1String("```"))) {
-            QTextCharFormat f;
-            f.setForeground(t.startsWith(QLatin1String("```")) ? dim : code);
-            f.setFontPointSize(base * 0.85);
-            setFormat(0, int(text.size()), f);
-            if (inside ? !t.startsWith(QLatin1String("```")) : true) setCurrentBlockState(1);
-            markWrong(text);
-            return;
-        }
-        if (isOptions(text) || t == QLatin1String("---") || t == QLatin1String("---page---") || t.startsWith(QLatin1String(":::")) || t.startsWith(QLatin1String("[space")) || t.startsWith(QLatin1String("[columns")) || t == QLatin1String("[toc]")) {
-            sign.setFontPointSize(base * 0.85);
-            setFormat(0, int(text.size()), sign);
-            markWrong(text);
-            return;
-        }
-        spelling(text);
-        if (const auto m = headingRe().match(text); m.hasMatch()) {
-            const int level = int(text.indexOf(' '));
-            QTextCharFormat f;
-            f.setFontPointSize(base * (level == 1 ? 1.5 : level == 2 ? 1.25 : 1.1));
-            f.setFontWeight(QFont::Bold);
-            f.setForeground(accent);
-            setFormat(0, int(text.size()), f);
-            f.setForeground(dim);
-            setFormat(0, int(m.capturedLength()), f);
-        } else if (const auto k = markerRe().match(text); k.hasMatch()) {
-            QTextCharFormat f;
-            f.setForeground(accent);
-            f.setFontWeight(QFont::Bold);
-            setFormat(0, int(k.capturedLength()), f);
-        }
-        auto each = [&](const QRegularExpression& re, const std::function<void(const QRegularExpressionMatch&)>& fn) {
-            for (auto it = re.globalMatch(text); it.hasNext();) fn(it.next());
-        };
-        auto over = [&](qsizetype a, qsizetype n, const std::function<void(QTextCharFormat&)>& set) {
-            for (qsizetype i = a; i < a + n && i < text.size(); ++i) {
-                QTextCharFormat f = format(int(i));
-                set(f);
-                setFormat(int(i), 1, f);
-            }
-        };
-        static const QRegularExpression bold(QStringLiteral("\\*\\*(.+?)\\*\\*")), italic(QStringLiteral("(?<![*\\w])\\*(?![*\\s])(.+?)(?<![*\\s])\\*(?!\\*)")), under(QStringLiteral("(?<!_)__(?!_)(.+?)__(?!_)")),
-            options(QStringLiteral("\\{:?[A-Za-z/][^{}]*\\}")), math(QStringLiteral("\\$(?=\\S)([^$]*[^$\\s])\\$(?!\\d)")), note(QStringLiteral("\\^\\[[^\\]]*\\]")), link(QStringLiteral("!?\\[[^\\]]*\\]\\([^)]*\\)"));
-        each(bold, [&](const auto& m) {
-            over(m.capturedStart(1), m.capturedLength(1), [](QTextCharFormat& f) { f.setFontWeight(QFont::Bold); });
-            over(m.capturedStart(), 2, [&](QTextCharFormat& f) { f.setForeground(dim); });
-            over(m.capturedEnd() - 2, 2, [&](QTextCharFormat& f) { f.setForeground(dim); });
-        });
-        each(italic, [&](const auto& m) { over(m.capturedStart(1), m.capturedLength(1), [](QTextCharFormat& f) { f.setFontItalic(true); }); });
-        each(under, [&](const auto& m) {
-            over(m.capturedStart(1), m.capturedLength(1), [](QTextCharFormat& f) { f.setFontUnderline(true); });
-            over(m.capturedStart(), 2, [&](QTextCharFormat& f) { f.setForeground(dim); });
-            over(m.capturedEnd() - 2, 2, [&](QTextCharFormat& f) { f.setForeground(dim); });
-        });
-        each(options, [&](const auto& m) { over(m.capturedStart(), m.capturedLength(), [&](QTextCharFormat& f) { f = sign; }); });
-        each(math, [&](const auto& m) { over(m.capturedStart(), m.capturedLength(), [&](QTextCharFormat& f) { f = QTextCharFormat(); f.setForeground(code); }); });
-        each(link, [&](const auto& m) { over(m.capturedStart(), m.capturedLength(), [&](QTextCharFormat& f) { f.setForeground(accent); }); });
-        each(note, [&](const auto& m) {
-            over(m.capturedStart(), m.capturedLength(), [&](QTextCharFormat& f) {
-                f.setForeground(accent);
-                f.setFontPointSize(base * 0.85);
-            });
-        });
-        if (t.startsWith('|'))
-            for (int i = 0; i < text.size(); ++i)
-                if (text[i] == '|') setFormat(i, 1, sign);
-        markWrong(text);
-    }
-
-private:
-    void markWrong(const QString& text) {
-        if (!wrong.contains(currentBlock().blockNumber())) return;
-        for (int i = 0; i < text.size(); ++i) {
-            QTextCharFormat f = format(i);
-            f.setBackground(QColor(255, 120, 60, 60));
-            setFormat(i, 1, f);
-        }
-    }
-    void spelling(const QString& text) {
-        if (!SpellCheck::instance().available()) return;
-        static const QRegularExpression word(QStringLiteral("[\\p{L}][\\p{L}\\p{M}\\x{05F3}\\x{05F4}'\"]*[\\p{L}\\p{M}]")), skip(QStringLiteral("\\{[^{}]*\\}|\\$[^$]*\\$|\\]\\([^)]*\\)"));
-        QVector<QPair<qsizetype, qsizetype>> no;
-        for (auto it = skip.globalMatch(text); it.hasNext();) {
-            const auto m = it.next();
-            no << qMakePair(m.capturedStart(), m.capturedEnd());
-        }
-        QTextCharFormat bad;
-        bad.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
-        bad.setUnderlineColor(QColor(220, 0, 0));
-        static const QRegularExpression points(QStringLiteral("[\\x{0591}-\\x{05C7}]"));
-        for (auto it = word.globalMatch(text); it.hasNext();) {
-            const auto m = it.next();
-            if (std::any_of(no.begin(), no.end(), [&](const auto& n) { return m.capturedStart() >= n.first && m.capturedStart() < n.second; })) continue;
-            const QString w = m.captured();
-            if (w.contains(points) || SpellCheck::instance().isCorrect(w)) continue;  // (words with vowels are not in the dictionaries)
-            setFormat(int(m.capturedStart()), int(m.capturedLength()), bad);
-        }
-    }
-};
-
-// ===================================================================== the text
-class WriterEdit : public QPlainTextEdit {
-public:
-    using QPlainTextEdit::QPlainTextEdit;
-    std::function<QString(const QImage&)> onImage;       // keeps a picture, returns its name
-    std::function<QString(const QString&)> onImageFile;
-
-    std::function<int(const QString&)> widthOf;  // of a picture on the page, mm
-
-    void insertPicture(const QString& name) {
-        if (!name.isEmpty()) textCursor().insertText(QStringLiteral("\n\n![](%1){width=%2mm}\n\n").arg(name).arg(widthOf(name)));
-    }
-
-protected:
-    void keyPressEvent(QKeyEvent* e) override {
-        const bool enter = e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter;
-        QTextCursor c = textCursor();
-        const QString line = c.block().text();
-        if (enter && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) && !isReadOnly()) {
-            if (inDrawing(c.block()) || c.block().userState() == 1) return QPlainTextEdit::keyPressEvent(e);
-            c.beginEditBlock();
-            if (e->modifiers() & Qt::ShiftModifier) {  // a new line of the same paragraph
-                c.insertText(QStringLiteral("\\\n"));
-            } else if (line.trimmed().startsWith('|') && c.positionInBlock() > line.indexOf('|')) {  // the next row of a table
-                c.movePosition(QTextCursor::EndOfBlock);
-                const int cells = std::max(1, int(line.count('|')) - 1);
-                if (QString(line).remove('|').trimmed().isEmpty()) {  // an empty row: the table is over
-                    c.movePosition(QTextCursor::StartOfBlock, QTextCursor::KeepAnchor);
-                    c.insertText(QStringLiteral("\n"));
-                } else {
-                    newRow(c, cells);
-                }
-            } else if (const auto m = markerRe().match(line); m.hasMatch() && c.positionInBlock() >= m.capturedLength()) {
-                if (line.size() == m.capturedLength()) {  // an empty item: the list is over
-                    c.select(QTextCursor::LineUnderCursor);
-                    c.insertText(QStringLiteral("\n"));
-                } else {
-                    c.insertText('\n' + m.captured(1) + nextMarker(m.captured(2)) + ' ');
-                    renumber(document(), c.block());
-                }
-            } else if (isSignLine(line)) {
-                c.insertText(QStringLiteral("\n"));
-            } else {
-                c.insertText(QStringLiteral("\n\n"));  // a new paragraph: an empty line between the two
-            }
-            c.endEditBlock();
-            setTextCursor(c);
-            ensureCursorVisible();
-            return;
-        }
-        // Backspace at the beginning of a paragraph joins it to the one before, with the empty line between them
-        if (e->key() == Qt::Key_Backspace && e->modifiers() == Qt::NoModifier && !c.hasSelection() && c.atBlockStart() && c.block().previous().isValid() && c.block().previous().text().isEmpty() &&
-            c.block().previous().previous().isValid() && !isSignLine(c.block().previous().previous().text())) {
-            c.beginEditBlock();
-            c.deletePreviousChar();
-            c.deletePreviousChar();
-            c.endEditBlock();
-            setTextCursor(c);
-            return;
-        }
-        // an item goes inside the one above it, and out again
-        if ((e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && !c.hasSelection() && markerRe().match(line).hasMatch()) {
-            const bool out = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
-            const int now = int(markerRe().match(line).capturedLength(1));
-            if (out ? now < 2 : now >= 6 || !markerRe().match(c.block().previous().text()).hasMatch()) return;
-            c.beginEditBlock();
-            QTextCursor q(c.block());
-            if (out) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, 2), q.removeSelectedText();
-            else q.insertText(QStringLiteral("  "));
-            renumber(document(), c.block());
-            c.endEditBlock();
-            return;
-        }
-        if ((e->key() == Qt::Key_Tab || e->key() == Qt::Key_Backtab) && line.trimmed().startsWith('|')) {  // to another cell
-            const bool back = e->key() == Qt::Key_Backtab || (e->modifiers() & Qt::ShiftModifier);
-            QTextDocument* d = document();
-            int at = c.position();
-            if (const QTextBlock next = c.block().next(); !back && line.indexOf('|', c.positionInBlock()) == line.lastIndexOf('|') && !next.text().trimmed().startsWith('|') && !isRule(line)) {
-                c.movePosition(QTextCursor::EndOfBlock);  // after the last cell: another row
-                newRow(c, std::max(1, int(line.count('|')) - 1));
-                setTextCursor(c);
-                return;
-            }
-            if (back) {
-                QTextCursor before = d->find(QStringLiteral("|"), std::max(0, at), QTextDocument::FindBackward);
-                if (!before.isNull()) before = d->find(QStringLiteral("|"), before.selectionStart(), QTextDocument::FindBackward);
-                if (!before.isNull()) at = before.selectionEnd();
-            } else {
-                const QTextCursor next = d->find(QStringLiteral("|"), at);
-                if (!next.isNull()) at = next.selectionEnd();
-                if (d->findBlock(at).position() + d->findBlock(at).length() - 1 == at && d->findBlock(at).next().text().trimmed().startsWith('|')) at = d->findBlock(at).next().position() + 1;
-            }
-            // (over the line of signs under the headings)
-            if (const QTextBlock x = d->findBlock(at); isRule(x.text())) {
-                const QTextBlock y = back ? x.previous() : x.next();
-                if (y.isValid() && y.text().trimmed().startsWith('|')) at = y.position() + (back ? int(y.text().lastIndexOf('|', -2)) : 0) + 1;
-            }
-            // the words of the cell are selected: typing takes their place
-            const QTextBlock b = d->findBlock(at);
-            const QString t = b.text();
-            int from = at - b.position(), to = int(t.indexOf('|', from));
-            if (to < 0) to = int(t.size());
-            while (from < to && t[from] == ' ') ++from;
-            while (to > from && t[to - 1] == ' ') --to;
-            if (from == to && from > 1 && t[from - 1] == ' ' && t[std::max(0, from - 2)] == ' ') --from, --to;
-            c.setPosition(b.position() + from);
-            c.setPosition(b.position() + to, QTextCursor::KeepAnchor);
-            setTextCursor(c);
-            return;
-        }
-        QPlainTextEdit::keyPressEvent(e);
-    }
-    static void newRow(QTextCursor& c, int cells) {  // after the row that the cursor is at the end of
-        c.insertText(QStringLiteral("\n|") + QStringLiteral("  |").repeated(cells));
-        c.movePosition(QTextCursor::StartOfBlock);
-        c.setPosition(c.position() + 2);
-    }
-    bool canInsertFromMimeData(const QMimeData* m) const override { return m->hasImage() || m->hasUrls() || QPlainTextEdit::canInsertFromMimeData(m); }
-    void insertFromMimeData(const QMimeData* m) override {
-        if (m->hasUrls()) {
-            bool any = false;
-            for (const QUrl& u : m->urls())
-                if (u.isLocalFile() && !QImageReader::imageFormat(u.toLocalFile()).isEmpty()) insertPicture(onImageFile(u.toLocalFile())), any = true;
-            if (any) return;
-        }
-        if (m->hasImage() && !m->hasText()) return insertPicture(onImage(qvariant_cast<QImage>(m->imageData())));
-        QString t = m->text();
-        if (t.isEmpty()) return;
-        t.replace(QLatin1String("\r\n"), QLatin1String("\n"));
-        // from a word processor or a web page every line is a paragraph
-        static const QRegularExpression signs(QStringLiteral("(^|\\n)(#{1,4} |\\||```|:::|\\s*[-•] |\\d+[.)] )"));
-        if (m->hasHtml() && !t.contains(QLatin1String("\n\n")) && !t.contains(signs)) t.replace('\n', QLatin1String("\n\n"));
-        textCursor().insertText(t);
-        ensureCursorVisible();
-    }
-    void contextMenuEvent(QContextMenuEvent* e) override {
-        QMenu* m = createStandardContextMenu(e->pos());
-        addSpellingSuggestions(this, e->pos(), m);
-        m->exec(e->globalPos());
-        delete m;
-    }
-    void wheelEvent(QWheelEvent* e) override {
-        if (!(e->modifiers() & Qt::ControlModifier)) return QPlainTextEdit::wheelEvent(e);
-        QFont f = font();
-        f.setPointSizeF(std::clamp(f.pointSizeF() + (e->angleDelta().y() > 0 ? 1 : -1), 8.0, 40.0));
-        setFont(f);
-        document()->setDefaultFont(f);
-        Settings::instance().raw().setValue("write/textSize", f.pointSizeF());
-        e->accept();
-    }
-};
 
 // ===================================================================== choosing what to write
 namespace {
@@ -471,9 +285,7 @@ WriterWindow* WriterWindow::start(QWidget* asker) {
     kinds->setCurrentRow(0);
     kinds->setFocus();
     if (d.exec() != QDialog::Accepted || kinds->currentRow() < 0) return nullptr;
-    auto* w = new WriterWindow(list[kinds->currentRow()].source, newFolder());
-    w->show();
-    return w;
+    return new WriterWindow(list[kinds->currentRow()].source, newFolder());
 }
 
 WriterWindow* WriterWindow::continueDocument(const PdfDocument& doc, const QString& path) {
@@ -487,15 +299,14 @@ WriterWindow* WriterWindow::continueDocument(const PdfDocument& doc, const QStri
         for (const auto& c : proof::comments(const_cast<PdfDocument&>(doc), p))
             if (!c.done && c.layer.isEmpty()) w->m_marks << Marked{c, {}, {}, false, false, false};
     w->showMarks();
-    w->show();
     return w;
 }
 
 WriterWindow* WriterWindow::fromText(const QString& source, const QString& name) {
     auto* w = new WriterWindow(source, newFolder());
     if (w->m_parts.value(QStringLiteral("title")).isEmpty()) w->m_parts.set(QStringLiteral("title"), name);
+    w->m_otherChange = true;
     w->changed();
-    w->show();
     return w;
 }
 
@@ -550,9 +361,8 @@ QList<WriterWindow*> WriterWindow::bringBack(QWidget* asker) {
             const QString path = QString::fromUtf8(p.readAll());
             if (!path.isEmpty() && QFileInfo(QFileInfo(path).absolutePath()).isDir()) w->setPath(path), w->m_warnOverwrite = QFileInfo::exists(path);
         }
-        w->m_dirty = true;
-        w->setWindowModified(true);
-        w->show();
+        w->m_otherChange = true;
+        w->setDirty(true);
         out << w;
     }
     return out;
@@ -568,45 +378,44 @@ void WriterWindow::keepCopy() {
 
 // ===================================================================== the window
 WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWindow(nullptr), m_dir(dir) {
+    setWindowFlags(Qt::Widget);  // (a tab of Yeria's window)
     setAttribute(Qt::WA_DeleteOnClose);
     m_lock = std::make_unique<QLockFile>(m_dir + QLatin1Char('/') + QLatin1String(kLock));
     m_lock->setStaleLockTime(0);
     m_lock->tryLock(0);
     m_parts = compose::split(source);
-    // (the empty lines at the beginning are not seen, but the lines are counted with them)
     while (m_parts.body.startsWith('\n')) m_parts.body.remove(0, 1);
 
-    m_split = new QSplitter(Qt::Horizontal, this);
-    auto* side = new QWidget(m_split);
-    auto* sl = new QVBoxLayout(side);
+    auto* middle = new QWidget(this);
+    auto* sl = new QVBoxLayout(middle);
     sl->setContentsMargins(0, 0, 0, 0);
-    m_edit = new WriterEdit(side);
-    m_edit->setAccessibleName(tr("The text"));
-    m_edit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-    QFont f = font();
-    f.setPointSizeF(std::clamp(Settings::instance().raw().value("write/textSize", 13).toDouble(), 8.0, 40.0));
-    m_edit->setFont(f);
-    m_edit->document()->setDefaultFont(f);
-    m_edit->document()->setDocumentMargin(12);
-    setDirection();
-    m_colours = new WriterColours(m_edit->document());
-    m_edit->setPlainText(m_parts.body);
+    sl->setSpacing(0);
+    m_stack = new QStackedWidget(middle);
+    m_edit = new WritingPage(m_stack);
+    m_edit->setAccessibleName(tr("The document"));
     m_edit->onImage = [this](const QImage& img) {
         const QString name = QStringLiteral("picture-%1.png").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")));
         return img.save(m_dir + QLatin1Char('/') + name) ? name : QString();
     };
     // as large as it is at 150 points to the inch, and not more than the page takes well
-    m_edit->widthOf = [this](const QString& name) { return std::clamp(int(QImageReader(m_dir + '/' + name).size().width() / 150.0 * 25.4), 10, 120); };
+    m_edit->widthOf = [this](const QString& name) { return std::clamp(int(QImageReader(m_dir + '/' + name).size().width() / 150.0 * 25.4), 10, std::max(20, int(m_edit->sheet().inner() / 72 * 25.4 * 0.75))); };
     m_edit->onImageFile = [this](const QString& file) { return takePicture(file); };
-    sl->addWidget(m_edit, 1);
-    m_problems = new QListWidget(side);
+    m_edit->onThingMenu = [this](QMenu* m, int at) { thingMenu(m, at); };
+    m_edit->load(m_parts, m_dir);
+    m_stack->addWidget(m_edit);
+    m_view = new PdfView(m_stack);
+    m_view->setAccessibleName(tr("The pages"));
+    m_view->setTool(PdfView::Tool::Hand);
+    m_stack->addWidget(m_view);
+    sl->addWidget(m_stack, 1);
+    m_problems = new QListWidget(middle);
     m_problems->setAccessibleName(tr("What was not understood"));
-    m_problems->setMaximumHeight(fontMetrics().height() * 5);
+    m_problems->setMaximumHeight(fontMetrics().height() * 4);
     m_problems->setWordWrap(true);
     m_problems->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_problems->hide();
     sl->addWidget(m_problems);
-    m_reviewBox = new QWidget(side);
+    m_reviewBox = new QWidget(middle);
     auto* rl = new QVBoxLayout(m_reviewBox);
     rl->setContentsMargins(6, 4, 6, 4);
     auto* rh = new QHBoxLayout;
@@ -632,15 +441,12 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
     connect(m_review, &QListWidget::itemClicked, this, [this](QListWidgetItem* i) {
         const int k = m_review->row(i);
         if (k < 0 || k >= m_reviewAt.size()) return;  // (the places move with the text)
-        QTextCursor c = m_reviewAt[k];
-        c.movePosition(QTextCursor::StartOfBlock);
-        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-        m_edit->setTextCursor(c);
-        m_edit->centerCursor();
+        const QTextBlock b = m_reviewAt[k].block();
+        select(b.position(), b.position() + b.length() - 1);
         m_edit->setFocus();
     });
     connect(m_review, &QListWidget::itemActivated, m_review, &QListWidget::itemClicked);
-    m_marksBox = new QWidget(side);
+    m_marksBox = new QWidget(middle);
     auto* ml = new QVBoxLayout(m_marksBox);
     ml->setContentsMargins(6, 4, 6, 4);
     m_marksSay = new QLabel(m_marksBox);
@@ -650,7 +456,7 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
     m_marksList = new QListWidget(m_marksBox);
     m_marksList->setAccessibleName(tr("Corrections from the PDF"));
     m_marksList->setWordWrap(true);
-    m_marksList->setMaximumHeight(fontMetrics().height() * 11);
+    m_marksList->setMaximumHeight(fontMetrics().height() * 9);
     ml->addWidget(m_marksList);
     auto* mb = new QHBoxLayout;
     m_take = new QPushButton(Icons::get("check"), tr("&Accept"), m_marksBox);
@@ -680,29 +486,19 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
         m_leave->setEnabled(on);
         if (!on) return;
         m_take->setText(m_marks[k].change ? tr("&Accept") : tr("&Dealt with"));
-        m_edit->setTextCursor(m_marks[k].at);
-        m_edit->centerCursor();
-        showPlaceOfCursor();
+        showPages(false);
+        select(m_marks[k].at.selectionStart(), m_marks[k].at.selectionEnd());
     });
-    m_view = new PdfView(m_split);
-    m_view->setAccessibleName(tr("The pages"));
-    m_view->setTool(PdfView::Tool::Hand);
-    m_split->addWidget(side);
-    m_split->addWidget(m_view);
-    m_split->setStretchFactor(0, 1);
-    m_split->setStretchFactor(1, 1);
-    m_split->setChildrenCollapsible(false);
-    setCentralWidget(m_split);
+    setCentralWidget(middle);
     m_count = new QLabel(this);
+    statusBar()->setSizeGripEnabled(false);
     statusBar()->addPermanentWidget(m_count);
 
     createBar();
     setPath({});
-    if (!restoreGeometry(Settings::instance().raw().value("write/geometry").toByteArray())) {
-        resize(1300, 820);
-        setWindowState(windowState() | Qt::WindowMaximized);
-    }
-    if (const QByteArray s = Settings::instance().raw().value("write/split").toByteArray(); s.isEmpty() || !m_split->restoreState(s)) m_split->setSizes({600, 700});
+    const double z = Settings::instance().raw().value("write/zoom", 0).toDouble();
+    if (z > 0) m_edit->setZoom(z);
+    else QTimer::singleShot(0, m_edit, [this] { m_edit->fitWidth(); });
 
     m_later.setSingleShot(true);
     m_later.setInterval(350);
@@ -711,29 +507,29 @@ WriterWindow::WriterWindow(const QString& source, const QString& dir) : QMainWin
     m_keep.setInterval(15000);
     connect(&m_keep, &QTimer::timeout, this, &WriterWindow::keepCopy);
     m_keep.start();
-    m_follow.setSingleShot(true);
-    m_follow.setInterval(200);
-    connect(&m_follow, &QTimer::timeout, this, &WriterWindow::showPlaceOfCursor);
-    // (the colours of the signs are also a change of the document, but not of its words)
-    m_last = m_edit->toPlainText();
-    connect(m_edit, &QPlainTextEdit::textChanged, this, [this] {
-        const QString now = m_edit->toPlainText();
-        if (now == m_last) return;
-        m_last = now;
+    // (a red line under a word is also a change of the document, but not of its words)
+    m_revision = m_edit->document()->revision();
+    m_edit->document()->setModified(false);
+    connect(m_edit->document(), &QTextDocument::contentsChanged, this, [this] {
+        if (m_revision == m_edit->document()->revision()) return;
+        m_revision = m_edit->document()->revision();
         changed();
     });
-    connect(m_edit, &QPlainTextEdit::cursorPositionChanged, this, [this] {
-        if (m_edit->hasFocus()) m_follow.start();
-    });
+    connect(m_edit, &WritingPage::looked, this, &WriterWindow::showState);
+    connect(m_edit, &WritingPage::thingActivated, this, &WriterWindow::editThing);
+    connect(m_edit, &WritingPage::zoomChanged, this, [](double z) { Settings::instance().raw().setValue("write/zoom", z); });
     connect(m_view, &PdfView::pageClicked, this, &WriterWindow::goTo);
     connect(m_problems, &QListWidget::itemActivated, this, [this](QListWidgetItem* i) {
-        const QTextBlock b = m_edit->document()->findBlockByNumber(i->data(Qt::UserRole).toInt());
-        if (!b.isValid()) return;
-        m_edit->setTextCursor(QTextCursor(b));
+        const int line = i->data(Qt::UserRole).toInt();
+        if (line < 0) return;
+        const int at = documentPlace(line);
+        select(at, at);
         m_edit->setFocus();
     });
     connect(m_problems, &QListWidget::itemClicked, m_problems, &QListWidget::itemActivated);
+    setFocusProxy(m_edit);
     m_edit->setFocus();
+    showState();
     typeset();
 }
 
@@ -742,40 +538,32 @@ WriterWindow::~WriterWindow() {
     m_view->setDocument(nullptr);
 }
 
-QPlainTextEdit* WriterWindow::editor() const { return m_edit; }
-
-bool WriterWindow::isRtl() const {
-    const QString l = m_parts.value(QStringLiteral("lang"), QStringLiteral("he"));
-    return l.startsWith(QLatin1String("he")) || l.startsWith(QLatin1String("yi")) || l.startsWith(QLatin1String("ar"));
-}
-
-void WriterWindow::setDirection() {
-    QTextOption opt = m_edit->document()->defaultTextOption();
-    opt.setTextDirection(isRtl() ? Qt::RightToLeft : Qt::LeftToRight);
-    opt.setAlignment(isRtl() ? Qt::AlignRight | Qt::AlignAbsolute : Qt::AlignLeft);
-    m_edit->document()->setDefaultTextOption(opt);
-    m_edit->setLayoutDirection(isRtl() ? Qt::RightToLeft : Qt::LeftToRight);
-}
+bool WriterWindow::m_edit_rtl() const { return m_edit->sheet().rtl; }
 
 QString WriterWindow::source() const {
     compose::Parts p = m_parts;
-    p.body = m_edit->toPlainText();
+    p.body = m_edit->text().body;
     return compose::join(p);
+}
+
+QString WriterWindow::name() const {
+    const QString n = m_path.isEmpty() ? m_parts.value(QStringLiteral("title")) : QFileInfo(m_path).completeBaseName();
+    return n.trimmed().isEmpty() ? tr("New document") : n;
 }
 
 void WriterWindow::setPath(const QString& path) {
     m_path = path;
-    QString name = path.isEmpty() ? m_parts.value(QStringLiteral("title")) : QFileInfo(path).fileName();
-    if (name.isEmpty()) name = tr("New document");
-    setWindowTitle(name + QStringLiteral("[*] - ") + tr("Writing") + QStringLiteral(" - Yeria"));
-    setWindowModified(m_dirty);
+    emit nameChanged();
+}
+
+void WriterWindow::setDirty(bool on) {
+    if (on == m_dirty) return;
+    m_dirty = on;
+    emit nameChanged();
 }
 
 void WriterWindow::changed() {
-    if (!m_dirty) {
-        m_dirty = true;
-        setWindowModified(true);
-    }
+    setDirty(m_otherChange || m_edit->document()->isModified());
     m_later.start();
 }
 
@@ -789,14 +577,20 @@ void WriterWindow::typeset() {
     o.baseDir = m_dir;
     o.byName = true;
     o.draft = true;
-    const QString s = source();
+    m_workText = m_edit->text();
+    compose::Parts p = m_parts;
+    p.body = m_workText.body;
+    const QString s = compose::join(p);
     m_workBodyLine = int(m_parts.settings.size()) + 3;
     m_work.setFuture(QtConcurrent::run([s, o] { return compose::write(s, o); }));
 }
 
+int WriterWindow::documentPlace(int line) const { return m_shownText.documentAt(m_shownText.offsetOfLine(std::max(0, line - m_shownBodyLine))); }
+
 void WriterWindow::typesetDone() {
     const compose::Result r = m_work.result();
     m_shownBodyLine = m_workBodyLine;
+    m_shownText = m_workText;
     PdfDocument::OpenStatus st;
     if (auto doc = r.ok() ? PdfDocument::fromData(r.pdf, {}, &st) : nullptr) {
         if (m_firstShown) m_view->replaceDocument(doc.get());
@@ -808,35 +602,51 @@ void WriterWindow::typesetDone() {
         m_doc = std::move(doc);
         m_places = r.places;
         m_clauses = r.clauses;
+        // where each page begins, on the page that is written on
+        QHash<int, int> first;
+        for (const auto& p : std::as_const(m_places))
+            if (p.page > 0 && p.line >= m_shownBodyLine && (!first.contains(p.page) || p.line < first[p.page])) first.insert(p.page, p.line);
+        QVector<QPair<int, int>> starts;
+        for (auto it = first.constBegin(); it != first.constEnd(); ++it) starts << qMakePair(documentPlace(it.value()), it.key() + 1);
+        m_edit->setPageStarts(starts);
         if (!m_marks.isEmpty() && !m_marksPlaced) placeMarks();
     }
-    // what was not understood, by the lines of the text that is seen
+    // what the pages could not be made of
     m_problems->clear();
-    QSet<int> wrong;
     for (const auto& p : r.problems) {
-        const int line = p.line - m_shownBodyLine;
-        auto* i = new QListWidgetItem(line >= 0 ? tr("Line %1: %2").arg(line + 1).arg(p.text) : p.text, m_problems);
-        i->setData(Qt::UserRole, line);
-        if (line >= 0) wrong << line;
+        auto* i = new QListWidgetItem(p.text, m_problems);
+        i->setData(Qt::UserRole, p.line >= m_shownBodyLine ? p.line : -1);
     }
     m_problems->setVisible(!r.problems.isEmpty());
-    if (wrong != m_colours->wrong) {
-        const QSet<int> all = wrong | m_colours->wrong;
-        m_colours->wrong = wrong;
-        for (int l : all)
-            if (const QTextBlock b = m_edit->document()->findBlockByNumber(l); b.isValid()) m_colours->rehighlightBlock(b);
-    }
     static const QRegularExpression word(QStringLiteral("[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}'\"\\x{05F3}\\x{05F4}]*"));
     int words = 0;
     for (auto it = word.globalMatch(m_edit->toPlainText()); it.hasNext(); it.next()) ++words;
     m_count->setText(tr("%n page(s)", nullptr, r.pages) + QStringLiteral("   ") + tr("%n word(s)", nullptr, words));
     if (m_again) typeset();
-    else if (m_edit->hasFocus()) showPlaceOfCursor();
+    else if (m_stack->currentWidget() == m_view && m_exact->property("wait").toBool()) showPlaceOfCursor();
+}
+
+// The pages exactly as they will be printed; a click on them goes back to writing, there
+void WriterWindow::showPages(bool on) {
+    if (m_exact->isChecked() != on) m_exact->setChecked(on);
+    if ((m_stack->currentWidget() == m_view) == on) return;
+    m_stack->setCurrentWidget(on ? static_cast<QWidget*>(m_view) : m_edit);
+    for (QToolBar* b : findChildren<QToolBar*>())
+        if (b->objectName() == QLatin1String("writerText")) b->setEnabled(!on);
+    if (on) {
+        if (m_later.isActive()) m_later.stop(), typeset();
+        m_exact->setProperty("wait", m_work.isRunning());
+        showPlaceOfCursor();
+        statusBar()->showMessage(tr("This is how it will be printed. A click on the page goes back to writing in that place."), 10000);
+        m_view->setFocus();
+    } else m_edit->setFocus();
+    showState();
 }
 
 void WriterWindow::showPlaceOfCursor() {
     if (m_later.isActive() || m_work.isRunning()) return;  // (after it is typeset)
-    const int line = m_edit->textCursor().blockNumber() + m_shownBodyLine;
+    m_exact->setProperty("wait", false);
+    const int line = m_shownText.lineOf(m_edit->textCursor().position()) + m_shownBodyLine;
     const compose::Place* best = nullptr;
     for (const auto& p : std::as_const(m_places))
         if (p.line <= line && (!best || p.line > best->line)) best = &p;
@@ -850,12 +660,22 @@ void WriterWindow::goTo(int page, QPointF pt) {
         if (!best || p.page > best->page || (p.page == best->page && p.y >= best->y)) best = &p;
     }
     if (!best) return;
-    const QTextBlock b = m_edit->document()->findBlockByNumber(std::max(0, best->line - m_shownBodyLine));
-    if (!b.isValid()) return;
-    m_edit->setTextCursor(QTextCursor(b));
-    m_edit->centerCursor();
+    const int at = documentPlace(best->line);
+    showPages(false);
+    select(at, at);
     m_edit->setFocus();
-    m_follow.stop();
+}
+
+void WriterWindow::select(int from, int to) {
+    const int end = m_edit->document()->characterCount() - 1;
+    QTextCursor c(m_edit->document());
+    c.setPosition(std::clamp(from, 0, end));
+    // (first the end, so that all of it is seen)
+    c.setPosition(std::clamp(to, 0, end), QTextCursor::KeepAnchor);
+    m_edit->setTextCursor(c);
+    m_edit->ensureCursorVisible();
+    const QRect r = m_edit->cursorRect();
+    if (r.top() > m_edit->viewport()->height() * 0.75) m_edit->verticalScrollBar()->setValue(m_edit->verticalScrollBar()->value() + r.top() - m_edit->viewport()->height() / 3);
 }
 
 // ===================================================================== saving
@@ -898,7 +718,9 @@ bool WriterWindow::save(bool askWhere) {
         QMessageBox::warning(this, tr("Save"), QStringLiteral("%1\n\n%2").arg(shownPath(path), f.errorString()));
         return false;
     }
-    m_dirty = false;
+    m_otherChange = false;
+    m_edit->document()->setModified(false);
+    setDirty(false);
     m_warnOverwrite = false;
     QFile::remove(m_dir + QLatin1Char('/') + QLatin1String(kText));
     setPath(path);
@@ -909,9 +731,7 @@ bool WriterWindow::save(bool askWhere) {
 
 void WriterWindow::closeEvent(QCloseEvent* e) {
     if (m_dirty) {
-        raise();
-        activateWindow();
-        QMessageBox box(QMessageBox::Question, tr("Save"), tr("Save what you have written?"), QMessageBox::NoButton, this);
+        QMessageBox box(QMessageBox::Question, tr("Save"), tr("Save what you have written in \"%1\"?").arg(name()), QMessageBox::NoButton, this);
         QPushButton* yes = box.addButton(tr("Save"), QMessageBox::AcceptRole);
         QPushButton* no = box.addButton(tr("Don't save"), QMessageBox::DestructiveRole);
         QPushButton* stay = box.addButton(tr("Cancel"), QMessageBox::RejectRole);
@@ -922,8 +742,6 @@ void WriterWindow::closeEvent(QCloseEvent* e) {
     }
     m_dirty = false;
     m_keep.stop();
-    Settings::instance().raw().setValue("write/geometry", saveGeometry());
-    Settings::instance().raw().setValue("write/split", m_split->saveState());
     m_work.waitForFinished();
     m_lock.reset();
     if (m_dir.startsWith(writingRoot())) QDir(m_dir).removeRecursively();
@@ -934,6 +752,7 @@ void WriterWindow::closeEvent(QCloseEvent* e) {
 QAction* WriterWindow::add(QToolBar* bar, const QString& icon, const QString& text, const QString& tip, const QKeySequence& key, std::function<void()> run) {
     auto* a = new QAction(icon.isEmpty() ? QIcon() : Icons::get(icon), text, this);
     a->setShortcut(key);
+    a->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     const QString t = tip.isEmpty() ? text : tip;
     a->setToolTip(key.isEmpty() ? t : t + QStringLiteral(" (") + key.toString(QKeySequence::NativeText) + ')');
     connect(a, &QAction::triggered, this, [run = std::move(run)] { run(); });
@@ -949,13 +768,15 @@ void WriterWindow::createBar() {
     bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     add(bar, "device-floppy", tr("Save PDF"), {}, QKeySequence::Save, [this] { save(false); });
     add(nullptr, "device-floppy", tr("Save under another name..."), {}, QKeySequence::SaveAs, [this] { save(true); });
-    add(bar, "eye", tr("Open in Yeria"), tr("Save, and show the PDF in Yeria's window: to print, send, sign or fill in"), {}, [this] {
+    m_exact = add(bar, "eye", tr("How it will be printed"), tr("The pages exactly as they will be in the PDF and on paper; press again to go on writing"), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_P), [this] { showPages(m_exact->isChecked()); });
+    m_exact->setCheckable(true);
+    add(bar, "file-export", tr("Open as PDF"), tr("Save, and open the PDF in a tab of its own: to print, send, sign or fill in"), QKeySequence::Print, [this] {
         if ((!m_dirty && !m_path.isEmpty()) || save(false)) emit showPdf(m_path);
     });
     add(bar, "settings", tr("Page and font..."), tr("Paper, margins, font, columns, page numbers"), {}, [this] { pageSettings(); });
     bar->addSeparator();
 
-    auto button = [this](QToolBar* to, const QString& icon, const QString& text, const QString& tip, QMenu* menu) {
+    auto button = [this](QToolBar* to, const QString& icon, const QString& text, const QString& tip, QMenu* menu, bool words = true) {
         auto* b = new QToolButton(to);
         b->setIcon(Icons::get(icon));
         b->setText(text);
@@ -963,43 +784,87 @@ void WriterWindow::createBar() {
         b->setAccessibleName(text);
         b->setPopupMode(QToolButton::InstantPopup);
         b->setMenu(menu);
-        b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        b->setToolButtonStyle(words ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
         to->addWidget(b);
         return b;
     };
     auto item = [this](QMenu* m, const QString& icon, const QString& text, std::function<void()> run, const QKeySequence& key = {}) {
-        m->addAction(add(nullptr, icon, text, {}, key, std::move(run)));
+        QAction* a = add(nullptr, icon, text, {}, key, std::move(run));
+        m->addAction(a);
+        return a;
+    };
+    // the squares of a new table; the same in the menu and in the bar
+    auto tableMenu = [this, item](QWidget* parent) {
+        auto* m = new QMenu(tr("Table"), parent);
+        auto* grid = new TableGrid(m);
+        auto* w = new QWidgetAction(m);
+        w->setDefaultWidget(grid);
+        m->addAction(w);
+        grid->onHover = [this](int c, int r) { m_edit->previewTable(c, r); };
+        grid->onChoose = [this, m](int c, int r) {
+            m_edit->previewTable(0, 0);
+            m->close();
+            for (QWidget* p = m->parentWidget(); p; p = p->parentWidget())
+                if (auto* up = qobject_cast<QMenu*>(p)) up->close();
+            m_edit->insertTable(c, r, true, {});
+            m_edit->setFocus();
+        };
+        connect(m, &QMenu::aboutToHide, this, [this, grid] {
+            m_edit->previewTable(0, 0);
+            grid->clear();
+        });
+        connect(m, &QMenu::aboutToShow, grid, [grid] { QTimer::singleShot(0, grid, [grid] { grid->setFocus(); }); });
+        item(m, "table-export", tr("Larger, with a name..."), [this] { insertTable(); });
+        return m;
     };
 
     auto* insert = new QMenu(this);
     item(insert, "photo", tr("Picture..."), [this] { insertPicture(); });
-    item(insert, "table-export", tr("Table..."), [this] { insertTable(); });
-    item(insert, "note", tr("Footnote"), [this] { insertInline(QStringLiteral("^[]"), 1); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_F));
-    item(insert, "sparkles", tr("Formula, symbol or graph..."), [this] { insertSymbol(); });
-    item(insert, "link", tr("Link..."), [this] { insertLink(); });
+    QMenu* tables = tableMenu(insert);
+    tables->setIcon(Icons::get("table-export"));
+    insert->addMenu(tables);
+    item(insert, "note", tr("Footnote..."), [this] { insertNote(); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_F));
+    item(insert, "sparkles", tr("Sign or formula..."), [this] { insertSymbol(); });
+    item(insert, "link", tr("Link..."), [this] { insertLink(); }, QKeySequence(Qt::CTRL | Qt::Key_K));
     item(insert, "list-numbers", tr("Number of a clause..."), [this] { insertClause(); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_R));
     insert->addSeparator();
-    item(insert, "page-break", tr("New page"), [this] { insertBlock(QStringLiteral("---page---")); }, QKeySequence(Qt::CTRL | Qt::Key_Return));
-    item(insert, "minus", tr("Line across the page"), [this] { insertBlock(QStringLiteral("---")); });
-    item(insert, "arrows-move", tr("Empty space"), [this] { insertBlock(QStringLiteral("[space 10mm]")); });
-    item(insert, "list-numbers", tr("Table of contents"), [this] { insertBlock(QStringLiteral("[toc]")); });
-    item(insert, "columns", tr("Two columns from here"), [this] { insertBlock(QStringLiteral("[columns 2]")); });
-    item(insert, "align-justified", tr("One column from here"), [this] { insertBlock(QStringLiteral("[columns 1]")); });
+    item(insert, "page-break", tr("New page"), [this] { m_edit->insertPart(QStringLiteral("---page---")); }, QKeySequence(Qt::CTRL | Qt::Key_Return));
+    item(insert, "minus", tr("Line across the page"), [this] { m_edit->insertPart(QStringLiteral("---")); });
+    item(insert, "list-numbers", tr("Table of contents"), [this] { m_edit->insertPart(QStringLiteral("[toc]")); });
+    item(insert, "columns", tr("Two columns from here"), [this] { m_edit->insertPart(QStringLiteral("[columns 2]")); });
+    item(insert, "align-justified", tr("One column from here"), [this] { m_edit->insertPart(QStringLiteral("[columns 1]")); });
     insert->addSeparator();
     QMenu* boxes = insert->addMenu(Icons::get("square"), tr("Coloured box"));
     for (const auto& [kind, name] : {std::pair<QString, QString>{"tip", tr("Blue: good to know")}, {"warn", tr("Orange: a warning")}, {"calc", tr("Green: an example")}, {"frame", tr("A frame")}})
-        item(boxes, {}, name, [this, k = kind] { insertBlock(QStringLiteral("::: ") + k + (k == QLatin1String("frame") ? QString() : QLatin1Char(' ') + tr("Title")) + QStringLiteral("\n\n:::"), 4); });
+        item(boxes, {}, name, [this, k = kind] {
+            const int from = m_edit->textCursor().position();
+            m_edit->insertPart(QStringLiteral("::: ") + k + (k == QLatin1String("frame") ? QString() : QLatin1Char(' ') + tr("Title")) + QStringLiteral("\n\n:::"));
+            // the title is selected: typing takes its place
+            for (QTextBlock b = m_edit->document()->findBlock(from); b.isValid(); b = b.next()) {
+                const QTextFrame* f = QTextCursor(b).currentFrame();
+                if (f->frameFormat().stringProperty(cp::kBox).isEmpty()) continue;
+                select(b.position(), b.position() + b.length() - 1);
+                break;
+            }
+        });
     QMenu* fields = insert->addMenu(Icons::get("forms"), tr("Field to fill in"));
     item(fields, "cursor-text", tr("Text..."), [this] { insertField(QStringLiteral("field")); });
     item(fields, "square-check", tr("Check box..."), [this] { insertField(QStringLiteral("check")); });
     item(fields, "id-badge", tr("Boxes for digits..."), [this] { insertField(QStringLiteral("digits")); });
-    item(fields, "minus", tr("Line to write on by hand"), [this] { insertInline(QStringLiteral("{line w=50mm}")); });
+    item(fields, "minus", tr("Line to write on by hand"), [this] { m_edit->insertThing(QStringLiteral("{line w=50mm}")); });
     button(bar, "plus", tr("Insert"), {}, insert);
     bar->addSeparator();
     add(bar, "search", tr("Find"), {}, QKeySequence::Find, [this] { m_found.clear(); find(); });
     add(nullptr, {}, tr("Find next"), {}, QKeySequence::FindNext, [this] { find(); });
     add(bar, "circle-check", tr("Check"), tr("Read it once more before sending: places not filled in, clauses that are not there, words written twice"), QKeySequence(Qt::Key_F7), [this] { review(); });
-    add(bar, "help", tr("The signs"), tr("What each sign in the text means"), QKeySequence(Qt::Key_F1), [this] { showSigns(); });
+    auto* gap = new QWidget(bar);
+    gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    bar->addWidget(gap);
+    auto zoom = [this](double by) { m_stack->currentWidget() == m_view ? m_view->setZoom(m_view->zoom() * by) : m_edit->setZoom(m_edit->zoom() * by); };
+    QAction* smaller = add(bar, "zoom-out", tr("Smaller on the screen"), {}, QKeySequence::ZoomOut, [zoom] { zoom(1 / 1.15); });
+    QAction* larger = add(bar, "zoom-in", tr("Larger on the screen"), {}, QKeySequence::ZoomIn, [zoom] { zoom(1.15); });
+    for (QAction* a : {smaller, larger})
+        if (auto* b = qobject_cast<QToolButton*>(bar->widgetForAction(a))) b->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     addToolBarBreak();
     auto* look = addToolBar(tr("Text"));
@@ -1008,238 +873,166 @@ void WriterWindow::createBar() {
     const QSize icon(22, 22);
     look->setIconSize(icon);
     bar->setIconSize(icon);
-    QAction* u = add(look, "arrow-back-up", tr("Undo"), {}, QKeySequence(), [this] { m_edit->undo(); });
-    QAction* r = add(look, "arrow-forward-up", tr("Redo"), {}, QKeySequence(), [this] { m_edit->redo(); });
+    QAction* u = add(look, "arrow-back-up", tr("Undo"), {}, QKeySequence::Undo, [this] { m_edit->undo(); });
+    QAction* r = add(look, "arrow-forward-up", tr("Redo"), {}, QKeySequence::Redo, [this] { m_edit->redo(); });
     u->setEnabled(false);
     r->setEnabled(false);
-    connect(m_edit, &QPlainTextEdit::undoAvailable, u, &QAction::setEnabled);
-    connect(m_edit, &QPlainTextEdit::redoAvailable, r, &QAction::setEnabled);
+    connect(m_edit, &QTextEdit::undoAvailable, u, &QAction::setEnabled);
+    connect(m_edit, &QTextEdit::redoAvailable, r, &QAction::setEnabled);
     look->addSeparator();
-    auto* heads = new QMenu(this);
-    item(heads, {}, tr("Large heading"), [this] { heading(1); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_1));
-    item(heads, {}, tr("Medium heading"), [this] { heading(2); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_2));
-    item(heads, {}, tr("Small heading"), [this] { heading(3); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_3));
-    item(heads, {}, tr("Ordinary text"), [this] { heading(0); }, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_0));
-    button(look, "typography", tr("Heading"), {}, heads);
-    add(look, "bold", tr("Bold"), {}, QKeySequence::Bold, [this] { surround(QStringLiteral("**"), QStringLiteral("**")); });
-    add(look, "italic", tr("Italic"), {}, QKeySequence::Italic, [this] { surround(QStringLiteral("*"), QStringLiteral("*")); });
-    add(look, "underline", tr("Underline"), {}, QKeySequence::Underline, [this] { surround(QStringLiteral("__"), QStringLiteral("__")); });
-    auto* fonts = new QMenu(this);
+
+    m_style = new QComboBox(look);
+    m_style->setAccessibleName(tr("Kind of paragraph"));
+    m_style->setToolTip(tr("Ordinary text or a heading"));
+    for (const QString& s : {tr("Ordinary text"), tr("Large heading"), tr("Medium heading"), tr("Small heading")}) m_style->addItem(s);
+    for (int i = 0; i < 4; ++i) {
+        QFont f = font();
+        f.setBold(i > 0);
+        f.setPointSizeF(f.pointSizeF() * (i == 1 ? 1.35 : i == 2 ? 1.18 : 1.0));
+        m_style->setItemData(i, f, Qt::FontRole);
+        add(nullptr, {}, m_style->itemText(i), {}, QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key(Qt::Key_0 + i)), [this, i] { m_edit->setHeading(i); });
+    }
+    connect(m_style, &QComboBox::activated, this, [this](int i) { m_edit->setHeading(i); });
+    look->addWidget(m_style);
+
+    m_family = new QComboBox(look);
+    m_family->setAccessibleName(tr("Font"));
+    m_family->setToolTip(tr("Font of the selected words"));
     for (const QString& f : QFontDatabase::families(isRtl() ? QFontDatabase::Hebrew : QFontDatabase::Latin)) {
         if (QFontDatabase::isPrivateFamily(f) || fontRight(QFont(f)) != FontRight::Free) continue;
-        QAction* a = fonts->addAction(f);
+        m_family->addItem(f);
         QFont own(f);
         own.setPointSizeF(font().pointSizeF() * 1.15);
-        a->setFont(own);
-        connect(a, &QAction::triggered, this, [this, f] { surround(QStringLiteral("{font=\"%1\"}").arg(f), QStringLiteral("{/}")); });
+        m_family->setItemData(m_family->count() - 1, own, Qt::FontRole);
     }
-    button(look, "cursor-text", tr("Font"), tr("Font of the selected words"), fonts);
-    auto* sizes = new QMenu(this);
-    for (int s : {8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48}) item(sizes, {}, QString::number(s), [this, s] { surround(QStringLiteral("{size=%1}").arg(s), QStringLiteral("{/}")); });
-    button(look, "line-height", tr("Size"), tr("Size of the selected words"), sizes);
+    m_family->setMinimumContentsLength(13);
+    m_family->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    connect(m_family, &QComboBox::activated, this, [this] { m_edit->setFamily(m_family->currentText()); });
+    look->addWidget(m_family);
+
+    m_size = new QComboBox(look);
+    m_size->setEditable(true);
+    m_size->setInsertPolicy(QComboBox::NoInsert);
+    m_size->setAccessibleName(tr("Size"));
+    m_size->setToolTip(tr("Size of the selected words"));
+    for (int s : {8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48, 72}) m_size->addItem(QString::number(s));
+    m_size->setMinimumContentsLength(4);
+    m_size->setMaximumWidth(fontMetrics().averageCharWidth() * 13);
+    connect(m_size, &QComboBox::activated, this, [this] { m_edit->setSize(m_size->currentText().toDouble()); });
+    connect(m_size->lineEdit(), &QLineEdit::returnPressed, this, [this] {
+        if (const double v = m_size->currentText().toDouble(); v > 0) m_edit->setSize(v);
+        m_edit->setFocus();
+    });
+    look->addWidget(m_size);
+    look->addSeparator();
+    auto check = [&](const QString& icon, const QString& text, const QKeySequence& key, std::function<void(bool)> run) {
+        auto* a = add(look, icon, text, {}, key, [] {});
+        a->setCheckable(true);
+        connect(a, &QAction::triggered, this, [run = std::move(run)](bool on) { run(on); });
+        return a;
+    };
+    m_bold = check("bold", tr("Bold"), QKeySequence::Bold, [this](bool on) { m_edit->setBold(on); });
+    m_italic = check("italic", tr("Italic"), QKeySequence::Italic, [this](bool on) { m_edit->setItalic(on); });
+    m_under = check("underline", tr("Underline"), QKeySequence::Underline, [this](bool on) { m_edit->setUnderlined(on); });
     auto* colours = new QMenu(this);
-    for (const auto& [c, name] : {std::pair<QColor, QString>{QColor("#b3261e"), tr("Red")}, {QColor("#1f4e9e"), tr("Blue")}, {QColor("#1d7a46"), tr("Green")}, {QColor("#5b6875"), tr("Grey")}}) {
-        auto* a = colours->addAction(Icons::colorSwatch(c), name);
-        connect(a, &QAction::triggered, this, [this, c = c] { surround(QStringLiteral("{color=%1}").arg(c.name()), QStringLiteral("{/}")); });
-    }
+    for (const auto& [c, name] : {std::pair<QColor, QString>{QColor("#000000"), tr("Black")}, {QColor("#b3261e"), tr("Red")}, {QColor("#1f4e9e"), tr("Blue")}, {QColor("#1d7a46"), tr("Green")}, {QColor("#c2560a"), tr("Orange")}, {QColor("#6c3fa1"), tr("Purple")}, {QColor("#5b6875"), tr("Grey")}})
+        connect(colours->addAction(Icons::colorSwatch(c), name), &QAction::triggered, this, [this, c = c] { m_edit->setInk(c); });
     colours->addSeparator();
     connect(colours->addAction(tr("Other colour...")), &QAction::triggered, this, [this] {
-        const QColor c = QColorDialog::getColor(Qt::black, this, tr("Text colour"));
-        if (c.isValid()) surround(QStringLiteral("{color=%1}").arg(c.name()), QStringLiteral("{/}"));
+        if (const QColor c = QColorDialog::getColor(Qt::black, this, tr("Text colour")); c.isValid()) m_edit->setInk(c);
     });
-    button(look, "palette", tr("Colour"), tr("Colour of the selected words"), colours);
+    button(look, "palette", tr("Colour"), tr("Colour of the selected words"), colours, false);
+    add(look, "eraser", tr("As the words around it"), tr("Takes away bold, colours, fonts and sizes from the selected words"), QKeySequence(Qt::CTRL | Qt::Key_Space), [this] { m_edit->clearLook(); });
     look->addSeparator();
-    add(look, "list", tr("List"), {}, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_L), [this] { list('-'); });
-    add(look, "list-numbers", tr("Numbered list"), {}, {}, [this] { list('1'); });
-    if (Settings::instance().language() == QLatin1String("he") || m_parts.value(QStringLiteral("lang")).startsWith(QLatin1String("he"))) {
-        QAction* a = add(look, {}, QString::fromUtf8("א. ב."), tr("List with letters"), {}, [this] { list(QChar(0x05D0)); });
-        a->setIconText(QString::fromUtf8("א. ב."));
+    m_bullets = check("list", tr("List"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_L), [this](bool) { m_edit->toggleList(QStringLiteral("-")); });
+    m_numbers = check("list-numbers", tr("Numbered list"), {}, [this](bool) { m_edit->toggleList(QStringLiteral("1.")); });
+    if (Settings::instance().language() == QLatin1String("he") || isRtl()) {
+        m_letters = check({}, tr("List with letters"), {}, [this](bool) { m_edit->toggleList(QString::fromUtf8("א.")); });
+        m_letters->setIconText(QString::fromUtf8("א. ב."));
     }
     look->addSeparator();
     // the sides of the page, as they are seen
-    const bool rtl = isRtl();
-    add(look, "align-right", tr("To the right"), {}, QKeySequence(Qt::CTRL | Qt::Key_R), [this] { align(isRtl() ? QStringLiteral("start") : QStringLiteral("end")); });
-    add(look, "align-center", tr("Centred"), {}, QKeySequence(Qt::CTRL | Qt::Key_E), [this] { align(QStringLiteral("center")); });
-    add(look, "align-left", tr("To the left"), {}, QKeySequence(Qt::CTRL | Qt::Key_L), [this] { align(isRtl() ? QStringLiteral("end") : QStringLiteral("start")); });
-    add(look, "align-justified", tr("Justified"), {}, QKeySequence(Qt::CTRL | Qt::Key_J), [this] { align(QStringLiteral("justify")); });
+    auto side = [&](const QString& icon, const QString& text, Qt::Key key, std::function<char()> which, char right) {
+        QAction* a = check(icon, text, QKeySequence(Qt::CTRL | key), [this, which](bool) { m_edit->setSide(which()); });
+        m_sides.insert(right, a);
+    };
+    side("align-right", tr("To the right"), Qt::Key_R, [this] { return isRtl() ? 's' : 'e'; }, 'r');
+    side("align-center", tr("Centred"), Qt::Key_E, [] { return 'c'; }, 'c');
+    side("align-left", tr("To the left"), Qt::Key_L, [this] { return isRtl() ? 'e' : 's'; }, 'l');
+    side("align-justified", tr("Justified"), Qt::Key_J, [] { return 'j'; }, 'j');
     look->addSeparator();
     add(look, "photo", tr("Picture..."), {}, {}, [this] { insertPicture(); });
-    add(look, "table-export", tr("Table..."), {}, {}, [this] { insertTable(); });
-    add(look, "note", tr("Footnote"), {}, {}, [this] { insertInline(QStringLiteral("^[]"), 1); });
-    add(look, "sparkles", tr("Formula, symbol or graph..."), {}, {}, [this] { insertSymbol(); });
-}
+    button(look, "table-export", tr("Table"), {}, tableMenu(this), false);
+    add(look, "note", tr("Footnote..."), {}, {}, [this] { insertNote(); });
+    add(look, "sparkles", tr("Sign or formula..."), {}, {}, [this] { insertSymbol(); });
 
-void WriterWindow::surround(const QString& open, const QString& close) {
-    m_edit->setFocus();
-    QTextCursor c = m_edit->textCursor();
-    if (!c.hasSelection()) {
-        QTextCursor w = c;
-        w.select(QTextCursor::WordUnderCursor);
-        static const QRegularExpression letters(QStringLiteral("[\\p{L}\\p{N}]"));
-        if (w.selectedText().contains(letters) && c.position() > w.selectionStart() && c.position() < w.selectionEnd()) c = w;
-        else return insertInline(open + close, int(close.size()));
-    }
-    // each paragraph by itself, without the signs at its beginning
-    const int a = c.selectionStart(), b = c.selectionEnd();
-    QTextDocument* d = m_edit->document();
-    c.beginEditBlock();
-    int end = b;
-    QVector<QPair<int, int>> parts;
-    for (QTextBlock x = d->findBlock(a); x.isValid() && x.position() < std::max(b, a + 1); x = x.next()) {
-        const QString t = x.text();
-        int from = std::max(a - x.position(), 0), to = std::min<int>(b - x.position(), int(t.size()));
-        if (isSignLine(t) && x.position() < a + 1 && b <= x.position() + t.size() ? false : isSignLine(t)) continue;
-        if (const auto m = markerRe().match(t); m.hasMatch()) from = std::max(from, int(m.capturedLength()));
-        if (const auto m = headingRe().match(t); m.hasMatch()) from = std::max(from, int(m.capturedLength()));
-        while (from < to && t[from].isSpace()) ++from;
-        while (to > from && t[to - 1].isSpace()) --to;
-        if (from < to) parts << qMakePair(x.position() + from, x.position() + to);
-    }
-    int first = -1;
-    for (int k = int(parts.size()) - 1; k >= 0; --k) {
-        const auto [from, to] = parts[k];
-        auto at = [&](int p, qsizetype n) {
-            QTextCursor q(d);
-            if (p < 0 || p + n >= d->characterCount()) return QString();
-            q.setPosition(p);
-            q.setPosition(p + int(n), QTextCursor::KeepAnchor);
-            return q.selectedText();
-        };
-        QTextCursor q(d);
-        const bool pair = open == close;
-        if (pair && at(from - int(open.size()), open.size()) == open && at(to, close.size()) == close && !(open == QLatin1String("*") && at(from - 2, 2) == QLatin1String("**") && at(from - 3, 3) != QLatin1String("***"))) {
-            // it is so already: the signs are taken away
-            q.setPosition(to);
-            q.setPosition(to + int(close.size()), QTextCursor::KeepAnchor);
-            q.removeSelectedText();
-            q.setPosition(from - int(open.size()));
-            q.setPosition(from, QTextCursor::KeepAnchor);
-            q.removeSelectedText();
-            if (k == int(parts.size()) - 1) end = to - int(open.size());
-            first = from - int(open.size());
-        } else {
-            q.setPosition(to);
-            q.insertText(close);
-            q.setPosition(from);
-            q.insertText(open);
-            if (k == int(parts.size()) - 1) end = to + int(open.size());
-            else end += int(open.size() + close.size());
-            first = from + int(open.size());
-        }
-    }
-    c.endEditBlock();
-    if (first >= 0) {
-        c.setPosition(first);
-        c.setPosition(std::max(first, std::min(end, d->characterCount() - 1)), QTextCursor::KeepAnchor);
-        m_edit->setTextCursor(c);
-    }
-}
-
-// what is done to every line that is selected (or to the one with the cursor)
-static void onLines(QPlainTextEdit* e, const std::function<void(QTextCursor&, const QString&, int)>& fn) {
-    e->setFocus();
-    QTextCursor c = e->textCursor();
-    QTextDocument* d = e->document();
-    const int first = d->findBlock(c.selectionStart()).blockNumber(), last = d->findBlock(std::max(c.selectionStart(), c.selectionEnd() - 1)).blockNumber();
-    c.beginEditBlock();
-    int k = 0;
-    for (int i = first; i <= last; ++i) {
-        const QTextBlock b = d->findBlockByNumber(i);
-        const QString t = b.text();
-        if (first != last && isSignLine(t)) continue;
-        QTextCursor q(b);
-        fn(q, t, k++);
-    }
-    c.endEditBlock();
-}
-
-void WriterWindow::heading(int level) {
-    onLines(m_edit, [&](QTextCursor& q, const QString& t, int) {
-        if (const auto m = headingRe().match(t); m.hasMatch()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(m.capturedLength()));
-        else if (const auto k = markerRe().match(t); k.hasMatch() && level > 0 && !k.captured(2)[0].isLetterOrNumber()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(k.capturedLength()));
-        q.insertText(level > 0 ? QString(level, '#') + ' ' : QString());
+    addToolBarBreak();
+    m_tableBar = addToolBar(tr("Table"));
+    m_tableBar->setObjectName(QStringLiteral("writerTable"));
+    m_tableBar->setMovable(false);
+    m_tableBar->setIconSize(icon);
+    m_tableBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_tableBar->addWidget(new QLabel(QStringLiteral(" ") + tr("Table:") + QStringLiteral(" "), m_tableBar));
+    add(m_tableBar, "plus", tr("Row"), tr("Add a row below"), {}, [this] { m_edit->addRow(true); });
+    add(m_tableBar, "plus", tr("Column"), tr("Add a column after this one"), {}, [this] { m_edit->addColumn(true); });
+    add(m_tableBar, "minus", tr("Delete row"), {}, {}, [this] { m_edit->removeRow(); });
+    add(m_tableBar, "minus", tr("Delete column"), {}, {}, [this] { m_edit->removeColumn(); });
+    add(m_tableBar, "layers-intersect", tr("Join cells"), tr("Select some cells with the mouse, and they become one"), {}, [this] {
+        if (m_edit->textCursor().hasComplexSelection()) m_edit->joinCells();
+        else statusBar()->showMessage(tr("First select the cells: drag the mouse from one to the other."), 6000);
     });
+    m_headRow = add(m_tableBar, "typography", tr("Heading row"), tr("The first row is a heading"), {}, [this] { m_edit->setHeadRow(m_headRow->isChecked()); });
+    m_headRow->setCheckable(true);
+    auto* lines = new QMenu(this);
+    item(lines, {}, tr("All the lines"), [this] { m_edit->setBorders(QStringLiteral("all")); });
+    item(lines, {}, tr("Only between the rows"), [this] { m_edit->setBorders(QStringLiteral("rows")); });
+    item(lines, {}, tr("Only around it"), [this] { m_edit->setBorders(QStringLiteral("outer")); });
+    item(lines, {}, tr("None (only to put things in their places)"), [this] { m_edit->setBorders(QStringLiteral("none")); });
+    button(m_tableBar, "square", tr("Lines"), tr("Lines of the table"), lines);
+    auto* cells = new QMenu(this);
+    for (const auto& [c, name] : {std::pair<QColor, QString>{QColor("#fff3bf"), tr("Yellow")}, {QColor("#dcebff"), tr("Blue")}, {QColor("#dff3e3"), tr("Green")}, {QColor("#fde0dc"), tr("Red")}, {QColor("#e9ecef"), tr("Grey")}})
+        connect(cells->addAction(Icons::colorSwatch(c), name), &QAction::triggered, this, [this, c = c] { m_edit->setCellColour(c); });
+    connect(cells->addAction(tr("No colour")), &QAction::triggered, this, [this] { m_edit->setCellColour({}); });
+    button(m_tableBar, "palette", tr("Cell colour"), {}, cells);
+    add(m_tableBar, "trash", tr("Delete the table"), {}, {}, [this] { m_edit->removeTable(); });
+    m_tableBar->hide();
 }
 
-void WriterWindow::list(QChar kind) {
-    onLines(m_edit, [&](QTextCursor& q, const QString& t, int n) {
-        const auto m = markerRe().match(t);
-        const QString mark = kind == '-' ? QStringLiteral("-") : kind == '1' ? QString::number(n + 1) + '.' : compose::hebrewNumber(n + 1) + '.';
-        if (m.hasMatch()) q.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, int(m.capturedLength()));
-        const bool off = m.hasMatch() && m.captured(2) == mark;  // pressed again: ordinary text
-        q.insertText(off ? QString() : mark + ' ');
-    });
+void WriterWindow::showState() {
+    if (!m_tableBar || m_showing) return;
+    m_showing = true;
+    const auto s = m_edit->state();
+    m_style->setCurrentIndex(std::min(s.heading, 3));
+    if (int i = m_family->findText(s.family, Qt::MatchFixedString); i >= 0) m_family->setCurrentIndex(i);
+    else m_family->setCurrentIndex(-1), m_family->setPlaceholderText(s.family);
+    if (!m_size->lineEdit()->hasFocus()) m_size->setEditText(QString::number(std::round(s.size * 10) / 10));
+    m_bold->setChecked(s.bold);
+    m_italic->setChecked(s.italic);
+    m_under->setChecked(s.underline);
+    m_bullets->setChecked(s.list == QLatin1String("-"));
+    m_numbers->setChecked(s.list.contains('1'));
+    if (m_letters) m_letters->setChecked(s.list.contains(QChar(0x05D0)));
+    const bool rtl = isRtl();
+    m_sides['r']->setChecked(s.align == (rtl ? 's' : 'e'));
+    m_sides['l']->setChecked(s.align == (rtl ? 'e' : 's'));
+    m_sides['c']->setChecked(s.align == 'c');
+    m_sides['j']->setChecked(s.align == 'j');
+    m_headRow->setChecked(s.headRow);
+    if (const bool on = s.table && m_stack->currentWidget() == m_edit; m_tableBar->isHidden() == on) m_tableBar->setVisible(on);
+    m_showing = false;
 }
 
-// {align=center} on a line before the paragraph; what else is said there stays
-void WriterWindow::align(const QString& how) {
-    m_edit->setFocus();
-    QTextBlock b = m_edit->textCursor().block();
-    if (isOptions(b.text()) && b.next().isValid()) b = b.next();
-    while (b.previous().isValid() && !b.previous().text().trimmed().isEmpty() && !isOptions(b.previous().text()) && !isSignLine(b.previous().text()) && !markerRe().match(b.text()).hasMatch()) b = b.previous();
-    const bool plain = how == QLatin1String("start") && m_parts.value(QStringLiteral("justify"), QStringLiteral("yes")) != QLatin1String("yes");
-    QTextCursor c = m_edit->textCursor();
-    c.beginEditBlock();
-    if (b.previous().isValid() && isOptions(b.previous().text())) {
-        QString o = b.previous().text().trimmed();
-        static const QRegularExpression old(QStringLiteral("\\s*\\balign=(\"[^\"]*\"|[^\\s}]+)"));
-        o.remove(old);
-        o = o.mid(1, o.size() - 2).trimmed();
-        if (!plain) o = (QStringLiteral("align=") + how + ' ' + o).trimmed();
-        QTextCursor q(b.previous());
-        q.select(QTextCursor::LineUnderCursor);
-        if (o.isEmpty()) {
-            q.removeSelectedText();
-            q.deleteChar();
-        } else q.insertText('{' + o + '}');
-    } else if (!plain) {
-        QTextCursor q(b);
-        q.insertText(QStringLiteral("{align=%1}\n").arg(how));
-    }
-    c.endEditBlock();
-}
-
-void WriterWindow::insertInline(const QString& text, int cursorBack) {
-    m_edit->setFocus();
-    QTextCursor c = m_edit->textCursor();
-    if (c.hasSelection()) c.setPosition(c.selectionEnd());
-    c.insertText(text);
-    c.movePosition(QTextCursor::PreviousCharacter, QTextCursor::MoveAnchor, cursorBack);
-    m_edit->setTextCursor(c);
-}
-
-// something that stands by itself, with an empty line before it and after it
-void WriterWindow::insertBlock(const QString& text, int cursorBack) {
-    m_edit->setFocus();
-    QTextCursor c = m_edit->textCursor();
-    if (c.hasSelection()) c.setPosition(c.selectionEnd());
-    c.beginEditBlock();
-    const bool empty = c.block().text().trimmed().isEmpty();
-    if (!empty && !c.atBlockStart()) c.movePosition(QTextCursor::EndOfBlock);
-    QString s = text;
-    if (empty) {
-        c.movePosition(QTextCursor::StartOfBlock);
-        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-        if (c.block().previous().isValid() && !c.block().previous().text().trimmed().isEmpty()) s.prepend('\n');
-    } else if (!c.atBlockStart()) s.prepend(QStringLiteral("\n\n"));
-    else if (c.block().previous().isValid() && !c.block().previous().text().trimmed().isEmpty()) s.prepend('\n');
-    c.insertText(s);
-    const int at = c.position() - cursorBack;
-    const QTextBlock next = c.block().next();
-    if (!c.atBlockEnd()) c.insertText(QStringLiteral("\n\n"));
-    else if (!next.isValid()) c.insertText(QStringLiteral("\n\n"));
-    else if (!next.text().trimmed().isEmpty()) c.insertText(QStringLiteral("\n"));
-    c.endEditBlock();
-    if (cursorBack > 0) c.setPosition(at);
-    else if (c.atBlockEnd() && c.block().text() == text.section('\n', -1) && c.block().next().isValid()) c.movePosition(QTextCursor::NextBlock);
-    m_edit->setTextCursor(c);
-    m_edit->ensureCursorVisible();
-}
-
+// ===================================================================== what is put in
 void WriterWindow::insertTable() {
     QDialog d(this);
     d.setWindowTitle(tr("Table"));
-    auto* form = new QFormLayout(&d);
+    auto* lay = new QHBoxLayout;
+    auto* all = new QVBoxLayout(&d);
+    all->addLayout(lay);
+    auto* form = new QFormLayout;
+    lay->addLayout(form, 1);
+    auto* picture = new TablePicture(&d, m_edit->sheet());
+    lay->addWidget(picture, 1);
     auto* cols = new QSpinBox(&d);
     cols->setRange(1, 12);
     cols->setValue(3);
@@ -1253,33 +1046,25 @@ void WriterWindow::insertTable() {
     form->addRow(tr("&Rows:"), rows);
     form->addRow(tr("&Name of the table (not needed):"), caption);
     form->addRow(head);
-    auto* tip = new QLabel(tr("In the text, the cells stand between the signs | |. The Tab key goes from cell to cell, and Enter adds a row."), &d);
-    tip->setWordWrap(true);
-    form->addRow(tip);
+    auto show = [=] {
+        picture->columns = cols->value();
+        picture->rows = rows->value();
+        picture->head = head->isChecked();
+        picture->name = caption->text();
+        picture->update();
+    };
+    connect(cols, &QSpinBox::valueChanged, &d, show);
+    connect(rows, &QSpinBox::valueChanged, &d, show);
+    connect(caption, &QLineEdit::textChanged, &d, show);
+    connect(head, &QCheckBox::toggled, &d, show);
+    show();
     auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
-    form->addRow(bb);
+    all->addWidget(bb);
     connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
     if (d.exec() != QDialog::Accepted) return;
-    QString s;
-    if (!caption->text().trimmed().isEmpty()) s = QStringLiteral("{caption=\"%1\"}\n").arg(caption->text().trimmed().replace('"', QString::fromUtf8("״")));
-    const int n = cols->value();
-    int left = rows->value();
-    const qsizetype before = s.size();
-    if (head->isChecked()) {
-        s += '|';
-        for (int i = 0; i < n; ++i) s += ' ' + tr("Heading %1").arg(i + 1) + QStringLiteral(" |");
-        s += QStringLiteral("\n|") + QStringLiteral("---|").repeated(n) + '\n';
-        --left;
-    }
-    for (int i = 0; i < left; ++i) s += '|' + QStringLiteral("  |").repeated(n) + (i + 1 < left ? "\n" : "");
-    while (s.endsWith('\n')) s.chop(1);
-    insertBlock(s, int(s.size() - before) - 2);
-    // the first cell is selected
-    QTextCursor c = m_edit->textCursor();
-    const int e = int(c.block().text().indexOf('|', c.positionInBlock()));
-    if (e > 0) c.setPosition(c.block().position() + std::max(c.positionInBlock(), e - 1), QTextCursor::KeepAnchor);
-    m_edit->setTextCursor(c);
+    m_edit->insertTable(cols->value(), rows->value(), head->isChecked(), caption->text());
+    m_edit->setFocus();
 }
 
 QString WriterWindow::takePicture(const QString& file) {
@@ -1299,57 +1084,189 @@ void WriterWindow::insertPicture() {
     Settings::instance().setLastDirectory(QFileInfo(f).absolutePath());
     const QString name = takePicture(f);
     if (name.isEmpty()) return;
-    bool ok = false;
-    const QString what = QInputDialog::getText(this, tr("Picture"), tr("What is seen in the picture? (for people who cannot see it; it is not printed)"), QLineEdit::Normal, {}, &ok);
-    insertBlock(QStringLiteral("![](%1){width=%2mm%3}").arg(name, QString::number(m_edit->widthOf(name)), ok && !what.trimmed().isEmpty() ? QStringLiteral(" alt=\"%1\"").arg(what.trimmed().replace('"', QString::fromUtf8("״"))) : QString()));
+    m_edit->insertPart(QStringLiteral("![](%1){width=%2mm}").arg(name).arg(m_edit->widthOf(name)));
+    statusBar()->showMessage(tr("Click on the picture and drag a corner to change its size; the right button has more."), 9000);
 }
 
 void WriterWindow::insertField(const QString& kind) {
     bool ok = false;
-    QString name = QInputDialog::getText(this, tr("Field to fill in"), tr("What is written in this field? (for example: first name)"), QLineEdit::Normal, {}, &ok).trimmed();
+    QString name = quoted(QInputDialog::getText(this, tr("Field to fill in"), tr("What is written in this field? (for example: first name)"), QLineEdit::Normal, {}, &ok));
     if (!ok) return;
-    name.replace('"', QString::fromUtf8("״"));
     if (name.isEmpty()) name = tr("Field");
+    name.replace('{', '(').replace('}', ')');
     if (kind == QLatin1String("digits")) {
         const int n = QInputDialog::getInt(this, tr("Field to fill in"), tr("How many digits?"), 9, 2, 30, 1, &ok);
         if (!ok) return;
-        return insertInline(QStringLiteral("{digits name=\"%1\" n=%2}").arg(name).arg(n));
+        return m_edit->insertThing(QStringLiteral("{digits name=\"%1\" n=%2}").arg(name).arg(n));
     }
-    insertInline(kind == QLatin1String("check") ? QStringLiteral("{check name=\"%1\"} ").arg(name) : QStringLiteral("{field name=\"%1\" w=50mm} ").arg(name));
+    m_edit->insertThing(kind == QLatin1String("check") ? QStringLiteral("{check name=\"%1\"}").arg(name) : QStringLiteral("{field name=\"%1\" w=50mm}").arg(name));
+    m_edit->insertWords(QStringLiteral(" "));
 }
 
 void WriterWindow::insertLink() {
+    QDialog d(this);
+    d.setWindowTitle(tr("Link"));
+    auto* lay = new QVBoxLayout(&d);
+    const QString words = m_edit->textCursor().selectedText().remove(QChar::ObjectReplacementCharacter);
+    auto* web = new QRadioButton(tr("To an address on the &internet, or an e-mail address:"), &d);
+    auto* address = new QLineEdit(&d);
+    address->setPlaceholderText(QStringLiteral("https://"));
+    address->setLayoutDirection(Qt::LeftToRight);
+    address->setAccessibleName(tr("Address"));
+    auto* here = new QRadioButton(tr("To a &heading in this document:"), &d);
+    auto* heads = new QListWidget(&d);
+    heads->setAccessibleName(tr("Headings"));
+    for (const auto& h : m_edit->numbers().headings) heads->addItem(h.text);
+    here->setEnabled(heads->count() > 0);
+    heads->setEnabled(false);
+    web->setChecked(true);
+    lay->addWidget(web);
+    lay->addWidget(address);
+    lay->addWidget(here);
+    lay->addWidget(heads);
+    connect(here, &QRadioButton::toggled, heads, &QWidget::setEnabled);
+    connect(web, &QRadioButton::toggled, address, &QWidget::setEnabled);
+    auto* form = new QFormLayout;
+    auto* shown = new QLineEdit(words, &d);
+    if (words.isEmpty()) form->addRow(tr("&Words of the link:"), shown);
+    else shown->hide();
+    lay->addLayout(form);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    lay->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    address->setFocus();
+    d.resize(460, 380);
+    if (d.exec() != QDialog::Accepted) return;
+    QString to;
+    if (here->isChecked()) {
+        const int i = heads->currentRow();
+        if (i < 0) return;
+        const auto& h = m_edit->numbers().headings[i];
+        to = '#' + (h.id.isEmpty() ? h.text : h.id);
+    } else {
+        to = address->text().trimmed().remove(' ');
+        if (to.isEmpty()) return;
+        if (!to.contains(QLatin1String("://")) && !to.startsWith(QLatin1String("mailto:"))) to.prepend(to.contains('@') ? QStringLiteral("mailto:") : QStringLiteral("https://"));
+    }
+    to.replace(')', QLatin1String("%29"));
+    m_edit->setLink(to, shown->text().trimmed().isEmpty() ? (here->isChecked() ? to.mid(1) : address->text().trimmed()) : shown->text().trimmed());
+}
+
+// ---- footnotes
+QString WriterWindow::askNote(const QString& now, bool* ok) {
+    QDialog d(this);
+    d.setWindowTitle(tr("Footnote"));
+    auto* lay = new QVBoxLayout(&d);
+    lay->addWidget(new QLabel(tr("The words of the note, that will be at the bottom of the page:"), &d));
+    auto* e = new WritingPage(&d);
+    e->setLetterMode(true);
+    compose::Parts p = m_parts;
+    p.body = now;
+    e->load(p, m_dir);
+    e->setZoom(1.25);
+    e->setMinimumSize(520, 150);
+    e->moveCursor(QTextCursor::End);
+    lay->addWidget(e, 1);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    lay->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    e->setFocus();
+    *ok = d.exec() == QDialog::Accepted;
+    if (!*ok) return now;
+    QString s = cp::inlineText(e->document(), e->sheet());
+    // (a bracket that is not closed would close the note)
+    int open = 0;
+    bool even = true;
+    for (QChar c : std::as_const(s)) {
+        open += c == '[' ? 1 : c == ']' ? -1 : 0;
+        even = even && open >= 0;
+    }
+    if (open != 0 || !even) s.replace(QLatin1String("\\["), QLatin1String("(")).replace('[', '(').replace(']', ')');
+    return s;
+}
+
+void WriterWindow::insertNote() {
     bool ok = false;
-    const QTextCursor c = m_edit->textCursor();
-    const QString words = c.selectedText();
-    QString to = QInputDialog::getText(this, tr("Link"), tr("The address, or # and the words of a heading in this document:"), QLineEdit::Normal, QStringLiteral("https://"), &ok).trimmed();
-    if (!ok || to.isEmpty() || to == QLatin1String("https://")) return;
-    if (!to.startsWith('#') && !to.contains(QLatin1String(":"))) to.prepend(to.contains('@') ? QStringLiteral("mailto:") : QStringLiteral("https://"));
-    QTextCursor q = c;
-    q.insertText(QStringLiteral("[%1](%2)").arg(words.isEmpty() ? to.section(':', -1).remove(QStringLiteral("//")).remove('#') : words, to));
-    m_edit->setTextCursor(q);
+    const QString s = askNote({}, &ok);
+    if (ok && !s.trimmed().isEmpty()) m_edit->insertThing(QStringLiteral("^[") + s + ']');
     m_edit->setFocus();
 }
 
-void WriterWindow::insertSymbol() {
+// ---- formulas: the words of the formula, and the formula itself under them while they are typed
+QString WriterWindow::askFormula(const QString& now, bool* ok) {
     QDialog d(this);
-    d.setWindowTitle(tr("Formula, symbol or graph"));
+    d.setWindowTitle(tr("Formula"));
+    auto* lay = new QVBoxLayout(&d);
+    auto* seen = new QLabel(&d);
+    seen->setMinimumSize(520, 130);
+    seen->setAlignment(Qt::AlignCenter);
+    seen->setStyleSheet(QStringLiteral("background: white; border: 1px solid #9aa4ae;"));
+    lay->addWidget(seen);
+    auto* keys = new QHBoxLayout;
+    auto* e = new QLineEdit(now, &d);
+    e->setLayoutDirection(Qt::LeftToRight);
+    e->setAccessibleName(tr("The formula"));
+    QFont f(QStringLiteral("Consolas"));
+    f.setPointSizeF(font().pointSizeF() * 1.25);
+    e->setFont(f);
+    for (const auto& [name, code, back] : {std::tuple<QString, QString, int>{tr("Fraction"), "\\frac{}{}", 3}, {tr("Power"), "^{}", 1}, {tr("Index"), "_{}", 1}, {tr("Root"), "\\sqrt{}", 1}, {"×", "\\times ", 0}, {"≤", "\\le ", 0}, {"≥", "\\ge ", 0}, {"≈", "\\approx ", 0}, {"±", "\\pm ", 0}, {"π", "\\pi ", 0}, {"Σ", "\\sum ", 0}, {"Ω", "\\Omega ", 0}, {"Δ", "\\Delta ", 0}}) {
+        auto* b = new QPushButton(name, &d);
+        b->setAutoDefault(false);
+        b->setMinimumWidth(10);
+        connect(b, &QPushButton::clicked, e, [e, code = code, back = back] {
+            const QString chosen = e->selectedText();
+            e->insert(back > 0 && !chosen.isEmpty() ? QString(code).insert(code.indexOf('{') + 1, chosen) : code);
+            if (back > 0) e->setCursorPosition(e->cursorPosition() - (chosen.isEmpty() ? back : code.endsWith(QLatin1String("}{}")) ? 1 : 0));
+            e->setFocus();
+        });
+        keys->addWidget(b);
+    }
+    lay->addLayout(keys);
+    lay->addWidget(e);
+    auto draw = [this, seen, e] {
+        const qreal dpr = devicePixelRatioF();
+        QPixmap p(seen->size() * dpr);
+        p.setDevicePixelRatio(dpr);
+        p.fill(Qt::white);
+        QPainter pt(&p);
+        pt.setRenderHint(QPainter::Antialiasing);
+        const auto m = drawing::Formula::parse(e->text().trimmed(), QFont(QStringLiteral("Cambria"), 22), seen);
+        const double k = std::min(1.0, (seen->width() - 20) / std::max(1.0, m->width));
+        pt.translate((seen->width() - m->width * k) / 2, (seen->height() - (m->ascent + m->descent) * k) / 2 + m->ascent * k);
+        pt.scale(k, k);
+        m->draw(pt, 0, 0);
+        pt.end();
+        seen->setPixmap(p);
+    };
+    connect(e, &QLineEdit::textChanged, &d, draw);
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    lay->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    QTimer::singleShot(0, &d, draw);
+    e->setFocus();
+    *ok = d.exec() == QDialog::Accepted;
+    return *ok ? e->text().trimmed().remove('$') : now;
+}
+
+void WriterWindow::insertSymbol(int tab) {
+    QDialog d(this);
+    d.setWindowTitle(tr("Signs and formulas"));
     auto* lay = new QVBoxLayout(&d);
     auto* tabs = new QTabWidget(&d);
     lay->addWidget(tabs, 1);
     const qreal dpr = devicePixelRatioF();
-    const QColor paper(Qt::white);
-    auto page = [&](const QString& name, QSize icon) {
-        auto* l = new QListWidget(tabs);
+    auto list = [&](QWidget* parent, const QString& name, QSize icon) {
+        auto* l = new QListWidget(parent);
         l->setAccessibleName(name);
         l->setViewMode(QListView::IconMode);
         l->setResizeMode(QListView::Adjust);
         l->setMovement(QListView::Static);
         l->setIconSize(icon);
-        l->setSpacing(6);
+        l->setSpacing(4);
         l->setWordWrap(true);
-        tabs->addTab(l, name);
-        connect(l, &QListWidget::itemDoubleClicked, &d, &QDialog::accept);
         return l;
     };
     auto put = [&](QListWidget* l, const QPixmap& pic, const QString& words, const QString& code) {
@@ -1362,14 +1279,75 @@ void WriterWindow::insertSymbol() {
     auto canvas = [&](QSize s) {
         QPixmap p(s * dpr);
         p.setDevicePixelRatio(dpr);
-        p.fill(paper);
+        p.fill(Qt::white);
         return p;
     };
-    auto* formulas = page(tr("Formulas"), QSize(150, 60));
-    for (const auto& [name, code] : {std::pair<QString, QString>{tr("Fraction"), "\\frac{a}{b}"}, {tr("Power"), "x^{2}"}, {tr("Index"), "V_{in}"}, {tr("Root"), "\\sqrt{a^2 + b^2}"},
-                                     {tr("Ohm's law"), "V = I \\cdot R"}, {tr("Parallel resistors"), "R_T = \\frac{R_1 \\cdot R_2}{R_1 + R_2}"}, {tr("Voltage divider"), "V_{out} = V_{in} \\cdot \\frac{R_2}{R_1 + R_2}"},
+    // ---- the signs: a click puts one in the document, and the window stays for another
+    auto* signPage = new QWidget(tabs);
+    auto* sl = new QHBoxLayout(signPage);
+    auto* groups = new QListWidget(signPage);
+    groups->setAccessibleName(tr("Kind of signs"));
+    for (const auto& g : kSigns) groups->addItem(tr(g.name));
+    groups->setMaximumWidth(groups->sizeHintForColumn(0) + 40);
+    sl->addWidget(groups);
+    auto* right = new QVBoxLayout;
+    sl->addLayout(right, 1);
+    auto* search = new QLineEdit(signPage);
+    search->setPlaceholderText(tr("Search: arrow, euro, root..."));
+    search->setClearButtonEnabled(true);
+    right->addWidget(search);
+    auto* signs = new QListWidget(signPage);
+    signs->setAccessibleName(tr("Signs"));
+    signs->setViewMode(QListView::IconMode);
+    signs->setResizeMode(QListView::Adjust);
+    signs->setMovement(QListView::Static);
+    signs->setSpacing(2);
+    QFont sf(QStringList{QStringLiteral("Segoe UI"), QStringLiteral("Segoe UI Symbol"), QStringLiteral("Cambria Math")});
+    sf.setPointSizeF(font().pointSizeF() * 1.9);
+    signs->setFont(sf);
+    right->addWidget(signs, 1);
+    auto fill = [=, this] {
+        signs->clear();
+        const QString want = search->text().trimmed();
+        QStringList now;
+        const QStringList lately = Settings::instance().raw().value("write/signs").toStringList();
+        if (want.isEmpty()) {
+            now = QString::fromUtf8(kSigns[std::max(0, groups->currentRow())].signs).split(' ');
+            if (groups->currentRow() <= 0) now = lately + now;
+        } else
+            for (const auto& g : kSigns)
+                for (const QString& c : QString::fromUtf8(g.signs).split(' '))
+                    if (c == want || signName(c).contains(want, Qt::CaseInsensitive) || tr(g.name).contains(want, Qt::CaseInsensitive)) now << c;
+        now.removeDuplicates();
+        for (const QString& c : std::as_const(now)) {
+            auto* i = new QListWidgetItem(c, signs);
+            i->setTextAlignment(Qt::AlignCenter);
+            const int side = QFontMetrics(signs->font()).height() + 8;
+            i->setSizeHint(QSize(std::max(side, QFontMetrics(signs->font()).horizontalAdvance(c) + 14), side));
+            i->setToolTip(signName(c));
+            if (!signName(c).isEmpty()) i->setData(Qt::AccessibleTextRole, signName(c));
+        }
+    };
+    connect(groups, &QListWidget::currentRowChanged, &d, fill);
+    connect(search, &QLineEdit::textChanged, &d, fill);
+    groups->setCurrentRow(0);
+    auto take = [this](QListWidgetItem* i) {
+        if (!i) return;
+        QStringList lately = Settings::instance().raw().value("write/signs").toStringList();
+        lately.removeAll(i->text());
+        lately.prepend(i->text());
+        Settings::instance().raw().setValue("write/signs", QStringList(lately.mid(0, 10)));
+        m_edit->insertWords(i->text());
+    };
+    connect(signs, &QListWidget::itemClicked, &d, take);
+    tabs->addTab(signPage, tr("Signs"));
+
+    auto* formulas = list(tabs, tr("Formulas"), QSize(150, 60));
+    connect(formulas, &QListWidget::itemDoubleClicked, &d, &QDialog::accept);
+    tabs->addTab(formulas, tr("Formulas"));
+    for (const auto& [name, code] : {std::pair<QString, QString>{tr("A formula of my own"), "x = a + b"}, {tr("Fraction"), "\\frac{a}{b}"}, {tr("Power"), "x^{2}"}, {tr("Index"), "V_{in}"}, {tr("Root"), "\\sqrt{a^2 + b^2}"},
                                      {tr("Quadratic equation"), "x = \\frac{-b \\pm \\sqrt{b^2 - 4 a c}}{2 a}"}, {tr("Area of a circle"), "S = \\pi r^2"}, {tr("Average"), "\\text{avg} = \\frac{\\sum x}{n}"},
-                                     {tr("Percent"), "p = \\frac{a}{b} \\cdot 100%"}, {tr("Power, electric"), "P = V \\cdot I = \\frac{V^2}{R}"}}) {
+                                     {tr("Percent"), "p = \\frac{a}{b} \\cdot 100%"}, {tr("Ohm's law"), "V = I \\cdot R"}, {tr("Power, electric"), "P = V \\cdot I = \\frac{V^2}{R}"}, {tr("Parallel resistors"), "R_T = \\frac{R_1 \\cdot R_2}{R_1 + R_2}"}, {tr("Voltage divider"), "V_{out} = V_{in} \\cdot \\frac{R_2}{R_1 + R_2}"}}) {
         QPixmap p = canvas(formulas->iconSize());
         QPainter pt(&p);
         pt.setRenderHint(QPainter::Antialiasing);
@@ -1381,7 +1359,9 @@ void WriterWindow::insertSymbol() {
         f->draw(pt, 0, 0);
         put(formulas, p, name, code);
     }
-    auto* symbols = page(tr("Electronic symbols and graphs"), QSize(120, 100));
+    auto* symbols = list(tabs, tr("Electronic symbols and graphs"), QSize(120, 100));
+    connect(symbols, &QListWidget::itemDoubleClicked, &d, &QDialog::accept);
+    tabs->addTab(symbols, tr("Electronic symbols and graphs"));
     for (const auto& s : drawing::samples()) {
         QPixmap p = canvas(symbols->iconSize());
         QPainter pt(&p);
@@ -1392,38 +1372,134 @@ void WriterWindow::insertSymbol() {
         drawing::paint(pt, s.code, QFont(QStringLiteral("Segoe UI")));
         put(symbols, p, s.name, QStringLiteral("size %1 %2\n%3").arg(s.size.width()).arg(s.size.height()).arg(s.code));
     }
-    auto* signs = page(tr("Signs"), QSize(44, 44));
-    for (const QString& c : QString::fromUtf8("₪ € ° ± × ÷ ≈ ≠ ≤ ≥ < > √ ∞ π Ω µ Δ α β θ λ σ ω Σ ½ ¼ ¾ ² ³ ← → ↑ ↓ ↔ ✓ ✗ ★ • § © ® ™ – — … ־ ׳ ״").split(' ')) {
-        QPixmap p = canvas(signs->iconSize());
-        QPainter pt(&p);
-        QFont f(QStringLiteral("Segoe UI Symbol"));
-        f.setPixelSize(28);
-        pt.setFont(f);
-        pt.drawText(QRect(QPoint(), signs->iconSize()), Qt::AlignCenter, c);
-        auto* i = new QListWidgetItem(QIcon(p), {}, signs);
-        i->setData(Qt::UserRole, c);
-        i->setData(Qt::AccessibleTextRole, c);
-        i->setToolTip(c);
-    }
-    auto* say = new QLabel(tr("Choose, and change the letters and the numbers in the text afterwards."), &d);
+    auto* say = new QLabel(&d);
     lay->addWidget(say);
-    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
-    bb->button(QDialogButtonBox::Ok)->setText(tr("Insert"));
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Close, &d);
+    QPushButton* ok = bb->button(QDialogButtonBox::Ok);
+    ok->setText(tr("Insert"));
+    ok->setAutoDefault(true);
+    bb->button(QDialogButtonBox::Close)->setText(tr("Close"));
     lay->addWidget(bb);
+    auto about = [=, this] {
+        say->setText(tabs->currentIndex() == 0 ? tr("A click puts the sign in the document. The window stays open for more.") : tr("Choose, and press Insert. A double click on it in the document changes it."));
+        ok->setVisible(tabs->currentIndex() != 0);
+    };
+    connect(tabs, &QTabWidget::currentChanged, &d, about);
+    tabs->setCurrentIndex(tab);
+    about();
+    connect(signs, &QListWidget::itemActivated, &d, [take, signs](QListWidgetItem* i) {
+        if (!(QApplication::mouseButtons() & Qt::LeftButton) && signs->hasFocus() && QApplication::keyboardModifiers() == Qt::NoModifier && !signs->underMouse()) take(i);
+    });
     connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
-    d.resize(720, 520);
-    if (d.exec() != QDialog::Accepted) return;
+    d.resize(760, 540);
+    if (d.exec() != QDialog::Accepted || tabs->currentIndex() == 0) return;
     auto* l = qobject_cast<QListWidget*>(tabs->currentWidget());
     if (!l || !l->currentItem()) return;
-    const QString code = l->currentItem()->data(Qt::UserRole).toString();
-    if (l == signs) return insertInline(code);
-    if (l == symbols) {
-        if (inDrawing(m_edit->textCursor().block())) return insertInline(code.section('\n', 1) + '\n');  // into the drawing that is there
-        return insertBlock(QStringLiteral("```draw {width=5cm alt=\"%1\"}\n%2\n```").arg(l->currentItem()->text(), code));
+    QString code = l->currentItem()->data(Qt::UserRole).toString();
+    if (l == symbols) return m_edit->insertPart(QStringLiteral("```draw {width=5cm alt=\"%1\"}\n%2\n```").arg(quoted(l->currentItem()->text()), code));
+    bool yes = false;
+    code = askFormula(code, &yes);
+    if (!yes || code.isEmpty()) return;
+    // in the middle of the page when the paragraph is empty, in the line when it is not
+    if (m_edit->textCursor().block().length() == 1 && !m_edit->table()) m_edit->insertPart(QStringLiteral("$$ ") + code + QStringLiteral(" $$"));
+    else m_edit->insertThing('$' + code + '$');
+}
+
+// ---- a double click on something, and its menu
+void WriterWindow::editThing(int at) {
+    const QString code = m_edit->codeAt(at);
+    bool ok = false;
+    if (code.startsWith(QLatin1String("^["))) {
+        const QString s = askNote(code.mid(2).chopped(1), &ok);
+        if (ok) m_edit->setCode(at, QStringLiteral("^[") + s + ']');
+    } else if (code.startsWith(QLatin1String("$$"))) {
+        const QString s = askFormula(code.mid(2).chopped(2).trimmed(), &ok);
+        if (ok && !s.isEmpty()) m_edit->setCode(at, QStringLiteral("$$ ") + s + QStringLiteral(" $$"));
+    } else if (code.startsWith('$')) {
+        const QString s = askFormula(code.mid(1).chopped(1), &ok);
+        if (ok && !s.isEmpty()) m_edit->setCode(at, '$' + s + '$');
+    } else if (code.startsWith('{')) {
+        compose::tree::Opts o = compose::tree::parseOpts(code.mid(1).chopped(1).section(' ', 1));
+        const QString s = quoted(QInputDialog::getText(this, tr("Field to fill in"), tr("What is written in this field? (for example: first name)"), QLineEdit::Normal, o.value(QStringLiteral("name")), &ok));
+        if (!ok || s.isEmpty()) return;
+        o.insert(QStringLiteral("name"), QString(s).replace('{', '(').replace('}', ')'));
+        m_edit->setCode(at, code.section(' ', 0, 0).remove('}') + ' ' + cp::optsText(o) + '}');
+    } else if (code.startsWith(QLatin1String("```"))) {
+        QDialog d(this);
+        d.setWindowTitle(tr("Drawing"));
+        auto* lay = new QVBoxLayout(&d);
+        auto* seen = new QLabel(&d);
+        seen->setMinimumSize(560, 260);
+        seen->setAlignment(Qt::AlignCenter);
+        seen->setStyleSheet(QStringLiteral("background: white; border: 1px solid #9aa4ae;"));
+        lay->addWidget(seen);
+        lay->addWidget(new QLabel(tr("Each line draws one thing; change the numbers and the names:"), &d));
+        auto* e = new QPlainTextEdit(code.section('\n', 1), &d);
+        e->setLayoutDirection(Qt::LeftToRight);
+        lay->addWidget(e, 1);
+        auto draw = [this, seen, e] {
+            const qreal dpr = devicePixelRatioF();
+            QPixmap p(seen->size() * dpr);
+            p.setDevicePixelRatio(dpr);
+            p.fill(Qt::white);
+            QPainter pt(&p);
+            pt.setRenderHint(QPainter::Antialiasing);
+            const QSizeF s = drawing::size(e->toPlainText());
+            const double k = std::min((seen->width() - 10) / std::max(1.0, s.width()), (seen->height() - 10) / std::max(1.0, s.height()));
+            pt.translate((seen->width() - s.width() * k) / 2, 5);
+            pt.scale(k, k);
+            drawing::paint(pt, e->toPlainText(), QFont(m_edit->sheet().headFamily));
+            pt.end();
+            seen->setPixmap(p);
+        };
+        connect(e, &QPlainTextEdit::textChanged, &d, draw);
+        QTimer::singleShot(0, &d, draw);
+        auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+        lay->addWidget(bb);
+        connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+        connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+        d.resize(640, 640);
+        if (d.exec() == QDialog::Accepted) m_edit->setCode(at, code.section('\n', 0, 0) + '\n' + e->toPlainText().remove(QStringLiteral("```")));
     }
-    if (m_edit->textCursor().block().text().trimmed().isEmpty()) insertBlock(QStringLiteral("$$ ") + code + QStringLiteral(" $$"));
-    else insertInline('$' + code + '$');
+}
+
+void WriterWindow::thingMenu(QMenu* m, int at) {
+    const QString code = m_edit->codeAt(at);
+    const bool photo = code.startsWith(QLatin1String("![")), drawn = code.startsWith(QLatin1String("```"));
+    auto item = [&](QMenu* to, const QString& icon, const QString& text, std::function<void()> run) {
+        connect(to->addAction(icon.isEmpty() ? QIcon() : Icons::get(icon), text), &QAction::triggered, this, [run = std::move(run)] { run(); });
+    };
+    if (photo || drawn) {
+        QMenu* sizes = m->addMenu(Icons::get("arrows-maximize"), tr("Size"));
+        const double inner = m_edit->sheet().inner() / 72 * 25.4;
+        for (const auto& [name, part] : {std::pair<QString, double>{tr("Small"), 0.3}, {tr("Medium"), 0.55}, {tr("Large"), 0.8}, {tr("As wide as the page"), 1.0}})
+            item(sizes, {}, name, [this, at, code, mm = std::round(inner * part)] {
+                auto o = cp::pictureOpts(code);
+                o.insert(QStringLiteral("width"), QString::number(mm) + QStringLiteral("mm"));
+                m_edit->setCode(at, cp::withOpts(code, o));
+            });
+        if (photo) {
+            QMenu* where = m->addMenu(Icons::get("align-center"), tr("Place"));
+            item(where, "align-right", tr("To the right"), [this] { m_edit->setSide(isRtl() ? 's' : 'e'); });
+            item(where, "align-center", tr("Centred"), [this] { m_edit->setSide('c'); });
+            item(where, "align-left", tr("To the left"), [this] { m_edit->setSide(isRtl() ? 'e' : 's'); });
+        }
+        if (drawn) item(m, "pencil", tr("Change the drawing..."), [this, at] { editThing(at); });
+        item(m, "typography", tr("Words under the picture"), [this, at] { m_edit->nameUnder(at); });
+        item(m, "accessible", tr("Description for blind readers..."), [this, at, code] {
+            auto o = cp::pictureOpts(code);
+            bool ok = false;
+            const QString s = QInputDialog::getMultiLineText(this, tr("Description for blind readers"),
+                                                             tr("People who do not see use a program that reads the PDF aloud. When it comes to this picture, it will say these words.\nThey are not seen on the page and are not printed. Without them the picture is only passed over."), o.value(QStringLiteral("alt")), &ok);
+            if (!ok) return;
+            quoted(s).isEmpty() ? (void)o.remove(QStringLiteral("alt")) : (void)o.insert(QStringLiteral("alt"), quoted(s).replace('{', '(').replace('}', ')'));
+            m_edit->setCode(at, cp::withOpts(code, o));
+        });
+    } else if (code.startsWith(QLatin1String("^["))) item(m, "pencil", tr("Change the note..."), [this, at] { editThing(at); });
+    else if (code.startsWith('$')) item(m, "pencil", tr("Change the formula..."), [this, at] { editThing(at); });
+    else if (code.startsWith('{') && !code.startsWith(QLatin1String("{line"))) item(m, "pencil", tr("Name of the field..."), [this, at] { editThing(at); });
+    item(m, "trash", tr("Delete"), [this] { m_edit->textCursor().removeSelectedText(); });
 }
 
 // ---- corrections that somebody marked on the PDF
@@ -1464,12 +1540,13 @@ void WriterWindow::placeMarks() {
     m_marksPlaced = true;
     QVector<proof::Comment> comments;
     for (const Marked& m : std::as_const(m_marks)) comments << m.comment;
-    const auto found = compose::locate(m_edit->toPlainText(), m_shownBodyLine, m_places, m_clauses, comments);
+    const auto found = compose::locate(m_shownText.body, m_shownBodyLine, m_places, m_clauses, comments);
     const int end = m_edit->document()->characterCount() - 1;
     for (int k = 0; k < m_marks.size() && k < found.size(); ++k) {
         QTextCursor c(m_edit->document());
-        c.setPosition(std::clamp(found[k].from, 0, end));
-        c.setPosition(std::clamp(found[k].to, 0, end), QTextCursor::KeepAnchor);
+        c.setPosition(std::clamp(m_shownText.documentAt(found[k].from), 0, end));
+        // (after its last letter: what comes next in the text may stand elsewhere)
+        c.setPosition(std::clamp(found[k].to > found[k].from ? m_shownText.documentAt(found[k].to - 1) + 1 : m_shownText.documentAt(found[k].from), 0, end), QTextCursor::KeepAnchor);
         m_marks[k].at = c;
         m_marks[k].put = found[k].put;
         m_marks[k].change = found[k].change;
@@ -1489,8 +1566,8 @@ void WriterWindow::takeMark(int k) {
     Marked& m = m_marks[k];
     if (m.change) {
         m.at.beginEditBlock();
-        m.at.insertText(m.put);
-        renumber(m_edit->document(), m.at.block());
+        if (m.put.isEmpty()) m_edit->removeLines(m.at);
+        else m.at.insertText(m.put);
         m.at.endEditBlock();
     }
     m.done = true;
@@ -1507,16 +1584,20 @@ void WriterWindow::leaveMark(int k) {
 
 // ---- the text is read once more
 void WriterWindow::review() {
-    const auto found = compose::review(source());
+    showPages(false);
+    compose::Parts p = m_parts;
+    const cp::Text t = m_edit->text();
+    p.body = t.body;
+    const auto found = compose::review(compose::join(p));
     const int body = int(m_parts.settings.size()) + 3;
     m_review->clear();
     m_reviewAt.clear();
-    for (const auto& p : found) {
-        const QTextBlock b = m_edit->document()->findBlockByNumber(std::max(0, p.line - body));
-        if (!b.isValid()) continue;
-        m_reviewAt << QTextCursor(b);
-        auto* i = new QListWidgetItem(p.text, m_review);
-        i->setToolTip(b.text().left(120));
+    for (const auto& x : found) {
+        QTextCursor c(m_edit->document());
+        c.setPosition(std::clamp(t.documentAt(t.offsetOfLine(std::max(0, x.line - body))), 0, m_edit->document()->characterCount() - 1));
+        m_reviewAt << c;
+        auto* i = new QListWidgetItem(x.text, m_review);
+        i->setToolTip(c.block().text().remove(QChar::ObjectReplacementCharacter).left(120));
     }
     m_reviewSays->setText(found.isEmpty() ? tr("Nothing was found. It is still worth reading it once yourself.") : tr("%n thing(s) to look at:", nullptr, int(found.size())));
     m_review->setVisible(!found.isEmpty());
@@ -1526,11 +1607,17 @@ void WriterWindow::review() {
 
 // ---- "as said in clause 7.2": the number of a clause, that stays right when the clauses move
 void WriterWindow::insertClause() {
-    if (m_clauses.isEmpty()) {
+    const auto list = m_edit->numbers().list;
+    if (list.isEmpty()) {
         if (QMessageBox::question(this, tr("Number of a clause"), tr("The clauses of this document are not numbered by Yeria. Number them (1, 1.1, 1.1.1)?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) return;
+        const int at = m_edit->textCursor().position();
+        m_parts.body = m_edit->text().body;
         m_parts.set(QStringLiteral("clauses"), QStringLiteral("yes"));
+        m_edit->load(m_parts, m_dir);
+        select(at, at);
+        m_otherChange = true;
         changed();
-        statusBar()->showMessage(tr("The clauses are numbered now. Choose the number again in a moment."), 8000);
+        statusBar()->showMessage(m_edit->numbers().list.isEmpty() ? tr("Large headings and numbered items will have numbers of clauses. There are none yet.") : tr("The clauses are numbered now. Choose the number again."), 8000);
         return;
     }
     QDialog d(this);
@@ -1542,18 +1629,18 @@ void WriterWindow::insertClause() {
     lay->addWidget(search);
     auto* l = new QListWidget(&d);
     l->setAccessibleName(tr("Clauses"));
-    for (const auto& c : std::as_const(m_clauses)) l->addItem(QString(c.level * 4, QChar(' ')) + QChar(0x200F) + c.number + QStringLiteral("  ") + c.text.left(90));
+    for (const auto& c : list) l->addItem(QString(c.level * 4, QChar(' ')) + QChar(0x200F) + c.number + QStringLiteral("  ") + c.text.left(90));
     lay->addWidget(l, 1);
-    const int here = m_edit->textCursor().blockNumber() + m_shownBodyLine;
-    connect(search, &QLineEdit::textChanged, l, [l, here, this](const QString& t) {
+    const int here = m_edit->textCursor().block().position();
+    connect(search, &QLineEdit::textChanged, l, [l, here, list](const QString& t) {
         int shown = -1, best = 0;
         for (int i = 0; i < l->count(); ++i) {
             const bool on = l->item(i)->text().contains(t, Qt::CaseInsensitive);
             l->item(i)->setHidden(!on);
             if (!on) continue;
             // the one that is called so, before the ones that mention it; and not the clause that is being written
-            const compose::Clause& c = m_clauses[i];
-            const int rank = c.line == here ? 1 : c.text.compare(t, Qt::CaseInsensitive) == 0 ? 4 : c.text.startsWith(t, Qt::CaseInsensitive) ? 3 : 2;
+            const auto& c = list[i];
+            const int rank = c.position == here ? 1 : c.text.compare(t, Qt::CaseInsensitive) == 0 ? 4 : c.text.startsWith(t, Qt::CaseInsensitive) ? 3 : 2;
             if (rank > best) best = rank, shown = i;
         }
         if (shown >= 0) l->setCurrentRow(shown);
@@ -1566,34 +1653,15 @@ void WriterWindow::insertClause() {
     connect(l, &QListWidget::itemDoubleClicked, &d, &QDialog::accept);
     d.resize(560, 460);
     if (d.exec() != QDialog::Accepted || l->currentRow() < 0) return;
-    const compose::Clause c = m_clauses[l->currentRow()];
-    QString id = c.id;
-    QTextCursor cur = m_edit->textCursor();
-    cur.beginEditBlock();
-    if (id.isEmpty()) {  // it gets a name, from its first words
-        static const QRegularExpression word(QStringLiteral("[\\p{L}\\p{N}]+"));
-        QStringList w;
-        for (auto it = word.globalMatch(c.text); it.hasNext() && w.size() < 3;) w << it.next().captured();
-        const QString base = w.isEmpty() ? QStringLiteral("clause") : w.join('-');
-        id = base;
-        auto taken = [&] { return std::any_of(m_clauses.begin(), m_clauses.end(), [&](const auto& x) { return x.id == id; }); };
-        for (int k = 2; taken(); ++k) id = base + '-' + QString::number(k);
-        QTextBlock b = m_edit->document()->findBlockByNumber(c.line - m_shownBodyLine);
-        // (an item may go on in the lines after it)
-        while (b.next().isValid() && b.next().text().startsWith(QLatin1String("  ")) && !b.next().text().trimmed().isEmpty() && !markerRe().match(b.next().text()).hasMatch()) b = b.next();
-        QTextCursor q(b);
-        q.movePosition(QTextCursor::EndOfBlock);
-        const bool here = q.position() == cur.position();
-        q.insertText(QStringLiteral(" {id=%1}").arg(id));
-        if (here) cur.setPosition(q.position() - int(id.size()) - 6);
-    }
-    cur.insertText(QStringLiteral("[[%1]]").arg(id));
-    cur.endEditBlock();
-    m_edit->setTextCursor(cur);
-    m_edit->setFocus();
+    const auto& c = list[l->currentRow()];
+    static const QRegularExpression word(QStringLiteral("[\\p{L}\\p{N}]+"));
+    QStringList w;
+    for (auto it = word.globalMatch(c.text); it.hasNext() && w.size() < 3;) w << it.next().captured();
+    m_edit->insertThing(QStringLiteral("[[") + m_edit->nameOfClause(c.position, w) + QStringLiteral("]]"));
 }
 
 void WriterWindow::find() {
+    showPages(false);
     m_edit->setFocus();
     if (m_found.isEmpty()) {
         bool ok = false;
@@ -1609,56 +1677,6 @@ void WriterWindow::find() {
     if (m_edit->find(m_found)) return;
     m_edit->setTextCursor(was);
     statusBar()->showMessage(tr("Not found: %1").arg(m_found), 5000);
-}
-
-void WriterWindow::showSigns() {
-    QDialog d(this);
-    d.setWindowTitle(tr("The signs"));
-    auto* lay = new QVBoxLayout(&d);
-    auto* b = new QTextBrowser(&d);
-    QTextOption way = b->document()->defaultTextOption();
-    way.setTextDirection(QApplication::layoutDirection());
-    b->document()->setDefaultTextOption(way);
-    const QVector<QPair<QString, QString>> rows{
-        {tr("An empty line"), tr("a new paragraph (Enter puts it by itself)")},
-        {QStringLiteral("# "), tr("a heading; ## a smaller one")},
-        {tr("**words**"), tr("bold")},
-        {tr("*words*"), tr("italic")},
-        {tr("__words__"), tr("underlined")},
-        {tr("- words"), tr("an item of a list; also 1. or a letter and a dot")},
-        {tr("^[words]"), tr("a footnote")},
-        {tr("| cell | cell |"), tr("a row of a table; |---|---| under the headings")},
-        {QStringLiteral("$V_{in}$"), tr("a formula in the line; $$ ... $$ in the middle of the page")},
-        {QStringLiteral("{align=center size=20}"), tr("on a line before a paragraph: how the paragraph looks")},
-        {tr("{color=#b3261e}words{/}"), tr("only these words")},
-        {QStringLiteral("\\"), tr("at the end of a line: a new line in the same paragraph (Shift+Enter)")},
-        {QStringLiteral("---page---"), tr("a new page")},
-        {QStringLiteral("[toc]"), tr("the table of contents")},
-        {QStringLiteral("[[..]]"), tr("the number of a clause: Insert > Number of a clause")},
-        {QStringLiteral("[columns 2]"), tr("two columns from here; [columns 1] one again")},
-        {QStringLiteral("::: tip ... :::"), tr("a coloured box: tip, warn, calc or frame")},
-        {QStringLiteral("{field name=\"..\"}"), tr("a field to fill in; {check ..} a box to tick; {digits ..} boxes for digits")},
-        {QStringLiteral("\\*  \\$  \\{"), tr("the sign itself, as it is")},
-    };
-    QString html = QStringLiteral("<table cellpadding=6 width=100%>");
-    for (const auto& [sign, words] : rows) {
-        // (a table of rich text always goes from the left)
-        const QString a = QStringLiteral("<td><b><span style='font-family:Consolas,\"Courier New\"'>&#x%1;%2&#x2069;</span></b></td>")
-                              .arg(sign.startsWith('{') || sign.startsWith('\\') ? QStringLiteral("2066") : QStringLiteral("2068"), sign.toHtmlEscaped()),
-                      b = QStringLiteral("<td>") + words.toHtmlEscaped() + QStringLiteral("</td>");
-        html += QStringLiteral("<tr>") + (QApplication::isRightToLeft() ? b + a : a + b) + QStringLiteral("</tr>");
-    }
-    b->setHtml(QStringLiteral("<div dir='%1'>").arg(QApplication::isRightToLeft() ? "rtl" : "ltr") + html + QStringLiteral("</table></div>"));
-    QFont f = b->font();
-    f.setPointSizeF(f.pointSizeF() * 1.15);
-    b->setFont(f);
-    lay->addWidget(b);
-    auto* bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
-    bb->button(QDialogButtonBox::Close)->setText(tr("Close"));
-    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
-    lay->addWidget(bb);
-    d.resize(760, 640);
-    d.exec();
 }
 
 // ===================================================================== the page
@@ -1837,9 +1855,15 @@ void WriterWindow::pageSettings() {
     p.set(QStringLiteral("author"), author->text().trimmed());
     p.set(QStringLiteral("subject"), subject->text().trimmed());
     p.set(QStringLiteral("lang"), lang->currentData().toString());
+    // the page as it is now
+    const int at = m_edit->textCursor().position();
+    p.body = m_edit->text().body;
+    m_edit->load(p, m_dir);
+    select(at, at);
     setPath(m_path);
-    setDirection();
+    m_otherChange = true;
     changed();
+    showState();
 }
 
 }  // namespace yeria

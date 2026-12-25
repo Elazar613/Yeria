@@ -47,6 +47,8 @@ struct Sheet {  // how the page looks, in points
     double headSize[4] = {21, 15.4, 13.2, 12};
     bool justify = true, headCentre = false, clauses = false, hebrewNotes = false;
     QColor accent;
+    bool mirrored = true;  // the columns of a Hebrew table are in the opposite order in the QTextDocument
+    bool turned() const { return rtl && mirrored; }
     static Sheet of(const Parts& parts);
     double inner() const { return width - left - right; }
 };
@@ -69,6 +71,7 @@ QTextBlockFormat paragraph(const Sheet& s);
 QTextBlockFormat heading(const Sheet& s, int level);
 QTextBlockFormat item(const Sheet& s, const QString& marker, int level, bool headed = false);  // (headed: a contract, under a heading)
 QTextBlockFormat caption(const Sheet& s, bool above);
+QTextBlockFormat cellParagraph(const Sheet& s, double size, char align);
 Qt::Alignment side(char align, bool rtl);          // s start, e end, c centre, j justified
 char sideOf(const QTextBlockFormat& f, bool rtl);
 QTextCharFormat object(const QString& code, const QTextCharFormat& around = {});
@@ -96,6 +99,7 @@ struct Text {
     int lineOf(int documentPosition) const;
 };
 Text read(const QTextDocument* doc, const Sheet& s);
+QString inlineText(const QTextDocument* doc, const Sheet& s);  // only its words, in one line: for a note
 
 struct Numbers {
     QHash<int, QString> markers;      // position of a block -> "3." "א." "1.2." "טבלה 2:"

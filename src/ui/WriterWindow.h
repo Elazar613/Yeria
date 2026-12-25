@@ -1,10 +1,11 @@
-// Yeria - writing a document from its first word: the text on one side, and on the other the pages as they will be,
-// typeset again after every change (core/Compose.h). Headings, lists, tables, pictures, notes and fields are put in
-// with buttons; the signs that they leave in the text are coloured, so that the words stand out.
+// Yeria - writing a document from its first word, on the page itself (ui/WritingPage.h), in a tab of Yeria's window beside the
+// open PDF files. Headings, lists, tables, pictures, notes and fields are put in with buttons and look as they will look; the
+// exact pages, as they will be printed, are shown by a button. The document is typeset after every change (core/Compose.h).
 // The PDF that is saved carries its text, and can be opened here and written on.
 #pragma once
 
 #include "core/Compose.h"
+#include "core/ComposeDoc.h"
 #include "core/Proof.h"
 
 #include <QFutureWatcher>
@@ -12,28 +13,30 @@
 #include <QTextCursor>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 
+class QActionGroup;
+class QComboBox;
 class QLabel;
 class QListWidget;
 class QLockFile;
 class QMenu;
-class QPlainTextEdit;
-class QSplitter;
-class QToolBar;
 class QPushButton;
+class QStackedWidget;
+class QToolBar;
+class QToolButton;
 
 namespace yeria {
 
 class PdfDocument;
 class PdfView;
-class WriterEdit;
-class WriterColours;
+class WritingPage;
 
 class WriterWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // asks what is to be written and opens the window (null: nothing was chosen)
+    // asks what is to be written (null: nothing was chosen). It is not shown yet: Yeria's window takes it into a tab
     static WriterWindow* start(QWidget* asker);
     // the text of a PDF that was written in Yeria (null: it has none)
     static WriterWindow* continueDocument(const PdfDocument& doc, const QString& path);
@@ -45,11 +48,14 @@ public:
     ~WriterWindow() override;
     bool isDirty() const { return m_dirty; }
     QString path() const { return m_path; }
-    QPlainTextEdit* editor() const;
+    QString name() const;  // for its tab
+    WritingPage* page() const { return m_edit; }
     PdfView* pages() const { return m_view; }
+    QString source() const;
 
 signals:
-    void showPdf(const QString& path);  // in Yeria's main window
+    void showPdf(const QString& path);  // in a tab of its own
+    void nameChanged();
 
 protected:
     void closeEvent(QCloseEvent* e) override;
@@ -61,33 +67,33 @@ private:
     QAction* add(QToolBar* bar, const QString& icon, const QString& text, const QString& tip, const QKeySequence& key, std::function<void()> run);
 
     void changed();
+    void setDirty(bool on);
     void typeset();
     void typesetDone();
     void keepCopy();
+    void showPages(bool on);  // as they will be printed
     void showPlaceOfCursor();
     void goTo(int page, QPointF pt);
+    int documentPlace(int line) const;  // of a line of the source that was typeset last
+    void select(int from, int to);
     void setPath(const QString& path);
     bool save(bool askWhere);
-    int bodyLine() const { return m_parts.bodyLine; }
-    QString source() const;
-    bool isRtl() const;  // the document
-    void setDirection();
+    bool isRtl() const { return m_edit_rtl(); }
+    bool m_edit_rtl() const;
+    void showState();  // of the cursor, on the buttons
 
-    // what the buttons do to the text
-    void surround(const QString& open, const QString& close);
-    void heading(int level);
-    void list(QChar kind);  // '-', '1', or the letter alef
-    void align(const QString& how);
-    void insertBlock(const QString& text, int cursorBack = 0);
-    void insertInline(const QString& text, int cursorBack = 0);
     void insertTable();
     void insertPicture();
     QString takePicture(const QString& file);  // a copy of it, beside the text; returns its name
-    void insertSymbol();
+    void insertSymbol(int tab = 0);
+    void insertNote();
     void insertField(const QString& kind);
     void insertLink();
+    void editThing(int position);
+    QString askNote(const QString& now, bool* ok);
+    QString askFormula(const QString& now, bool* ok);
+    void thingMenu(QMenu* m, int position);
     void pageSettings();
-    void showSigns();
     void find();
     void review();
     void insertClause();
@@ -98,9 +104,10 @@ private:
     void leaveMark(int k);
     void nextMark();
 
-    WriterEdit* m_edit = nullptr;
-    WriterColours* m_colours = nullptr;
+    WritingPage* m_edit = nullptr;
     PdfView* m_view = nullptr;
+    QStackedWidget* m_stack = nullptr;
+    QAction* m_exact = nullptr;
     std::unique_ptr<PdfDocument> m_doc;
     QListWidget* m_problems = nullptr;
     QWidget* m_reviewBox = nullptr;     // what the check found
@@ -120,18 +127,22 @@ private:
     QListWidget* m_marksList = nullptr;
     QPushButton *m_take = nullptr, *m_leave = nullptr, *m_takeAll = nullptr;
     QLabel* m_count = nullptr;
-    QSplitter* m_split = nullptr;
-    QTimer m_later, m_keep, m_follow;
+    QComboBox *m_style = nullptr, *m_family = nullptr, *m_size = nullptr;
+    QAction *m_bold = nullptr, *m_italic = nullptr, *m_under = nullptr, *m_bullets = nullptr, *m_numbers = nullptr, *m_letters = nullptr, *m_headRow = nullptr;
+    QHash<char, QAction*> m_sides;
+    QToolBar* m_tableBar = nullptr;
+    QTimer m_later, m_keep;
     QFutureWatcher<compose::Result> m_work;
-    compose::Parts m_parts;            // the settings; the body is in the editor
-    QVector<compose::Place> m_places;  // of what is shown now
+    compose::Parts m_parts;            // the settings; the body is on the page
+    compose::page::Text m_workText, m_shownText;  // what is typeset now, and what the pages were made of
+    QVector<compose::Place> m_places;
     QVector<compose::Clause> m_clauses;
     int m_shownBodyLine = 1, m_workBodyLine = 1;
-    QString m_last;                    // the text as it was at the last change
     QString m_dir, m_path;             // the folder of the text's pictures (and of its copy, until it is saved)
     std::unique_ptr<QLockFile> m_lock;
     QString m_found;
-    bool m_dirty = false, m_again = false, m_warnOverwrite = false, m_firstShown = false;
+    bool m_dirty = false, m_again = false, m_warnOverwrite = false, m_firstShown = false, m_otherChange = false, m_showing = false;
+    int m_revision = -1;
 };
 
 }  // namespace yeria

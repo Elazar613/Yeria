@@ -32,6 +32,7 @@
 #include "ui/ShortcutsDialog.h"
 #include "ui/WhatsNew.h"
 #include "ui/WriterWindow.h"
+#include "ui/WritingPage.h"
 
 #include <QActionGroup>
 #include <QHash>
@@ -75,7 +76,6 @@
 #include <QSaveFile>
 #include <QShortcut>
 #include <QSpinBox>
-#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QRadioButton>
 #include <QStatusBar>
@@ -158,8 +158,7 @@ MainWindow::MainWindow() {
     setAcceptDrops(true);
     setUnifiedTitleAndToolBarOnMac(true);
 
-    m_stack = new QStackedWidget(this);
-    m_tabs = new QTabWidget(m_stack);
+    m_tabs = new QTabWidget(this);
     m_tabs->setAccessibleName(tr("Open documents"));
     m_tabs->setDocumentMode(true);
     m_tabs->setTabsClosable(true);
@@ -168,9 +167,15 @@ MainWindow::MainWindow() {
     connect(m_tabs, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged, this, &MainWindow::onTabChanged);
     createWelcome();
-    m_stack->addWidget(m_welcome);
-    m_stack->addWidget(m_tabs);
-    setCentralWidget(m_stack);
+    {
+        const QSignalBlocker quiet(m_tabs);  // (the buttons are not there yet)
+        m_tabs->addTab(m_welcome, Icons::get("layout-grid"), tr("Home"));
+    }
+    m_tabs->setTabToolTip(0, tr("Everything that Yeria can do: open, write, convert, combine..."));
+    m_tabs->setTabBarAutoHide(true);  // (alone it needs no tab)
+    connect(m_tabs->tabBar(), &QTabBar::tabMoved, this, &MainWindow::keepHomeFirst);
+    keepHomeFirst();
+    setCentralWidget(m_tabs);
 
     createActions();
     createToolBar();
@@ -271,6 +276,16 @@ MainWindow::MainWindow() {
     refreshUpdateButton();
     if (!qEnvironmentVariableIsSet("YERIA_UISCRIPT") || qEnvironmentVariableIsSet("YERIA_UPDATE_URL"))
         QTimer::singleShot(4000, m_updater, &Updater::checkIfDue);
+}
+
+WriterWindow* MainWindow::currentWriter() const { return qobject_cast<WriterWindow*>(m_tabs->currentWidget()); }
+
+// the home page stays the first, and has nothing to close it with
+void MainWindow::keepHomeFirst() {
+    const int at = m_tabs->indexOf(m_welcome);
+    if (at > 0) m_tabs->tabBar()->moveTab(at, 0);
+    for (auto side : {QTabBar::LeftSide, QTabBar::RightSide})
+        if (QWidget* b = m_tabs->tabBar()->tabButton(0, side)) b->hide(), m_tabs->tabBar()->setTabButton(0, side, nullptr);
 }
 
 DocumentTab* MainWindow::currentTab() const { return qobject_cast<DocumentTab*>(m_tabs->currentWidget()); }
@@ -701,9 +716,9 @@ void MainWindow::createMenus() {
     file->addSeparator();
     QAction* closeAct = act("x", tr("&Close"), QKeySequence(Qt::CTRL | Qt::Key_W));
     connect(closeAct, &QAction::triggered, this, [this] {
-        if (m_tabs->currentIndex() >= 0) closeTab(m_tabs->currentIndex());
+        if (m_tabs->currentIndex() > 0) closeTab(m_tabs->currentIndex());
     });
-    m_docActions << closeAct;
+    m_closeAct = closeAct;
     auto* alsoClose = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F4), this);  // (Windows' own keys for it)
     connect(alsoClose, &QShortcut::activated, closeAct, &QAction::trigger);
     file->addAction(closeAct);
@@ -1381,9 +1396,12 @@ void MainWindow::updateActions() {
     for (QAction* a : std::as_const(m_docActions)) a->setEnabled(t != nullptr);
     m_toolGroup->setEnabled(t != nullptr);
     m_proofBar->setVisible(t && m_proofAct->isChecked());
-    m_stack->setCurrentWidget(m_tabs->count() ? static_cast<QWidget*>(m_tabs) : m_welcome);
+    WriterWindow* w = currentWriter();
+    m_closeAct->setEnabled(m_tabs->currentIndex() > 0);
+    m_mainToolbar->setVisible(!w);  // (a document that is written has its own buttons)
+    statusBar()->setVisible(!w);
     if (!t) {
-        setWindowTitle(QStringLiteral("Yeria"));
+        setWindowTitle(w ? QStringLiteral("%1 - Yeria").arg(w->name()) : QStringLiteral("Yeria"));
         m_pageLabel->clear();
         m_zoomLabel->clear();
         if (m_reading) m_reading->setChecked(false);
@@ -1428,6 +1446,7 @@ void MainWindow::onTabChanged() {
         t->view()->setColor(Settings::instance().annotationColor());
         t->view()->setStrokeWidth(Settings::instance().strokeWidth());
     }
+    if (WriterWindow* w = currentWriter()) w->page()->setFocus();
     updateActions();
 }
 
@@ -1787,16 +1806,27 @@ void MainWindow::newBlank() {
     addTab(new DocumentTab(std::move(doc), this));
 }
 
-// ---- writing a document (its own window, so that both can be seen)
+// ---- writing a document: a tab beside the others
 void MainWindow::addWriter(WriterWindow* w) {
     if (!w) return;
-    m_writers << w;
+    const int at = m_tabs->addTab(w, Icons::get("pencil"), w->name());
+    auto named = [this, w] {
+        const int i = m_tabs->indexOf(w);
+        if (i < 0) return;
+        m_tabs->setTabText(i, QString(w->name()).replace('&', QLatin1String("&&")) + (w->isDirty() ? QStringLiteral(" *") : QString()));
+        m_tabs->setTabToolTip(i, w->path().isEmpty() ? tr("A document that is being written") : shownPath(w->path()));
+        if (i == m_tabs->currentIndex()) updateActions();
+    };
+    connect(w, &WriterWindow::nameChanged, this, named);
     connect(w, &WriterWindow::showPdf, this, [this](const QString& path) {
         openFiles({path});
-        if (isMinimized()) showNormal();
-        raise();
-        activateWindow();
+        if (DocumentTab* t = currentTab(); t && QFileInfo(t->doc()->filePath()) == QFileInfo(path)) t->reloadFromDisk();  // (it was written anew)
     });
+    named();
+    m_tabs->setCurrentIndex(at);
+    w->show();
+    w->page()->setFocus();
+    updateActions();
 }
 
 void MainWindow::writeNew() { addWriter(WriterWindow::start(this)); }
@@ -1804,12 +1834,8 @@ void MainWindow::writeNew() { addWriter(WriterWindow::start(this)); }
 void MainWindow::continueWriting() {
     DocumentTab* t = currentTab();
     if (!t) return;
-    for (const auto& w : std::as_const(m_writers))  // it is open already
-        if (w && !t->doc()->filePath().isEmpty() && w->path() == t->doc()->filePath()) {
-            w->raise();
-            w->activateWindow();
-            return;
-        }
+    for (int i = 0; i < m_tabs->count(); ++i)  // it is open already
+        if (auto* w = qobject_cast<WriterWindow*>(m_tabs->widget(i)); w && !t->doc()->filePath().isEmpty() && w->path() == t->doc()->filePath()) return m_tabs->setCurrentIndex(i);
     if (WriterWindow* w = WriterWindow::continueDocument(*t->doc(), t->doc()->filePath())) return addWriter(w);
     if (QMessageBox::question(this, tr("Go on writing"), tr("This PDF was not written in Yeria, so it has no text to go on with.\n\nTake the words out of it, and write a new document from them? The PDF itself does not change, and the new document will look different.\n(To change a few words in this PDF, use Edit text.)"),
                               QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes)
@@ -1957,6 +1983,13 @@ void MainWindow::combineFiles() {
 }
 
 bool MainWindow::closeTab(int index) {
+    if (auto* w = qobject_cast<WriterWindow*>(m_tabs->widget(index))) {
+        m_tabs->setCurrentIndex(index);
+        if (!w->close()) return false;  // (it asks whether to save)
+        if (const int i = m_tabs->indexOf(w); i >= 0) m_tabs->removeTab(i);
+        updateActions();
+        return true;
+    }
     auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(index));
     if (!t) return true;
     m_tabs->setCurrentIndex(index);
@@ -2135,13 +2168,11 @@ void MainWindow::mcpSetup() {
 
 // ------------------------------------------------------------------ events
 void MainWindow::closeEvent(QCloseEvent* e) {
-    for (const auto& w : std::as_const(m_writers))
-        if (w && !w->close()) return e->ignore();
     QStringList session;
     for (int i = 0; i < m_tabs->count(); ++i)
         if (auto* t = qobject_cast<DocumentTab*>(m_tabs->widget(i)); t && !t->doc()->filePath().isEmpty()) session << t->doc()->filePath();
-    while (m_tabs->count() > 0) {
-        if (!closeTab(0)) {
+    while (m_tabs->count() > 1) {  // (the home page stays)
+        if (!closeTab(m_tabs->count() - 1)) {
             e->ignore();
             return;
         }

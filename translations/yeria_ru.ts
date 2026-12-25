@@ -621,6 +621,41 @@ Enter the password to open it:</source>
     </message>
 </context>
 <context>
+    <name>WritingPage</name>
+    <message>
+        <source>This picture is missing</source>
+        <translation>Этого рисунка нет</translation>
+    </message>
+    <message>
+        <source>A new page begins here</source>
+        <translation>Здесь начинается новая страница</translation>
+    </message>
+    <message>
+        <source>One column from here</source>
+        <translation>Одна колонка отсюда</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n columns from here</source>
+        <translation>
+            <numerusform>Отсюда колонок: %n</numerusform>
+            <numerusform>Отсюда колонок: %n</numerusform>
+            <numerusform>Отсюда колонок: %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The table of contents: the headings of the document will be here</source>
+        <translation>Оглавление: здесь будут заголовки документа</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Страница %1</translation>
+    </message>
+    <message>
+        <source>Write here</source>
+        <translation>Пишите здесь</translation>
+    </message>
+</context>
+<context>
     <name>yeria</name>
     <message>
         <source>Note</source>
@@ -4255,6 +4290,14 @@ Continue?</source>
         <translation>Уменьшить</translation>
     </message>
     <message>
+        <source>Home</source>
+        <translation>Главная</translation>
+    </message>
+    <message>
+        <source>Everything that Yeria can do: open, write, convert, combine...</source>
+        <translation>Всё, что умеет Yeria: открыть, написать, преобразовать, объединить...</translation>
+    </message>
+    <message>
         <source>Zoom in</source>
         <translation>Увеличить</translation>
     </message>
@@ -4761,6 +4804,10 @@ Continue?</source>
     <message>
         <source>Open</source>
         <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>A document that is being written</source>
+        <translation>Документ, который пишется</translation>
     </message>
     <message>
         <source>Go on writing</source>
@@ -8181,10 +8228,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Написанное и не сохранённое будет потеряно. Удалить?</translation>
     </message>
     <message>
-        <source>The text</source>
-        <translation>Текст</translation>
-    </message>
-    <message>
         <source>What was not understood</source>
         <translation>Что осталось непонятным</translation>
     </message>
@@ -8231,14 +8274,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>New document</source>
         <translation>Новый документ</translation>
-    </message>
-    <message>
-        <source>Writing</source>
-        <translation>Письмо</translation>
-    </message>
-    <message>
-        <source>Line %1: %2</source>
-        <translation>Строка %1: %2</translation>
     </message>
     <message numerus="yes">
         <source>%n page(s)</source>
@@ -8301,10 +8336,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Сохранено: %1</translation>
     </message>
     <message>
-        <source>Save what you have written?</source>
-        <translation>Сохранить написанное?</translation>
-    </message>
-    <message>
         <source>Don't save</source>
         <translation>Не сохранять</translation>
     </message>
@@ -8315,14 +8346,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Save PDF</source>
         <translation>Сохранить PDF</translation>
-    </message>
-    <message>
-        <source>Open in Yeria</source>
-        <translation>Открыть в Yeria</translation>
-    </message>
-    <message>
-        <source>Save, and show the PDF in Yeria's window: to print, send, sign or fill in</source>
-        <translation>Сохранить и показать PDF в окне Yeria: для печати, отправки, подписи или заполнения</translation>
     </message>
     <message>
         <source>Page and font...</source>
@@ -8337,16 +8360,8 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Рисунок...</translation>
     </message>
     <message>
-        <source>Table...</source>
-        <translation>Таблица...</translation>
-    </message>
-    <message>
         <source>Footnote</source>
         <translation>Сноска</translation>
-    </message>
-    <message>
-        <source>Formula, symbol or graph...</source>
-        <translation>Формула, символ или график...</translation>
     </message>
     <message>
         <source>Link...</source>
@@ -8363,10 +8378,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Line across the page</source>
         <translation>Линия через страницу</translation>
-    </message>
-    <message>
-        <source>Empty space</source>
-        <translation>Пустое место</translation>
     </message>
     <message>
         <source>Table of contents</source>
@@ -8445,14 +8456,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Прочитать ещё раз перед отправкой: незаполненные места, несуществующие пункты, повторы слов</translation>
     </message>
     <message>
-        <source>The signs</source>
-        <translation>Знаки</translation>
-    </message>
-    <message>
-        <source>What each sign in the text means</source>
-        <translation>Что значит каждый знак в тексте</translation>
-    </message>
-    <message>
         <source>Text</source>
         <translation>Текст</translation>
     </message>
@@ -8479,10 +8482,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Ordinary text</source>
         <translation>Обычный текст</translation>
-    </message>
-    <message>
-        <source>Heading</source>
-        <translation>Заголовок</translation>
     </message>
     <message>
         <source>Bold</source>
@@ -8593,14 +8592,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>&amp;Название таблицы (необязательно):</translation>
     </message>
     <message>
-        <source>In the text, the cells stand between the signs | |. The Tab key goes from cell to cell, and Enter adds a row.</source>
-        <translation>В тексте ячейки стоят между знаками | |. Клавиша Tab переходит к следующей ячейке, Enter добавляет строку.</translation>
-    </message>
-    <message>
-        <source>Heading %1</source>
-        <translation>Заголовок %1</translation>
-    </message>
-    <message>
         <source>Picture</source>
         <translation>Рисунок</translation>
     </message>
@@ -8617,10 +8608,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Изображения (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp *.svg)</translation>
     </message>
     <message>
-        <source>What is seen in the picture? (for people who cannot see it; it is not printed)</source>
-        <translation>Что изображено на рисунке? (для тех, кто не может его видеть; не печатается)</translation>
-    </message>
-    <message>
         <source>What is written in this field? (for example: first name)</source>
         <translation>Что пишут в этом поле? (например: имя)</translation>
     </message>
@@ -8635,14 +8622,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Link</source>
         <translation>Ссылка</translation>
-    </message>
-    <message>
-        <source>The address, or # and the words of a heading in this document:</source>
-        <translation>Адрес, или # и слова заголовка в этом документе:</translation>
-    </message>
-    <message>
-        <source>Formula, symbol or graph</source>
-        <translation>Формула, символ или график</translation>
     </message>
     <message>
         <source>Formulas</source>
@@ -8703,10 +8682,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Signs</source>
         <translation>Знаки</translation>
-    </message>
-    <message>
-        <source>Choose, and change the letters and the numbers in the text afterwards.</source>
-        <translation>Выберите, а буквы и числа измените потом в тексте.</translation>
     </message>
     <message>
         <source>Replace "%1" with "%2"</source>
@@ -8773,10 +8748,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Пункты этого документа не нумеруются программой. Пронумеровать их (1, 1.1, 1.1.1)?</translation>
     </message>
     <message>
-        <source>The clauses are numbered now. Choose the number again in a moment.</source>
-        <translation>Пункты теперь пронумерованы. Через мгновение выберите номер снова.</translation>
-    </message>
-    <message>
         <source>Which clause?</source>
         <translation>Какой пункт?</translation>
     </message>
@@ -8795,114 +8766,6 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Not found: %1</source>
         <translation>Не найдено: %1</translation>
-    </message>
-    <message>
-        <source>An empty line</source>
-        <translation>Пустая строка</translation>
-    </message>
-    <message>
-        <source>a new paragraph (Enter puts it by itself)</source>
-        <translation>новый абзац (Enter ставит её сам)</translation>
-    </message>
-    <message>
-        <source>a heading; ## a smaller one</source>
-        <translation>заголовок; ## поменьше</translation>
-    </message>
-    <message>
-        <source>**words**</source>
-        <translation>**слова**</translation>
-    </message>
-    <message>
-        <source>bold</source>
-        <translation>полужирный</translation>
-    </message>
-    <message>
-        <source>*words*</source>
-        <translation>*слова*</translation>
-    </message>
-    <message>
-        <source>italic</source>
-        <translation>курсив</translation>
-    </message>
-    <message>
-        <source>__words__</source>
-        <translation>__слова__</translation>
-    </message>
-    <message>
-        <source>underlined</source>
-        <translation>подчёркнутый</translation>
-    </message>
-    <message>
-        <source>- words</source>
-        <translation>- слова</translation>
-    </message>
-    <message>
-        <source>an item of a list; also 1. or a letter and a dot</source>
-        <translation>пункт списка; также 1. или буква с точкой</translation>
-    </message>
-    <message>
-        <source>^[words]</source>
-        <translation>^[слова]</translation>
-    </message>
-    <message>
-        <source>a footnote</source>
-        <translation>сноска</translation>
-    </message>
-    <message>
-        <source>| cell | cell |</source>
-        <translation>| ячейка | ячейка |</translation>
-    </message>
-    <message>
-        <source>a row of a table; |---|---| under the headings</source>
-        <translation>строка таблицы; |---|---| под заголовками</translation>
-    </message>
-    <message>
-        <source>a formula in the line; $$ ... $$ in the middle of the page</source>
-        <translation>формула в строке; $$ ... $$ посередине страницы</translation>
-    </message>
-    <message>
-        <source>on a line before a paragraph: how the paragraph looks</source>
-        <translation>в строке перед абзацем: как он выглядит</translation>
-    </message>
-    <message>
-        <source>{color=#b3261e}words{/}</source>
-        <translation>{color=#b3261e}слова{/}</translation>
-    </message>
-    <message>
-        <source>only these words</source>
-        <translation>только эти слова</translation>
-    </message>
-    <message>
-        <source>at the end of a line: a new line in the same paragraph (Shift+Enter)</source>
-        <translation>в конце строки: новая строка в том же абзаце (Shift+Enter)</translation>
-    </message>
-    <message>
-        <source>a new page</source>
-        <translation>новая страница</translation>
-    </message>
-    <message>
-        <source>the table of contents</source>
-        <translation>оглавление</translation>
-    </message>
-    <message>
-        <source>the number of a clause: Insert &gt; Number of a clause</source>
-        <translation>номер пункта: Вставка &gt; Номер пункта</translation>
-    </message>
-    <message>
-        <source>two columns from here; [columns 1] one again</source>
-        <translation>две колонки отсюда; [columns 1] снова одна</translation>
-    </message>
-    <message>
-        <source>a coloured box: tip, warn, calc or frame</source>
-        <translation>цветная рамка: tip, warn, calc или frame</translation>
-    </message>
-    <message>
-        <source>a field to fill in; {check ..} a box to tick; {digits ..} boxes for digits</source>
-        <translation>поле для заполнения; {check ..} флажок; {digits ..} клетки для цифр</translation>
-    </message>
-    <message>
-        <source>the sign itself, as it is</source>
-        <translation>сам знак, как есть</translation>
     </message>
     <message>
         <source>Close</source>
@@ -9029,6 +8892,604 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Заголовки</translation>
     </message>
     <message>
+        <source>Size of the table</source>
+        <translation>Размер таблицы</translation>
+    </message>
+    <message>
+        <source>%1 columns, %2 rows</source>
+        <translation>Столбцов: %1, строк: %2</translation>
+    </message>
+    <message>
+        <source>Choose how many columns and rows</source>
+        <translation>Сколько столбцов и строк?</translation>
+    </message>
+    <message>
+        <source>Common</source>
+        <translation>Частые</translation>
+    </message>
+    <message>
+        <source>Mathematics</source>
+        <translation>Математика</translation>
+    </message>
+    <message>
+        <source>Greek letters</source>
+        <translation>Греческие буквы</translation>
+    </message>
+    <message>
+        <source>Units and science</source>
+        <translation>Единицы и наука</translation>
+    </message>
+    <message>
+        <source>Arrows</source>
+        <translation>Стрелки</translation>
+    </message>
+    <message>
+        <source>Marks and shapes</source>
+        <translation>Значки и фигуры</translation>
+    </message>
+    <message>
+        <source>Money</source>
+        <translation>Деньги</translation>
+    </message>
+    <message>
+        <source>Hebrew and Jewish</source>
+        <translation>Иврит и иудаизм</translation>
+    </message>
+    <message>
+        <source>Letters of other languages</source>
+        <translation>Буквы других языков</translation>
+    </message>
+    <message>
+        <source>Circled numbers</source>
+        <translation>Числа в кружках</translation>
+    </message>
+    <message>
+        <source>shekel</source>
+        <translation>шекель</translation>
+    </message>
+    <message>
+        <source>euro</source>
+        <translation>евро</translation>
+    </message>
+    <message>
+        <source>dollar</source>
+        <translation>доллар</translation>
+    </message>
+    <message>
+        <source>pound</source>
+        <translation>фунт</translation>
+    </message>
+    <message>
+        <source>degree</source>
+        <translation>градус</translation>
+    </message>
+    <message>
+        <source>per thousand</source>
+        <translation>промилле</translation>
+    </message>
+    <message>
+        <source>number</source>
+        <translation>номер</translation>
+    </message>
+    <message>
+        <source>section</source>
+        <translation>параграф</translation>
+    </message>
+    <message>
+        <source>copyright</source>
+        <translation>авторское право</translation>
+    </message>
+    <message>
+        <source>registered</source>
+        <translation>зарегистрировано</translation>
+    </message>
+    <message>
+        <source>trade mark</source>
+        <translation>товарный знак</translation>
+    </message>
+    <message>
+        <source>dot</source>
+        <translation>точка</translation>
+    </message>
+    <message>
+        <source>three dots</source>
+        <translation>многоточие</translation>
+    </message>
+    <message>
+        <source>dash</source>
+        <translation>тире</translation>
+    </message>
+    <message>
+        <source>long dash</source>
+        <translation>длинное тире</translation>
+    </message>
+    <message>
+        <source>Hebrew hyphen</source>
+        <translation>еврейский дефис</translation>
+    </message>
+    <message>
+        <source>geresh</source>
+        <translation>гереш</translation>
+    </message>
+    <message>
+        <source>gershayim</source>
+        <translation>гершаим</translation>
+    </message>
+    <message>
+        <source>check mark</source>
+        <translation>галочка</translation>
+    </message>
+    <message>
+        <source>cross</source>
+        <translation>крестик</translation>
+    </message>
+    <message>
+        <source>star</source>
+        <translation>звезда</translation>
+    </message>
+    <message>
+        <source>arrow right</source>
+        <translation>стрелка вправо</translation>
+    </message>
+    <message>
+        <source>arrow left</source>
+        <translation>стрелка влево</translation>
+    </message>
+    <message>
+        <source>arrow up</source>
+        <translation>стрелка вверх</translation>
+    </message>
+    <message>
+        <source>arrow down</source>
+        <translation>стрелка вниз</translation>
+    </message>
+    <message>
+        <source>plus or minus</source>
+        <translation>плюс-минус</translation>
+    </message>
+    <message>
+        <source>times</source>
+        <translation>умножить</translation>
+    </message>
+    <message>
+        <source>divided by</source>
+        <translation>разделить</translation>
+    </message>
+    <message>
+        <source>about equal</source>
+        <translation>примерно равно</translation>
+    </message>
+    <message>
+        <source>not equal</source>
+        <translation>не равно</translation>
+    </message>
+    <message>
+        <source>less or equal</source>
+        <translation>меньше или равно</translation>
+    </message>
+    <message>
+        <source>greater or equal</source>
+        <translation>больше или равно</translation>
+    </message>
+    <message>
+        <source>root</source>
+        <translation>корень</translation>
+    </message>
+    <message>
+        <source>infinity</source>
+        <translation>бесконечность</translation>
+    </message>
+    <message>
+        <source>sum</source>
+        <translation>сумма</translation>
+    </message>
+    <message>
+        <source>integral</source>
+        <translation>интеграл</translation>
+    </message>
+    <message>
+        <source>half</source>
+        <translation>половина</translation>
+    </message>
+    <message>
+        <source>quarter</source>
+        <translation>четверть</translation>
+    </message>
+    <message>
+        <source>three quarters</source>
+        <translation>три четверти</translation>
+    </message>
+    <message>
+        <source>squared</source>
+        <translation>квадрат</translation>
+    </message>
+    <message>
+        <source>cubed</source>
+        <translation>куб</translation>
+    </message>
+    <message>
+        <source>ohm omega</source>
+        <translation>ом омега</translation>
+    </message>
+    <message>
+        <source>micro</source>
+        <translation>микро</translation>
+    </message>
+    <message>
+        <source>pi</source>
+        <translation>пи</translation>
+    </message>
+    <message>
+        <source>delta</source>
+        <translation>дельта</translation>
+    </message>
+    <message>
+        <source>alpha</source>
+        <translation>альфа</translation>
+    </message>
+    <message>
+        <source>beta</source>
+        <translation>бета</translation>
+    </message>
+    <message>
+        <source>warning</source>
+        <translation>предупреждение</translation>
+    </message>
+    <message>
+        <source>telephone</source>
+        <translation>телефон</translation>
+    </message>
+    <message>
+        <source>letter envelope</source>
+        <translation>письмо конверт</translation>
+    </message>
+    <message>
+        <source>heart</source>
+        <translation>сердце</translation>
+    </message>
+    <message>
+        <source>star of David</source>
+        <translation>звезда Давида</translation>
+    </message>
+    <message>
+        <source>menorah</source>
+        <translation>менора</translation>
+    </message>
+    <message>
+        <source>empty box</source>
+        <translation>пустой квадрат</translation>
+    </message>
+    <message>
+        <source>checked box</source>
+        <translation>отмеченный квадрат</translation>
+    </message>
+    <message>
+        <source>scissors</source>
+        <translation>ножницы</translation>
+    </message>
+    <message>
+        <source>parallel</source>
+        <translation>параллельно</translation>
+    </message>
+    <message>
+        <source>perpendicular</source>
+        <translation>перпендикулярно</translation>
+    </message>
+    <message>
+        <source>angle</source>
+        <translation>угол</translation>
+    </message>
+    <message>
+        <source>lambda</source>
+        <translation>лямбда</translation>
+    </message>
+    <message>
+        <source>diameter</source>
+        <translation>диаметр</translation>
+    </message>
+    <message>
+        <source>electricity lightning</source>
+        <translation>электричество молния</translation>
+    </message>
+    <message>
+        <source>yen</source>
+        <translation>иена</translation>
+    </message>
+    <message>
+        <source>ruble</source>
+        <translation>рубль</translation>
+    </message>
+    <message>
+        <source>The document</source>
+        <translation>Документ</translation>
+    </message>
+    <message>
+        <source>This is how it will be printed. A click on the page goes back to writing in that place.</source>
+        <translation>Так это будет напечатано. Щелчок по странице возвращает к письму в этом месте.</translation>
+    </message>
+    <message>
+        <source>Save what you have written in "%1"?</source>
+        <translation>Сохранить написанное в «%1»?</translation>
+    </message>
+    <message>
+        <source>How it will be printed</source>
+        <translation>Как это будет напечатано</translation>
+    </message>
+    <message>
+        <source>The pages exactly as they will be in the PDF and on paper; press again to go on writing</source>
+        <translation>Страницы точно как в PDF и на бумаге; нажмите ещё раз, чтобы писать дальше</translation>
+    </message>
+    <message>
+        <source>Open as PDF</source>
+        <translation>Открыть как PDF</translation>
+    </message>
+    <message>
+        <source>Save, and open the PDF in a tab of its own: to print, send, sign or fill in</source>
+        <translation>Сохранить и открыть PDF в отдельной вкладке: печатать, отправить, подписать, заполнить</translation>
+    </message>
+    <message>
+        <source>Larger, with a name...</source>
+        <translation>Больше, с названием...</translation>
+    </message>
+    <message>
+        <source>Footnote...</source>
+        <translation>Сноска...</translation>
+    </message>
+    <message>
+        <source>Sign or formula...</source>
+        <translation>Знак или формула...</translation>
+    </message>
+    <message>
+        <source>Smaller on the screen</source>
+        <translation>Мельче на экране</translation>
+    </message>
+    <message>
+        <source>Larger on the screen</source>
+        <translation>Крупнее на экране</translation>
+    </message>
+    <message>
+        <source>Kind of paragraph</source>
+        <translation>Вид абзаца</translation>
+    </message>
+    <message>
+        <source>Ordinary text or a heading</source>
+        <translation>Обычный текст или заголовок</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Оранжевый</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>As the words around it</source>
+        <translation>Убрать оформление</translation>
+    </message>
+    <message>
+        <source>Takes away bold, colours, fonts and sizes from the selected words</source>
+        <translation>Убирает у выделенных слов жирность, цвет, шрифт и размер</translation>
+    </message>
+    <message>
+        <source>Table:</source>
+        <translation>Таблица:</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation>Строка</translation>
+    </message>
+    <message>
+        <source>Add a row below</source>
+        <translation>Добавить строку ниже</translation>
+    </message>
+    <message>
+        <source>Column</source>
+        <translation>Столбец</translation>
+    </message>
+    <message>
+        <source>Add a column after this one</source>
+        <translation>Добавить столбец после этого</translation>
+    </message>
+    <message>
+        <source>Delete row</source>
+        <translation>Удалить строку</translation>
+    </message>
+    <message>
+        <source>Delete column</source>
+        <translation>Удалить столбец</translation>
+    </message>
+    <message>
+        <source>Join cells</source>
+        <translation>Объединить ячейки</translation>
+    </message>
+    <message>
+        <source>Select some cells with the mouse, and they become one</source>
+        <translation>Выделите несколько ячеек мышью, и они станут одной</translation>
+    </message>
+    <message>
+        <source>First select the cells: drag the mouse from one to the other.</source>
+        <translation>Сначала выделите ячейки: протяните мышь от одной к другой.</translation>
+    </message>
+    <message>
+        <source>Heading row</source>
+        <translation>Строка заголовка</translation>
+    </message>
+    <message>
+        <source>All the lines</source>
+        <translation>Все линии</translation>
+    </message>
+    <message>
+        <source>Only between the rows</source>
+        <translation>Только между строками</translation>
+    </message>
+    <message>
+        <source>Only around it</source>
+        <translation>Только вокруг</translation>
+    </message>
+    <message>
+        <source>None (only to put things in their places)</source>
+        <translation>Без линий (только для расположения)</translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation>Линии</translation>
+    </message>
+    <message>
+        <source>Lines of the table</source>
+        <translation>Линии таблицы</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Жёлтый</translation>
+    </message>
+    <message>
+        <source>No colour</source>
+        <translation>Без цвета</translation>
+    </message>
+    <message>
+        <source>Cell colour</source>
+        <translation>Цвет ячейки</translation>
+    </message>
+    <message>
+        <source>Delete the table</source>
+        <translation>Удалить таблицу</translation>
+    </message>
+    <message>
+        <source>Click on the picture and drag a corner to change its size; the right button has more.</source>
+        <translation>Щёлкните по рисунку и потяните за угол, чтобы изменить размер; правая кнопка — ещё возможности.</translation>
+    </message>
+    <message>
+        <source>To an address on the &amp;internet, or an e-mail address:</source>
+        <translation>На адрес в &amp;интернете или адрес почты:</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>To a &amp;heading in this document:</source>
+        <translation>На &amp;заголовок в этом документе:</translation>
+    </message>
+    <message>
+        <source>&amp;Words of the link:</source>
+        <translation>&amp;Слова ссылки:</translation>
+    </message>
+    <message>
+        <source>The words of the note, that will be at the bottom of the page:</source>
+        <translation>Слова сноски внизу страницы:</translation>
+    </message>
+    <message>
+        <source>Formula</source>
+        <translation>Формула</translation>
+    </message>
+    <message>
+        <source>The formula</source>
+        <translation>Формула</translation>
+    </message>
+    <message>
+        <source>Signs and formulas</source>
+        <translation>Знаки и формулы</translation>
+    </message>
+    <message>
+        <source>Kind of signs</source>
+        <translation>Вид знаков</translation>
+    </message>
+    <message>
+        <source>Search: arrow, euro, root...</source>
+        <translation>Поиск: стрелка, евро, корень...</translation>
+    </message>
+    <message>
+        <source>A formula of my own</source>
+        <translation>Своя формула</translation>
+    </message>
+    <message>
+        <source>A click puts the sign in the document. The window stays open for more.</source>
+        <translation>Щелчок вставляет знак в документ. Окно остаётся открытым.</translation>
+    </message>
+    <message>
+        <source>Choose, and press Insert. A double click on it in the document changes it.</source>
+        <translation>Выберите и нажмите «Вставить». Двойной щелчок в документе изменяет.</translation>
+    </message>
+    <message>
+        <source>Drawing</source>
+        <translation>Чертёж</translation>
+    </message>
+    <message>
+        <source>Each line draws one thing; change the numbers and the names:</source>
+        <translation>Каждая строка рисует одну вещь; меняйте числа и имена:</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Маленький</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Средний</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Большой</translation>
+    </message>
+    <message>
+        <source>As wide as the page</source>
+        <translation>Во всю ширину страницы</translation>
+    </message>
+    <message>
+        <source>Place</source>
+        <translation>Место</translation>
+    </message>
+    <message>
+        <source>Change the drawing...</source>
+        <translation>Изменить чертёж...</translation>
+    </message>
+    <message>
+        <source>Words under the picture</source>
+        <translation>Подпись под рисунком</translation>
+    </message>
+    <message>
+        <source>Description for blind readers...</source>
+        <translation>Описание для незрячих...</translation>
+    </message>
+    <message>
+        <source>Description for blind readers</source>
+        <translation>Описание для незрячих</translation>
+    </message>
+    <message>
+        <source>People who do not see use a program that reads the PDF aloud. When it comes to this picture, it will say these words.
+They are not seen on the page and are not printed. Without them the picture is only passed over.</source>
+        <translation>Незрячие пользуются программой, которая читает PDF вслух. Дойдя до этого рисунка, она произнесёт эти слова.
+На странице их не видно, и они не печатаются. Без них рисунок просто пропускается.</translation>
+    </message>
+    <message>
+        <source>Change the note...</source>
+        <translation>Изменить сноску...</translation>
+    </message>
+    <message>
+        <source>Change the formula...</source>
+        <translation>Изменить формулу...</translation>
+    </message>
+    <message>
+        <source>Name of the field...</source>
+        <translation>Имя поля...</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Large headings and numbered items will have numbers of clauses. There are none yet.</source>
+        <translation>Большие заголовки и нумерованные пункты получат номера. Их пока нет.</translation>
+    </message>
+    <message>
+        <source>The clauses are numbered now. Choose the number again.</source>
+        <translation>Пункты пронумерованы. Выберите номер ещё раз.</translation>
+    </message>
+    <message>
         <source>&amp;Size of a large heading:</source>
         <translation>&amp;Размер крупного заголовка:</translation>
     </message>
@@ -9127,6 +9588,125 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>&amp;Language:</source>
         <translation>&amp;Язык:</translation>
+    </message>
+</context>
+<context>
+    <name>yeria::WritingPage</name>
+    <message>
+        <source>Add a row below</source>
+        <translation>Добавить строку ниже</translation>
+    </message>
+    <message>
+        <source>Add a row above</source>
+        <translation>Добавить строку выше</translation>
+    </message>
+    <message>
+        <source>Add a column after this one</source>
+        <translation>Добавить столбец после этого</translation>
+    </message>
+    <message>
+        <source>Add a column before this one</source>
+        <translation>Добавить столбец перед этим</translation>
+    </message>
+    <message>
+        <source>Delete this row</source>
+        <translation>Удалить эту строку</translation>
+    </message>
+    <message>
+        <source>Delete this column</source>
+        <translation>Удалить этот столбец</translation>
+    </message>
+    <message>
+        <source>Delete the table</source>
+        <translation>Удалить таблицу</translation>
+    </message>
+    <message>
+        <source>Join the selected cells</source>
+        <translation>Объединить выделенные ячейки</translation>
+    </message>
+    <message>
+        <source>Divide the cell again</source>
+        <translation>Снова разделить ячейку</translation>
+    </message>
+    <message>
+        <source>The first row is a heading</source>
+        <translation>Первая строка - заголовок</translation>
+    </message>
+    <message>
+        <source>Colour of the cell</source>
+        <translation>Цвет ячейки</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Жёлтый</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синий</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелёная</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Красный</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>Серый</translation>
+    </message>
+    <message>
+        <source>No colour</source>
+        <translation>Без цвета</translation>
+    </message>
+    <message>
+        <source>Other colour...</source>
+        <translation>Другой цвет...</translation>
+    </message>
+    <message>
+        <source>Lines of the table</source>
+        <translation>Линии таблицы</translation>
+    </message>
+    <message>
+        <source>All the lines</source>
+        <translation>Все линии</translation>
+    </message>
+    <message>
+        <source>Only between the rows</source>
+        <translation>Только между строками</translation>
+    </message>
+    <message>
+        <source>Only around it</source>
+        <translation>Только вокруг</translation>
+    </message>
+    <message>
+        <source>None (only to put things in their places)</source>
+        <translation>Без линий (только для расположения)</translation>
+    </message>
+    <message>
+        <source>Begin the numbers again from here</source>
+        <translation>Начать нумерацию отсюда заново</translation>
+    </message>
+    <message>
+        <source>Go on from the numbers of the list above</source>
+        <translation>Продолжить нумерацию списка выше</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Paste only the words</source>
+        <translation>Вставить только слова</translation>
     </message>
 </context>
 <context>

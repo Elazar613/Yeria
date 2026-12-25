@@ -5,6 +5,7 @@
 #include "ui/MainWindow.h"
 #include "ui/PdfView.h"
 #include "ui/WriterWindow.h"
+#include "ui/WritingPage.h"
 
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
@@ -26,7 +27,9 @@
 #include <QPointer>
 #include <QTimer>
 #include <QWheelEvent>
+#include <QContextMenuEvent>
 #include <QListWidget>
+#include <QTabWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QWindow>
@@ -98,7 +101,7 @@ private:
         QApplication::sendEvent(vp, &e);
     }
     QWidget* keyTarget() const {
-        if (m_writer && !QApplication::activeModalWidget()) return m_writer->focusWidget() ? m_writer->focusWidget() : m_writer->editor();
+        if (m_writer && !QApplication::activeModalWidget()) return m_writer->focusWidget() ? m_writer->focusWidget() : m_writer->page();
         // the text being edited (after a window closes, nothing may have the focus)
         if (!view()) {  // a window over the home page (e.g. choosing a file)
             QWidget* f = QApplication::focusWidget();
@@ -118,7 +121,7 @@ private:
         QApplication::sendEvent(t, &r);
     }
     QAction* actionNamed(const QString& name) {
-        for (QAction* a : front()->findChildren<QAction*>()) {
+        for (QAction* a : front()->findChildren<QAction*>() + (m_writer ? m_w->findChildren<QAction*>() : QList<QAction*>())) {
             QString t = a->text();
             t.remove('&');
             if (t.compare(name, Qt::CaseInsensitive) == 0 || a->objectName() == name) return a;
@@ -140,10 +143,10 @@ private:
         if (cmd == QLatin1String("window")) {  // "window writer": the writing window; "window main"
             m_writer = nullptr;
             if (arg == QLatin1String("writer"))
-                for (QWidget* w : QApplication::topLevelWidgets())
-                    if (auto* x = qobject_cast<WriterWindow*>(w); x && x->isVisible()) m_writer = x;
+                for (auto* x : m_w->findChildren<WriterWindow*>())
+                    if (x->isVisible()) m_writer = x;
             if (arg == QLatin1String("writer") && !m_writer) say(QStringLiteral("  no writing window"));
-            front()->activateWindow();
+            m_w->activateWindow();
             return 300;
         }
         if (m_writer && !QApplication::activeModalWidget()) {
@@ -196,34 +199,99 @@ private:
             return 0;
         }
         if (cmd == QLatin1String("words") && m_writer) {  // the text, as it is now
-            say(QStringLiteral("  [") + m_writer->editor()->toPlainText().replace('\n', QStringLiteral("|")) + ']');
+            say(QStringLiteral("  [") + m_writer->page()->toPlainText().replace('\n', QStringLiteral("|")) + ']');
+            return 0;
+        }
+        if (cmd == QLatin1String("source") && m_writer) {  // and as it is kept
+            say(QStringLiteral("  [") + m_writer->page()->text().body.replace('\n', QStringLiteral("|")) + ']');
+            return 0;
+        }
+        if (cmd == QLatin1String("tab")) {  // the tab with these words on it
+            auto* tabs = qobject_cast<QTabWidget*>(m_w->centralWidget());
+            for (int i = 0; tabs && i < tabs->count(); ++i)
+                if (tabs->tabText(i).startsWith(arg)) {
+                    tabs->setCurrentIndex(i);
+                    m_writer = qobject_cast<WriterWindow*>(tabs->widget(i));
+                    return 400;
+                }
+            say(QStringLiteral("  no such tab: ") + arg);
+            return 0;
+        }
+        if (cmd == QLatin1String("popup")) {  // the menu that is open
+            if (QWidget* p = QApplication::activePopupWidget()) p->grab().save(arg);
+            else say(QStringLiteral("  no menu is open"));
+            return 0;
+        }
+        if (cmd == QLatin1String("choose")) {  // from the menu that is open
+            if (auto* p = qobject_cast<QMenu*>(QApplication::activePopupWidget()))
+                for (QAction* a : p->findChildren<QAction*>() + p->actions())
+                    if (QString(a->text()).remove('&') == arg) {
+                        QTimer::singleShot(0, a, [a, p] {
+                            p->close();
+                            a->trigger();
+                        });
+                        return 500;
+                    }
+            say(QStringLiteral("  not in the menu: ") + arg);
+            return 0;
+        }
+        // the mouse on something of a window, by its name: "mouse move|press|release|click|double|menu NAME x y"
+        if (cmd == QLatin1String("mouse")) {
+            const QStringList v = arg.split(' ');
+            const QString what = v.value(0), name = v.mid(1, v.size() - 3).join(' ');
+            const QPoint at(v.value(v.size() - 2).toInt(), v.last().toInt());
+            for (QWidget* w : QApplication::allWidgets()) {
+                if (!w->isVisible() || (w->accessibleName() != name && w->objectName() != name)) continue;
+                QWidget* to = w;
+                if (auto* a = qobject_cast<QAbstractScrollArea*>(w)) to = a->viewport();
+                auto send = [to, at](QEvent::Type t, Qt::MouseButton b, Qt::MouseButtons held) {
+                    QMouseEvent e(t, at, to->mapToGlobal(at), b, held, Qt::NoModifier);
+                    QApplication::sendEvent(to, &e);
+                };
+                if (what == QLatin1String("menu")) {
+                    QTimer::singleShot(0, w, [w, to, at] {
+                        QContextMenuEvent e(QContextMenuEvent::Mouse, at, to->mapToGlobal(at));
+                        QApplication::sendEvent(to, &e);
+                    });
+                    return 400;
+                }
+                QTimer::singleShot(0, to, [send, what] {
+                    if (what == QLatin1String("move")) send(QEvent::MouseMove, Qt::NoButton, Qt::NoButton);
+                    if (what == QLatin1String("drag")) send(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton);
+                    if (what == QLatin1String("press") || what == QLatin1String("click")) send(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+                    if (what == QLatin1String("release") || what == QLatin1String("click")) send(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+                    if (what == QLatin1String("double")) send(QEvent::MouseButtonDblClick, Qt::LeftButton, Qt::LeftButton);
+                });
+                return 250;
+            }
+            say(QStringLiteral("  nothing is called: ") + name);
             return 0;
         }
         if (cmd == QLatin1String("cursor") && m_writer) {  // after these words
-            m_writer->editor()->moveCursor(QTextCursor::Start);
-            if (!m_writer->editor()->find(arg)) say(QStringLiteral("  not found: ") + arg);
-            QTextCursor c = m_writer->editor()->textCursor();
+            m_writer->page()->moveCursor(QTextCursor::Start);
+            if (!m_writer->page()->find(arg)) say(QStringLiteral("  not found: ") + arg);
+            QTextCursor c = m_writer->page()->textCursor();
             c.setPosition(c.selectionEnd());
-            m_writer->editor()->setTextCursor(c);
+            m_writer->page()->setTextCursor(c);
             return 300;
         }
         if (cmd == QLatin1String("select") && m_writer) {  // the first place with these words; with | after them, the last
             const bool last = arg.endsWith('|');
-            m_writer->editor()->moveCursor(last ? QTextCursor::End : QTextCursor::Start);
-            if (!m_writer->editor()->find(last ? arg.chopped(1) : arg, last ? QTextDocument::FindBackward : QTextDocument::FindFlags())) say(QStringLiteral("  not found: ") + arg);
+            m_writer->page()->moveCursor(last ? QTextCursor::End : QTextCursor::Start);
+            if (!m_writer->page()->find(last ? arg.chopped(1) : arg, last ? QTextDocument::FindBackward : QTextDocument::FindFlags())) say(QStringLiteral("  not found: ") + arg);
             return 200;
         }
         if (cmd == QLatin1String("log")) return 0;
         if (cmd == QLatin1String("resize")) {
-            front()->showNormal();
-            front()->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
+            m_w->showNormal();
+            m_w->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
             return 800;
         }
         if (cmd == QLatin1String("quit")) {
             m_at = int(m_lines.size());
             return 0;
         }
-        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit", "push"};  // (the home page too)
+        static const QStringList anywhere{"action", "shot", "answer", "title", "pick", "shotwin", "resize", "wait", "keys", "hebkeys", "focus", "window", "set", "hit", "push", "tab", "popup", "choose", "mouse"};  // (the home page too)
         const bool overWindow = QApplication::activeModalWidget() && (cmd == QLatin1String("type") || cmd == QLatin1String("press"));
         if (!view() && !anywhere.contains(cmd) && !overWindow) {
             say(QStringLiteral("  no document"));
@@ -331,7 +399,7 @@ private:
         if (cmd == QLatin1String("keys") || cmd == QLatin1String("hebkeys")) {
             const QKeySequence seq = QKeySequence::fromString(arg);
             QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : front();
-            QWindow* win = top->windowHandle();
+            QWindow* win = top->window()->windowHandle();
             if (seq.isEmpty() || !win) return 0;
             const Qt::KeyboardModifiers mods = seq[0].keyboardModifiers();
             const int key = seq[0].key();
@@ -437,7 +505,7 @@ private:
             return 400;
         }
         if (cmd == QLatin1String("title")) {
-            say(QStringLiteral("  title: ") + front()->windowTitle());
+            say(QStringLiteral("  title: ") + m_w->windowTitle());
             return 0;
         }
         if (cmd == QLatin1String("clickat")) {  // a point of the page, in points from its top left
@@ -450,7 +518,7 @@ private:
             return 600;
         }
         if (cmd == QLatin1String("shot")) {
-            front()->grab().save(arg);
+            m_w->grab().save(arg);
             return 0;
         }
         if (cmd == QLatin1String("saveas")) {

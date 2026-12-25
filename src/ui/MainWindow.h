@@ -13,7 +13,6 @@ class QComboBox;
 class QLabel;
 class QMenu;
 class QSpinBox;
-class QStackedWidget;
 class QTabWidget;
 class QToolButton;
 class QSlider;
@@ -85,15 +84,16 @@ private:
     void addTab(DocumentTab* tab);
     void openData(const QByteArray& data, const QString& title);
     void addWriter(WriterWindow* w);
-    QList<QPointer<WriterWindow>> m_writers;
     QAction* act(const QString& icon, const QString& text, const QKeySequence& key = {}, const QString& tip = {});
     QAction* toolAction(PdfView::Tool t, const QString& icon, const QString& text, const QKeySequence& key = {});
     template <typename F>
     void onTab(QAction* a, F&& fn);
 
     QTabWidget* m_tabs;
-    QStackedWidget* m_stack;
-    QWidget* m_welcome;
+    QWidget* m_welcome;  // the first tab, always: the way back to everything that can be done
+    QAction* m_closeAct = nullptr;
+    WriterWindow* currentWriter() const;
+    void keepHomeFirst();
     class HomePage* m_home = nullptr;
     QPointer<class FolderSearchDialog> m_folderSearch;
     QToolBar* m_mainToolbar = nullptr;

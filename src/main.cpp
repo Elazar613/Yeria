@@ -25,7 +25,7 @@
 
 using namespace yeria;
 
-static QString instanceName() { return QStringLiteral("Yeria-%1").arg(qEnvironmentVariable("USERNAME")); }
+static QString instanceName() { return QStringLiteral("Yeria-%1%2").arg(qEnvironmentVariable("USERNAME"), qEnvironmentVariableIsSet("YERIA_UISCRIPT") ? QStringLiteral("-test%1").arg(QCoreApplication::applicationPid()) : QString()); }
 
 // If another Yeria window is running, hand the files to it and return true.
 static bool forwardToRunningInstance(const QStringList& files) {
