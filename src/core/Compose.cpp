@@ -1,4 +1,5 @@
 #include "core/Compose.h"
+#include "core/ComposeTree.h"
 
 #include "core/Accessibility.h"
 #include "core/Drawing.h"
@@ -35,15 +36,7 @@
 
 namespace yeria::compose {
 
-namespace {
-
-constexpr char kSourceName[] = "yeria-document.txt";
-constexpr char kPicture[] = "yeria-picture-";  // the pictures of the source are kept beside it
-constexpr int kDpi = 1440;                 // of the paper while it is typeset: a point is 20 units
-constexpr double U = kDpi / 72.0;
-double mm(double v) { return v / 25.4 * kDpi; }
-
-using Opts = QMap<QString, QString>;
+namespace tree {
 
 // key=value key="two words" flag :
 Opts parseOpts(const QString& s) {
@@ -55,7 +48,25 @@ Opts parseOpts(const QString& s) {
     }
     return o;
 }
-bool yes(const QString& v, bool other = false) { return v.isEmpty() ? other : v == QLatin1String("yes") || v == QLatin1String("true") || v == QLatin1String("1") || v == QString::fromUtf8("כן"); }
+bool yes(const QString& v, bool other) { return v.isEmpty() ? other : v == QLatin1String("yes") || v == QLatin1String("true") || v == QLatin1String("1") || v == QString::fromUtf8("כן"); }
+}  // namespace tree
+
+namespace {
+
+constexpr char kSourceName[] = "yeria-document.txt";
+constexpr char kPicture[] = "yeria-picture-";  // the pictures of the source are kept beside it
+constexpr int kDpi = 1440;                 // of the paper while it is typeset: a point is 20 units
+constexpr double U = kDpi / 72.0;
+double mm(double v) { return v / 25.4 * kDpi; }
+
+using tree::Block;
+using tree::Cell;
+using tree::Look;
+using tree::Opts;
+using tree::parseOpts;
+using tree::Span;
+using tree::Spans;
+using tree::yes;
 
 double length(const QString& s, double other = 0) {  // "40mm", "4cm", "12pt", "40": millimetres; in units
     static const QRegularExpression re(QStringLiteral("^\\s*([\\d.]+)\\s*(mm|cm|pt)?\\s*$"));
@@ -75,42 +86,6 @@ bool isHebrew(QChar c) { return c.direction() == QChar::DirR || c.direction() ==
 bool hasHebrew(const QString& s) { return std::any_of(s.begin(), s.end(), isHebrew); }
 
 // ------------------------------------------------------------------ the text, read
-struct Look {
-    bool bold = false, italic = false, underline = false;
-    double size = 0;  // points; 0: as around it
-    QColor color;
-    QString font;
-};
-
-struct Span {
-    enum Kind { Text, Math, Note, Object, Break } kind = Text;
-    QString text;    // of an object: its name (field, check, digits, line, cell)
-    Look look;
-    QString link;    // #place or https://...
-    Opts opts;
-    QString ref;     // the name of a clause: the text is its number
-};
-using Spans = QVector<Span>;
-
-struct Cell {
-    Spans spans;
-    Opts opts;
-    int cols = 1, rows = 1;
-};
-
-struct Block {
-    enum Kind { Paragraph, Heading, Item, Table, Formula, Picture, Drawing, Group, PageBreak, Rule, Toc, Space, Columns } kind = Paragraph;
-    int line = 0, level = 0;
-    Spans spans;
-    QString text;      // the marker of an item, the code of a drawing, the file of a picture, the kind of a group
-    Opts opts;
-    QVector<QVector<Cell>> rows;
-    QVector<int> rowLines;
-    int headRows = 0;
-    QString columnAligns;  // l c r or space, one for each column
-    QVector<Block> children;
-};
-
 class Reader {
 public:
     Reader(const QString& source, QVector<Problem>& problems) : m_lines(source.split('\n')), m_bad(problems) {
@@ -147,8 +122,8 @@ public:
         };
         static const QRegularExpression heading(QStringLiteral("^(#{1,4})\\s+(.*?)\\s*(?:\\{([^{}]*)\\})?$")),
             item(QStringLiteral("^(\\s*)([-•]|\\d{1,3}[.)]|\\(\\d{1,3}\\)|[\\x{05D0}-\\x{05EA}]{1,3}[.)]|[a-zA-Z][.)])\\s+(.*)$")),
-            picture(QStringLiteral("^!\\[(.*)\\]\\(([^)]*)\\)\\s*(?:\\{(.*)\\})?$")), fence(QStringLiteral("^```\\s*(\\w+)\\s*(?:\\{(.*)\\})?$")),
-            group(QStringLiteral("^:::\\s*(\\w+)\\s*(.*)$")), command(QStringLiteral("^\\[(toc|space|columns)(?:\\s+([^\\]]+))?\\]$"));
+            picture(QStringLiteral("^!\\[([^\\]]*)\\]\\(([^)]*)\\)\\s*(?:\\{([^{}]*)\\})?$")), pictureAndMore(QStringLiteral("^(!\\[[^\\]]*\\]\\([^)]*\\)\\s*(?:\\{[^{}]*\\})?)\\s*(\\S.*)$")), fence(QStringLiteral("^```\\s*(\\w+)\\s*(?:\\{(.*)\\})?$")),
+            group(QStringLiteral("^:::\\s*(\\w+)\\s*(.*)$")), command(QStringLiteral("^\\[(toc|space|lines|columns)(?:\\s+([^\\]]+))?\\]$"));
         for (; m_i < m_lines.size(); ++m_i) {
             const QString raw = m_lines[m_i], l = raw.trimmed();
             if (l.isEmpty()) {
@@ -180,7 +155,7 @@ public:
             else if (l == QLatin1String("---")) flush(), b.kind = Block::Rule, b.opts = std::exchange(next, {});
             else if (const auto m = command.match(l); m.hasMatch()) {
                 flush();
-                b.kind = m.captured(1) == QLatin1String("toc") ? Block::Toc : m.captured(1) == QLatin1String("space") ? Block::Space : Block::Columns;
+                b.kind = m.captured(1) == QLatin1String("toc") ? Block::Toc : m.captured(1) == QLatin1String("space") ? Block::Space : m.captured(1) == QLatin1String("lines") ? Block::Lines : Block::Columns;
                 b.text = m.captured(2).trimmed();
                 b.opts = std::exchange(next, {});
             } else if (const auto m = picture.match(l); m.hasMatch()) {
@@ -189,6 +164,12 @@ public:
                 b.text = m.captured(2);
                 b.opts = parseOpts(m.captured(3));
                 if (!m.captured(1).isEmpty()) b.opts.insert(QStringLiteral("caption"), m.captured(1));
+            } else if (const auto m = pictureAndMore.match(l); m.hasMatch()) {  // words after a picture are the next paragraph
+                flush();
+                m_lines[m_i] = m.captured(1);
+                m_lines.insert(m_i + 1, m.captured(2));
+                --m_i;
+                continue;
             } else if (const auto m = fence.match(l); m.hasMatch()) {
                 flush();
                 b.kind = Block::Drawing;
@@ -355,7 +336,8 @@ public:
                     if (o.contains(QStringLiteral("size"))) look.size = o[QStringLiteral("size")].toDouble();
                     if (o.contains(QStringLiteral("color"))) look.color = QColor(o[QStringLiteral("color")]);
                     if (o.contains(QStringLiteral("font"))) look.font = o[QStringLiteral("font")];
-                    if (o.contains(QStringLiteral("b"))) look.bold = true;
+                    if (o.contains(QStringLiteral("b"))) look.bold = yes(o[QStringLiteral("b")]), look.light = !look.bold;
+                    if (o.contains(QStringLiteral("u"))) look.underline = yes(o[QStringLiteral("u")]);
                     if (o.contains(QStringLiteral("i"))) look.italic = true;
                 }
                 i = int(e);
@@ -682,7 +664,7 @@ private:
 
     QFont fontOf(const Style& st, const Look& k = {}) const {
         QFont f(k.font.isEmpty() || !QFontDatabase::hasFamily(k.font) ? st.family : k.font);
-        f.setBold(st.bold || k.bold);
+        f.setBold((st.bold && !k.light) || k.bold);
         f.setItalic(st.italic || k.italic);
         f.setHintingPreference(QFont::PreferNoHinting);
         f = embeddable(f);
@@ -815,13 +797,14 @@ private:
             }
         }
         if (s.isEmpty()) put(QStringLiteral(" "), {});
+        const bool onlyNotes = std::all_of(spans.begin(), spans.end(), [](const Span& x) { return x.kind == Span::Note || x.kind == Span::Break || (x.kind == Span::Text && x.text.trimmed().isEmpty()); });
 
         // (the layout works for the paper, not for the screen)
         laid->layout = std::make_unique<QTextLayout>(s, base, m_w);
         QTextLayout& q = *laid->layout;
         QTextOption opt;
         opt.setUseDesignMetrics(true);
-        opt.setTextDirection((st.asPage ? m_rtl : directionOf(s)) ? Qt::RightToLeft : Qt::LeftToRight);
+        opt.setTextDirection((st.asPage || onlyNotes ? m_rtl : directionOf(s)) ? Qt::RightToLeft : Qt::LeftToRight);
         const bool rtl = opt.textDirection() == Qt::RightToLeft;
         const Qt::Alignment startSide = rtl == m_rtl ? (rtl ? Qt::AlignRight : Qt::AlignLeft) : (m_rtl ? Qt::AlignRight : Qt::AlignLeft);
         const Qt::Alignment endSide = startSide == Qt::AlignRight ? Qt::AlignLeft : Qt::AlignRight;
@@ -1056,6 +1039,13 @@ private:
                 p << x;
                 break;
             }
+            case Block::Lines: {  // empty paragraphs
+                Piece x;
+                x.h = std::clamp(b.text.toInt(), 1, 60) * (base.size * base.leading + base.after) * U;
+                x.line = b.line;
+                p << x;
+                break;
+            }
             case Block::Space: {
                 Piece x;
                 x.h = length(b.text, mm(5));
@@ -1266,11 +1256,13 @@ private:
         p.after = cap.isEmpty() ? base.size * 0.7 * U : 0;
         p.keep = !cap.isEmpty();
         p.line = b.line;
+        const QString al = b.opts.value(QStringLiteral("align"));
+        const char side = al == QLatin1String("start") ? (m_rtl ? 'r' : 'l') : al == QLatin1String("end") ? (m_rtl ? 'l' : 'r') : 'c';
         p.tag = QStringLiteral("Figure");
         p.alt = alt;
         p.tagId = ++m_tagId;
         p.draw = [=](QPainter& pt, double x, double y, Registry&) {
-            paint(pt, QRectF(x + (width - w) / 2, y, w, h));
+            paint(pt, QRectF(x + (side == 'c' ? (width - w) / 2 : (side == 'r') ? width - w : 0), y, w, h));
         };
         out << p;
         return out + cap;
@@ -1985,6 +1977,19 @@ QVector<QVector<access::Elem>> elementsOf(const Registry& reg, int pages) {
 }
 
 }  // namespace
+
+QVector<tree::Block> tree::read(const QString& source, Opts* settings, QVector<Problem>* problems) {
+    QVector<Problem> none;
+    Reader r(source, problems ? *problems : none);
+    const Opts o = r.settings();
+    if (settings) *settings = o;
+    return r.blocks();
+}
+tree::Spans tree::readInline(const QString& text) {
+    QVector<Problem> none;
+    return Reader(QString(), none).inlineOf(text);
+}
+double tree::points(const QString& s, double other) { return length(s, other * U) / U; }
 
 QString hebrewNumber(int n) {
     static const char* hundreds[] = {"", "ק", "ר", "ש", "ת", "תק", "תר", "תש", "תת", "תתק"};

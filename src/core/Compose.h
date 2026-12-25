@@ -16,7 +16,7 @@
 //                   {id=price} at the end of a clause names it, and [[price]] is its number, wherever it moves)
 //   frame: line | double   note-font:  note-size:  notes: א (footnotes marked with letters)
 //   ---
-//   # heading   ## smaller   ### smaller      [toc]     ---page---     ---  (a line)     [space 10mm]    [columns 2]
+//   # heading   ## smaller   ### smaller      [toc]     ---page---     ---  (a line)     [space 10mm]    [lines 2] (empty ones)    [columns 2]
 //   {align=center size=20 color=#.. font=".." b keep}     on a line of its own: for what follows it
 //   - item      1. item      א. item          (two spaces before it: inside the one above)
 //   | a | b |   with |---|:-:| under the heads; {:cols=2 rows=2 fill=#eee align=center digits=9 ruled=7} at the beginning of a cell;
