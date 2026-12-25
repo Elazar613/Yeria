@@ -135,8 +135,15 @@ protected:
             QWidget* win = QApplication::activeWindow();
             QList<QAction*> acts;
             if (win) acts = win->findChildren<QAction*>() + win->actions();
+            // (a document that is written has keys of its own, and they are not those of the document in the next tab)
+            auto here = [focus](const QAction* a) {
+                if (a->shortcutContext() != Qt::WidgetWithChildrenShortcut) return true;
+                const auto* of = qobject_cast<QWidget*>(a->parent());
+                return of && focus && (of == focus || of->isAncestorOf(focus));
+            };
+            std::stable_partition(acts.begin(), acts.end(), [](const QAction* a) { return a->shortcutContext() == Qt::WidgetWithChildrenShortcut; });
             for (QAction* a : acts)
-                if (a->isEnabled() && a->shortcuts().contains(seq)) {
+                if (a->isEnabled() && a->shortcuts().contains(seq) && here(a)) {
                     a->trigger();
                     done = true;
                     break;
@@ -653,7 +660,7 @@ void MainWindow::createMenus() {
     QMenu* create = file->addMenu(Icons::get("file-plus"), tr("&Create"));
     QAction* blank = act("file", tr("Blank document"), QKeySequence::New);
     connect(blank, &QAction::triggered, this, &MainWindow::newBlank);
-    QAction* write = act("pencil", tr("&Write a new document..."), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_N), tr("Headings, tables, pictures, formulas and fields: write, and see the pages"));
+    QAction* write = act("pencil", tr("&Write a new document..."), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_N), tr("Headings, tables, pictures, formulas and fields, written on the page itself"));
     connect(write, &QAction::triggered, this, &MainWindow::writeNew);
     create->addAction(write);
     create->addAction(blank);

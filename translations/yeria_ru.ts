@@ -98,8 +98,8 @@
         <translation>кавычка открыта и не закрыта</translation>
     </message>
     <message>
-        <source>"%1" is defined twice (also in line %2)</source>
-        <translation>"%1" определено дважды (ещё в строке %2)</translation>
+        <source>"%1" is defined twice</source>
+        <translation>«%1» определено дважды</translation>
     </message>
     <message>
         <source>"%1" is defined and never used</source>
@@ -4446,10 +4446,6 @@ Continue?</source>
         <translation>&amp;Написать новый документ...</translation>
     </message>
     <message>
-        <source>Headings, tables, pictures, formulas and fields: write, and see the pages</source>
-        <translation>Заголовки, таблицы, рисунки, формулы и поля: пишите и сразу видите страницы</translation>
-    </message>
-    <message>
         <source>PDF from images...</source>
         <translation>PDF из изображений...</translation>
     </message>
@@ -5020,6 +5016,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Display size (menus and buttons)</source>
         <translation>Размер интерфейса (меню и кнопки)</translation>
+    </message>
+    <message>
+        <source>Headings, tables, pictures, formulas and fields, written on the page itself</source>
+        <translation>Заголовки, таблицы, рисунки, формулы и поля прямо на странице</translation>
     </message>
     <message>
         <source>%1% (normal)</source>
@@ -8027,10 +8027,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>Документ пишется в Yeria</translation>
     </message>
     <message>
-        <source>A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, formulas, circuits and graphs. File &gt; Create &gt; Write a new document.</source>
-        <translation>Письмо, отчёт, форма или книга, с первого слова: пишете с одной стороны и видите страницы с другой. С таблицами, сносками, формулами, схемами и графиками. Файл &gt; Создать &gt; Написать новый документ.</translation>
-    </message>
-    <message>
         <source>Check before sending</source>
         <translation>Проверка перед отправкой</translation>
     </message>
@@ -8163,6 +8159,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Editing touches only what you change</source>
         <translation>Правка затрагивает только то, что вы меняете</translation>
+    </message>
+    <message>
+        <source>A letter, a report, a form or a book, from the first word, written on the page itself as in a word processor. With tables, footnotes, formulas and signs. Each document is a tab, beside the home page and the open PDF files.</source>
+        <translation>Письмо, отчёт, бланк или книга с первого слова: пишите прямо на странице, как в текстовом редакторе. Таблицы, сноски, формулы и знаки. Каждый документ — вкладка рядом с главной страницей и открытыми PDF.</translation>
     </message>
     <message>
         <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
@@ -9402,6 +9402,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Search: arrow, euro, root...</source>
         <translation>Поиск: стрелка, евро, корень...</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Поиск</translation>
     </message>
     <message>
         <source>A formula of my own</source>

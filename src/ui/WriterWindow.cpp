@@ -115,7 +115,8 @@ protected:
         set(std::clamp(x / m_cell + 1, 1, kColumns), std::clamp(y / m_cell + 1, 1, kRows));
     }
     void leaveEvent(QEvent*) override { set(0, 0); }
-    void mouseReleaseEvent(QMouseEvent*) override {
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        mouseMoveEvent(e);
         if (m_c && onChoose) onChoose(m_c, m_r);
     }
     void keyPressEvent(QKeyEvent* e) override {
@@ -1295,6 +1296,7 @@ void WriterWindow::insertSymbol(int tab) {
     auto* search = new QLineEdit(signPage);
     search->setPlaceholderText(tr("Search: arrow, euro, root..."));
     search->setClearButtonEnabled(true);
+    search->setAccessibleName(tr("Search"));
     right->addWidget(search);
     auto* signs = new QListWidget(signPage);
     signs->setAccessibleName(tr("Signs"));

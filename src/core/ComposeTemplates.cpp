@@ -1,4 +1,6 @@
 // The beginnings of new documents, and the description of the signs for programs that write documents through Yeria.
+#include <QDate>
+#include <QLocale>
 #include "core/Compose.h"
 
 #include <QCoreApplication>
@@ -85,7 +87,7 @@ justify: yes
 ---
 
 {align=end}
-התאריך
+%TODAY%
 
 לכבוד\
 **שם הנמען**\
@@ -96,7 +98,7 @@ justify: yes
 {align=center b size=14 before=8 after=8}
 __הנדון: על מה המכתב__
 
-כאן כותבים את הפסקה הראשונה. שורה ריקה מפרידה בין פסקה לפסקה, ואין צורך לעבור שורה באמצע פסקה: יריעה עושה זאת לבד.
+כאן כותבים את תוכן המכתב. אפשר ללחוץ על כל שורה בדף ולכתוב במקומה את המילים שלכם.
 
 1. הסעיף הראשון.
 2. הסעיף השני.
@@ -427,7 +429,7 @@ Street and number, city | Phone 000-0000000 | mail@example.com
 ---
 
 {align=end}
-The date
+%TODAY%
 
 **Name of the addressee**\
 Address
@@ -437,7 +439,7 @@ Dear Sir or Madam,
 {b before=6}
 Re: what the letter is about
 
-Write the first paragraph here. An empty line separates paragraphs; there is no need to press Enter inside one.
+Write the letter here. Click on any line of the page and put your own words in its place.
 
 1. The first point.
 2. The second point.
@@ -549,9 +551,11 @@ Address {field name="Address"} City {field name="City" w=45mm}
 
 QVector<Template> templates(const QString& language) {
     QVector<Template> out;
+    const bool he = language == QLatin1String("he");
+    const QString today = he ? QLocale(QLocale::Hebrew).toString(QDate::currentDate(), QStringLiteral("d 'ב'MMMM yyyy")) : QLocale(QLocale::English).toString(QDate::currentDate(), QStringLiteral("d MMMM yyyy"));
     const char* want = language == QLatin1String("he") ? "he" : "en";
     for (const Source& s : kTemplates)
-        if (qstrcmp(s.language, want) == 0) out << Template{QLatin1String(s.id), QString::fromUtf8(s.name), QString::fromUtf8(s.text)};
+        if (qstrcmp(s.language, want) == 0) out << Template{QLatin1String(s.id), QString::fromUtf8(s.name), QString::fromUtf8(s.text).replace(QLatin1String("%TODAY%"), today)};
     return out;
 }
 

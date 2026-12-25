@@ -29,6 +29,7 @@
 #include <QWheelEvent>
 #include <QContextMenuEvent>
 #include <QListWidget>
+#include <QMimeData>
 #include <QTabWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -205,6 +206,18 @@ private:
         if (cmd == QLatin1String("source") && m_writer) {  // and as it is kept
             say(QStringLiteral("  [") + m_writer->page()->text().body.replace('\n', QStringLiteral("|")) + ']');
             return 0;
+        }
+        if (cmd == QLatin1String("html") && m_writer) {  // what a word processor puts on the clipboard, from a file
+            QFile f(arg);
+            if (!f.open(QIODevice::ReadOnly)) return 0;
+            struct Page : QTextEdit { using QTextEdit::insertFromMimeData; };
+            QMimeData m;
+            m.setHtml(QString::fromUtf8(f.readAll()));
+            QTextDocument d;
+            d.setHtml(m.html());
+            m.setText(d.toPlainText());
+            static_cast<Page*>(static_cast<QTextEdit*>(m_writer->page()))->insertFromMimeData(&m);
+            return 200;
         }
         if (cmd == QLatin1String("tab")) {  // the tab with these words on it
             auto* tabs = qobject_cast<QTabWidget*>(m_w->centralWidget());

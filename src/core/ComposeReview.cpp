@@ -29,7 +29,7 @@ QVector<Problem> review(const QString& source) {
         QString w = raw;
         if (drawing || rule.match(t).hasMatch() || picture.match(t).hasMatch() || t.startsWith(QLatin1String("---")) || t.startsWith(QLatin1String("[toc")) || t.startsWith(QLatin1String("[space")) || t.startsWith(QLatin1String("[columns"))) w.clear();
         w.replace(QRegularExpression(QStringLiteral("\\{line[^{}]*\\}|\\{field[^{}]*\\}|\\{cell[^{}]*\\}|\\{digits[^{}]*\\}|\\{check[^{}]*\\}")), QStringLiteral(" "));
-        w.remove(options).replace(clauseName, QStringLiteral("1")).remove(QStringLiteral("**")).remove(QRegularExpression(QStringLiteral("(?<!_)__(?!_)")));
+        w.remove(options).remove(QRegularExpression(QStringLiteral("\\\\(?=[^\\w\\s])"))).replace(clauseName, QStringLiteral("1")).remove(QStringLiteral("**")).remove(QRegularExpression(QStringLiteral("(?<!_)__(?!_)")));
         words << w;
     }
     const QString all = words.join('\n');
@@ -82,7 +82,7 @@ QVector<Problem> review(const QString& source) {
         const auto m = it.next();
         const QString term = (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)).trimmed();
         const int line = first + int(QStringView(all).left(m.capturedStart(m.captured(1).isEmpty() ? 2 : 1)).count('\n'));
-        if (seen.contains(term)) say(line, QCoreApplication::translate("Compose", "\"%1\" is defined twice (also in line %2)").arg(term).arg(seen[term] - first + 1));
+        if (seen.contains(term)) say(line, QCoreApplication::translate("Compose", "\"%1\" is defined twice").arg(term));
         else seen.insert(term, line);
         // with the letters that Hebrew puts before a word: בהסכם, להסכם, והמדינה
         QString core = term;

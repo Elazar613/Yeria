@@ -122,7 +122,8 @@ public:
         };
         static const QRegularExpression heading(QStringLiteral("^(#{1,4})\\s+(.*?)\\s*(?:\\{([^{}]*)\\})?$")),
             item(QStringLiteral("^(\\s*)([-•]|\\d{1,3}[.)]|\\(\\d{1,3}\\)|[\\x{05D0}-\\x{05EA}]{1,3}[.)]|[a-zA-Z][.)])\\s+(.*)$")),
-            picture(QStringLiteral("^!\\[([^\\]]*)\\]\\(([^)]*)\\)\\s*(?:\\{([^{}]*)\\})?$")), pictureAndMore(QStringLiteral("^(!\\[[^\\]]*\\]\\([^)]*\\)\\s*(?:\\{[^{}]*\\})?)\\s*(\\S.*)$")), fence(QStringLiteral("^```\\s*(\\w+)\\s*(?:\\{(.*)\\})?$")),
+            picture(QStringLiteral("^!\\[([^\\]]*)\\]\\(([^)]*)\\)\\s*(?:\\{([^{}]*)\\})?$")), pictureAndMore(QStringLiteral("^(!\\[[^\\]]*\\]\\([^)]*\\)\\s*(?:\\{[^{}]*\\})?)\\s*(\\S.*)$")), moreAndPicture(QStringLiteral("^([^!|#].*?)\\s*((?<!\\\\)!\\[[^\\]\\\\]*\\]\\([^)]+\\.(?:png|jpe?g|bmp|gif|tiff?|webp|svg)\\).*)$"), QRegularExpression::CaseInsensitiveOption),
+            fence(QStringLiteral("^```\\s*(\\w+)\\s*(?:\\{(.*)\\})?$")),
             group(QStringLiteral("^:::\\s*(\\w+)\\s*(.*)$")), command(QStringLiteral("^\\[(toc|space|lines|columns)(?:\\s+([^\\]]+))?\\]$"));
         for (; m_i < m_lines.size(); ++m_i) {
             const QString raw = m_lines[m_i], l = raw.trimmed();
@@ -166,6 +167,11 @@ public:
                 if (!m.captured(1).isEmpty()) b.opts.insert(QStringLiteral("caption"), m.captured(1));
             } else if (const auto m = pictureAndMore.match(l); m.hasMatch()) {  // words after a picture are the next paragraph
                 flush();
+                m_lines[m_i] = m.captured(1);
+                m_lines.insert(m_i + 1, m.captured(2));
+                --m_i;
+                continue;
+            } else if (const auto m = moreAndPicture.match(l); m.hasMatch() && !l.startsWith('|')) {  // and words before it end their paragraph
                 m_lines[m_i] = m.captured(1);
                 m_lines.insert(m_i + 1, m.captured(2));
                 --m_i;

@@ -164,6 +164,7 @@ private:
     double m_zoom = 1;
     bool m_placing = false, m_oneParagraph = false, m_fit = false, m_preview = false, m_busy = false;
     QVector<QPair<int, int>> m_starts;
+    int m_words = 0;
     int m_counted = -1;  // the revision that the numbers are of
     int m_resizing = -1;  // a picture whose corner is dragged
     QRectF m_resizeFrom;

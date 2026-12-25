@@ -46,7 +46,7 @@ public:
 
     QHash<int, QRectF> seen;  // where each one is, in the document
 
-    QSizeF intrinsicSize(QTextDocument*, int position, const QTextFormat& format) override {
+    QSizeF intrinsicSize(QTextDocument* doc, int position, const QTextFormat& format) override {
         const QString code = format.stringProperty(cp::kCode);
         const double k = m_p->k();
         const cp::Face f = cp::faceOf(format.toCharFormat(), m_p->m_sheet);
@@ -75,6 +75,7 @@ public:
         if (kind == QLatin1String("digits")) return {std::min(room, em * 1.15 * std::clamp(o.value(QStringLiteral("n"), QStringLiteral("9")).toInt(), 1, 40)), em * 0.95};
         if (kind == QLatin1String("cell")) return {std::min(room, em * 5), em * 0.95};
         const QString w = o.value(QStringLiteral("w"));
+        if ((w.isEmpty() || w == QLatin1String("*")) && doc->frameAt(position)->parentFrame()) return {room * 0.5, em * 0.95};  // (with its name beside it, in a cell)
         return {std::min(room, (w.isEmpty() || w == QLatin1String("*") ? 142 : compose::tree::points(w, 85)) * k), em * 0.95};
     }
 
@@ -162,6 +163,7 @@ public:
         if (code.startsWith(QLatin1String("!["))) {
             const QImage& img = picture(cp::pictureName(code));
             if (!img.isNull()) s = img.size();
+            else return {std::min(room, 200 * k), 40 * k};
             const double dpi = img.dotsPerMeterX() > 1000 ? img.dotsPerMeterX() * 0.0254 : 150;
             w = s.width() / dpi * 72;
         } else {
@@ -837,7 +839,7 @@ void WritingPage::setHeading(int level) {
     }
     c.endEditBlock();
     setTextCursor(c);
-    if (c.block().length() == 1) setCurrentCharFormat(c.blockCharFormat()), cleanTyping();
+    if (!c.hasSelection() && c.block().length() == 1) setCurrentCharFormat(c.blockCharFormat()), cleanTyping();
     emit looked();
 }
 
@@ -1171,7 +1173,18 @@ void WritingPage::keyPressEvent(QKeyEvent* e) {
         const int at = textCursor().block().position();
         if (const QString code = codeAt(at); !code.isEmpty() && cp::standsAlone(code)) enter();
     }
-    QTextEdit::keyPressEvent(e);
+    // (Ctrl+Z takes back some words, not everything since the last click: a sign or a space after a while begins a new step)
+    static const QString ends = QStringLiteral(".,:;?!");
+    if (letter && words.size() == 1 && (ends.contains(words[0]) || (words[0] == ' ' && ++m_words % 3 == 0)) && !textCursor().hasSelection() && !overwriteMode()) {
+        const QTextCharFormat now = currentCharFormat();
+        QTextCursor c = textCursor();
+        c.beginEditBlock();
+        c.insertText(words, now);
+        c.endEditBlock();
+        setTextCursor(c);
+        setCurrentCharFormat(now);
+        ensureCursorVisible();
+    } else QTextEdit::keyPressEvent(e);
     if (letter) {
         typed();
         if (words == QLatin1String(" ") && autoItem(false)) cleanTyping(), emit looked();
@@ -1546,11 +1559,14 @@ WritingPage::Edge WritingPage::edgeAt(const QPoint& p) const {
     c.setPosition(std::clamp(pos, 0, document()->characterCount() - 1));
     QTextTable* t = c.currentTable();
     if (!t) return e;
-    const QRectF all = document()->documentLayout()->frameBoundingRect(t);
+    // (from its cells: the rectangle that Qt says for a table is not quite where it is drawn)
     const double k = this->k() / cp::unit();
-    QRectF r = all.marginsRemoved(QMarginsF(0, t->format().topMargin() * k, 0, t->format().bottomMargin() * k));
+    const QTextTableCell first = t->cellAt(0, 0), last = t->cellAt(t->rows() - 1, t->columns() - 1);
+    const QTextTableCellFormat ff = first.format().toTableCellFormat(), lf = last.format().toTableCellFormat();
+    const QTextBlock end = last.lastCursorPosition().block();
+    const QRectF a = lineEdges(first.firstCursorPosition().block(), 0), z = lineEdges(end, std::max(0, end.layout()->lineCount() - 1));
     const double part = t->format().width().rawValue() / 100, wide = roomAt(t->firstPosition() - 1) * (part > 0 ? part : 1);
-    if (wide < r.width() - 2) r = QRectF(r.center().x() - wide / 2, r.top(), wide, r.height());
+    const QRectF r(a.left() - ff.leftPadding() * k, a.top() - ff.topPadding() * k, wide, z.bottom() + lf.bottomPadding() * k - a.top() + ff.topPadding() * k);
     if (at.y() < r.top() || at.y() > r.bottom()) return e;
     const auto v = shares(t);
     double sum = 0, x = r.left();

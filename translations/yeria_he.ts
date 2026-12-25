@@ -97,8 +97,8 @@
         <translation>מירכאות נפתחו ולא נסגרו</translation>
     </message>
     <message>
-        <source>"%1" is defined twice (also in line %2)</source>
-        <translation>"%1" מוגדר פעמיים (גם בשורה %2)</translation>
+        <source>"%1" is defined twice</source>
+        <translation>"%1" מוגדר פעמיים</translation>
     </message>
     <message>
         <source>"%1" is defined and never used</source>
@@ -4408,10 +4408,6 @@ Continue?</source>
         <translation>&amp;כתיבת מסמך חדש...</translation>
     </message>
     <message>
-        <source>Headings, tables, pictures, formulas and fields: write, and see the pages</source>
-        <translation>כותרות, טבלאות, תמונות, נוסחאות ושדות: כותבים, ורואים את העמודים</translation>
-    </message>
-    <message>
         <source>PDF from images...</source>
         <translation>PDF מתמונות...</translation>
     </message>
@@ -4982,6 +4978,10 @@ In Word you will find a new "Yeria" tab with large buttons: open the document as
     <message>
         <source>Display size (menus and buttons)</source>
         <translation>גודל התצוגה (תפריטים וכפתורים)</translation>
+    </message>
+    <message>
+        <source>Headings, tables, pictures, formulas and fields, written on the page itself</source>
+        <translation>כותרות, טבלאות, תמונות, נוסחאות ושדות, כתובים ישר על הדף</translation>
     </message>
     <message>
         <source>%1% (normal)</source>
@@ -7982,10 +7982,6 @@ Open them now? After checking them, save them as usual.</source>
         <translation>כותבים מסמך ביריעה</translation>
     </message>
     <message>
-        <source>A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, formulas, circuits and graphs. File &gt; Create &gt; Write a new document.</source>
-        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה: כותבים בצד אחד ורואים את העמודים בצד השני. עם טבלאות, הערות שוליים, נוסחאות, מעגלים וגרפים. קובץ &gt; יצירה &gt; כתיבת מסמך חדש.</translation>
-    </message>
-    <message>
         <source>Check before sending</source>
         <translation>בדיקה לפני שליחה</translation>
     </message>
@@ -8118,6 +8114,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Editing touches only what you change</source>
         <translation>העריכה נוגעת רק במה ששיניתם</translation>
+    </message>
+    <message>
+        <source>A letter, a report, a form or a book, from the first word, written on the page itself as in a word processor. With tables, footnotes, formulas and signs. Each document is a tab, beside the home page and the open PDF files.</source>
+        <translation>מכתב, דוח, טופס או ספר, מהמילה הראשונה, וכותבים ישר על הדף כמו בוורד. עם טבלאות, הערות שוליים, נוסחאות וסימנים. כל מסמך הוא לשונית, ליד דף הבית וקובצי ה-PDF הפתוחים.</translation>
     </message>
     <message>
         <source>Changing a word leaves the drawings, tables and formulas beside it exactly as they were. Typing in forms is kept, and Hebrew words with brackets, numbers and quotes are found.</source>
@@ -9352,6 +9352,10 @@ Open them now? After checking them, save them as usual.</source>
     <message>
         <source>Search: arrow, euro, root...</source>
         <translation>חיפוש: חץ, אירו, שורש...</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>חיפוש</translation>
     </message>
     <message>
         <source>A formula of my own</source>

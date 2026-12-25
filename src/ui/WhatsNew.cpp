@@ -35,8 +35,8 @@ static QList<Version> releases() {
         {QStringLiteral("0.2.0"),
          {
              {"pencil", WhatsNewDialog::tr("Write a document in Yeria"),
-              WhatsNewDialog::tr("A letter, a report, a form or a book, from the first word: write on one side and see the pages on the other. With tables, footnotes, "
-                                 "formulas, circuits and graphs. File > Create > Write a new document.")},
+              WhatsNewDialog::tr("A letter, a report, a form or a book, from the first word, written on the page itself as in a word processor. With tables, footnotes, "
+                                 "formulas and signs. Each document is a tab, beside the home page and the open PDF files.")},
              {"circle-check", WhatsNewDialog::tr("Check before sending"),
               WhatsNewDialog::tr("Words under a black box that can still be copied, comments that were left, empty fields, your name in the file: File > Check before "
                                  "sending shows them, and mends them with one click.")},

@@ -671,7 +671,7 @@ private:
             spans(b.spans, f);
         }
         blocks(b.children, in);
-        if (m_fresh) block(paragraph(m_s), letters(in.face, m_s));
+        if (m_fresh || b.children.isEmpty()) block(paragraph(m_s), letters(in.face, m_s));  // (a place to write in)
         m_c.setPosition(frame->lastPosition() + 1);
         after(base);
     }
