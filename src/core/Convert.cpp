@@ -1756,6 +1756,31 @@ switch ($kind) {
     $was = $app.AutomationSecurity; $app.AutomationSecurity = 3
     try {
       $wb = $app.Workbooks.Open($in, 0, $true, [Type]::Missing, 'yeria-no-password')
+      # A sheet that is wider than the paper is cut into strips, a table on one page and the end of its chart on another.
+      # It is turned on its side and made to fit the width; what the person set in the file is left alone.
+      foreach ($ws in $wb.Worksheets) {
+        try {
+          if ($ws.Visible -ne -1) { continue }
+          $ps = $ws.PageSetup
+          if ($ps.Zoom -is [bool]) { continue }
+          $u = $ws.UsedRange
+          $w = $u.Left + $u.Width; $h = $u.Top + $u.Height
+          foreach ($sh in $ws.Shapes) { $w = [Math]::Max($w, $sh.Left + $sh.Width); $h = [Math]::Max($h, $sh.Top + $sh.Height) }
+          if ($ps.PrintArea) { $a = $ws.Range($ps.PrintArea); $w = $a.Width; $h = $a.Height }
+          $short = 595; $long = 842
+          if ($ps.PaperSize -eq 8) { $short = 842; $long = 1191 }
+          if ($ps.PaperSize -eq 1) { $short = 612; $long = 792 }
+          $sides = $ps.LeftMargin + $ps.RightMargin
+          $now = if ($ps.Orientation -eq 2) { $long } else { $short }
+          if ($w * $ps.Zoom / 100 -le $now - $sides) { continue }
+          $ps.Orientation = 2
+          $room = $long - $sides
+          $ps.Zoom = $false
+          # (smaller than two fifths cannot be read: a very wide sheet takes more pages)
+          $ps.FitToPagesWide = [int][Math]::Max(1, [Math]::Ceiling($w * 0.4 / $room))
+          $ps.FitToPagesTall = $false
+        } catch {}
+      }
       $wb.ExportAsFixedFormat(0, $out)
     } finally { if ($wb) { try { $wb.Close($false) } catch {} }; $app.AutomationSecurity = $was; if ($app.Workbooks.Count -eq 0) { $app.Quit() } }
   }
